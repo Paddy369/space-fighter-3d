@@ -7,6 +7,10 @@ from fleet.geometry import bounds
 
 def hits(mesh, mount):
     """Project triangles onto the muzzle's YZ plane and test the X intercept."""
+    if abs(mount.yaw) == 90:
+        x, y, z = mount.position
+        mount = mount._replace(position=(y, -x, z), yaw=0 if mount.yaw == 90 else 180)
+        mesh = mesh.transform(lambda a, b, c: (b, -a, c))
     x, y, z = mount.position
     low, high = bounds(mesh.vertices)
     if not (low[1] <= y <= high[1] and low[2] <= z <= high[2]):
@@ -22,7 +26,7 @@ def hits(mesh, mount):
         u, v = (dy * vz - dz * vy) / det, (dz * uy - dy * uz) / det
         if min(u, v, 1 - u - v) > -1e-7:
             t = (1 - u - v) * a[0] + u * b[0] + v * c[0] - x
-            if (t if mount.forward else -t) > 1e-6:
+            if (t if mount.yaw == 0 else -t) > 1e-6:
                 return True
     return False
 

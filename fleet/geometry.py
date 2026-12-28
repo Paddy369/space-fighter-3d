@@ -185,7 +185,7 @@ class Part(NamedTuple):
 class Mount(NamedTuple):
     name: str
     position: Vec
-    forward: bool
+    yaw: int
 
 
 def shell(profile, arc, n=8, inset=.93, y=0., z=0.):

@@ -2,7 +2,7 @@
 
 from typing import Callable, NamedTuple
 
-from . import terran
+from . import katuri, terran
 from .model import Ship
 
 
@@ -18,6 +18,10 @@ DESIGNS = {
     "bulwark": Design("Terran", "Heavy fighter", 23, terran.bulwark),
     "lancer": Design("Terran", "Destroyer", 74, terran.lancer),
     "bastion": Design("Terran", "Capital ship", 128, terran.bastion),
+    "vesper": Design("Katuri", "Pilot fighter", 16, katuri.vesper),
+    "sickle": Design("Katuri", "Heavy fighter", 25, katuri.sickle),
+    "manta": Design("Katuri", "Battleship", 81, katuri.manta),
+    "chrysalis": Design("Katuri", "Carrier", 146, katuri.chrysalis),
 }
 
 

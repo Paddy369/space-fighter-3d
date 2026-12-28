@@ -32,7 +32,7 @@ class GeometryTests(unittest.TestCase):
             ship.put("Body", "Alloy", b)
             ship.hulls.append(b)
             ship.mount("Gun", (3, 1, 0))
-            ship.mount("Drive", (1, 1, 0), False)
+            ship.mount("Drive", (1, 1, 0), 180)
         ship.fit()
         ship.validate()
         self.assertEqual(ship.mounts[0].name, "Gun_L")

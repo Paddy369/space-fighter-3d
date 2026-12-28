@@ -31,7 +31,7 @@ def engine(s, label, x, y, z, r):
             mesh = mesh.transform(lambda u, v, w: (u, y + (.87 * r + v) * cos(a) - w * sin(a),
                                                      z + (.87 * r + v) * sin(a) + w * cos(a)))
             s.put(f"Drive/{label}_Fin_{i:02}", "Titanium", mesh)
-    s.mount("Engine_" + label, (x - .07 * r, y, z), False)
+    s.mount("Engine_" + label, (x - .07 * r, y, z), 180)
 
 
 def gun(s, label, x, y, z, r, length):

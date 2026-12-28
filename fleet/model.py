@@ -32,14 +32,14 @@ FINISHES = {
     "Ice": Finish("71EDFF", .1, .22, 1.),
     "Flame": Finish("FF773A", .1, .3, 1.),
     # Katuri
-    "Carapace": Finish("C52B37", .37, .31),
-    "Vermilion": Finish("F25A33", .32, .28),
-    "Wine": Finish("641936", .48, .34),
+    "Carapace": Finish("B82C3D", .37, .31),
+    "Vermilion": Finish("EC5836", .32, .28),
+    "Wine": Finish("721D39", .48, .34),
     "Tendon": Finish("271534", .45, .36),
-    "Indigo": Finish("5140A3", .52, .31),
+    "Indigo": Finish("463981", .52, .31),
     "Gold": Finish("F9A043", .61, .26),
-    "Ocellus": Finish("1BC5C8", .38, .16, .15),
-    "Pearl": Finish("8CFFF1", .06, .20, 1.),
+    "Ocellus": Finish("087E92", .53, .16, .105),
+    "Pearl": Finish("4CFCE5", .06, .20, 1.),
 }
 
 
@@ -73,8 +73,8 @@ class Ship:
     def put(self, name, material, mesh):
         self.parts.append(Part(name, material, mesh))
 
-    def mount(self, name, position, forward=True):
-        self.mounts.append(Mount(name, position, forward))
+    def mount(self, name, position, yaw=0):
+        self.mounts.append(Mount(name, position, yaw))
 
     @contextmanager
     def pair(self):
@@ -88,10 +88,10 @@ class Ship:
         for i, (name, mat, mesh) in enumerate(self.parts[p:], start=p):
             self.parts[i] = Part(name + "_L", mat, mesh)
             self.put(name + "_R", mat, reflect(mesh))
-        for i, (name, pos, forward) in enumerate(self.mounts[m:], start=m):
+        for i, (name, pos, yaw) in enumerate(self.mounts[m:], start=m):
             x, y, z = pos
-            self.mounts[i] = Mount(name + "_L", pos, forward)
-            self.mount(name + "_R", (x, -y, z), forward)
+            self.mounts[i] = Mount(name + "_L", pos, yaw)
+            self.mount(name + "_R", (x, -y, z), -yaw if abs(yaw) == 90 else yaw)
         self.hulls.extend(reflect(h) for h in self.hulls[c:])
 
     def fit(self, reference_bounds=None):
@@ -119,12 +119,12 @@ class Ship:
             check_mesh(mesh, name)
         for i, hull in enumerate(self.hulls):
             check_mesh(hull, f"Collision {i}")
-        for name, pos, _ in self.mounts:
-            if name in names or not all(map(isfinite, pos)):
+        for name, pos, yaw in self.mounts:
+            if name in names or yaw not in (0, 90, -90, 180) or not all(map(isfinite, pos)):
                 raise ValueError(f"Invalid mount {name}")
             names.add(name)
-        if {m.forward for m in self.mounts} != {False, True}:
-            raise ValueError(f"{self.name} needs both weapons and drives")
+        if not any(m.yaw == 180 for m in self.mounts) or not any(m.yaw != 180 for m in self.mounts):
+            raise ValueError(f"{self.name} needs both mission sockets and drives")
 
 
 def check_mesh(mesh, label):

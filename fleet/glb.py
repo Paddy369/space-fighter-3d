@@ -102,7 +102,7 @@ def write_pair(directory, ship, distant):
         "size_cm": [round((b - a) * 100, 3) for a, b in zip(low, high)],
         "triangles": [ship.triangles, distant.triangles],
         "sockets": [{"name": m.name, "position_cm": unreal_cm(m.position),
-                     "yaw_degrees": 0 if m.forward else 180} for m in ship.mounts],
+                     "yaw_degrees": -m.yaw if abs(m.yaw) == 90 else m.yaw} for m in ship.mounts],
         "collision_cm": [[unreal_cm(p) for p in mesh.vertices] for mesh in ship.hulls],
     }
     (directory / "ship.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
