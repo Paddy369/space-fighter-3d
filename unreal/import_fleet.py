@@ -1,6 +1,7 @@
 """Run in the SpaceFighter editor after building the fleet. Writes only /Game/Generated."""
 
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -91,7 +92,10 @@ def main():
     project = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())).resolve()
     if project != (ROOT / "unreal/SpaceFighter").resolve():
         raise RuntimeError("Open the SpaceFighter project in this checkout first")
-    source = "published" if "--published" in sys.argv else "ships"
+    if ASSETS is None or MESHES is None:
+        raise RuntimeError("Start the full editor using tools/import_unreal.py or the Python menu")
+    use_published = "--published" in sys.argv or os.getenv("SF_IMPORT_PUBLISHED") == "1"
+    source = "published" if use_published else "ships"
     records = sorted((ROOT / "build" / source).glob("*/ship.json"))
     if not records:
         raise FileNotFoundError(f"Build the fleet first. No ships under build/{source}")

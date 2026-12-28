@@ -4,6 +4,7 @@
     "Category": "Games",
     "Description": "Space Fighter 3D fleet development",
     "Plugins": [
+        { "Name": "AndroidFileServer", "Enabled": false },
         { "Name": "Interchange", "Enabled": true },
         { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
         { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] }
