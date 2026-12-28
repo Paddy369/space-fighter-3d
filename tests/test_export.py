@@ -1,0 +1,63 @@
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+
+from fleet.catalog import DESIGNS, build_pair
+from fleet.glb import encode, write_pair
+from fleet.interchange import collision_file
+
+
+def chunks(path):
+    data = path.read_bytes()
+    magic, version, length, size, kind = struct.unpack_from("<4sIII4s", data)
+    if (magic, version, length, kind) != (b"glTF", 2, len(data), b"JSON"):
+        raise ValueError(f"{path} has a bad header")
+    doc = json.loads(data[20:20 + size])
+    payload = data[28 + size:]
+    if struct.unpack_from("<I4s", data, 20 + size) != (len(payload), b"BIN\0"):
+        raise ValueError(f"{path} has a bad binary buffer")
+    return doc, payload
+
+
+class ExportTests(unittest.TestCase):
+    def test_packages(self):
+        for key in DESIGNS:
+            with self.subTest(key=key), TemporaryDirectory() as work:
+                out = Path(work)
+                near, far = build_pair(key)
+                info = write_pair(out, near, far)
+                file = out / (near.asset + ".glb")
+                collision_file(file, [(m.vertices, m.triangles()) for m in near.hulls])
+                self.assertEqual(json.loads((out / "ship.json").read_text()), info)
+                for lod, suffix in enumerate(("", "_LOD1")):
+                    glb, data = chunks(out / (near.asset + suffix + ".glb"))
+                    self.assertEqual(len(glb["meshes"]), 1)
+                    self.assertEqual(len(data), glb["buffers"][0]["byteLength"])
+                    counts = []
+                    for prim in glb["meshes"][0]["primitives"]:
+                        self.assertEqual(set(prim["attributes"]), {"POSITION", "NORMAL", "TEXCOORD_0"})
+                        index = glb["accessors"][prim["indices"]]
+                        counts.append(index["count"])
+                    self.assertEqual(sum(counts), 3 * info["triangles"][lod])
+                glb, data = chunks(file)
+                packed, more_data = chunks(out / "ue" / file.name)
+                self.assertTrue(more_data.startswith(data))
+                self.assertEqual(packed["meshes"][0], glb["meshes"][0])
+                self.assertEqual(len(packed["meshes"]), 1 + len(near.hulls))
+                for i, node in enumerate(packed["nodes"][1:]):
+                    self.assertEqual(node["name"], f"UCX_{near.asset}_{i:02}")
+                self.assertEqual(info["size_cm"][0], near.length * 100)
+
+    def test_rebuild_is_repeatable(self):
+        self.assertEqual(encode(build_pair("vesper")[0]), encode(build_pair("vesper")[0]))
+
+    def test_carrier_launch_vectors(self):
+        with TemporaryDirectory() as work:
+            info = write_pair(Path(work), *build_pair("chrysalis"))
+            bays = [s for s in info["sockets"] if s["name"].startswith("Bay_")]
+            self.assertEqual(len(bays), 4)
+            for bay in bays:
+                self.assertEqual(bay["yaw_degrees"], -90 if bay["name"].endswith("_L") else 90)
+                self.assertGreater(bay["yaw_degrees"] * bay["position_cm"][1], 0)

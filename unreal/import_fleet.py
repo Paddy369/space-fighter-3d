@@ -1,0 +1,102 @@
+"""Run in the SpaceFighter editor after building the fleet. Writes only /Game/Generated."""
+
+import json
+from pathlib import Path
+import re
+import sys
+
+import unreal as ue
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
+MESHES = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+
+
+def import_mesh(path, directory):
+    task = ue.AssetImportTask()
+    for field, value in {
+        "filename": str(path), "destination_path": directory, "automated": True,
+        "replace_existing": True, "save": True,
+    }.items():
+        task.set_editor_property(field, value)
+    ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    meshes = [a for a in task.get_objects() if isinstance(a, ue.StaticMesh)]
+    if len(meshes) != 1:
+        raise RuntimeError(f"{path.name} yielded {len(meshes)} meshes. Check Interchange collision naming.")
+    return meshes[0]
+
+
+def bind_lod(mesh, distant):
+    # Reuse the primary materials even if the second import made separate assets.
+    for i, slot in enumerate(distant.get_editor_property("static_materials")):
+        index = mesh.get_material_index(slot.get_editor_property("material_slot_name"))
+        if index >= 0:
+            distant.set_material(i, mesh.get_material(index))
+    if MESHES.set_lod_from_static_mesh(mesh, 1, distant, 0, True) != 1:
+        raise RuntimeError(f"Could not set LOD1 on {mesh.get_name()}")
+    if MESHES.get_lod_count(mesh) < 2:
+        raise RuntimeError(f"Missing LOD on {mesh.get_name()}")
+
+
+def bind_sockets(mesh, specs):
+    previous = ASSETS.get_metadata_tag(mesh, "FleetSockets") or ""
+    for name in previous.split(","):
+        if name and (old := mesh.find_socket(name)):
+            mesh.remove_socket(old)
+    for spec in specs:
+        name = spec["name"]
+        socket = mesh.find_socket(name)
+        if socket is None:
+            socket = ue.StaticMeshSocket(outer=mesh)
+            socket.set_editor_property("socket_name", name)
+            mesh.add_socket(socket)
+        socket.set_editor_property("relative_location", ue.Vector(*spec["position_cm"]))
+        socket.set_editor_property("relative_rotation", ue.Rotator(yaw=spec["yaw_degrees"]))
+        socket.set_editor_property("relative_scale", ue.Vector(1, 1, 1))
+        if not mesh.find_socket(name):
+            raise RuntimeError(f"Failed to create {mesh.get_name()}/{name}")
+    ASSETS.set_metadata_tag(mesh, "FleetSockets", ",".join(s["name"] for s in specs))
+
+
+def import_ship(record):
+    info = json.loads(record.read_text(encoding="utf-8"))
+    name = info["asset"]
+    if not re.fullmatch(r"SM_[A-Za-z0-9]+_[A-Za-z0-9]+", name):
+        raise ValueError(f"Invalid asset name in {record}")
+    folder = "/Game/Generated/Ships/" + name[3:]
+    main = record.parent / "ue" / (name + ".glb")
+    lod = record.parent / (name + "_LOD1.glb")
+    if not main.is_file() or not lod.is_file():
+        raise FileNotFoundError(f"Rebuild {record.parent.name} before importing")
+    mesh = import_mesh(main, folder)
+    box = mesh.get_bounding_box()
+    sizes = box.max - box.min
+    for axis, expected in zip((sizes.x, sizes.y, sizes.z), info["size_cm"]):
+        if abs(axis - expected) > max(.5, expected * .001):
+            raise RuntimeError(f"{name} imported at {sizes} cm. Expected {info['size_cm']}")
+    if MESHES.get_convex_collision_count(mesh) < len(info["collision_cm"]):
+        raise RuntimeError(f"{name} lost UCX hulls. Enable collision by mesh name in Interchange.")
+    distant = import_mesh(lod, folder + "/SourceLOD")
+    bind_lod(mesh, distant)
+    bind_sockets(mesh, info["sockets"])
+    ASSETS.set_metadata_tag(mesh, "FleetRole", info["role"])
+    if not ASSETS.save_loaded_asset(mesh, only_if_is_dirty=False):
+        raise RuntimeError(f"Failed to save {name}")
+    ue.log(f"Fleet imported {mesh.get_path_name()} with {len(info['sockets'])} sockets")
+
+
+def main():
+    project = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())).resolve()
+    if project != (ROOT / "unreal/SpaceFighter").resolve():
+        raise RuntimeError("Open the SpaceFighter project in this checkout first")
+    source = "published" if "--published" in sys.argv else "ships"
+    records = sorted((ROOT / "build" / source).glob("*/ship.json"))
+    if not records:
+        raise FileNotFoundError(f"Build the fleet first. No ships under build/{source}")
+    for record in records:
+        import_ship(record)
+    ue.log(f"Fleet import complete for {len(records)} ships")
+
+
+if __name__ == "__main__":
+    main()

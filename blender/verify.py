@@ -57,6 +57,27 @@ def check(path, metadata, lod, importer, decode):
     print(f"OK  {path.name}  {count:,} triangles")
 
 
+def check_collision(path, metadata, importer, decode):
+    source = importer(str(path), {"import_user_extensions": []})
+    source.read()
+    source.checks()
+    shapes = metadata["collision_cm"]
+    assert len(source.data.meshes) == len(shapes) + 1, path
+    assert len(source.data.nodes) == len(shapes) + 1, path
+    assert source.data.nodes[0].name == path.stem, path
+    for i, shape in enumerate(shapes):
+        mesh = source.data.meshes[i + 1]
+        node = source.data.nodes[i + 1]
+        assert node.name == mesh.name == f"UCX_{path.stem}_{i:02}", path
+        assert node.mesh == i + 1 and len(mesh.primitives) == 1, path
+        geom = mesh.primitives[0]
+        positions = decode(source, geom.attributes["POSITION"])
+        indices = decode(source, geom.indices)
+        assert indices.max() < len(positions) and len(indices) % 3 == 0, path
+        assert np.allclose(positions[:, [0, 2, 1]] * 100, shape, atol=.001), path
+    print(f"OK  {path.name}  {len(shapes)} collision hulls")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("build/ships"))
@@ -75,6 +96,7 @@ def main():
         info = json.loads(record.read_text(encoding="utf-8"))
         for lod, suffix in enumerate(("", "_LOD1")):
             check(record.parent / (info["asset"] + suffix + ".glb"), info, lod, *decoder)
+        check_collision(record.parent / "ue" / (info["asset"] + ".glb"), info, *decoder)
 
 
 if __name__ == "__main__":

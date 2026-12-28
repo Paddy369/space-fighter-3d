@@ -84,6 +84,10 @@ def encode(ship):
         "materials": materials, "accessors": accessors, "bufferViews": views,
         "buffers": [{"byteLength": len(data)}],
     }
+    return pack_glb(doc, data)
+
+
+def pack_glb(doc, data):
     text = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
     text += b" " * (-len(text) % 4)
     header = pack("<4sII", b"glTF", 2, 28 + len(text) + len(data))

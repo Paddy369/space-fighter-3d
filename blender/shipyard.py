@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from fleet.catalog import DESIGNS, build_pair
 from fleet.geometry import bounds
 from fleet.glb import unreal_cm
+from fleet.interchange import collision_file
 from fleet.model import FINISHES
 
 
@@ -238,13 +239,17 @@ def publish(key, output):
         mounts.append({"name": obj.name, "position_cm": unreal_cm(obj.matrix_world.translation),
                        "yaw_degrees": round(yaw, 3)})
     for obj in groups["Collision"].all_objects:
-        hulls.append([unreal_cm(obj.matrix_world @ v.co) for v in obj.data.vertices])
+        obj.data.calc_loop_triangles()
+        points = [tuple(obj.matrix_world @ v.co) for v in obj.data.vertices]
+        hulls.append((points, [tuple(t.vertices) for t in obj.data.loop_triangles]))
     if not mounts or not hulls:
         raise ValueError("Both socket and collision collections are required")
     close, size = export_lod(groups["LOD0"], name, output)
     distant, _ = export_lod(groups["LOD1"], name + "_LOD1", output)
+    collision_file(output / (name + ".glb"), hulls)
     info = {"asset": name, "name": key.title(), "faction": design.faction, "role": design.role,
-            "size_cm": size, "triangles": [close, distant], "sockets": mounts, "collision_cm": hulls}
+            "size_cm": size, "triangles": [close, distant], "sockets": mounts,
+            "collision_cm": [[unreal_cm(p) for p in points] for points, _ in hulls]}
     (output / "ship.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
 
 
