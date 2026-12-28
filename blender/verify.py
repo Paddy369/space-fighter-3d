@@ -1,0 +1,81 @@
+"""Read the actual GLBs with Blender's bundled glTF decoder, without a graphics context."""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+
+
+def load_decoder(addon):
+    # The add-on entry point registers UI classes. Its standalone I/O modules
+    # only need the package path and Blender's bundled NumPy for these meshes.
+    spec = importlib.machinery.ModuleSpec("io_scene_gltf2", loader=None, is_package=True)
+    spec.submodule_search_locations = [str(addon)]
+    sys.modules[spec.name] = importlib.util.module_from_spec(spec)
+    from io_scene_gltf2.io.imp.gltf2_io_gltf import glTFImporter
+    from io_scene_gltf2.io.imp.gltf2_io_binary import BinaryData
+
+    return glTFImporter, BinaryData.decode_accessor
+
+
+def check(path, metadata, lod, importer, decode):
+    source = importer(str(path), {"import_user_extensions": []})
+    source.read()
+    source.checks()
+    assert len(source.data.meshes) == 1, path
+    assert len(source.data.nodes) == 1, path
+    xyz, count = [], 0
+    for part in source.data.meshes[0].primitives:
+        def attribute(name, width):
+            values = decode(source, part.attributes[name])
+            assert values.shape[1] == width and np.isfinite(values).all(), (path, name)
+            return values
+
+        positions = attribute("POSITION", 3)
+        normals = attribute("NORMAL", 3)
+        uv = attribute("TEXCOORD_0", 2)
+        assert len(positions) == len(normals) == len(uv), path
+        assert np.allclose(np.linalg.norm(normals, axis=1), 1., atol=.001), path
+        assert part.material is not None and 0 <= part.material < len(source.data.materials), path
+        indices = decode(source, part.indices).reshape(-1, 3)
+        assert indices.max() < len(positions), path
+        triangles = positions[indices]
+        raw = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+        assert (np.linalg.norm(raw, axis=1) > 1e-10).all(), path
+        assert ((normals[indices] * raw[:, None, :]).sum(axis=2) > 0).all(), path
+        count += len(indices)
+        xyz.append(positions)
+
+    assert count == metadata["triangles"][lod], path
+    size_cm = np.ptp(np.concatenate(xyz), axis=0)[[0, 2, 1]] * 100
+    tolerance = .20 if lod else .0001
+    assert np.allclose(size_cm, metadata["size_cm"], rtol=tolerance, atol=.01), (path, size_cm)
+    print(f"OK  {path.name}  {count:,} triangles")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path("build/ships"))
+    default = Path(sys.prefix).parent / "scripts/addons_core/io_scene_gltf2"
+    parser.add_argument("--addon", type=Path, default=default)
+    args = parser.parse_args()
+    if not (args.addon / "io/imp/gltf2_io_gltf.py").is_file():
+        parser.error("Use Blender's bundled Python or specify --addon /path/to/io_scene_gltf2")
+    if not __debug__:
+        parser.error("Run without Python optimization so that assertions execute")
+    decoder = load_decoder(args.addon)
+    records = sorted(args.root.glob("*/ship.json"))
+    if not records:
+        parser.error(f"No ship.json files under {args.root}")
+    for record in records:
+        info = json.loads(record.read_text(encoding="utf-8"))
+        for lod, suffix in enumerate(("", "_LOD1")):
+            check(record.parent / (info["asset"] + suffix + ".glb"), info, lod, *decoder)
+
+
+if __name__ == "__main__":
+    main()
