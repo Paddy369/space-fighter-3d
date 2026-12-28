@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet hangar · Space Fighter 3D</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#87e8ef;--line:#263245;--text:#eaf1f8;--dim:#99abc3}
+body{margin:0;background:#0a101a;color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{color:inherit;background:none;border:0;cursor:pointer;font:inherit;transition:background .15s}
+button:hover{background:#ffffff0b}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--a);outline-offset:-3px}
+header,.row,.views,#tools,nav button{display:flex;align-items:center}
+header{height:68px;padding:0 28px;border-bottom:1px solid var(--line);gap:19px}
+.logo{height:21px;width:33px;transform:skew(-26deg);background:repeating-linear-gradient(90deg,currentColor 0 7px,transparent 7px 12px)}
+header b,.cap,small{font:600 11px/1.3 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:1.55px}
+header b{font-size:13px;color:var(--text)}
+header span{color:var(--dim);padding-left:19px;border-left:1px solid var(--line)}
+header small{margin-left:auto;color:var(--dim)}
+main{display:grid;grid-template-columns:clamp(236px,21vw,320px) 1fr;height:calc(100dvh - 68px);min-height:510px}
+nav{border-right:1px solid var(--line);padding:0 11px 20px;overflow:auto;background:#0e1520}
+nav .cap{display:block;color:var(--dim);margin:26px 15px 11px}
+nav button{width:100%;text-align:left;padding:9px 14px;gap:14px;border:1px solid transparent;border-radius:6px;min-height:64px}
+nav button.active{background:#172633;border-color:#314658}
+nav img{width:clamp(60px,5.1vw,76px);height:48px;object-fit:contain}
+nav strong{font-size:16px;letter-spacing:-.3px;font-weight:580}
+nav em{display:block;color:var(--dim);line-height:1.5;font-style:normal;font-size:13px}
+nav button.active strong{color:var(--a)}
+section{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+background:radial-gradient(ellipse at 50% 45%,#1f3146 0%,#101b2a 45%,#0a111d 77%)}
+section::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;
+background-image:linear-gradient(#41546577 1px,transparent 1px),linear-gradient(90deg,#41546577 1px,transparent 1px);
+background-size:61px 61px;mask-image:radial-gradient(ellipse,black,transparent 82%)}
+.row{justify-content:space-between;align-items:flex-start;padding:clamp(22px,3vw,46px) clamp(22px,3.8vw,60px) 0;z-index:1;gap:12px}
+#class{color:var(--a)}
+h1{font-size:clamp(38px,4.2vw,70px);font-weight:550;letter-spacing:-2px;line-height:1.08;margin:6px 0}
+.views{gap:2px;border-radius:7px;padding:3px;background:#0a101aaa;border:1px solid var(--line)}
+.views button,#tools button{padding:9px 14px;font-weight:520;font-size:13px;border-radius:5px;color:#b1c1d5}
+button[aria-pressed=true]{color:var(--a)!important;background:#253747}
+#stage{min-height:0;position:relative;touch-action:none}
+#stage::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(47vw,55vh);
+aspect-ratio:1;border:1px solid #53678133;border-radius:100%;box-shadow:0 0 0 36px #3247600a,0 0 0 37px #5367811a}
+#view,#marks,#fallback{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#view{cursor:grab}#view:active{cursor:grabbing}#marks{pointer-events:none}
+[hidden]{display:none!important}
+footer{padding:0 clamp(22px,3.8vw,60px) 28px;position:relative}
+#tools{gap:7px;justify-content:center;flex-wrap:wrap;margin:8px 0 22px}
+#tools button{border:1px solid #354455;padding:8px 14px;font-size:13px}
+#tools button[aria-pressed=true]{border-color:#587581}
+#stats{display:flex;align-items:center;border-top:1px solid var(--line);padding-top:17px;gap:clamp(14px,3vw,46px)}
+#stats small{color:var(--dim);display:block;font-size:10px;margin-bottom:5px}
+#stats b{font:500 17px/1.2 ui-monospace,Menlo,monospace;white-space:nowrap;letter-spacing:-.4px}
+#hint{font-size:12px;color:var(--dim);text-align:right;margin-left:auto;max-width:180px;line-height:1.7}
+@media(max-height:780px){nav button{padding-block:5px;min-height:48px}nav .cap{margin-top:16px}nav img{height:42px}
+footer{padding-bottom:16px}#tools{margin-bottom:15px}.row{padding-top:22px}}
+@media(max-width:930px){#stats{justify-content:space-between}#hint{display:none}.views button,#tools button{padding:8px}.row{flex-wrap:wrap}}
+@media(max-width:740px){header{height:52px;padding:0 16px;gap:14px}header b{font-size:11px}header small{display:none}
+main{grid-template-columns:1fr;grid-template-rows:1fr 85px;height:calc(100dvh - 52px);min-height:570px}
+nav{display:flex;gap:6px;border-right:none;border-top:1px solid var(--line);padding:9px;grid-row:2}
+nav .cap,nav em{display:none}nav button{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:3px 9px;width:auto;min-width:88px}nav strong{font-size:12px}
+nav img{height:35px}.row{padding:20px 16px 0;gap:8px}h1{font-size:36px}.cap{font-size:10px}
+footer{padding:0 14px 12px}#stats{gap:6px;padding-top:12px}#stats small{font-size:9px}#stats b{font-size:13px}
+#tools{gap:5px}#tools button{font-size:12px;padding:7px}.views button{font-size:12px}}
+</style>
+<header><div class="logo"></div><b>Space Fighter 3D</b><span>Fleet hangar</span><small id="count"></small></header>
+<main>
+<nav aria-label="Select a ship"></nav>
+<section>
+  <div class="row">
+    <div aria-live="polite"><div class="cap" id="class"></div><h1></h1></div>
+    <div class="views" aria-label="Camera">
+      <button data-camera="quarter">3/4</button><button data-camera="plan">Top</button>
+      <button data-camera="profile">Side</button><button data-camera="aft">Rear</button>
+    </div>
+  </div>
+  <div id="stage">
+    <canvas id="view" aria-label="Drag to orbit the ship, scroll to zoom" tabindex="0"></canvas>
+    <canvas id="marks"></canvas>
+    <img id="fallback" alt="Ship render" hidden>
+  </div>
+  <footer>
+    <div id="tools">
+      <button id="rotate" aria-pressed="false">Rotate</button>
+      <button id="sockets" aria-pressed="false">Sockets</button>
+      <button id="hulls" aria-pressed="false">Collision</button>
+      <button id="lod" aria-pressed="false">LOD 1</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div id="stats">
+      <div><small>Length</small><b></b></div><div><small>Beam</small><b></b></div>
+      <div><small>Triangles</small><b></b></div><div><small>Sockets</small><b></b></div>
+      <div id="hint">Drag to orbit · Scroll to zoom<br>← → Change ship</div>
+    </div>
+  </footer>
+</section>
+</main>
+<script>
+"use strict";
+const fleet = /*FLEET*/[];
+const $ = s => document.querySelector(s);
+const canvas = $("#view"), marks = $("#marks"), ctx = marks.getContext("2d");
+const gl = canvas.getContext("webgl2", {antialias:true, alpha:true});
+const views = {quarter:[-57,38], plan:[-90,90], profile:[-90,0], aft:[-180,9]};
+const radians = Math.PI / 180;
+let current=0, model=[], bounds=[], az=-57, el=38, zoom=1, drag, program, activeView="quarter";
+const flags = {sockets:false, hulls:false, lod:false, rotate:false};
+const vertex = `#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+uniform mat3 basis;
+uniform vec3 fit;
+out vec3 N;
+void main(){
+    vec3 p=vec3(position.x,-position.z,position.y);
+    N=vec3(normal.x,-normal.z,normal.y);
+    gl_Position=vec4((basis*p)*fit,1.);
+}`;
+const fragment = `#version 300 es
+precision highp float;
+uniform vec3 base,emission,eye;
+uniform float metal,rough;
+uniform bool lines;
+in vec3 N;
+out vec4 frag;
+vec3 illuminate(vec3 n,vec3 sun,vec3 tint){
+    vec3 l=normalize(sun),h=normalize(l+eye);
+    float diffuse=max(dot(n,l),0.);
+    float shine=pow(max(0.,dot(n,h)),mix(125.,12.,rough));
+    return tint*(base*diffuse*(1.-metal*.4)+mix(vec3(.25),base,metal)*shine*(1.1-rough)*2.);
+}
+void main(){
+    if(lines){frag=vec4(.38,1.,.82,.46);return;}
+    vec3 n=normalize(N);
+    vec3 c=base*vec3(.16,.21,.3)+emission*2.15;
+    c+=illuminate(n,vec3(.32,-.62,1.),vec3(1.47,1.35,1.24));
+    c+=illuminate(n,vec3(-.84,.85,.39),vec3(.37,.71,1.16));
+    c+=illuminate(n,vec3(.63,.67,-.2),vec3(.91,.42,.18));
+    c+=illuminate(n,vec3(-.33,-.28,-.83),vec3(.25,.36,.53));
+    c+=vec3(.19,.28,.4)*pow(1.-clamp(dot(n,eye),0.,1.),3.);
+    c*=.77;
+    c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+    frag=vec4(pow(c,vec3(1./2.2)),1.);
+}`;
+
+function initGL(){
+    program=gl.createProgram();
+    for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+        const shader=gl.createShader(type);
+        gl.shaderSource(shader,src); gl.compileShader(shader);
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program,shader);
+    }
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+}
+const uniform=key=>gl.getUniformLocation(program,key);
+
+// The builder emits tightly packed attributes, one visible mesh and optional UCX meshes.
+function decode(encoded){
+    const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    const length=new DataView(raw.buffer).getUint32(12,true);
+    const doc=JSON.parse(new TextDecoder().decode(raw.subarray(20,20+length)));
+    function attr(index){
+        const a=doc.accessors[index],v=doc.bufferViews[a.bufferView];
+        const Type={5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType];
+        if(v.byteStride||!Type) throw Error("Use the recipe exports to rebuild the hangar");
+        return new Type(raw.buffer,28+length+(v.byteOffset||0)+(a.byteOffset||0),a.count*(a.type==="SCALAR"?1:3));
+    }
+    return doc.meshes.flatMap((m,i)=>m.primitives.map(p=>{
+        const tris=attr(p.indices);
+        const idx=i?new Uint32Array(tris.length*2):tris;
+        if(i)for(let k=0;k<tris.length;k+=3)idx.set([tris[k],tris[k+1],tris[k+1],tris[k+2],tris[k+2],tris[k]],2*k);
+        return {points:attr(p.attributes.POSITION),normals:i?null:attr(p.attributes.NORMAL),idx,wire:i>0,mat:doc.materials[p.material]};
+    }));
+}
+
+function upload(part){
+    const vao=gl.createVertexArray(), buffers=[];
+    gl.bindVertexArray(vao);
+    function buffer(target,data){
+        const b=gl.createBuffer(); buffers.push(b);
+        gl.bindBuffer(target,b); gl.bufferData(target,data,gl.STATIC_DRAW);
+    }
+    [part.points,part.normals].forEach((a,i)=>{
+        if(!a)return;
+        buffer(gl.ARRAY_BUFFER,a);
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);
+    });
+    buffer(gl.ELEMENT_ARRAY_BUFFER,part.idx);
+    const type=part.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT;
+    return {vao,buffers,type,count:part.idx.length,mat:part.mat,wire:part.wire};
+}
+
+function reload(){
+    for(const part of model){
+        gl.deleteVertexArray(part.vao);
+        part.buffers.forEach(b=>gl.deleteBuffer(b));
+    }
+    const ship=fleet[current];
+    const parts=decode(ship.close);
+    const far=decode(ship.distant);
+    bounds=parts.filter(p=>!p.wire).concat(far).map(p=>p.points);
+    model=(flags.lod?far.concat(parts.filter(p=>p.wire)):parts).map(upload);
+}
+
+function basis(){
+    const a=az*radians, p=el*radians;
+    const c=Math.cos(a),s=Math.sin(a), t=Math.cos(p),u=Math.sin(p);
+    return [[-s,c,0],[-c*u,-s*u,t],[c*t,s*t,u]];
+}
+
+function sockets(axes,scale,w,h){
+    const labels=[];
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    ctx.font="11px Menlo,monospace";
+    ctx.textBaseline="middle";
+    ctx.lineWidth=1.5;
+    for(const entry of fleet[current].sockets){
+        const [x,y,z]=entry.position_cm;
+        const pos=[x/100,-y/100,z/100];
+        const px=w/2+scale*dot(pos,axes[0]),py=h/2-scale*dot(pos,axes[1]);
+        const color=entry.name.startsWith("Engine")?"#ffb275":entry.name.startsWith("Bay")?"#c5a5ff":"#80fff2";
+        labels.push({px,py,name:entry.name,color});
+        ctx.strokeStyle=color;
+        ctx.fillStyle="#101622";
+        ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+    for(const left of [true,false]){
+        const side=labels.filter(l=>(l.px<w/2)===left).sort((a,b)=>a.py-b.py);
+        let cursor=15;
+        side.forEach(({px,py,name,color},i)=>{
+            const y=Math.min(h-15-(side.length-i-1)*23,Math.max(cursor,py));
+            cursor=y+23;
+            const size=ctx.measureText(name).width+14;
+            const x=left?10:w-size-10;
+            ctx.strokeStyle=color+"bb";
+            ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(left?x+size:x,y);ctx.stroke();
+            ctx.fillStyle="#07111eee";ctx.fillRect(x,y-10,size,20);
+            ctx.fillStyle=color;ctx.fillText(name,x+7,y);
+        });
+    }
+}
+
+function draw(){
+    if(!gl)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight, dpr=Math.min(window.devicePixelRatio||1,2);
+    if(w<1||h<1)return;
+    for(const c of [canvas,marks]){
+        if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){
+            c.width=Math.round(w*dpr); c.height=Math.round(h*dpr);
+        }
+    }
+    const ship=fleet[current];
+    const axes=basis(), [right,up,eye]=axes;
+    const span=Math.max(...ship.size_cm)/100;
+    // Keep either LOD in frame while orbiting. Both levels share the same scale.
+    let halfW=0,halfH=0;
+    for(const vertices of bounds){
+        for(let i=0;i<vertices.length;i+=3){
+            const x=vertices[i],y=-vertices[i+2],z=vertices[i+1];
+            halfW=Math.max(halfW,Math.abs(right[0]*x+right[1]*y+right[2]*z));
+            halfH=Math.max(halfH,Math.abs(up[0]*x+up[1]*y+up[2]*z));
+        }
+    }
+    const pixelScale=Math.min(w*.86/span,h*1.13/span,w*.44/halfW,h*.44/halfH)*zoom;
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix3fv(uniform("basis"),false,[0,1,2].flatMap(i=>[right[i],up[i],eye[i]]));
+    gl.uniform3f(uniform("fit"),2*pixelScale/w,2*pixelScale/h,-.8/span);
+    gl.uniform3fv(uniform("eye"),eye);
+    gl.enable(gl.DEPTH_TEST);
+    for(const part of model){
+        if(part.wire&&!flags.hulls)continue;
+        gl.bindVertexArray(part.vao);
+        gl.uniform1i(uniform("lines"),part.wire?1:0);
+        if(part.wire){
+            gl.disable(gl.DEPTH_TEST);
+        }else{
+            const m=part.mat.pbrMetallicRoughness;
+            gl.uniform3fv(uniform("base"),m.baseColorFactor.slice(0,3));
+            gl.uniform1f(uniform("metal"),m.metallicFactor);
+            gl.uniform1f(uniform("rough"),m.roughnessFactor);
+            gl.uniform3fv(uniform("emission"),part.mat.emissiveFactor||[0,0,0]);
+        }
+        gl.drawElements(part.wire?gl.LINES:gl.TRIANGLES,part.count,part.type,0);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    if(flags.sockets)sockets(axes,pixelScale,w,h);
+}
+
+function controls(){
+    for(const key in flags)$("#"+key).setAttribute("aria-pressed",flags[key]);
+    document.querySelectorAll("[data-camera]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.camera===activeView));
+    const s=fleet[current];
+    const stats=[s.size_cm[0]/100+" m",(s.size_cm[1]/100).toFixed(1)+" m",
+        s.triangles[flags.lod?1:0].toLocaleString("en-US"),s.sockets.length];
+    document.querySelectorAll("#stats b").forEach((el,i)=>el.textContent=stats[i]);
+}
+
+function select(index){
+    current=(index+fleet.length)%fleet.length;
+    const s=fleet[current];
+    document.documentElement.style.setProperty("--a",s.faction==="Terran"?"#87e8ef":"#ff9b78");
+    document.querySelectorAll("nav button").forEach((button,i)=>{
+        button.classList.toggle("active",i===current);
+        button.setAttribute("aria-pressed",i===current);
+        if(i===current)button.scrollIntoView({block:"nearest",inline:"nearest"});
+    });
+    $("#class").textContent=s.faction+"  /  "+s.role;
+    $("h1").textContent=s.name;
+    $("#count").textContent="Hull "+String(current+1).padStart(2,"0")+"  /  "+String(fleet.length).padStart(2,"0");
+    if(gl)reload();
+    else $("#fallback").src="data:image/png;base64,"+s.still;
+    controls(); draw();
+}
+
+function camera(name){
+    activeView=name;
+    [az,el]=views[name];
+    flags.rotate=false;
+    zoom=1;
+    controls();draw();
+}
+let last=0;
+function frame(time){
+    if(!flags.rotate)return;
+    az+=(time-last)*.016;
+    last=time; draw(); requestAnimationFrame(frame);
+}
+
+for(const key in flags){
+    $("#"+key).onclick=()=>{
+        flags[key]=!flags[key];
+        if(key==="lod")reload();
+        if(key==="rotate"&&flags.rotate){
+            activeView=null;last=performance.now();requestAnimationFrame(frame);
+        }
+        controls();draw();
+    };
+}
+$("#reset").onclick=()=>{
+    const rebuild=flags.lod;
+    for(const key in flags)flags[key]=false;
+    if(rebuild)reload();
+    camera("quarter");
+};
+document.querySelectorAll("[data-camera]").forEach(b=>b.onclick=()=>camera(b.dataset.camera));
+canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag=[e.clientX,e.clientY,az,el];
+    flags.rotate=false;activeView=null;controls();
+};
+canvas.onpointermove=e=>{
+    if(!drag)return;
+    az=drag[2]-(e.clientX-drag[0])*.42;
+    el=Math.max(-90,Math.min(90,drag[3]+(e.clientY-drag[1])*.42));
+    draw();
+};
+canvas.onlostpointercapture=()=>{drag=null};
+canvas.onwheel=e=>{
+    e.preventDefault();
+    zoom=Math.max(.4,Math.min(4,zoom*Math.exp(-e.deltaY*.0015)));
+    draw();
+};
+window.addEventListener("keydown",e=>{
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+        e.preventDefault();
+        select(current+(e.key==="ArrowRight"?1:-1));
+    }
+});
+fleet.forEach((s,i)=>{
+    if(!i||s.faction!==fleet[i-1].faction){
+        const title=document.createElement("span");
+        title.className="cap";title.textContent=s.faction;
+        $("nav").append(title);
+    }
+    const btn=document.createElement("button");
+    const img=new Image();
+    img.alt="";img.src="data:image/png;base64,"+s.still;
+    const group=document.createElement("div"),name=document.createElement("strong"),role=document.createElement("em");
+    name.textContent=s.name;role.textContent=s.role;
+    group.append(name,role);btn.append(img,group);
+    btn.onclick=()=>{zoom=1;select(i)};
+    $("nav").append(btn);
+});
+if(!fleet.length)throw Error("Run python3 tools/hangar.py and open the generated build/Hangar.html.");
+if(gl){
+    initGL();
+    new ResizeObserver(draw).observe($("#stage"));
+}else{
+    $("#fallback").hidden=false;
+    $(".views").hidden=$("#tools").hidden=true;
+    $("#hint").textContent="Static renders · Enable WebGL 2 for orbit controls";
+}
+select(0);
+</script>
+</html>
