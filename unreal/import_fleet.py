@@ -80,6 +80,8 @@ def import_ship(record):
     bind_lod(mesh, distant)
     bind_sockets(mesh, info["sockets"])
     ASSETS.set_metadata_tag(mesh, "FleetRole", info["role"])
+    ASSETS.set_metadata_tag(mesh, "FleetFaction", info["faction"])
+    ASSETS.set_metadata_tag(mesh, "FleetName", info["name"])
     if not ASSETS.save_loaded_asset(mesh, only_if_is_dirty=False):
         raise RuntimeError(f"Failed to save {name}")
     ue.log(f"Fleet imported {mesh.get_path_name()} with {len(info['sockets'])} sockets")
