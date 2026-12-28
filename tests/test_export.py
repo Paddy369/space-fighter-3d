@@ -50,6 +50,22 @@ class ExportTests(unittest.TestCase):
                     self.assertEqual(node["name"], f"UCX_{near.asset}_{i:02}")
                 self.assertEqual(info["size_cm"][0], near.length * 100)
 
+    def test_editable_hierarchy(self):
+        for key in DESIGNS:
+            with self.subTest(key=key):
+                ship, _ = build_pair(key)
+                data = encode(ship, editable=True)
+                size, = struct.unpack_from("<I", data, 12)
+                doc = json.loads(data[20:20 + size])
+                self.assertEqual(len(doc["meshes"]), len(ship.parts))
+                nodes = doc["nodes"]
+                roots = doc["scenes"][0]["nodes"]
+                groups = {nodes[i]["name"]: nodes[i]["children"] for i in roots}
+                names = {nodes[i]["name"] for i in groups["Sockets"]}
+                self.assertEqual(names, {mount.name for mount in ship.mounts})
+                children = [i for group in groups.values() for i in group]
+                self.assertEqual(sorted(children + roots), list(range(len(nodes))))
+
     def test_rebuild_is_repeatable(self):
         self.assertEqual(encode(build_pair("vesper")[0]), encode(build_pair("vesper")[0]))
 

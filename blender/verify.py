@@ -78,6 +78,28 @@ def check_collision(path, metadata, importer, decode):
     print(f"OK  {path.name}  {len(shapes)} collision hulls")
 
 
+def check_parts(path, info, importer, decode):
+    source = importer(str(path), {"import_user_extensions": []})
+    source.read()
+    source.checks()
+    items = [n for n in source.data.nodes if n.mesh is not None]
+    assert len(items) == len(source.data.meshes) > 1, path
+    assert len({n.name for n in items}) == len(items), path
+    points, count = [], 0
+    for node in items:
+        part, = source.data.meshes[node.mesh].primitives
+        points.append(decode(source, part.attributes["POSITION"]) + np.asarray(node.translation))
+        count += len(decode(source, part.indices)) // 3
+    assert count == info["triangles"][0], path
+    sizes = np.ptp(np.concatenate(points), axis=0)[[0, 2, 1]] * 100
+    assert np.allclose(sizes, info["size_cm"], atol=.01), path
+    sockets = {n.name: n for n in source.data.nodes if n.rotation is not None}
+    for spec in info["sockets"]:
+        pt = np.asarray(sockets[spec["name"]].translation)
+        assert np.allclose(pt[[0, 2, 1]] * 100, spec["position_cm"], atol=.001), path
+    print(f"OK  {path.name}  {len(items)} editable parts")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("build/ships"))
@@ -97,6 +119,9 @@ def main():
         for lod, suffix in enumerate(("", "_LOD1")):
             check(record.parent / (info["asset"] + suffix + ".glb"), info, lod, *decoder)
         check_collision(record.parent / "ue" / (info["asset"] + ".glb"), info, *decoder)
+        parts = record.parent / "editor" / (info["name"] + ".glb")
+        if parts.is_file():
+            check_parts(parts, info, *decoder)
 
 
 if __name__ == "__main__":

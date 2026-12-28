@@ -1,10 +1,11 @@
-"""Write one indexed, material-batched static mesh per GLB. No external files."""
+"""Write material-batched game meshes or individual parts to self-contained GLBs."""
 
 from collections import defaultdict
 import json
+from math import cos, radians, sin
 from struct import pack
 
-from .geometry import bounds
+from .geometry import bounds, sub
 from .model import FINISHES
 
 
@@ -30,26 +31,35 @@ def material(name):
     }
 
 
-def batches(ship):
+def batches(ship, editable):
     groups = defaultdict(list)
     for part in ship.parts:
-        groups[part.material].append(part.mesh)
-    for finish, meshes in sorted(groups.items()):
+        groups[part.material, part.name if editable else ""].append(part.mesh)
+    for (finish, label), meshes in sorted(groups.items()):
+        centre = (0., 0., 0.)
+        if editable:
+            low, high = bounds(meshes[0].vertices)
+            centre = tuple((a + b) / 2 for a, b in zip(low, high))
         vertices, indices = {}, []
         for mesh in meshes:
             for polygon in mesh.corners():
                 face = []
                 for p, n, uv in polygon:
-                    vertex = (*y_up(p), *y_up(n), uv[0], 1 - uv[1])
+                    vertex = (*y_up(sub(p, centre)), *y_up(n), uv[0], 1 - uv[1])
                     face.append(vertices.setdefault(vertex, len(vertices)))
                 for i in range(1, len(face) - 1):
                     indices.extend((face[0], face[i], face[i + 1]))
-        yield finish, list(vertices), indices
+        yield finish, label, y_up(centre), list(vertices), indices
 
 
-def encode(ship):
+def encode(ship, editable=False):
     data = bytearray()
     accessors, views, primitives, materials = [], [], [], []
+    nodes, meshes, sections, finishes = [], [], defaultdict(list), {}
+
+    def add_child(section, node):
+        sections[section].append(len(nodes))
+        nodes.append(node)
 
     def store(payload, count, kind, component, limits=None):
         target = 34963 if kind == "SCALAR" else 34962
@@ -62,7 +72,7 @@ def encode(ship):
         data.extend(bytes(-len(data) % 4))
         return len(accessors) - 1
 
-    for finish, vertices, indices in batches(ship):
+    for finish, name, centre, vertices, indices in batches(ship, editable):
         attributes = {}
         for label, start, size in (("POSITION", 0, 3), ("NORMAL", 3, 3), ("TEXCOORD_0", 6, 2)):
             rows = [v[start:start + size] for v in vertices]
@@ -72,15 +82,36 @@ def encode(ship):
         small = len(vertices) < 65535
         raw = pack(f"<{len(indices)}{'H' if small else 'I'}", *indices)
         index = store(raw, len(indices), "SCALAR", 5123 if small else 5125)
-        primitives.append({"attributes": attributes, "indices": index, "material": len(materials)})
-        materials.append(material(finish))
+        if finish not in finishes:
+            finishes[finish] = len(materials)
+            materials.append(material(finish))
+        primitive = {"attributes": attributes, "indices": index, "material": finishes[finish]}
+        if editable:
+            section, label = name.split("/", 1)
+            label = f"{section}_{label}"
+            add_child(section, {"name": label, "translation": centre, "mesh": len(meshes)})
+            meshes.append({"name": label, "primitives": [primitive]})
+        else:
+            primitives.append(primitive)
 
-    mesh_name = ship.asset if ship.fine else ship.asset + "_LOD1"
+    if editable:
+        for mount in ship.mounts:
+            angle = radians(mount.yaw) / 2
+            add_child("Sockets", {"name": mount.name, "translation": y_up(mount.position),
+                                  "rotation": [0., sin(angle), 0., cos(angle)]})
+        roots = []
+        for label, children in sorted(sections.items()):
+            roots.append(len(nodes))
+            nodes.append({"name": label, "children": children})
+    else:
+        mesh_name = ship.asset if ship.fine else ship.asset + "_LOD1"
+        nodes.append({"mesh": 0, "name": mesh_name})
+        meshes.append({"name": mesh_name, "primitives": primitives})
+        roots = [0]
     doc = {
         "asset": {"version": "2.0", "generator": "Space Fighter 3D"},
-        "scene": 0, "scenes": [{"nodes": [0]}],
-        "nodes": [{"mesh": 0, "name": mesh_name}],
-        "meshes": [{"name": mesh_name, "primitives": primitives}],
+        "scene": 0, "scenes": [{"nodes": roots}],
+        "nodes": nodes, "meshes": meshes,
         "materials": materials, "accessors": accessors, "bufferViews": views,
         "buffers": [{"byteLength": len(data)}],
     }
@@ -100,6 +131,9 @@ def write_pair(directory, ship, distant):
     for model, suffix in ((ship, ""), (distant, "_LOD1")):
         model.validate()
         (directory / (ship.asset + suffix + ".glb")).write_bytes(encode(model))
+    editor = directory / "editor"
+    editor.mkdir(exist_ok=True)
+    (editor / f"{ship.name}.glb").write_bytes(encode(ship, editable=True))
     low, high = ship.extent
     info = {
         "asset": ship.asset, "name": ship.name, "faction": ship.faction, "role": ship.role,
