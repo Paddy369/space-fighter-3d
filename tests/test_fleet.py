@@ -1,0 +1,60 @@
+from math import isclose
+import unittest
+
+from fleet.catalog import DESIGNS, build_pair
+from fleet.geometry import bounds
+
+
+def hits(mesh, mount):
+    """Project triangles onto the muzzle's YZ plane and test the X intercept."""
+    x, y, z = mount.position
+    low, high = bounds(mesh.vertices)
+    if not (low[1] <= y <= high[1] and low[2] <= z <= high[2]):
+        return False
+    for i, j, k in mesh.triangles():
+        a, b, c = (mesh.vertices[idx] for idx in (i, j, k))
+        dy, dz = y - a[1], z - a[2]
+        uy, uz = b[1] - a[1], b[2] - a[2]
+        vy, vz = c[1] - a[1], c[2] - a[2]
+        det = uy * vz - uz * vy
+        if abs(det) < 1e-12:
+            continue
+        u, v = (dy * vz - dz * vy) / det, (dz * uy - dy * uz) / det
+        if min(u, v, 1 - u - v) > -1e-7:
+            t = (1 - u - v) * a[0] + u * b[0] + v * c[0] - x
+            if (t if mount.forward else -t) > 1e-6:
+                return True
+    return False
+
+
+def isolated_parts(parts):
+    """Catch floating details using connected groups of intersecting part bounds."""
+    boxes = {part.name: bounds(part.mesh.vertices) for part in parts}
+    pending = [boxes.pop(parts[0].name)]
+    while pending:
+        low, high = pending.pop()
+        for name, (a, b) in list(boxes.items()):
+            if all(low[k] <= b[k] + 1e-6 and high[k] >= a[k] - 1e-6 for k in range(3)):
+                pending.append(boxes.pop(name))
+    return list(boxes)
+
+
+class FleetTests(unittest.TestCase):
+    def test_designs(self):
+        for key, design in DESIGNS.items():
+            near, far = build_pair(key)
+            with self.subTest(key=key):
+                self.assertEqual(near.mounts, far.mounts)
+                self.assertLess(far.triangles, near.triangles * .6)
+                self.assertLessEqual(near.triangles, 30000)
+                self.assertLessEqual(len({p.material for p in near.parts}), 8)
+                for a, b in zip(*near.extent):
+                    self.assertTrue(isclose(a, -b, abs_tol=1e-6))
+                self.assertAlmostEqual(near.extent[1][0] * 2, design.length_m)
+            for s in (near, far):
+                with self.subTest(key=key, lod=s.lod):
+                    s.validate()
+                    self.assertEqual(isolated_parts(s.parts), [])
+                with self.subTest(paths=key, lod=s.lod):
+                    obstructions = [(m.name, p.name) for m in s.mounts for p in s.parts if hits(p.mesh, m)]
+                    self.assertEqual(obstructions, [])

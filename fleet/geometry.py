@@ -186,3 +186,35 @@ class Mount(NamedTuple):
     name: str
     position: Vec
     forward: bool
+
+
+def shell(profile, arc, n=8, inset=.93, y=0., z=0.):
+    """A closed longitudinal strip of armour, with circular angles in degrees."""
+    a, b = (t / 360 * tau for t in arc)
+    verts, faces, flags = [], [], []
+    m = n + 1
+    for x, w, h in profile:
+        for i in range(m):
+            t = a + (b - a) * i / n
+            for r in (1., inset):
+                verts.append((x, y + w * r * cos(t), z + h * r * sin(t)))
+
+    def quad(face, smooth=False):
+        faces.append(face)
+        flags.append(smooth)
+
+    for k in range(len(profile) - 1):
+        for i in range(n):
+            p = 2 * (k * m + i)
+            q = p + 2 * m
+            quad((p, p + 2, q + 2, q), True)
+            quad((p + 1, q + 1, q + 3, p + 3), True)
+            if i == 0:
+                quad((p, q, q + 1, p + 1))
+            if i == n - 1:
+                quad((p + 2, p + 3, q + 3, q + 2))
+            if k == 0:
+                quad((p, p + 1, p + 3, p + 2))
+            if k == len(profile) - 2:
+                quad((q, q + 2, q + 3, q + 1))
+    return Mesh(verts, faces, flags)
