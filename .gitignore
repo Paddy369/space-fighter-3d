@@ -1,0 +1,22 @@
+# Local tools and rebuildable output
+/.history/
+/build/
+/.venv/
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+.DS_Store
+.vscode/
+.idea/
+
+# Unreal Editor and generated assets
+/unreal/SpaceFighter/Binaries/
+/unreal/SpaceFighter/DerivedDataCache/
+/unreal/SpaceFighter/Intermediate/
+/unreal/SpaceFighter/Saved/
+/unreal/SpaceFighter/Content/Generated/
+*.xcworkspace/
+*.xcodeproj/
+*.sln
+*.suo
+.vs/
