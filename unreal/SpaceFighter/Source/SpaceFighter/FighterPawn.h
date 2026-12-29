@@ -150,6 +150,9 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+#if WITH_EDITOR
+	friend class AMissionOneDirector;
+#endif
 	struct FEngineAttachment
 	{
 		FName SocketName;
@@ -180,8 +183,8 @@ private:
 	FVector Velocity = FVector::ZeroVector;
 	FVector WorldAimPoint = FVector(10000.f, 0.f, 0.f);
 	FVector2D AimCursorScreen = FVector2D::ZeroVector;
-	FVector2D LastMousePos = FVector2D::ZeroVector;
 	bool bHasMouseAim = false;
+	bool bKeyboardSteering = false;
 
 	float ShipLengthCm = 1600.f;
 	float VisualBankDeg = 0.f;

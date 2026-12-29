@@ -123,14 +123,13 @@ private:
 	float ShipLengthCm = 1400.f;
 	float VisualBankDeg = 0.f;
 	float FireCooldown = 0.4f;
-	float BreakOffTimer = 0.f;
 	float RetreatTimer = 0.f;
 	float PatrolAngle = 0.f;
 	float OrbitDir = 1.f;
 	float TimeSinceHit = 10.f;
 	float CarrierLaunchTimer = 7.f;
 	int32 CarrierLaunchRemaining = 6;
+	int32 NextWeaponIndex = 0;
 	int32 NextBayIndex = 0;
 	bool bWarpingOut = false;
-	FVector WeaveOffset = FVector::ZeroVector;
 };

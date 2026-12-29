@@ -1,4 +1,5 @@
 #include "FighterProjectile.h"
+#include "FlightCombat.h"
 
 #include "AIShip.h"
 #include "Components/PointLightComponent.h"
@@ -21,7 +22,9 @@ AFighterProjectile::AFighterProjectile()
 
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	Collision->InitSphereRadius(95.f);
-	Collision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Collision->SetCollisionObjectType(ECC_WorldDynamic);
+	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Collision->SetNotifyRigidBodyCollision(true);
 	Collision->SetGenerateOverlapEvents(false);
 	Collision->OnComponentHit.AddDynamic(this, &AFighterProjectile::HandleHit);
@@ -69,14 +72,8 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	SourceFaction = InFaction;
 	Damage = InDamage;
 
-	if (InOwner)
-	{
-		Collision->IgnoreActorWhenMoving(InOwner, true);
-		if (UPrimitiveComponent* OwnerRoot = Cast<UPrimitiveComponent>(InOwner->GetRootComponent()))
-		{
-			OwnerRoot->IgnoreActorWhenMoving(this, true);
-		}
-	}
+	const EShipFaction Enemy = InFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+	Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 
 	Collision->SetSphereRadius(95.f * FMath::Clamp(BoltScale, 0.7f, 2.2f));
 	if (BoltMesh)

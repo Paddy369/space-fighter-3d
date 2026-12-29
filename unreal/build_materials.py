@@ -283,6 +283,7 @@ def build_moon():
 
 def build_star_point():
     mat = make_material("M_StarPoint", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
     col = vec_param(mat, "StarColor", 0.95, 0.97, 1.0, -260, 0)
     hdr = expr(mat, ue.MaterialExpressionMultiply, 0, 0)
     connect(col, "", hdr, "A")

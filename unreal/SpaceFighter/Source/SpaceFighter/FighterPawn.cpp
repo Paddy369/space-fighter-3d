@@ -1,4 +1,5 @@
 #include "FighterPawn.h"
+#include "FlightCombat.h"
 
 #include "AIShip.h"
 #include "Camera/CameraComponent.h"
@@ -16,6 +17,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "MissionOneDirector.h"
+#include "MissionOneGameMode.h"
 #include "Sound/SoundBase.h"
 #include "SpaceEffectActor.h"
 #include "SpaceFighterGameMode.h"
@@ -64,7 +66,9 @@ void AFighterPawn::BeginPlay()
 
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
-		PC->bShowMouseCursor = false;
+		PC->bShowMouseCursor = true;
+		PC->DefaultMouseCursor = EMouseCursor::None;
+		PC->CurrentMouseCursor = EMouseCursor::None;
 		FInputModeGameAndUI Mode;
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
 		Mode.SetHideCursorDuringCapture(false);
@@ -81,10 +85,11 @@ void AFighterPawn::ApplyCameraStyle()
 	{
 		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = false;
+		CameraBoom->bEnableCameraLag = false;
 		CameraBoom->bInheritRoll = false;
 		CameraBoom->bEnableCameraRotationLag = false;
-		CameraBoom->SetWorldRotation(FRotator(-66.f, 0.f, 0.f));
-		CameraBoom->TargetArmLength = FMath::Max(30500.f, ShipLengthCm * 12.5f) * TacticalZoomScale;
+		CameraBoom->SetRelativeRotation(FRotator(-66.f, 0.f, 0.f));
+		CameraBoom->TargetArmLength = FMath::Max(40500.f, ShipLengthCm * 12.5f) * TacticalZoomScale;
 		BaseSocketOffset = FVector::ZeroVector;
 		CameraBoom->SocketOffset = BaseSocketOffset;
 		if (Camera) Camera->SetFieldOfView(62.f);
@@ -93,6 +98,7 @@ void AFighterPawn::ApplyCameraStyle()
 	{
 		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = true;
+		CameraBoom->bEnableCameraLag = true;
 		CameraBoom->bInheritRoll = false;
 		CameraBoom->bEnableCameraRotationLag = true;
 		CameraBoom->CameraRotationLagSpeed = 8.f;
@@ -145,6 +151,7 @@ float AFighterPawn::GetSalvoReadyFraction() const
 void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 {
 	bCutsceneControl = bInCutscene;
+	HullMesh->SetCollisionEnabled(bInCutscene ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly);
 	if (bCutsceneControl)
 	{
 		Velocity = FVector::ZeroVector;
@@ -178,6 +185,11 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	bBoosting = false;
 	HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	HullMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(CurrentFaction));
+	CameraShakeStrength = 0.f;
+	DamageFlashTimer = HitMarkerTimer = KillMarkerTimer = 0.f;
+	bHasMouseAim = false;
+	bKeyboardSteering = false;
 	HullMesh->SetVisibility(true, true);
 	LockedTarget.Reset();
 	ApplyCameraStyle();
@@ -195,6 +207,7 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 		CurrentShipIndex = Idx;
 		CurrentShipName = Spec.DisplayName;
 		CurrentFaction = Spec.Faction;
+		HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(CurrentFaction));
 		HullMesh->SetStaticMesh(Mesh);
 		RebuildSocketAttachments();
 		ApplyCameraStyle();
@@ -396,12 +409,7 @@ FVector AFighterPawn::ComputeLeadPoint(const AAIShip* Target) const
 	{
 		return GetActorLocation() + GetActorForwardVector() * 18000.f;
 	}
-	const FVector TargetLoc(Target->GetActorLocation().X, Target->GetActorLocation().Y, 0.f);
-	const float Dist = FVector::Dist(GetActorLocation(), TargetLoc);
-	const float TimeToHit = FMath::Clamp(Dist / FMath::Max(1000.f, ProjectileSpeed), 0.f, 2.2f);
-	FVector Lead = TargetLoc + Target->GetVelocityVector() * TimeToHit;
-	Lead.Z = 0.f;
-	return Lead;
+	return FlightCombat::Intercept(GetActorLocation(), Target->GetActorLocation(), Target->GetVelocityVector(), ProjectileSpeed);
 }
 
 FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
@@ -413,16 +421,15 @@ FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
 
 	if (bHasMouseAim && CameraStyle == ECameraStyle::Tactical25D)
 	{
-		const FVector ToMouse = (WorldAimPoint - GetActorLocation());
+		const FVector ToMouse = WorldAimPoint - GetActorLocation();
 		if (ToMouse.Size2D() > 300.f)
 		{
-			const FVector FlatMouseDir = FVector(ToMouse.X, ToMouse.Y, 0.f).GetSafeNormal();
-			if (FVector::DotProduct(Dir, FlatMouseDir) > FMath::Cos(FMath::DegreesToRadians(28.f)))
-			{
-				Dir = FlatMouseDir;
-				Point = FVector(WorldAimPoint.X, WorldAimPoint.Y, 0.f);
-			}
+			// A fixed cursor should stay on target even during a turn or a boost.
+			Dir = ToMouse.GetSafeNormal2D();
+			Point = GetActorLocation() + Dir * FMath::Max(ToMouse.Size2D(), ShipLengthCm * 1.1);
 		}
+		if (OutConvergencePoint) *OutConvergencePoint = Point;
+		return Dir;
 	}
 
 	if (const AAIShip* Target = LockedTarget.Get())
@@ -448,10 +455,10 @@ void AFighterPawn::FirePrimary()
 	if (!World || bDestroyed) return;
 
 	FVector ConvPoint;
-	GetAimDirection(&ConvPoint);
+	const FVector AimDir = GetAimDirection(&ConvPoint);
 	const FLinearColor BoltColor = FShipCatalog::FactionBolt(CurrentFaction);
 
-	auto SpawnAt = [this, World, ConvPoint, BoltColor](const FVector& Origin, const FVector& FallbackDir)
+	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor](const FVector& Origin, const FVector& FallbackDir)
 	{
 		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
 		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
@@ -467,7 +474,7 @@ void AFighterPawn::FirePrimary()
 		if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
 			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 180.f, Dir.Rotation(), Params))
 		{
-			Bolt->InitProjectile(this, Dir * ProjectileSpeed + Velocity * 0.25f,
+			Bolt->InitProjectile(this, Dir * ProjectileSpeed,
 			                     BoltColor, CurrentFaction, 26.f, 1.0f);
 		}
 	};
@@ -477,7 +484,7 @@ void AFighterPawn::FirePrimary()
 		for (const FName SocketName : WeaponSockets)
 		{
 			const FTransform SockXform = HullMesh->GetSocketTransform(SocketName, RTS_World);
-			SpawnAt(SockXform.GetLocation(), SockXform.GetUnitAxis(EAxis::X).GetSafeNormal());
+			SpawnAt(SockXform.GetLocation(), AimDir);
 		}
 	}
 	else
@@ -496,10 +503,10 @@ void AFighterPawn::FireSalvo()
 	if (!World || bDestroyed) return;
 
 	FVector ConvPoint;
-	GetAimDirection(&ConvPoint);
+	const FVector AimDir = GetAimDirection(&ConvPoint);
 	const FLinearColor SalvoColor(1.0f, 0.85f, 0.28f);
 
-	auto SpawnHeavy = [this, World, ConvPoint, SalvoColor](const FVector& Origin, const FVector& FallbackDir)
+	auto SpawnHeavy = [this, World, ConvPoint, AimDir, SalvoColor](const FVector& Origin, const FVector& FallbackDir)
 	{
 		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
 		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
@@ -515,7 +522,7 @@ void AFighterPawn::FireSalvo()
 		if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
 			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 220.f, Dir.Rotation(), Params))
 		{
-			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f) + Velocity * 0.25f,
+			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f),
 			                     SalvoColor, CurrentFaction, 72.f, 1.85f);
 		}
 	};
@@ -525,7 +532,7 @@ void AFighterPawn::FireSalvo()
 		for (const FName SocketName : WeaponSockets)
 		{
 			const FTransform SockXform = HullMesh->GetSocketTransform(SocketName, RTS_World);
-			SpawnHeavy(SockXform.GetLocation(), SockXform.GetUnitAxis(EAxis::X).GetSafeNormal());
+			SpawnHeavy(SockXform.GetLocation(), AimDir);
 		}
 	}
 	else
@@ -595,8 +602,11 @@ void AFighterPawn::Tick(float DeltaTime)
 		TacticalZoomScale = FMath::Clamp(TacticalZoomScale + 0.10f, 0.65f, 2.20f);
 		ApplyCameraStyle();
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) CycleShip(-1);
-	if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) CycleShip(1);
+	if (!GetWorld()->GetAuthGameMode<AMissionOneGameMode>())
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) CycleShip(-1);
+		if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) CycleShip(1);
+	}
 
 	// 2.5D turning: crisp keyboard yaw OR smooth mouse-on-plane cursor aiming.
 	float KeyYaw = 0.f;
@@ -604,14 +614,17 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left)) KeyYaw -= 1.f;
 
 	float MouseX = 0.f, MouseY = 0.f;
-	if (PC->GetMousePosition(MouseX, MouseY))
+	bHasMouseAim = false;
+	if (CameraStyle == ECameraStyle::Tactical25D && PC->GetMousePosition(MouseX, MouseY))
 	{
-		AimCursorScreen = FVector2D(MouseX, MouseY);
-		if (FVector2D::DistSquared(AimCursorScreen, LastMousePos) > 1.f)
+		const FVector2D Cursor(MouseX, MouseY);
+		if (!FMath::IsNearlyZero(KeyYaw)) bKeyboardSteering = true;
+		else if (FVector2D::DistSquared(Cursor, AimCursorScreen) > 1.f ||
+		         PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::RightMouseButton))
 		{
-			bHasMouseAim = true;
-			LastMousePos = AimCursorScreen;
+			bKeyboardSteering = false;
 		}
+		AimCursorScreen = Cursor;
 		FVector RayOrigin, RayDir;
 		if (PC->DeprojectScreenPositionToWorld(MouseX, MouseY, RayOrigin, RayDir) && FMath::Abs(RayDir.Z) > 0.001f)
 		{
@@ -620,6 +633,7 @@ void AFighterPawn::Tick(float DeltaTime)
 			{
 				WorldAimPoint = RayOrigin + RayDir * T;
 				WorldAimPoint.Z = 0.f;
+				bHasMouseAim = !bKeyboardSteering;
 			}
 		}
 	}
@@ -632,7 +646,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	else if (bHasMouseAim && CameraStyle == ECameraStyle::Tactical25D)
 	{
 		const FVector ToAim(WorldAimPoint.X - GetActorLocation().X, WorldAimPoint.Y - GetActorLocation().Y, 0.f);
-		if (ToAim.Size2D() > 260.f)
+		if (ToAim.Size2D() > 300.f)
 		{
 			const FRotator Cur = GetActorRotation();
 			const FRotator Desired(0.f, ToAim.Rotation().Yaw, 0.f);
@@ -713,7 +727,7 @@ void AFighterPawn::Tick(float DeltaTime)
 		if (CameraShakeStrength > 1.f)
 		{
 			const FVector Jitter(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.5f, 0.5f));
-			CameraBoom->SocketOffset = BaseSocketOffset + Jitter * CameraShakeStrength;
+			CameraBoom->SocketOffset = BaseSocketOffset + Jitter * CameraShakeStrength * (CameraStyle == ECameraStyle::Tactical25D ? 0.2f : 1.f);
 			CameraShakeStrength = FMath::FInterpTo(CameraShakeStrength, 0.f, Dt, 10.f);
 		}
 		else

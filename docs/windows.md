@@ -104,3 +104,32 @@ python tools\self_review.py --suite campaign --tag win64_campaign --app "build\w
 - **Antivirus / Windows Defender slowdown:** Adding exclusions for `unreal\SpaceFighter\Intermediate` and `build\` noticeably speeds up C++ compiling and cooking.
 - **First run on Windows fails to open `SpaceFighter.exe`:** Make sure Visual C++ Redistributables (2015–2022 x64) are installed — Visual Studio 2022 installs them automatically.
 - **Missing ships inside `Content/Generated/`:** This folder is intentionally gitignored; step 4 (`import_fleet.py`) recreates it cleanly from `build\ships\`.
+
+## Opening campaign regression check
+
+Build the Development editor target after C++ changes. From PowerShell in the
+repository root, set `UE_ROOT` to your installed engine directory. For example,
+
+```powershell
+$env:UE_ROOT = 'F:\Program Files\Epic Games\UE_5.9'
+& "$env:UE_ROOT\Engine\Build\BatchFiles\Build.bat" SpaceFighterEditor Win64 Development "-Project=$PWD\unreal\SpaceFighter\SpaceFighter.uproject" -WaitMutex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_flight.ps1 -Fps 30
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_flight.ps1 -Fps 60
+```
+
+The check runs the MissionOne map headlessly. It watches each intro, checks
+the handoff, flies an automated pilot using the ship's weapons and cooldowns,
+and requires enemy fire, a successful escort and victory in all three missions.
+After each win it restarts, skips the briefing and destroys the allied fleet
+to verify defeat. Finally two coincident bolts must cross an ally and both hit
+the target. Logs are written to `build/flight-<fps>.log`.
+
+For a visual check, run `python tools/self_review.py --suite core --tag opening`.
+The screenshots use staged positions. Play with a mouse to judge difficulty
+and input feel. In tactical view the guns converge at the cursor while the
+hull turns. The gold lead ring predicts a moving target's position for the
+primary guns. Press T to cycle the tracked ship, C for chase view, and
+use the wheel to zoom. Bracket keys cycle hulls in FlightRange.
+
+Add `-Capture` to the flight check to render the opening sequences and
+combat offscreen. The images go to `build/review/flight-<fps>/`.

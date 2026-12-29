@@ -73,6 +73,13 @@ void AMissionOneDirector::ClearAllShips()
 	{
 		It->Destroy();
 	}
+	for (TActorIterator<ASpaceEffectActor> It(GetWorld()); It; ++It)
+	{
+		It->Destroy();
+	}
+	InvasionLine.Reset();
+	DefenseLine.Reset();
+	RamWing.Reset();
 	CutsceneShips.Empty();
 	AlliedShips.Empty();
 	HostileShips.Empty();
@@ -95,6 +102,10 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	Ship->HomeLocation = BaseLocation;
 	Ship->JumpPointLocation = JumpPointLocation;
 	Ship->ConfigureShip(Key, Faction, Callsign);
+	if (!bCutscene && Phase == EMissionPhase::IntroCutscene && CurrentMission <= 3)
+	{
+		Ship->SetActorTickEnabled(false);
+	}
 
 	if (bCutscene) CutsceneShips.Add(Ship);
 	else if (bAlliedObjective || Faction == EShipFaction::Katuri) AlliedShips.Add(Ship);
@@ -143,7 +154,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	MaxSuppliesLost = 6;
 	StationGroupLabel.Empty();
 	bFinaleActive = false;
-	bFlagA = bFlagB = bFlagC = bFlagD = bFlagE = bFlagF = false;
+	bFlagA = bFlagB = bFlagC = bFlagD = bReinforcementsReady = false;
 	bAllEscapedNotice = bAlmostClearShown = false;
 
 	switch (CurrentMission)
@@ -238,6 +249,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
+		SetOverheadCamera(BaseLocation, 65000.f);
 		if (CutsceneCamera) PC->SetViewTargetWithBlend(CutsceneCamera, 0.f);
 	}
 }
@@ -254,27 +266,29 @@ void AMissionOneDirector::SkipIntro()
 	if (Phase != EMissionPhase::IntroCutscene) return;
 	ClearAllShips();
 	SetupMissionCombat(CurrentMission, true);
-	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
-	{
-		Player->SetCutsceneControl(false);
-		Player->HullMesh->SetVisibility(true, true);
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-		{
-			PC->SetViewTargetWithBlend(Player, 0.55f);
-		}
-	}
+	FinishIntroIntoCombat();
 }
 
 void AMissionOneDirector::FinishIntroIntoCombat()
 {
 	Phase = EMissionPhase::CombatWave1;
+	PhaseTime = 0.f;
+	if (CurrentMission <= 3)
+	{
+		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+		{
+			if (!It->bCutsceneShip) It->SetActorTickEnabled(true);
+		}
+		CaptionTitle = CombatTitle;
+		CaptionBody = CombatBody;
+	}
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
 		Player->SetCutsceneControl(false);
 		Player->HullMesh->SetVisibility(true, true);
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{
-			PC->SetViewTargetWithBlend(Player, 0.85f);
+			PC->SetViewTargetWithBlend(Player, CurrentMission <= 3 ? 0.f : 0.85f);
 		}
 	}
 }
@@ -302,11 +316,11 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	if (MissionNumber == 1)
 	{
 		const TArray<TPair<FName, FVector>> Allies = {
-			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,    -6500.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(3200.f, -3800.f, 0.f) },
+			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,    -8400.f, 0.f) },
+			{ FName(TEXT("sickle")),   BaseLocation + FVector(4200.f, -5600.f, 0.f) },
 			{ FName(TEXT("nautilus")), BaseLocation + FVector(2800.f,     0.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(3200.f,  3800.f, 0.f) },
-			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,     6500.f, 0.f) },
+			{ FName(TEXT("sickle")),   BaseLocation + FVector(4200.f,  5600.f, 0.f) },
+			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,     8400.f, 0.f) },
 		};
 		InitialAllies = Allies.Num();
 		for (const auto& Entry : Allies)
@@ -314,6 +328,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 			if (AAIShip* Ally = SpawnFleetShip(Entry.Key, EShipFaction::Katuri, Entry.Value, FRotator::ZeroRotator, false, true))
 			{
 				Ally->Behavior = EAIBehavior::HoldBase;
+				Ally->HomeLocation = Entry.Value;
 				Ally->PatrolRadius = 4200.f;
 				Ally->DefenseRadius = 21000.f;
 			}
@@ -330,12 +345,12 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	else if (MissionNumber == 2)
 	{
 		const TArray<TPair<FName, FVector>> Allies = {
-			{ FName(TEXT("mite")),     BaseLocation + FVector(0.f,    -6000.f, 0.f) },
-			{ FName(TEXT("scarab")),   BaseLocation + FVector(2800.f, -3500.f, 0.f) },
+			{ FName(TEXT("mite")),     BaseLocation + FVector(0.f,    -8400.f, 0.f) },
+			{ FName(TEXT("scarab")),   BaseLocation + FVector(4800.f, -5700.f, 0.f) },
 			{ FName(TEXT("nautilus")), BaseLocation + FVector(4500.f,     0.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(2800.f,  3500.f, 0.f) },
-			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,     6000.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(-2800.f, 2500.f, 0.f) },
+			{ FName(TEXT("sickle")),   BaseLocation + FVector(4800.f,  5700.f, 0.f) },
+			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,     8400.f, 0.f) },
+			{ FName(TEXT("sickle")),   BaseLocation + FVector(-2800.f, 1200.f, 0.f) },
 		};
 		InitialAllies = Allies.Num();
 		EscapedAllies = 0;
@@ -346,6 +361,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 			if (AAIShip* Ally = SpawnFleetShip(Entry.Key, EShipFaction::Katuri, Entry.Value, FRotator::ZeroRotator, false, true))
 			{
 				Ally->Behavior = EAIBehavior::HoldBase;
+				Ally->HomeLocation = Entry.Value;
 				Ally->DefenseRadius = 19000.f;
 			}
 		}
@@ -385,12 +401,14 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(12000.f,  46000.f, 0.f), FRotator(0.f, -110.f, 0.f), false);
 		SpawnFleetShip(FName(TEXT("kestrel")), EShipFaction::Terran, FVector(8000.f,   44000.f, 0.f), FRotator(0.f, -110.f, 0.f), false);
 
+		// The escort screen enters weapons range first, giving the pilot cover.
+		const FVector Vanguard = BaseLocation + FVector(10000.f, 4100.f, 0.f);
 		const TArray<TPair<FName, FVector>> Assault = {
-			{ FName(TEXT("manta")),    BaseLocation + FVector(0.f,    -4500.f, 0.f) },
-			{ FName(TEXT("nautilus")), BaseLocation + FVector(3000.f,  4500.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(6000.f, -2200.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(6000.f,  2200.f, 0.f) },
-			{ FName(TEXT("scarab")),   BaseLocation + FVector(8200.f,     0.f, 0.f) },
+			{ FName(TEXT("manta")),    Vanguard + FVector(0.f,    -4500.f, 0.f) },
+			{ FName(TEXT("nautilus")), Vanguard + FVector(3000.f,  4500.f, 0.f) },
+			{ FName(TEXT("sickle")),   Vanguard + FVector(7600.f, -3800.f, 0.f) },
+			{ FName(TEXT("sickle")),   Vanguard + FVector(8400.f,  3500.f, 0.f) },
+			{ FName(TEXT("scarab")),   Vanguard + FVector(8200.f,     0.f, 0.f) },
 		};
 		InitialAllies = Assault.Num();
 		for (const auto& Entry : Assault)
@@ -402,15 +420,15 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		}
 		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 		{
-			const FVector Loc = BaseLocation + FVector(12500.f, 0.f, 0.f);
+			const FVector Loc = BaseLocation + FVector(7600.f, 2800.f, 0.f);
 			Player->ResetFlightState(FTransform(FRotator(0.f, 18.f, 0.f), Loc));
 			Player->HullMesh->SetVisibility(true, true);
 		}
 		if (bStartCombatPhase) Phase = EMissionPhase::CombatWave1;
 		WaveTime = 0.f;
 		CaptionTitle = TEXT("SYSTEM'S EDGE");
-		CaptionBody = TEXT("Destroy the Terran reinforcements, then destroy their Outpost!");
-		ObjectiveText = TEXT("Destroy reinforcements & Terran Outpost");
+		CaptionBody = TEXT("Clear the escorts and outpost. Keep one ally alive.");
+		ObjectiveText = TEXT("Clear the outpost and escorts · Keep one ally alive");
 	}
 	else if (MissionNumber == 4)
 	{
@@ -715,6 +733,8 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		CaptionBody = TEXT("Only complete destruction of Earth's defenses is acceptable!");
 		ObjectiveText = TEXT("Destroy Earth Fortress, Outpost & Home Fleet");
 	}
+	CombatTitle = CaptionTitle;
+	CombatBody = CaptionBody;
 }
 
 void AMissionOneDirector::StartM1Wave(int32 WaveNumber, bool bSetPhase)
@@ -736,8 +756,8 @@ void AMissionOneDirector::StartM1Wave(int32 WaveNumber, bool bSetPhase)
 		if (bSetPhase) Phase = EMissionPhase::CombatWave1;
 		CaptionTitle = TEXT("WAVE 1 / 3");
 		CaptionBody = TEXT("United Fleet Dart interceptors detected at long range!");
-		ObjectiveText = TEXT("Intercept incoming Darts · Hold Sirius Prime (1/3)");
-		SpawnArc(FName(TEXT("dart")), 6, 48000.f, 12.f, 44.f);
+		ObjectiveText = TEXT("Keep one ally alive · Defeat the Darts (1/3)");
+		SpawnArc(FName(TEXT("dart")), 6, 38900.f, 0.f, 40.f);
 	}
 	else if (WaveNumber == 2)
 	{
@@ -775,7 +795,7 @@ void AMissionOneDirector::StartM2Wave(int32 WaveNumber, bool bSetPhase)
 		{
 			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) * 2.f : 0.f;
 			const FVector Loc = Center + FVector(FMath::FRandRange(-2000.f, 2000.f), T * SpreadY, 0.f);
-			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (JumpPointLocation - Loc).Rotation().Yaw, 0.f), false);
+			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (FMath::Lerp(BaseLocation, JumpPointLocation, 0.4f) - Loc).Rotation().Yaw, 0.f), false);
 		}
 	};
 
@@ -783,7 +803,7 @@ void AMissionOneDirector::StartM2Wave(int32 WaveNumber, bool bSetPhase)
 	{
 		if (bSetPhase) Phase = EMissionPhase::CombatWave1;
 		CaptionTitle = TEXT("ESCORT TO JUMP POINT");
-		CaptionBody = TEXT("Protect allied ships as they jump out — intercept Terran raiders!");
+		CaptionBody = TEXT("One ship must jump. Clear all three waves.");
 		ObjectiveText = TEXT("Escort allies to the Jump Point (Wave 1/3)");
 		SpawnFar(FName(TEXT("hornet")), 3, FVector(28000.f, -28000.f, 0.f), 5500.f);
 		SpawnFar(FName(TEXT("dart")),   4, FVector(20000.f,  36000.f, 0.f), 6500.f);
@@ -793,7 +813,7 @@ void AMissionOneDirector::StartM2Wave(int32 WaveNumber, bool bSetPhase)
 		if (bSetPhase) Phase = EMissionPhase::CombatWave2;
 		CaptionTitle = TEXT("WAVE 2 / 3");
 		CaptionBody = TEXT("Heavy bomber squadron trying to cut off the Jump Point!");
-		ObjectiveText = TEXT("Hold the Jump Point corridor (Wave 2/3)");
+		ObjectiveText = TEXT("Protect the convoy · Hold the corridor (2/3)");
 		SpawnFar(FName(TEXT("anvil")),   4, FVector(42000.f, -24000.f, 0.f), 6500.f);
 		SpawnFar(FName(TEXT("kestrel")), 3, FVector(12000.f,  42000.f, 0.f), 6000.f);
 	}
@@ -802,7 +822,7 @@ void AMissionOneDirector::StartM2Wave(int32 WaveNumber, bool bSetPhase)
 		if (bSetPhase) Phase = EMissionPhase::CombatWave3;
 		CaptionTitle = TEXT("WAVE 3 / 3");
 		CaptionBody = TEXT("Final Terran interceptors jumping into sector!");
-		ObjectiveText = TEXT("Clear all remaining enemies");
+		ObjectiveText = TEXT("Cover the convoy and clear the raiders (3/3)");
 		SpawnFar(FName(TEXT("corsair")), 4, FVector(46000.f, -14000.f, 0.f), 7000.f);
 		SpawnFar(FName(TEXT("hornet")),  3, FVector(22000.f,  44000.f, 0.f), 6500.f);
 	}
@@ -838,7 +858,7 @@ void AMissionOneDirector::StartM4Wave(int32 WaveNumber, bool bSetPhase)
 		{
 			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) * 2.f : 0.f;
 			const FVector Loc(StartX, CenterY + T * SpreadY, 0.f);
-			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (JumpPointLocation - Loc).Rotation().Yaw, 0.f), false);
+			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (FMath::Lerp(BaseLocation, JumpPointLocation, 0.4f) - Loc).Rotation().Yaw, 0.f), false);
 		}
 	};
 
@@ -1145,173 +1165,162 @@ void AMissionOneDirector::StartM10Reinforcements()
 void AMissionOneDirector::UpdateM1Intro(float Dt)
 {
 	PhaseTime += Dt;
-	const FVector InvasionPos(26000.f, 0.f, 0.f);
+	const float Time = PhaseTime;
+	auto Ease = [Time](float Start, float End)
+	{
+		return FMath::SmoothStep(Start, End, Time);
+	};
 
-	if (!bFlagA && PhaseTime >= 0.3f)
+	// The director owns formation paths and casualties. Live weapons provide the
+	// crossfire, but random shot spread cannot change the story or the timing.
+	auto Stage = [this](FName Key, EShipFaction Side, FVector Position, float Yaw)
+	{
+		AAIShip* Ship = SpawnFleetShip(Key, Side, Position, FRotator(0.f, Yaw, 0.f), true);
+		if (Ship)
+		{
+			Ship->SetActorTickEnabled(false);
+			Ship->IncomingDamageMultiplier = 0.f;
+			Ship->HomeLocation = Position;
+		}
+		return Ship;
+	};
+
+	if (!bFlagA)
 	{
 		bFlagA = true;
-		const TArray<FVector> CitadelOffsets = {
-			FVector(-12000.f, -17000.f, 0.f),
-			FVector( 15000.f, -13000.f, 0.f),
-			FVector( 10000.f,  18000.f, 0.f),
-		};
-		for (const FVector& Off : CitadelOffsets)
+		for (const FVector Offset : {FVector(-9000, -18000, 0), FVector(9000, -15000, 0), FVector(6500, 17000, 0)})
 		{
-			if (AAIShip* C = SpawnFleetShip(FName(TEXT("citadel")), EShipFaction::Katuri, BaseLocation + Off,
-			                                FRotator(0.f, 15.f, 0.f), true, false, TEXT("Katuri Citadel")))
-			{
-				C->Behavior = EAIBehavior::StationaryOutpost;
-				C->IncomingDamageMultiplier = 1.6f;
-			}
+			Stage(TEXT("citadel"), EShipFaction::Katuri, BaseLocation + Offset, 15.f);
 		}
 	}
-	if (PhaseTime < 5.0f)
+	if (Time < 5.f)
 	{
-		CaptionTitle = PhaseTime < 2.8f ? MissionTitle : TEXT("");
-		CaptionBody = TEXT("Sirius Prime  ·  The Katuri Homeworld");
-		SetOverheadCamera(BaseLocation + FVector(2000.f, -2000.f, 0.f), 62000.f);
+		CaptionTitle = MissionTitle;
+		CaptionBody = TEXT("Sirius Prime   /   Katuri homeworld");
+		SetOverheadCamera(BaseLocation, FMath::Lerp(74000.f, 65000.f, Ease(0.f, 5.f)));
 		return;
 	}
 
 	if (!bFlagB)
 	{
 		bFlagB = true;
-		const TArray<FName> Armada = {
-			TEXT("bastion"), TEXT("bastion"), TEXT("lancer"), TEXT("lancer"),
-			TEXT("halberd"), TEXT("halberd"), TEXT("bulwark"), TEXT("bulwark"),
-			TEXT("anvil"), TEXT("anvil"), TEXT("corsair"), TEXT("corsair"),
-			TEXT("kestrel"), TEXT("kestrel"), TEXT("dart"), TEXT("dart")
+		const TArray<FName> Fleet = {
+			TEXT("lancer"), TEXT("bastion"), TEXT("bastion"), TEXT("lancer"),
+			TEXT("bulwark"), TEXT("halberd"), TEXT("halberd"), TEXT("bulwark"),
+			TEXT("anvil"), TEXT("corsair"), TEXT("corsair"), TEXT("anvil"),
+			TEXT("dart"), TEXT("kestrel"), TEXT("kestrel"), TEXT("dart")
 		};
-		for (int32 i = 0; i < Armada.Num(); ++i)
+		for (int32 I = 0; I < Fleet.Num(); ++I)
 		{
-			const int32 Row = i / 4;
-			const int32 Col = (i % 4) - 1;
-			const FVector Loc = InvasionPos + FVector(Row * 5200.f, Col * 5200.f, 0.f);
-			if (AAIShip* S = SpawnFleetShip(Armada[i], EShipFaction::Terran, Loc, FRotator(0.f, 180.f, 0.f), true))
-			{
-				S->IncomingDamageMultiplier = 0.25f;
-			}
+			const FVector Arrival(23000 + (I / 4) * 7500, BaseLocation.Y + (I % 4 - 1.5) * 9400, 0);
+			InvasionLine.Add(Stage(Fleet[I], EShipFaction::Terran, Arrival, 180.f));
 		}
 	}
-	if (PhaseTime < 11.0f)
+	const float Advance = 18500.f * Ease(5.f, 19.f);
+	for (int32 I = 0; I < InvasionLine.Num(); ++I)
 	{
-		const float T = (PhaseTime - 5.0f) / 6.0f;
+		AAIShip* Ship = InvasionLine[I].Get();
+		if (!Ship || Ship->bDestroyed) continue;
+		const float Retreat = Ease(28.6f, 32.f);
+		Ship->SetActorLocationAndRotation(Ship->HomeLocation + FVector(24000.f * Retreat - Advance, 0, 0),
+			FRotator(0, 180.f * (1.f - Ease(28.4f, 30.f)), 0));
+		if (Time > 13.f && Time < 28.5f) Ship->SetActorTickEnabled(true);
+		if (Time >= 28.5f) Ship->SetActorTickEnabled(false);
+		if (Time >= 31.f + 0.06f * I)
+		{
+			ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Ship->Faction), 2.f);
+			Ship->Destroy();
+		}
+	}
+	if (Time < 11.f)
+	{
 		CaptionTitle = TEXT("JUMP SIGNATURES DETECTED");
-		CaptionBody = T < 0.45f ? TEXT("Massive fleet entering orbit...") : TEXT("It's the United Fleet! They mean to end the war.");
-		SetOverheadCamera(FMath::Lerp(InvasionPos, InvasionPos + FVector(-8000.f, -2000.f, 0.f), T), 64000.f);
+		CaptionBody = Time < 8.f ? TEXT("Multiple contacts in high orbit.") : TEXT("United Fleet capital ships. They're coming for Sirius Prime.");
+		SetOverheadCamera(FVector(33000.f - Advance, BaseLocation.Y, 0), 68000.f - 9000.f * Ease(5.f, 11.f));
 		return;
 	}
 
 	if (!bFlagC)
 	{
 		bFlagC = true;
-		const TArray<FName> Guard = {
-			TEXT("manta"), TEXT("nautilus"), TEXT("sickle"), TEXT("sickle"),
-			TEXT("talon"), TEXT("talon"), TEXT("scarab"), TEXT("scarab"),
-			TEXT("mite"), TEXT("mite")
-		};
-		for (int32 i = 0; i < Guard.Num(); ++i)
+		const TArray<FName> Guard = { TEXT("scarab"), TEXT("sickle"), TEXT("talon"), TEXT("scarab"),
+			TEXT("sickle"), TEXT("mite"), TEXT("manta"), TEXT("nautilus") };
+		for (int32 I = 0; I < Guard.Num(); ++I)
 		{
-			const int32 Row = i / 5;
-			const int32 Col = (i % 5) - 2;
-			const FVector Loc = BaseLocation + FVector(12000.f - Row * 3800.f, Col * 4600.f, 0.f);
-			if (AAIShip* S = SpawnFleetShip(Guard[i], EShipFaction::Katuri, Loc, FRotator(0.f, 8.f, 0.f), true))
-			{
-				S->IncomingDamageMultiplier = 2.6f;
-			}
+			const FVector Offset = I < 6 ? FVector(8500, (I - 2.5) * 3400, 0) : FVector(2000, (I - 6.5) * 8500, 0);
+			DefenseLine.Add(Stage(Guard[I], EShipFaction::Katuri, BaseLocation + Offset, 0.f));
 		}
 	}
-	if (PhaseTime < 17.0f)
+	for (int32 I = 0; I < DefenseLine.Num(); ++I)
 	{
-		const float T = (PhaseTime - 11.0f) / 6.0f;
-		CaptionTitle = T < 0.5f ? TEXT("ALL REMAINING FORCES... ATTACK!") : TEXT("FOR THE EMPEROR");
-		CaptionBody = TEXT("Keep them from the homeworld!");
-		SetOverheadCamera(FMath::Lerp(BaseLocation + FVector(10000.f, 0.f, 0.f), FVector(6000.f, -3000.f, 0.f), T), 76000.f);
-		return;
+		AAIShip* Ship = DefenseLine[I].Get();
+		if (!Ship || Ship->bDestroyed) continue;
+		Ship->SetActorLocation(Ship->HomeLocation + FVector(6100.f * Ease(11.f, 18.f), 0, 0));
+		if (Time > 13.f) Ship->SetActorTickEnabled(true);
+		if (Time >= 16.4f + 0.88f * I) Ship->ForceExplode();
 	}
-
-	if (PhaseTime < 24.5f)
+	if (Time < 24.5f)
 	{
-		const float T = (PhaseTime - 17.0f) / 7.5f;
-		CaptionTitle = TEXT("");
-		if (T < 0.30f) CaptionBody = TEXT("We need reinforcements now!");
-		else if (T < 0.58f) CaptionBody = TEXT("The homeworld is defenseless...");
-		else if (T < 0.80f) CaptionBody = TEXT("United Fleet... we surrender!");
-		else CaptionBody = TEXT("Stop attacking! Somebody... anybody... help!");
-		SetOverheadCamera(FVector(2000.f, -2000.f, 0.f), 74000.f);
+		CaptionTitle = Time < 16.f ? TEXT("SIRIUS DEFENSE WING") : TEXT("");
+		if (Time < 16.f) CaptionBody = TEXT("All ships, intercept the capital line!");
+		else if (Time < 19.f) CaptionBody = TEXT("We're losing the screen. Send reinforcements!");
+		else if (Time < 22.f) CaptionBody = TEXT("Command, the cruisers are taking fire!");
+		else CaptionBody = TEXT("Defense wing, respond. Is anyone still out there?");
+		SetOverheadCamera(FVector(FMath::Lerp(-9500.f, 1400.f, Ease(11.f, 17.f)), BaseLocation.Y, 0),
+			54000.f + 9000.f * Ease(11.f, 16.f) - 14000.f * Ease(17.f, 23.f));
 		return;
 	}
 
 	if (!bFlagD)
 	{
 		bFlagD = true;
-		for (int32 i = 0; i < 6; ++i)
+		for (int32 I = 0; I < 4; ++I)
 		{
-			const FVector Loc = FVector(6000.f + (i - 2.5f) * 2800.f, -34000.f, 0.f);
-			if (AAIShip* Wasp = SpawnFleetShip(FName(TEXT("wasp")), EShipFaction::Katuri, Loc, FRotator(0.f, 80.f, 0.f), true))
-			{
-				Wasp->Behavior = EAIBehavior::Rammer;
-				Wasp->IncomingDamageMultiplier = 0.08f;
-			}
+			const FVector Start(-12000, BaseLocation.Y + (I - 1.5) * 9400, 0);
+			RamWing.Add(Stage(TEXT("wasp"), EShipFaction::Katuri, Start, 0.f));
 		}
 	}
-	if (!bFlagE && PhaseTime >= 28.5f)
+	for (int32 I = 0; I < RamWing.Num(); ++I)
 	{
-		bFlagE = true;
-		for (const auto& Ptr : CutsceneShips)
+		AAIShip* Ram = RamWing[I].Get();
+		AAIShip* Target = InvasionLine.IsValidIndex(I) ? InvasionLine[I].Get() : nullptr;
+		if (!Ram || Ram->bDestroyed || !Target) continue;
+		const float Run = FMath::Clamp((Time - 24.5f - I * 0.22f) / 3.f, 0.f, 1.f);
+		Ram->SetActorLocation(FMath::Lerp(Ram->HomeLocation, Target->GetActorLocation(), Run * Run));
+		if (Run >= 1.f)
 		{
-			if (AAIShip* S = Ptr.Get())
-			{
-				if (!S->bDestroyed && S->Faction == EShipFaction::Terran) S->TriggerWarpOut();
-			}
+			Ram->ForceExplode();
+			Target->ForceExplode();
 		}
 	}
-	if (PhaseTime < 33.0f)
+	if (Time < 33.f)
 	{
-		const float T = (PhaseTime - 24.5f) / 8.5f;
-		if (T < 0.48f)
-		{
-			CaptionTitle = TEXT("MORE JUMP SIGNATURES DETECTED");
-			CaptionBody = TEXT("A wing of Katuri rammers — full burn toward the capital line!");
-		}
-		else if (T < 0.76f)
-		{
-			CaptionTitle = TEXT("THE UNITED FLEET IS RETREATING");
-			CaptionBody = TEXT("The Terran line is breaking!");
-		}
-		else
-		{
-			CaptionTitle = TEXT("");
-			CaptionBody = TEXT("Our pilots' sacrifice saved the homeworld.\nThe Emperor bestows high glory to their houses!");
-		}
-		SetOverheadCamera(FVector(8000.f, -6000.f, 0.f), 72000.f);
+		CaptionTitle = Time < 28.5f ? TEXT("KATURI RAM WING") : TEXT("UNITED FLEET WITHDRAWING");
+		CaptionBody = Time < 28.5f ? TEXT("Full burn. Take out their flagships.") : TEXT("Their sacrifice bought us time to regroup.");
+		SetOverheadCamera(FVector(-1800.f + 30500.f * Ease(26.f, 33.f), BaseLocation.Y, 0), 54000.f + 18000.f * Ease(28.f, 33.f));
 		return;
 	}
-
-	if (!bFlagF)
+	if (!bReinforcementsReady)
 	{
-		bFlagF = true;
+		bReinforcementsReady = true;
 		ClearAllShips();
 		SetupMissionCombat(1, false);
 	}
-	if (PhaseTime < 38.5f)
+	if (Time < 38.5f)
 	{
-		const float T = (PhaseTime - 33.0f) / 5.5f;
-		CaptionTitle = T < 0.45f ? TEXT("REINFORCEMENTS HAVE ARRIVED") : TEXT("KFS VENGEANCE");
-		CaptionBody = T < 0.45f
-			? TEXT("Protect these ships until reinforcements arrive.")
-			: TEXT("At least one allied ship must survive!");
-		SetOverheadCamera(BaseLocation + FVector(6000.f, 0.f, 0.f), 52000.f);
+		CaptionTitle = Time < 35.5f ? TEXT("REINFORCEMENTS ARRIVING") : TEXT("KFS VENGEANCE");
+		CaptionBody = TEXT("Hold off three waves. Keep at least one allied ship alive.");
+		SetOverheadCamera(BaseLocation + FVector(8000.f + 8500.f * Ease(34.f, 38.5f), 0, 0),
+			FMath::Lerp(49000.f, 40000.f, Ease(34.f, 38.5f)));
 		return;
 	}
-
 	FinishIntroIntoCombat();
 }
 
 void AMissionOneDirector::UpdateM2Intro(float Dt)
 {
 	PhaseTime += Dt;
-	if (!bFlagA && PhaseTime >= 0.4f)
+	if (!bFlagA)
 	{
 		bFlagA = true;
 		ClearAllShips();
@@ -1322,15 +1331,18 @@ void AMissionOneDirector::UpdateM2Intro(float Dt)
 		CaptionTitle = PhaseTime < 3.2f ? MissionTitle : TEXT("ADDITIONAL REINFORCEMENTS");
 		CaptionBody = PhaseTime < 3.2f
 			? TEXT("The homeworld is now secure — the Terran gambit has failed.")
-			: TEXT("They have serious weak points. We must strike!");
-		SetOverheadCamera(BaseLocation + FVector(3000.f, 0.f, 0.f), 54000.f);
+			: TEXT("Form up on the cruiser. We have a route through their lines.");
+		SetOverheadCamera(BaseLocation + FVector(4500.f, 0.f, 0.f),
+			FMath::Lerp(46000.f, 37000.f, FMath::SmoothStep(0.f, 6.5f, PhaseTime)));
 		return;
 	}
 	if (PhaseTime < 11.5f)
 	{
 		CaptionTitle = TEXT("ESCORT TO JUMP POINT");
-		CaptionBody = TEXT("Protect the ships as they jump out. At least one must survive!");
-		SetOverheadCamera(FMath::Lerp(BaseLocation, JumpPointLocation, (PhaseTime - 6.5f) / 5.0f), 64000.f);
+		CaptionBody = TEXT("Get at least one ship through the gate and clear all three waves.");
+		const float Pan = FMath::SmoothStep(6.5f, 10.5f, PhaseTime);
+		SetOverheadCamera(FMath::Lerp(BaseLocation + FVector(4500.f, 0.f, 0.f), JumpPointLocation, Pan),
+			37000.f + 18000.f * FMath::Sin(PI * Pan));
 		return;
 	}
 	FinishIntroIntoCombat();
@@ -1341,31 +1353,43 @@ void AMissionOneDirector::UpdateM3Intro(float Dt)
 	PhaseTime += Dt;
 	const FVector OutpostPos(26000.f, 12000.f, 0.f);
 
-	if (!bFlagA && PhaseTime >= 0.3f)
+	if (!bFlagA)
 	{
 		bFlagA = true;
-		ClearAllShips();
 		SetupMissionCombat(3, false);
 	}
 	if (PhaseTime < 5.5f)
 	{
 		CaptionTitle = MissionTitle;
-		CaptionBody = TEXT("This United Fleet Outpost on the edge of the system must be destroyed.");
-		SetOverheadCamera(OutpostPos, 56000.f);
+		CaptionBody = TEXT("The outpost controls the border. We need that route open.");
+		SetOverheadCamera(OutpostPos + FVector(-3500, 0, 0), FMath::Lerp(56000.f, 40000.f, FMath::SmoothStep(0.f, 5.5f, PhaseTime)));
 		return;
 	}
 	if (PhaseTime < 10.5f)
 	{
+		if (!bFlagB)
+		{
+			bFlagB = true;
+			for (const auto& Ptr : HostileShips)
+			{
+				if (AAIShip* Ship = Ptr.Get(); Ship && Ship->GetActorLocation().X > 40000.f)
+				{
+					ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Ship->Faction), 1.5f);
+				}
+			}
+		}
 		CaptionTitle = TEXT("JUMP SIGNATURES DETECTED");
-		CaptionBody = TEXT("The United Fleet is reinforcing their outpost!");
-		SetOverheadCamera(FVector(32000.f, -8000.f, 0.f), 68000.f);
+		CaptionBody = TEXT("Two reinforcement groups are converging on the outpost.");
+		const float Pan = FMath::SmoothStep(6.f, 10.5f, PhaseTime);
+		SetOverheadCamera(FMath::Lerp(FVector(46000, -20000, 0), FVector(39500, -9000, 0), Pan), 30000.f + 42000.f * Pan);
 		return;
 	}
-	if (PhaseTime < 15.0f)
+	if (PhaseTime < 15.f)
 	{
-		CaptionTitle = TEXT("ASSAULT GROUP ARRIVING");
-		CaptionBody = TEXT("Destroy their reinforcements, then destroy the Outpost!");
-		SetOverheadCamera(BaseLocation + FVector(5000.f, 0.f, 0.f), 54000.f);
+		CaptionTitle = TEXT("KATURI ASSAULT GROUP");
+		CaptionBody = TEXT("Stay with the cruisers. Clear the outpost and escorts with one ally alive.");
+		const float Pan = FMath::SmoothStep(10.5f, 15.f, PhaseTime);
+		SetOverheadCamera(BaseLocation + FVector(13000.f - 5400.f * Pan, 3500.f, 0), 47000.f - 7000.f * Pan);
 		return;
 	}
 	FinishIntroIntoCombat();
@@ -1650,7 +1674,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 				}
 			}
 			DispatchedCount++;
-			DispatchTimer = 11.0f;
+			DispatchTimer = 4.0f;
 		}
 		if (AliveAllies + EscapedAllies <= 0)
 		{
@@ -1660,12 +1684,12 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 		if (AliveAllies == 0 && EscapedAllies > 0 && !bAllEscapedNotice)
 		{
 			bAllEscapedNotice = true;
-			CaptionTitle = TEXT("ALL SHIPS MADE THE JUMP");
+			CaptionTitle = TEXT("CONVOY THROUGH THE GATE");
 			CaptionBody = TEXT("Destroy all remaining enemies!");
 			ObjectiveText = TEXT("Destroy remaining Terran raiders");
 		}
-		if (Phase == EMissionPhase::CombatWave1 && (Hostiles <= 2 || WaveTime >= 36.f)) StartM2Wave(2);
-		else if (Phase == EMissionPhase::CombatWave2 && (Hostiles <= 2 || WaveTime >= 42.f)) StartM2Wave(3);
+		if (Phase == EMissionPhase::CombatWave1 && WaveTime >= 16.f && (Hostiles <= 2 || WaveTime >= 30.f)) StartM2Wave(2);
+		else if (Phase == EMissionPhase::CombatWave2 && WaveTime >= 17.f && (Hostiles <= 2 || WaveTime >= 33.f)) StartM2Wave(3);
 		else if (Phase == EMissionPhase::CombatWave3 && AliveAllies == 0 && EscapedAllies > 0 && Hostiles <= 0)
 		{
 			EnterEndPhase(EMissionPhase::Victory, TEXT("ALL CLEAR  —  MISSION 2 COMPLETE"),
@@ -1746,6 +1770,10 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 			EnterEndPhase(EMissionPhase::Victory, TEXT("ALL CLEAR  —  SYSTEM'S EDGE SECURED"),
 			              TEXT("Press SPACE for Mission 4: Transport Alley (or R to Replay)."));
 		}
+		else if (bOutpostAlive && Hostiles == 1)
+		{
+			ObjectiveText = TEXT("Destroy the outpost · Keep one ally alive");
+		}
 		else if (!bOutpostAlive)
 		{
 			ObjectiveText = TEXT("Outpost destroyed! Clear remaining escorts.");
@@ -1817,9 +1845,22 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 		return;
 	}
 
-	// Mission 1 wave progression.
-	if (Phase == EMissionPhase::CombatWave1 && (Hostiles <= 1 || WaveTime >= 40.f)) StartM1Wave(2);
-	else if (Phase == EMissionPhase::CombatWave2 && (Hostiles <= 1 || WaveTime >= 46.f)) StartM1Wave(3);
+	// A clear sector buys a shield recharge window before the next approach.
+	if (Phase == EMissionPhase::CombatWave1 || Phase == EMissionPhase::CombatWave2)
+	{
+		if (Hostiles > 0) return;
+		if (DispatchTimer == 0.f)
+		{
+			CaptionTitle = TEXT("SECTOR CLEAR");
+			CaptionBody = TEXT("Regroup with the defenders. More contacts inbound.");
+		}
+		DispatchTimer += Dt;
+		if (DispatchTimer >= 5.f)
+		{
+			DispatchTimer = 0.f;
+			StartM1Wave(Phase == EMissionPhase::CombatWave1 ? 2 : 3);
+		}
+	}
 	else if (Phase == EMissionPhase::CombatWave3)
 	{
 		if (!bAlmostClearShown && Hostiles > 0 && Hostiles <= 3)
@@ -1838,6 +1879,11 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 
 void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& Title, const FString& Body)
 {
+	if (CurrentMission <= 3)
+	{
+		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) It->SetActorTickEnabled(false);
+		for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It) It->Destroy();
+	}
 	Phase = EndPhase;
 	PhaseTime = 0.f;
 	CaptionTitle = Title;
@@ -2114,41 +2160,18 @@ void AMissionOneDirector::UpdateSelfReview(float Dt)
 		{
 			StartMission(1);
 			PhaseTime = 1.8f;
-			bFlagA = bFlagB = bFlagC = bFlagD = bFlagE = bFlagF = false;
 			UpdateM1Intro(0.f);
 			ReviewFramesLeft = 24;
 		}
 		else if (ReviewStep == 1)
 		{
 			StartMission(1);
-			bFlagA = bFlagB = bFlagC = bFlagD = bFlagE = bFlagF = false;
-			PhaseTime = 0.4f;  UpdateM1Intro(0.f);
-			PhaseTime = 6.0f;  UpdateM1Intro(0.f);
-			PhaseTime = 12.0f; UpdateM1Intro(0.f);
-			PhaseTime = 16.0f; UpdateM1Intro(0.f);
-			ASpaceEffectActor::SpawnWarpFlash(GetWorld(), FVector(8000.f, -2000.f, 0.f), FLinearColor(0.24f, 0.94f, 1.0f), 3.6f);
-			ASpaceEffectActor::SpawnExplosion(GetWorld(), FVector(2000.f, 3200.f, 0.f), 2.8f);
-			ASpaceEffectActor::SpawnShieldRipple(GetWorld(), FVector(12000.f, -3500.f, 0.f), FLinearColor(0.28f, 0.92f, 1.0f), 2.2f);
-			{
-				const EMissionPhase SavedPhase = Phase;
-				const bool SavedFlagF = bFlagF;
-				PhaseTime = 33.5f;
-				bFlagF = false;
-				ClearAllShips();
-				SetupMissionCombat(1, false);
-				if (Player) bCutscenePhaseBugDetected = (Phase != EMissionPhase::IntroCutscene || !Player->IsInCutscene());
-				StartMission(1);
-				Phase = SavedPhase;
-				bFlagA = bFlagB = bFlagC = bFlagD = bFlagE = bFlagF = false;
-				PhaseTime = 0.4f;  UpdateM1Intro(0.f);
-				PhaseTime = 6.0f;  UpdateM1Intro(0.f);
-				PhaseTime = 12.0f; UpdateM1Intro(0.f);
-				PhaseTime = 16.0f; UpdateM1Intro(0.f);
-				bFlagF = SavedFlagF;
-				ASpaceEffectActor::SpawnWarpFlash(GetWorld(), FVector(8000.f, -2000.f, 0.f), FLinearColor(0.24f, 0.94f, 1.0f), 3.6f);
-				ASpaceEffectActor::SpawnExplosion(GetWorld(), FVector(2000.f, 3200.f, 0.f), 2.8f);
-			}
-			ReviewFramesLeft = 24;
+			SetupMissionCombat(1, false);
+			bCutscenePhaseBugDetected = !Player || Phase != EMissionPhase::IntroCutscene || !Player->IsInCutscene();
+			StartMission(1);
+			PhaseTime = 16.f;
+			UpdateM1Intro(0.f);
+			ReviewFramesLeft = 110;
 		}
 		else if (ReviewStep == 2)
 		{
@@ -2250,7 +2273,7 @@ void AMissionOneDirector::UpdateSelfReview(float Dt)
 			{
 				if (AAIShip* A = Ptr.Get())
 				{
-					A->SetActorLocationAndRotation(OutpostPos + FVector(-14000.f + AIdx * 1400.f, -6500.f + AIdx * 3200.f, 0.f), FRotator(0.f, 15.f, 0.f));
+					A->SetActorLocationAndRotation(OutpostPos + FVector(-16300.f + AIdx * 1100.f, -13000.f + AIdx * 6900.f, 0.f), FRotator(0.f, 15.f, 0.f));
 					AIdx++;
 				}
 			}
@@ -2681,6 +2704,13 @@ void AMissionOneDirector::Tick(float DeltaTime)
 
 	if (bSelfReviewMode)
 	{
+#if WITH_EDITOR
+		if (ReviewSuite == TEXT("flight"))
+		{
+			CheckFlight(Dt);
+			return;
+		}
+#endif
 		UpdateSelfReview(Dt);
 		return;
 	}

@@ -92,36 +92,38 @@ void ASpaceFighterHUD::DrawCutsceneOverlay(const AMissionOneDirector* Director, 
 	const FLinearColor TitleCol = Director->Phase == EMissionPhase::Defeat ? Red
 		: (Director->Phase == EMissionPhase::Victory ? Cyan : Gold);
 
+	// Keep text on the matte, clear of bright planets and weapon flashes.
+	const bool bIntro = Director->Phase == EMissionPhase::IntroCutscene;
+	const float Scale = FMath::Clamp(FMath::Min(W / 1440.f, H / 810.f), 0.62f, 2.f);
 	if (!Director->CaptionTitle.IsEmpty())
 	{
-		DrawCenteredText(Director->CaptionTitle, TitleCol, W * 0.5f, H * 0.145f, Font, 1.55f);
+		DrawCenteredText(Director->CaptionTitle, TitleCol, W * 0.5f, H * 0.055f - Scale * 14.f, Font, 1.65f * Scale);
 	}
 	if (!Director->CaptionBody.IsEmpty())
 	{
 		TArray<FString> Lines;
 		Director->CaptionBody.ParseIntoArrayLines(Lines, false);
-		float StartY = H - FMath::Max(BarH, H * 0.11f) - Lines.Num() * 28.f - 18.f;
+		float StartY = H * (bIntro ? 0.945f : 0.925f) - Lines.Num() * 13.f * Scale;
 		for (const FString& Line : Lines)
 		{
-			DrawCenteredText(Line, White, W * 0.5f, StartY, Font, 1.1f);
-			StartY += 28.f;
+			DrawCenteredText(Line, White, W * 0.5f, StartY, Font, 1.24f * Scale);
+			StartY += 26.f * Scale;
 		}
 	}
 
-	if (Director->Phase == EMissionPhase::IntroCutscene)
+	if (bIntro)
 	{
-		DrawRightText(TEXT("SPACE / ENTER Skip Intro   ·   1-9,0 Jump Mission"),
-		              FLinearColor(0.75f, 0.84f, 0.92f, 0.9f),
-		              W - 36.f, H - FMath::Max(BarH * 0.65f, 36.f), Font, 0.88f);
+		DrawRightText(TEXT("SPACE / ENTER   SKIP"), FLinearColor(0.65f, 0.77f, 0.86f, 0.9f),
+		              W - 26.f * Scale, H * 0.055f - Scale * 6.f, Font, 0.8f * Scale);
 	}
 	else
 	{
 		DrawShadowedText(FString::Printf(TEXT("SCORE: %d   ·   KILLS: %d"), Director->Score, Director->Kills),
-		                 Cyan, 36.f, H - FMath::Max(BarH * 0.65f, 36.f), Font, 0.95f);
+		                 Cyan, 36.f, H * 0.962f, Font, 0.88f * Scale);
 		DrawRightText(Director->Phase == EMissionPhase::Victory && Director->CurrentMission < 10
 		                  ? TEXT("SPACE Next Mission   ·   R Replay")
 		                  : TEXT("R Replay / Retry   ·   1-9,0 Missions"),
-		              Gold, W - 36.f, H - FMath::Max(BarH * 0.65f, 36.f), Font, 0.92f);
+		              Gold, W - 36.f, H * 0.962f, Font, 0.88f * Scale);
 	}
 }
 
@@ -247,7 +249,7 @@ void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerControlle
 		const float DistM = FVector::Dist2D(Pawn->GetActorLocation(), WorldPos) * 0.01f;
 		const FLinearColor Col = bIsLocked ? Gold : (bHostile ? Orange : Cyan);
 
-		FVector2D Screen;
+		FVector2D Screen = FVector2D::ZeroVector;
 		const bool bInFront = FVector::DotProduct(CamFwd, (WorldPos - CamLoc).GetSafeNormal()) > 0.05f;
 		const bool bProjected = bInFront && PC->ProjectWorldLocationToScreen(WorldPos, Screen, false);
 		const float Margin = 42.f;
@@ -255,11 +257,15 @@ void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerControlle
 
 		if (bOnScreen)
 		{
-			const float Size = bIsLocked ? 22.f : (It->IsStationary() ? 24.f : 12.f);
-			DrawDiamond(Screen.X, Screen.Y, Size, Col, bIsLocked ? 2.2f : 1.4f);
+			const float Size = bIsLocked ? 24.f : (It->IsStationary() ? 24.f : 10.f);
+			if (!bIsLocked)
+			{
+				const float Offset = FMath::Min(54.f, Size + 11.f);
+				DrawLine(Screen.X - 5.f, Screen.Y + Offset, Screen.X + 5.f, Screen.Y + Offset, Col, 2.f);
+			}
 			if (bIsLocked)
 			{
-				DrawDiamond(Screen.X, Screen.Y, Size + 6.f, FLinearColor(1.0f, 0.84f, 0.28f, 0.55f), 1.3f);
+				DrawCornerFrame(Screen.X - Size, Screen.Y - Size, Size * 2.f, Size * 2.f, Gold, 8.f, 1.7f);
 				DrawShadowedText(FString::Printf(TEXT("%s  %.0f m"), *It->DisplayName, DistM),
 				                 Gold, Screen.X - 62.f, Screen.Y - Size - 26.f, Font, 0.80f);
 				const float BW = 66.f;
@@ -473,6 +479,7 @@ void ASpaceFighterHUD::DrawHUD()
 	if (bCutscene)
 	{
 		DrawCutsceneOverlay(Director, Font, W, H);
+		LastWaveTitle.Empty();
 		return;
 	}
 

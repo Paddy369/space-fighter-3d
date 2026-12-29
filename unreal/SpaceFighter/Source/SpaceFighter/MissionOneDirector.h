@@ -149,6 +149,10 @@ private:
 	void SetOverheadCamera(const FVector& Focus, float Height);
 	void EnterEndPhase(EMissionPhase EndPhase, const FString& Title, const FString& Body);
 	void UpdateSelfReview(float Dt);
+#if WITH_EDITOR
+	void CheckFlight(float Dt);
+	bool bSawEnemyFire = false;
+#endif
 	void UpdateSelfReviewCampaign(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);
 	void WriteReviewTelemetry();
@@ -156,6 +160,11 @@ private:
 	UPROPERTY()
 	TObjectPtr<ACameraActor> CutsceneCamera;
 
+	FString CombatTitle;
+	FString CombatBody;
+	TArray<TWeakObjectPtr<AAIShip>> InvasionLine;
+	TArray<TWeakObjectPtr<AAIShip>> DefenseLine;
+	TArray<TWeakObjectPtr<AAIShip>> RamWing;
 	TArray<TWeakObjectPtr<AAIShip>> CutsceneShips;
 	TArray<TWeakObjectPtr<AAIShip>> AlliedShips;
 	TArray<TWeakObjectPtr<AAIShip>> HostileShips;
@@ -172,8 +181,7 @@ private:
 	bool bFlagB = false;
 	bool bFlagC = false;
 	bool bFlagD = false;
-	bool bFlagE = false;
-	bool bFlagF = false;
+	bool bReinforcementsReady = false;
 	bool bAllEscapedNotice = false;
 	bool bAlmostClearShown = false;
 

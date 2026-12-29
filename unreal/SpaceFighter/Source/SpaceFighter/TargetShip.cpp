@@ -1,4 +1,5 @@
 #include "TargetShip.h"
+#include "FlightCombat.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -37,6 +38,7 @@ ATargetShip::ATargetShip()
 void ATargetShip::BeginPlay()
 {
 	Super::BeginPlay();
+	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
 	InitialTransform = GetActorTransform();
 	CurrentHealth = MaxHealth;
 	bDestroyed = false;
@@ -123,6 +125,7 @@ void ATargetShip::ResetTarget()
 	if (HullMesh)
 	{
 		HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+		HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
 		HullMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		HullMesh->SetVisibility(true, true);
 	}

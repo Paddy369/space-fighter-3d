@@ -83,10 +83,10 @@ Realspace 2 campaign**: **Defilers** (1), **The Gathering** (2),
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
-- **Left Click / Space** primary plasma cannons (converging onto lead pip)
+- **Left Click / Space** primary plasma cannons (aim the cursor at the gold lead ring)
 - **Right Click / F** overcharged twin salvo
 - **T / Middle Click** lock / cycle hostile target
-- **[ / ]** cycle player hull across all 27 imported vessels
+- **[ / ]** cycle all 27 hulls in FlightRange
 - **1–9, 0 / PageUp / PageDown** jump to Missions 1–10 anytime
 - **Space / Enter** skip intro cutscene or advance on victory, **R** restart
 
