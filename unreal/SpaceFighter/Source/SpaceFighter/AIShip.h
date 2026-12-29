@@ -17,7 +17,8 @@ enum class EAIBehavior : uint8
 	StationaryOutpost,
 	Combat,
 	Rammer,
-	Retreat
+	Retreat,
+	RegroupAtOutpost
 };
 
 UCLASS()
@@ -91,6 +92,12 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	float CurrentHull = 80.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
+	TArray<FVector> PatrolWaypoints;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	bool bLastHitByPlayer = false;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	bool bDestroyed = false;
 
@@ -102,6 +109,7 @@ public:
 	FVector GetVelocityVector() const { return Velocity; }
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	float GetExplosionScale() const { return Spec.ExplosionScale; }
+	float GetContactDamage() const { return Spec.ContactDamage; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
 
 	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
@@ -134,5 +142,8 @@ private:
 	int32 CarrierLaunchRemaining = 6;
 	int32 NextWeaponIndex = 0;
 	int32 NextBayIndex = 0;
+	int32 CurrentWaypointIndex = 0;
+	float DamageSmokeTimer = 0.5f;
+	float ContactDamageCooldown = 0.f;
 	bool bWarpingOut = false;
 };

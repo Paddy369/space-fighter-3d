@@ -7,7 +7,9 @@
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
+#include "SpacePowerup.h"
 #include "TargetShip.h"
 
 void ASpaceFighterHUD::DrawShadowedText(const FString& Text, const FLinearColor& Color, float X, float Y, UFont* Font, float Scale)
@@ -212,9 +214,8 @@ void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerControlle
 	DrawLine(RX, RY - 20.f, RX, RY - 8.f, Cyan, 1.4f);
 	DrawLine(RX, RY + 8.f, RX, RY + 20.f, Cyan, 1.4f);
 
-	// Only warn about rounds actually tracking the player. The tick points
-	// toward the nearest seeker in the current camera projection.
-	float Nearest = 17500.f;
+	// Warn about incoming homing seekers or guided rockets actively tracking the player.
+	float Nearest = 19000.f;
 	const AFighterProjectile* Threat = nullptr;
 	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
 	{
@@ -226,20 +227,24 @@ void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerControlle
 			Nearest = Distance;
 		}
 	}
-	FVector2D Center, Incoming;
+	FVector2D Center = FVector2D::ZeroVector;
+	FVector2D Incoming = FVector2D::ZeroVector;
 	if (Threat && PC->ProjectWorldLocationToScreen(Pawn->GetActorLocation(), Center) &&
 		PC->ProjectWorldLocationToScreen(Threat->GetActorLocation(), Incoming))
 	{
 		const FVector2D Dir = (Incoming - Center).GetSafeNormal();
 		const FVector2D Side(-Dir.Y, Dir.X);
 		const FVector2D Tip = Center + Dir * 56.f;
-		const FLinearColor Pink(1.f, 0.08f, 0.45f, 0.95f);
+		const bool bIsRocket = Threat->GetRound() == EFlightRound::Rocket;
+		const FLinearColor WarnCol = bIsRocket
+			? FLinearColor(1.f, 0.32f, 0.08f, 0.95f)
+			: FLinearColor(1.f, 0.08f, 0.45f, 0.95f);
 		for (float Sign : {-1.f, 1.f})
 		{
 			const FVector2D Wing = Tip - Dir * 10.f + Side * (Sign * 9.f);
-			DrawLine(Wing.X, Wing.Y, Tip.X, Tip.Y, Pink, 2.4f);
+			DrawLine(Wing.X, Wing.Y, Tip.X, Tip.Y, WarnCol, 2.4f);
 		}
-		DrawCenteredText(TEXT("SEEKER"), Pink, Center.X, Center.Y + 64.f, Font, 0.82f);
+		DrawCenteredText(bIsRocket ? TEXT("ROCKET") : TEXT("SEEKER"), WarnCol, Center.X, Center.Y + 64.f, Font, 0.82f);
 	}
 
 	// Hit & kill markers.
@@ -430,6 +435,15 @@ void ASpaceFighterHUD::DrawRadar(const AFighterPawn* Pawn, const AMissionOneDire
 		}
 	}
 
+	// Blinking yellow powerup blips on radar (RS2 gameapp 578).
+	const bool bPickupBlink = FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.32f) < 0.18f;
+	for (TActorIterator<ASpacePowerup> It(GetWorld()); It; ++It)
+	{
+		const FVector2D Pt = ToRadar(It->GetActorLocation());
+		const FLinearColor PCol = bPickupBlink ? FLinearColor(1.0f, 0.96f, 0.22f, 1.f) : FLinearColor(0.58f, 0.50f, 0.08f, 1.f);
+		DrawRect(PCol, Pt.X - 3.f, Pt.Y - 3.f, 6.f, 6.f);
+	}
+
 	// Player blip & facing tick.
 	const FVector Fwd = Pawn->GetActorForwardVector();
 	DrawLine(RCX, RCY, RCX + Fwd.Y * 14.f, RCY - Fwd.X * 14.f, White, 1.8f);
@@ -486,8 +500,51 @@ void ASpaceFighterHUD::DrawStatusBars(const AFighterPawn* Pawn, UFont* Font, flo
 	DrawShadowedText(SlvPct >= 0.99f ? TEXT("SLV RDY") : FString::Printf(TEXT("SLV %.0f%%"), SlvPct * 100.f),
 	                 SalvoCol, BX0 + 3 * (BW + Gap), PY + 44.f, Font, 0.72f);
 
+	// Bottom-left RS2 4-slot weapon strip + Double Fire indicator.
+	const float WX = 22.f;
+	const float WY = H - 156.f;
+	const float WW = 216.f;
+	const float WH = Pawn->DoubleFireTimer > 0.f ? 116.f : 94.f;
+	DrawRect(Bg, WX, WY, WW, WH);
+	DrawCornerFrame(WX, WY, WW, WH, Border, 10.f, 1.6f);
+	struct FSlotInfo { EPilotWeaponMode Mode; const TCHAR* Name; int32 Ammo; FLinearColor Col; };
+	const FSlotInfo Slots[4] = {
+		{ EPilotWeaponMode::Pulse,   TEXT("[F1] PULSE"),   -1,               FLinearColor(0.28f, 0.98f, 0.88f, 1.f) },
+		{ EPilotWeaponMode::Beam,    TEXT("[F2] BEAM"),    Pawn->BeamAmmo,   FLinearColor(0.28f, 0.80f, 1.0f,  1.f) },
+		{ EPilotWeaponMode::Bolt,    TEXT("[F3] BOLT"),    Pawn->BoltAmmo,   FLinearColor(1.0f,  0.86f, 0.22f, 1.f) },
+		{ EPilotWeaponMode::Rockets, TEXT("[F4] ROCKETS"), Pawn->RocketAmmo, FLinearColor(1.0f,  0.38f, 0.14f, 1.f) },
+	};
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const float RowY = WY + 7.f + I * 21.f;
+		const bool bActive = (Pawn->ActiveWeaponMode == Slots[I].Mode);
+		const bool bHasAmmo = (Slots[I].Ammo != 0);
+		if (bActive)
+		{
+			DrawRect(FLinearColor(Slots[I].Col.R, Slots[I].Col.G, Slots[I].Col.B, 0.18f + 0.12f * Pulse),
+			         WX + 6.f, RowY - 1.f, WW - 12.f, 18.f);
+		}
+		const FLinearColor RowCol = bActive ? Slots[I].Col : (bHasAmmo ? White : FLinearColor(0.42f, 0.48f, 0.56f, 0.75f));
+		DrawShadowedText(Slots[I].Name, RowCol, WX + 12.f, RowY, Font, 0.76f);
+		const FString AmmoStr = Slots[I].Ammo < 0 ? TEXT("INF") : FString::FromInt(Slots[I].Ammo);
+		DrawRightText(AmmoStr, RowCol, WX + WW - 12.f, RowY, Font, 0.76f);
+	}
+	if (Pawn->DoubleFireTimer > 0.f)
+	{
+		const FLinearColor Mag(1.0f, 0.26f, 0.92f, 1.f);
+		DrawShadowedText(FString::Printf(TEXT("DOUBLE FIRE  %.1fs"), Pawn->DoubleFireTimer), Mag, WX + 12.f, WY + 93.f, Font, 0.76f);
+	}
+
+	if (Pawn->GetPickupBannerTimer() > 0.f && !Pawn->GetPickupBannerText().IsEmpty())
+	{
+		const float Alpha = FMath::Clamp(Pawn->GetPickupBannerTimer(), 0.f, 1.f);
+		FLinearColor Col = Pawn->GetPickupBannerColor();
+		Col.A = Alpha;
+		DrawCenteredText(Pawn->GetPickupBannerText(), Col, W * 0.5f, H * 0.22f, Font, 1.25f);
+	}
+
 	DrawCenteredText(
-		FString::Printf(TEXT("Mouse/A,D Turn · W/S Thrust · Q/E Strafe · Shift Boost · Scroll Zoom · LMB/Space Fire · RMB/F Salvo · T Lock · C Cam:%s · 1-9,0 Mission · R Reset"),
+		FString::Printf(TEXT("Mouse/A,D Turn · W/S Thrust · Q/E Strafe · Shift Boost · LMB/Space Fire · Tab/F1-F4 Wpn · RMB Salvo · P Pause · C Cam:%s · 1-9,0 Mission"),
 		                Pawn->GetCameraStyle() == ECameraStyle::Tactical25D ? TEXT("2.5D") : TEXT("Chase")),
 		Muted, W * 0.5f, H - 24.f, Font, 0.72f);
 }
@@ -545,6 +602,13 @@ void ASpaceFighterHUD::DrawHUD()
 		}
 		DrawRadar(Pawn, Director, Font, W, H);
 		DrawStatusBars(Pawn, Font, W, H);
+	}
+
+	if (UGameplayStatics::IsGamePaused(GetWorld()))
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, W, H);
+		DrawCenteredText(TEXT("PAUSED"), FLinearColor(1.0f, 0.86f, 0.36f, 1.f), W * 0.5f, H * 0.44f, Font, 2.0f);
+		DrawCenteredText(TEXT("Press P to Resume"), FLinearColor(0.92f, 0.95f, 1.0f, 1.f), W * 0.5f, H * 0.51f, Font, 1.05f);
 	}
 
 	if (!Director)

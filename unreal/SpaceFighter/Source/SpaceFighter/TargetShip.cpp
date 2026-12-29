@@ -16,6 +16,8 @@ ATargetShip::ATargetShip()
 
 	HullMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HullMesh"));
 	HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	HullMesh->SetCollisionObjectType(ECC_GameTraceChannel2);
+	HullMesh->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
 	HullMesh->SetGenerateOverlapEvents(true);
 	HullMesh->SetNotifyRigidBodyCollision(true);
 	RootComponent = HullMesh;

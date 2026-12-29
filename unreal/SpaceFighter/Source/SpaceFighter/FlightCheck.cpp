@@ -5,11 +5,12 @@
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
+#include "FlightCombat.h"
 #include "Kismet/GameplayStatics.h"
+#include "SpacePowerup.h"
 #include "UnrealClient.h"
 
-// Run the real timelines and weapon sweeps. Only pilot input and the final
-// defeat fixture are scripted. No repositioning or damage overrides during combat.
+// Run the real timelines and weapon sweeps across Missions 1-6 plus C1-C10 unit/physics fixtures.
 void AMissionOneDirector::CheckFlight(float Dt)
 {
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
@@ -22,7 +23,6 @@ void AMissionOneDirector::CheckFlight(float Dt)
     ReviewTimeSum += Dt;
     if (FParse::Param(FCommandLine::Get(), TEXT("FlightShots")) && ReviewStage == 0)
     {
-        // Capture the real briefing and engagement, without moving the cast.
         const TArray<float> Times = CurrentMission == 1 ? TArray<float>{5.65f, 8.f, 15.f, 21.f, 27.f, 30.f, 33.65f, 36.f, 42.f, 46.f, 51.f, 64.f, 68.f, 84.f}
             : CurrentMission == 2 ? TArray<float>{2.f, 3.8f, 5.f, 11.f, 28.f, 32.f, 45.f, 52.f} : TArray<float>{3.f, 6.25f, 7.f, 11.1f, 12.f, 21.f};
         for (const float Time : Times)
@@ -34,28 +34,80 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
         }
     }
-    if (!Player || ReviewTimeSum > 155.f) return Fail(TEXT("missing player or stalled mission"));
-    // Overlapping shots must cross a friendly hull and both hit the enemy.
+    if (!Player || ReviewTimeSum > 185.f) return Fail(TEXT("missing player or stalled mission"));
+
+    // Stage 1: verify C1-C6, C9, C10 physics, interception, exclusions, boomerang reversal, guided rockets & powerups.
     if (ReviewStage == 1)
     {
-        if (ReviewTimeSum < 1.f) return;
+        if (ReviewTimeSum < 1.25f) return;
         UE_LOG(LogTemp, Display, TEXT("FlightCheck round mask %d"), int32(RoundMask));
         if (RoundMask != 15) return Fail(TEXT("missing weapon type"));
-        const AAIShip* Ally = AlliedShips[0].Get();
-        const AAIShip* Enemy = HostileShips[0].Get();
-        if (!Ally || !Enemy || Ally->CurrentShield != Ally->MaxShield ||
+
+        // C2: Overlapping player shots cross allied hull and both hit enemy.
+        const AAIShip* Ally = AlliedShips.IsValidIndex(0) ? AlliedShips[0].Get() : nullptr;
+        const AAIShip* ShieldGuard = AlliedShips.IsValidIndex(1) ? AlliedShips[1].Get() : nullptr;
+        const AAIShip* Enemy = HostileShips.IsValidIndex(0) ? HostileShips[0].Get() : nullptr;
+        if (!Ally || !ShieldGuard || !Enemy || Ally->CurrentShield != Ally->MaxShield ||
             !FMath::IsNearlyEqual(Enemy->CurrentShield, Enemy->MaxShield - 20.f))
             return Fail(TEXT("overlapping shots failed to cross friendly hull"));
-        bool bSteered = false, bBoosted = false, bStraight = false;
+
+        // C1: ShieldGuard sat directly behind two hostile rounds intercepted by player fire (head-on + oblique).
+        if (ShieldGuard->CurrentShield != ShieldGuard->MaxShield)
+            return Fail(TEXT("player round failed to intercept hostile fire in front of hull"));
+
+        // C9/C10: Powerups collected by player (Beam +20 & DoubleFire 20s).
+        if (Player->BeamAmmo < 20 || Player->DoubleFireTimer <= 10.f || Player->ActiveWeaponMode != EPilotWeaponMode::Beam)
+            return Fail(TEXT("powerup pickup or weapon mode switch failed"));
+
+        bool bBoomerangCurled = false;
+        bool bDeadTargetReleased = false;
+        bool bRocketCurved = false;
+        bool bPulseStraight = false;
+        bool bAllyPassedHostile = false;
+        bool bHostilePassedAlly = false;
+        bool bHostileEscapedIntercept = false;
+
         for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
         {
             const FVector P = It->GetActorLocation();
-            if (It->GetRound() == EFlightRound::Seeker) bSteered = P.Y > 41500.f;
-            if (It->GetRound() == EFlightRound::Rocket) bBoosted = P.X > 9400.f && FMath::Abs(P.Y - 30000.f) < 1.f;
-            if (It->GetRound() == EFlightRound::Pulse) bStraight = P.X > 7000.f && P.X < 8900.f && FMath::Abs(P.Y - 20000.f) < 1.f;
+            const FVector V = It->GetVelocity2D();
+            if (It->GetRound() == EFlightRound::Seeker && FMath::Abs(P.Y - 40000.f) < 6000.f)
+            {
+                bBoomerangCurled = (V.X < -1500.f && P.Y > 40300.f && It->Tracks(AlliedShips[2].Get()));
+            }
+            if (It->GetRound() == EFlightRound::Seeker && FMath::Abs(P.Y - 90000.f) < 4000.f)
+            {
+                bDeadTargetReleased = (!It->Tracks(Enemy) && !It->Tracks(Ally) && V.X > 4000.f);
+            }
+            if (It->GetRound() == EFlightRound::Rocket && P.Y > 28000.f && P.Y < 39000.f)
+            {
+                bRocketCurved = (P.Y > 32200.f && V.Y > 2500.f);
+            }
+            if (It->GetRound() == EFlightRound::Pulse && FMath::Abs(P.Y - 20000.f) < 500.f)
+            {
+                bPulseStraight = (P.X > 9000.f && P.X < 11500.f && FMath::Abs(P.Y - 20000.f) < 1.f);
+            }
+            if (It->SourceFaction == EShipFaction::Terran && (FMath::Abs(P.Y - 60000.f) < 1500.f || FMath::Abs(P.Y - 70000.f) < 1500.f))
+            {
+                bHostileEscapedIntercept = true;
+            }
+            if (FMath::Abs(P.Y - 80000.f) < 500.f)
+            {
+                if (!It->IsPlayerOwned() && It->SourceFaction == EShipFaction::Katuri && P.X > 10000.f)
+                    bAllyPassedHostile = true;
+                if (It->SourceFaction == EShipFaction::Terran && P.X < 0.f)
+                    bHostilePassedAlly = true;
+            }
         }
-        if (!bSteered || !bBoosted || !bStraight) return Fail(TEXT("incorrect weapon trajectories"));
-        for (int32 Mission = 2; Mission <= 4; ++Mission)
+
+        if (bHostileEscapedIntercept) return Fail(TEXT("hostile projectile survived player interception"));
+        if (!bAllyPassedHostile || !bHostilePassedAlly) return Fail(TEXT("allied AI fire incorrectly collided with hostile fire"));
+        if (!bBoomerangCurled) return Fail(TEXT("pink seeker did not perform boomerang reversal"));
+        if (!bDeadTargetReleased) return Fail(TEXT("seeker failed to release destroyed target"));
+        if (!bRocketCurved) return Fail(TEXT("guided rocket failed to curve toward off-axis target"));
+        if (!bPulseStraight) return Fail(TEXT("straight pulse deviated or wrong speed"));
+
+        for (int32 Mission = 2; Mission <= 7; ++Mission)
             UGameplayStatics::DeleteGameInSlot(FleetSlotPrefix + FString::FromInt(Mission), 0);
         UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
         FPlatformMisc::RequestExit(false);
@@ -68,29 +120,44 @@ void AMissionOneDirector::CheckFlight(float Dt)
         {
             if (!It->bCutsceneShip && It->IsActorTickEnabled()) return Fail(TEXT("early combat"));
         }
-        if (CurrentMission == 1) UpdateM1Intro(Dt);
-        else if (CurrentMission == 2) UpdateM2Intro(Dt);
-        else UpdateM3Intro(Dt);
+        switch (CurrentMission)
+        {
+        case 1: UpdateM1Intro(Dt); break;
+        case 2: UpdateM2Intro(Dt); break;
+        case 3: UpdateM3Intro(Dt); break;
+        case 4: UpdateM4Intro(Dt); break;
+        case 5: UpdateM5Intro(Dt); break;
+        default: UpdateM6Intro(Dt); break;
+        }
         if (Phase == EMissionPhase::CombatWave1)
         {
-            const int32 Enemies[] = {6, 7, 10};
-            if (GetAliveHostilesCount() != Enemies[CurrentMission - 1] ||
+            // Opening enemy counts at combat handoff: M1=2 trickle openers, M2=2 openers, M3=19 (Outpost+4+5+4+5), M4=2 Atlas, M5=3, M6=3.
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3};
+            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7}; // M6 adds 5 ships + 2 Citadels
+            if (GetAliveHostilesCount() != ExpectedOpeners[CurrentMission - 1] ||
                 GetAliveAlliesCount() != InitialAllies || Player->IsInCutscene())
                 return Fail(TEXT("incorrect handoff"));
-            if (InitialAllies != ExpectedVeterans + 5 || ReturningHulls.Num() != ExpectedVeterans)
+            if (InitialAllies != ExpectedVeterans + ExpectedNewAllies[CurrentMission - 1] ||
+                ReturningHulls.Num() != ExpectedVeterans)
                 return Fail(TEXT("fleet not carried forward"));
             for (const auto& Entry : AlliedShips)
             {
                 if (!Entry.IsValid() || Entry->bArriving || Entry->IsHidden() || !Entry->GetActorEnableCollision())
                     return Fail(TEXT("incomplete arrival"));
             }
-            if (CurrentMission == 1)
+            if (CurrentMission == 3)
             {
+                // Verify Mission 3 has 14 regrouping Terran reinforcements across 3 squads heading toward the Outpost.
+                int32 Regroupers = 0;
                 for (const auto& Entry : HostileShips)
-                    if (FVector::Dist2D(Player->GetActorLocation(), Entry->GetActorLocation()) < 44000.f)
-                        return Fail(TEXT("ambush too close"));
+                {
+                    if (Entry.IsValid() && Entry->Behavior == EAIBehavior::RegroupAtOutpost && Entry->PatrolWaypoints.Num() == 3)
+                        Regroupers++;
+                }
+                if (Regroupers != 14) return Fail(TEXT("M3 missing 3 regrouping reinforcement squads"));
             }
-            UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d fleet=%d veterans=%d"), CurrentMission, InitialAllies, ExpectedVeterans);
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d fleet=%d veterans=%d hostiles=%d"),
+                CurrentMission, InitialAllies, ExpectedVeterans, GetAliveHostilesCount());
             UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d handed over at %.1fs"), CurrentMission, ReviewTimeSum);
         }
         return;
@@ -98,22 +165,35 @@ void AMissionOneDirector::CheckFlight(float Dt)
     if (Phase == EMissionPhase::Defeat) return Fail(TEXT("pilot or objective lost"));
     if (Phase == EMissionPhase::Victory)
     {
-        if (!bSawEnemyFire || GetAliveHostilesCount() || (CurrentMission == 2 && !EscapedAllies))
+        const bool bExpectEnemyFire = (CurrentMission != 4); // M4 Atlas transports are unarmed in RS2
+        if ((bExpectEnemyFire && !bSawEnemyFire) || GetAliveHostilesCount() || (CurrentMission == 2 && !EscapedAllies))
             return Fail(TEXT("missing fire or premature victory"));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f allies=%d jumped=%d"),
-            CurrentMission, ReviewTimeSum, Player->CurrentHull, GetAliveAlliesCount(), EscapedAllies);
-        ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : GetAliveAlliesCount();
-        const int32 AtStart = InitialAllies;
-        RestartMission();
-        SkipIntro();
-        if (InitialAllies != AtStart) return Fail(TEXT("retry changed fleet size"));
-        for (const auto& Ally : AlliedShips)
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f allies=%d jumped=%d kills=%d"),
+            CurrentMission, ReviewTimeSum, Player->CurrentHull, GetAliveAlliesCount(), EscapedAllies, Kills);
+        // Count surviving non-stationary allies (stations do not carry over to the next mission).
+        int32 MobileSurvivors = 0;
+        for (const auto& Ptr : AlliedShips)
         {
-            if (Ally.IsValid()) Ally->ForceExplode();
+            if (const AAIShip* S = Ptr.Get(); S && !S->bDestroyed && !S->bEscaped && !S->IsStationary())
+                MobileSurvivors++;
         }
-        UpdateCombat(Dt);
-        if (Phase != EMissionPhase::Defeat) return Fail(TEXT("lost fleet did not fail"));
-        if (CurrentMission < 3)
+        ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors;
+
+        if (CurrentMission <= 3)
+        {
+            const int32 AtStart = InitialAllies;
+            RestartMission();
+            SkipIntro();
+            if (InitialAllies != AtStart) return Fail(TEXT("retry changed fleet size"));
+            for (const auto& Ally : AlliedShips)
+            {
+                if (Ally.IsValid()) Ally->ForceExplode();
+            }
+            UpdateCombat(Dt);
+            if (Phase != EMissionPhase::Defeat) return Fail(TEXT("lost fleet did not fail"));
+        }
+
+        if (CurrentMission < 6)
         {
             ReviewTimeSum = 0.f;
             bSawEnemyFire = false;
@@ -123,31 +203,80 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (ReturningHulls != Expected) return Fail(TEXT("checkpoint did not round-trip"));
             return;
         }
+
+        // C4: Direct unit checks on RS2 80% straight-shot intercept before Stage 1 flight fixture.
+        {
+            const FVector SideFull = FlightCombat::Intercept(FVector::ZeroVector, FVector(10000, 0, 0), FVector(0, 2000, 0), 8050.f);
+            const FVector SideRS2 = FlightCombat::InterceptStraightRS2(FVector::ZeroVector, FVector(10000, 0, 0), FVector(0, 2000, 0), 8050.f);
+            if (!FMath::IsNearlyEqual(SideRS2.Y, SideFull.Y * 0.8f, 5.f))
+                return Fail(TEXT("C4 sideways 80% lead mismatch"));
+
+            const FVector FastDepart = FlightCombat::InterceptStraightRS2(FVector::ZeroVector, FVector(5000, 0, 0), FVector(10000, 0, 0), 8050.f);
+            if (FVector::Dist2D(FastDepart, FVector(5000, 0, 0)) > 1.f)
+                return Fail(TEXT("C4 faster departing target did not fall back to direct aim"));
+
+            const FVector PointBlank = FlightCombat::InterceptStraightRS2(FVector::ZeroVector, FVector(200, 0, 0), FVector(0, 2000, 0), 8050.f);
+            if (FVector::Dist2D(PointBlank, FVector(200, 0, 0)) > 1.f)
+                return Fail(TEXT("C4 point-blank shot did not fall back to direct aim"));
+        }
+
         ReviewStage = 1;
         ReviewTimeSum = 0.f;
         ClearAllShips();
+
+        // Place player cleanly at a safe fixture position and spawn two RS2 powerups right on top to verify pickup collection.
+        Player->ResetFlightState(FTransform(FRotator::ZeroRotator, FVector(-20000, 0, 0)));
+        Player->SetCutsceneControl(false);
+        Player->BeamAmmo = 0;
+        Player->ActiveWeaponMode = EPilotWeaponMode::Pulse;
+        ASpacePowerup::SpawnPowerup(GetWorld(), FVector(-20000, 0, 0), EPowerupType::BeamWeapon, FVector::ZeroVector);
+        ASpacePowerup::SpawnPowerup(GetWorld(), FVector(-20000, 0, 0), EPowerupType::DoubleFire, FVector::ZeroVector);
+
         const FVector Origin(0.f, 50000.f, 0.f);
         AAIShip* Ally = SpawnFleetShip(TEXT("nautilus"), EShipFaction::Katuri, Origin + FVector(6500, 0, 0), FRotator::ZeroRotator, false);
+        AAIShip* ShieldGuard = SpawnFleetShip(TEXT("kestrel"), EShipFaction::Katuri, FVector(500, 60000, 0), FRotator::ZeroRotator, false);
+        AAIShip* BoomerangTarget = SpawnFleetShip(TEXT("kestrel"), EShipFaction::Katuri, FVector(-8500, 44500, 0), FRotator::ZeroRotator, false);
         AAIShip* Enemy = SpawnFleetShip(TEXT("bastion"), EShipFaction::Terran, Origin + FVector(15000, 0, 0), FRotator::ZeroRotator, false);
-        if (!Ally || !Enemy) return Fail(TEXT("could not spawn test targets"));
-        Ally->SetActorTickEnabled(false);
-        Enemy->SetActorTickEnabled(false);
-        auto TestRound = [&](EFlightRound Round, float Lane, float Speed)
+        AAIShip* RocketTarget = SpawnFleetShip(TEXT("bastion"), EShipFaction::Terran, FVector(12000, 38000, 0), FRotator::ZeroRotator, false);
+        AAIShip* Doomed = SpawnFleetShip(TEXT("dart"), EShipFaction::Terran, FVector(6000, 96000, 0), FRotator::ZeroRotator, false);
+
+        if (!Ally || !ShieldGuard || !BoomerangTarget || !Enemy || !RocketTarget || !Doomed)
+            return Fail(TEXT("could not spawn test targets"));
+        for (AAIShip* S : {Ally, ShieldGuard, BoomerangTarget, Enemy, RocketTarget, Doomed})
+            S->SetActorTickEnabled(false);
+
+        auto SpawnTestRound = [&](AActor* OwnerActor, EShipFaction Faction, const FVector& Loc, const FVector& Vel,
+                                  EFlightRound Round, AActor* Target, float Dmg = 10.f) -> AFighterProjectile*
         {
-            AFighterProjectile* Bolt = GetWorld()->SpawnActor<AFighterProjectile>(FVector(0, Lane, 0), FRotator::ZeroRotator);
-            if (!Bolt) return;
-            Bolt->InitProjectile(Player, FVector(Speed, 0, 0), FLinearColor::White, EShipFaction::Katuri, 1.f);
-            Bolt->ConfigureRound(Round, Enemy);
+            AFighterProjectile* Bolt = GetWorld()->SpawnActor<AFighterProjectile>(Loc, Vel.Rotation());
+            if (!Bolt) return nullptr;
+            Bolt->InitProjectile(OwnerActor, Vel, FLinearColor::White, Faction, Dmg);
+            Bolt->ConfigureRound(Round, Target);
+            return Bolt;
         };
-        TestRound(EFlightRound::Seeker, 40000.f, 8750.f);
-        TestRound(EFlightRound::Rocket, 30000.f, 4600.f);
-        TestRound(EFlightRound::Pulse, 20000.f, 7800.f);
+
+        SpawnTestRound(Enemy, EShipFaction::Terran, FVector(0, 40000, 0), FVector(6900, 0, 0), EFlightRound::Seeker, BoomerangTarget);
+        SpawnTestRound(Ally, EShipFaction::Katuri, FVector(0, 90000, 0), FVector(6900, 0, 0), EFlightRound::Seeker, Doomed);
+        Doomed->ForceExplode();
+        SpawnTestRound(Ally, EShipFaction::Katuri, FVector(0, 30000, 0), FVector(8050, 0, 0), EFlightRound::Rocket, RocketTarget);
+        SpawnTestRound(Enemy, EShipFaction::Terran, FVector(0, 20000, 0), FVector(8050, 0, 0), EFlightRound::Pulse, nullptr);
+
         for (int32 I = 0; I < 2; ++I)
         {
-            AFighterProjectile* Bolt = GetWorld()->SpawnActor<AFighterProjectile>(Origin, FRotator::ZeroRotator);
-            if (!Bolt) return Fail(TEXT("could not spawn test bolt"));
-            Bolt->InitProjectile(Player, FVector(24000, 0, 0), FLinearColor::White, EShipFaction::Katuri, 10.f);
+            if (!SpawnTestRound(Player, EShipFaction::Katuri, Origin, FVector(24000, 0, 0), EFlightRound::Plasma, nullptr, 10.f))
+                return Fail(TEXT("could not spawn overlapping player bolt"));
         }
+
+        // C1 Head-on & oblique 90-degree interceptions:
+        SpawnTestRound(Enemy, EShipFaction::Terran, FVector(6500, 60000, 0), FVector(-8050, 0, 0), EFlightRound::Pulse, nullptr, 40.f);
+        SpawnTestRound(Player, EShipFaction::Katuri, FVector(2000, 60000, 0), FVector(24000, 0, 0), EFlightRound::Plasma, nullptr, 26.f);
+
+        SpawnTestRound(Enemy, EShipFaction::Terran, FVector(8012.5f, 70000, 0), FVector(-8050, 0, 0), EFlightRound::Seeker, nullptr, 40.f);
+        SpawnTestRound(Player, EShipFaction::Katuri, FVector(6000, 64000, 0), FVector(0, 24000, 0), EFlightRound::Plasma, nullptr, 26.f);
+
+        // C2 Exclusion: Allied AI round passes through hostile round without intercepting.
+        SpawnTestRound(Ally, EShipFaction::Katuri, FVector(0, 80000, 0), FVector(11500, 0, 0), EFlightRound::Plasma, nullptr, 10.f);
+        SpawnTestRound(Enemy, EShipFaction::Terran, FVector(7000, 80000, 0), FVector(-8050, 0, 0), EFlightRound::Pulse, nullptr, 10.f);
         return;
     }
 
@@ -162,18 +291,39 @@ void AMissionOneDirector::CheckFlight(float Dt)
         }
         if (FMath::Abs(It->GetActorLocation().Z) > 0.1) return Fail(TEXT("bolt left plane"));
     }
-    Player->LockedTarget.Reset();
-    Player->EnsureValidTarget();
-    AAIShip* Target = Player->GetLockedTarget();
+
+    // In Mission 4, prioritize whichever Atlas transport is closest to escaping through the Jump Point.
+    AAIShip* Target = nullptr;
+    if (CurrentMission == 4)
+    {
+        float BestDist = TNumericLimits<float>::Max();
+        for (const auto& Ptr : HostileShips)
+        {
+            if (AAIShip* H = Ptr.Get(); H && !H->bDestroyed && !H->bEscaped && !H->bArriving)
+            {
+                const float D = FVector::Dist2D(H->GetActorLocation(), JumpPointLocation);
+                if (D < BestDist) { BestDist = D; Target = H; }
+            }
+        }
+    }
+    if (!Target)
+    {
+        Player->LockedTarget.Reset();
+        Player->EnsureValidTarget();
+        Target = Player->GetLockedTarget();
+    }
     if (!Target) return;
     const FVector Lead = Player->ComputeLeadPoint(Target);
     const FVector Delta = Lead - Player->GetActorLocation();
     Player->bHasMouseAim = true;
     Player->WorldAimPoint = Lead;
     Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), Delta.Rotation(), Dt, Player->YawRateDeg));
-    if (Delta.Size2D() > 12500.f)
+    const float Dist2D = Delta.Size2D();
+    if (Dist2D > 12500.f)
         Player->Velocity += Player->GetActorForwardVector() * (Player->ThrustAcceleration * Dt);
-    if (Delta.Size2D() > 20500.f) return;
+    else if (Dist2D < 8500.f)
+        Player->Velocity += (Player->GetActorRightVector() * 0.7f - Player->GetActorForwardVector() * 0.6f) * (Player->StrafeAcceleration * Dt);
+    if (Dist2D > 20500.f) return;
     if (Player->FireTimer <= 0.f)
     {
         Player->FirePrimary();

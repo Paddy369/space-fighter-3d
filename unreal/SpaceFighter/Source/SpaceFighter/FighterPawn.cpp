@@ -185,9 +185,13 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	bBoosting = false;
 	HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	HullMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(CurrentFaction));
+	FlightCombat::ConfigureHullCollision(HullMesh, CurrentFaction);
 	CameraShakeStrength = 0.f;
 	DamageFlashTimer = HitMarkerTimer = KillMarkerTimer = 0.f;
+	DamageSmokeTimer = 0.5f;
+	DoubleFireTimer = 0.f;
+	PickupBannerTimer = 0.f;
+	PickupBannerText.Empty();
 	bHasMouseAim = false;
 	bKeyboardSteering = false;
 	HullMesh->SetVisibility(true, true);
@@ -207,7 +211,7 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 		CurrentShipIndex = Idx;
 		CurrentShipName = Spec.DisplayName;
 		CurrentFaction = Spec.Faction;
-		HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(CurrentFaction));
+		FlightCombat::ConfigureHullCollision(HullMesh, CurrentFaction);
 		HullMesh->SetStaticMesh(Mesh);
 		RebuildSocketAttachments();
 		ApplyCameraStyle();
@@ -449,16 +453,132 @@ FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
 	return Dir;
 }
 
+void AFighterPawn::ApplyContactKnockback(const FVector& AwayDir, float Speed)
+{
+	const FVector Dir = AwayDir.GetSafeNormal2D();
+	if (!Dir.IsNearlyZero())
+	{
+		Velocity = Dir * Speed;
+		Velocity.Z = 0.f;
+	}
+}
+
+void AFighterPawn::ApplyPowerup(EPowerupType Type)
+{
+	switch (Type)
+	{
+	case EPowerupType::ShieldBoost:
+		// RS2 oPowerup 80: restores 35% of shield & hull.
+		CurrentShield = FMath::Min(MaxShield, CurrentShield + MaxShield * 0.35f);
+		CurrentHull = FMath::Min(MaxHull, CurrentHull + MaxHull * 0.35f);
+		break;
+	case EPowerupType::BeamWeapon:
+		BeamAmmo = FMath::Min(200, BeamAmmo + 20);
+		if (ActiveWeaponMode == EPilotWeaponMode::Pulse) ActiveWeaponMode = EPilotWeaponMode::Beam;
+		break;
+	case EPowerupType::BoltWeapon:
+		BoltAmmo = FMath::Min(200, BoltAmmo + 20);
+		if (ActiveWeaponMode == EPilotWeaponMode::Pulse) ActiveWeaponMode = EPilotWeaponMode::Bolt;
+		break;
+	case EPowerupType::Rockets:
+		RocketAmmo = FMath::Min(200, RocketAmmo + 20);
+		if (ActiveWeaponMode == EPilotWeaponMode::Pulse) ActiveWeaponMode = EPilotWeaponMode::Rockets;
+		break;
+	case EPowerupType::DoubleFire:
+		DoubleFireTimer = 20.f; // RS2: 500 ticks @ 25 Hz = 20s
+		break;
+	}
+	PickupBannerText = ASpacePowerup::LabelForType(Type);
+	PickupBannerColor = ASpacePowerup::ColorForType(Type);
+	PickupBannerTimer = 2.6f;
+}
+
+void AFighterPawn::SelectWeaponMode(EPilotWeaponMode Mode)
+{
+	if (Mode == EPilotWeaponMode::Beam && BeamAmmo <= 0) return;
+	if (Mode == EPilotWeaponMode::Bolt && BoltAmmo <= 0) return;
+	if (Mode == EPilotWeaponMode::Rockets && RocketAmmo <= 0) return;
+	ActiveWeaponMode = Mode;
+}
+
+void AFighterPawn::CycleWeaponMode(int32 Direction)
+{
+	static constexpr EPilotWeaponMode Order[4] = {
+		EPilotWeaponMode::Pulse,
+		EPilotWeaponMode::Beam,
+		EPilotWeaponMode::Bolt,
+		EPilotWeaponMode::Rockets,
+	};
+	int32 Cur = static_cast<int32>(ActiveWeaponMode);
+	for (int32 Step = 0; Step < 4; ++Step)
+	{
+		Cur = (Cur + Direction + 4) % 4;
+		const EPilotWeaponMode Cand = Order[Cur];
+		if (Cand == EPilotWeaponMode::Pulse ||
+		    (Cand == EPilotWeaponMode::Beam && BeamAmmo > 0) ||
+		    (Cand == EPilotWeaponMode::Bolt && BoltAmmo > 0) ||
+		    (Cand == EPilotWeaponMode::Rockets && RocketAmmo > 0))
+		{
+			ActiveWeaponMode = Cand;
+			return;
+		}
+	}
+}
+
 void AFighterPawn::FirePrimary()
 {
 	UWorld* World = GetWorld();
 	if (!World || bDestroyed) return;
 
+	// Auto-fallback to infinite Pulse if special ammo ran dry (RS2 oWeapon 176-196).
+	if ((ActiveWeaponMode == EPilotWeaponMode::Beam && BeamAmmo <= 0) ||
+	    (ActiveWeaponMode == EPilotWeaponMode::Bolt && BoltAmmo <= 0) ||
+	    (ActiveWeaponMode == EPilotWeaponMode::Rockets && RocketAmmo <= 0))
+	{
+		ActiveWeaponMode = EPilotWeaponMode::Pulse;
+	}
+
+	FLinearColor BoltColor = FShipCatalog::FactionBolt(CurrentFaction);
+	float ShotSpeed = ProjectileSpeed;
+	float ShotDamage = 26.f;
+	float BoltScale = 1.0f;
+	EFlightRound RoundVisual = EFlightRound::Plasma;
+	const TCHAR* SoundPath = TEXT("/Game/Audio/SFX_Cannon.SFX_Cannon");
+
+	if (ActiveWeaponMode == EPilotWeaponMode::Beam)
+	{
+		BoltColor = FLinearColor(0.28f, 0.80f, 1.0f);
+		ShotSpeed = ProjectileSpeed * 1.32f;
+		ShotDamage = 42.f;
+		BoltScale = 1.15f;
+		SoundPath = TEXT("/Game/Audio/SFX_PlasmaFire.SFX_PlasmaFire");
+		BeamAmmo = FMath::Max(0, BeamAmmo - 1);
+	}
+	else if (ActiveWeaponMode == EPilotWeaponMode::Bolt)
+	{
+		BoltColor = FLinearColor(1.0f, 0.86f, 0.22f);
+		ShotSpeed = ProjectileSpeed * 1.32f;
+		ShotDamage = 56.f;
+		BoltScale = 1.38f;
+		SoundPath = TEXT("/Game/Audio/SFX_Ion.SFX_Ion");
+		BoltAmmo = FMath::Max(0, BoltAmmo - 1);
+	}
+	else if (ActiveWeaponMode == EPilotWeaponMode::Rockets)
+	{
+		BoltColor = FLinearColor(1.0f, 0.34f, 0.10f);
+		ShotSpeed = ProjectileSpeed * 1.15f;
+		ShotDamage = 72.f;
+		BoltScale = 1.25f;
+		RoundVisual = EFlightRound::Rocket;
+		SoundPath = TEXT("/Game/Audio/SFX_Rocket.SFX_Rocket");
+		RocketAmmo = FMath::Max(0, RocketAmmo - 1);
+	}
+
 	FVector ConvPoint;
 	const FVector AimDir = GetAimDirection(&ConvPoint);
-	const FLinearColor BoltColor = FShipCatalog::FactionBolt(CurrentFaction);
+	const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
 
-	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor](const FVector& Origin, const FVector& FallbackDir)
+	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, RoundVisual, TandemCount](const FVector& Origin, const FVector& FallbackDir)
 	{
 		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
 		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
@@ -467,15 +587,23 @@ void AFighterPawn::FirePrimary()
 		{
 			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
 		}
-		FActorSpawnParameters Params;
-		Params.Owner = this;
-		Params.Instigator = this;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
-			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 180.f, Dir.Rotation(), Params))
+		for (int32 T = 0; T < TandemCount; ++T)
 		{
-			Bolt->InitProjectile(this, Dir * ProjectileSpeed,
-			                     BoltColor, CurrentFaction, 26.f, 1.0f);
+			FActorSpawnParameters Params;
+			Params.Owner = this;
+			Params.Instigator = this;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector SpawnLoc = FlatOrigin + Dir * (180.f + T * 420.f);
+			if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
+				AFighterProjectile::StaticClass(), SpawnLoc, Dir.Rotation(), Params))
+			{
+				Bolt->InitProjectile(this, Dir * ShotSpeed, BoltColor, CurrentFaction, ShotDamage, BoltScale);
+				if (RoundVisual == EFlightRound::Rocket)
+				{
+					// RS2 pilot rockets fly straight with smoke trail and impact explosion.
+					Bolt->ConfigureRound(EFlightRound::Rocket, nullptr);
+				}
+			}
 		}
 	};
 
@@ -491,7 +619,15 @@ void AFighterPawn::FirePrimary()
 	{
 		SpawnAt(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.58f), GetActorForwardVector());
 	}
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Cannon.SFX_Cannon")))
+
+	if ((ActiveWeaponMode == EPilotWeaponMode::Beam && BeamAmmo <= 0) ||
+	    (ActiveWeaponMode == EPilotWeaponMode::Bolt && BoltAmmo <= 0) ||
+	    (ActiveWeaponMode == EPilotWeaponMode::Rockets && RocketAmmo <= 0))
+	{
+		ActiveWeaponMode = EPilotWeaponMode::Pulse;
+	}
+
+	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, SoundPath))
 	{
 		UGameplayStatics::PlaySound2D(World, Sfx, 0.28f, FMath::FRandRange(0.95f, 1.06f));
 	}
@@ -556,6 +692,8 @@ void AFighterPawn::Tick(float DeltaTime)
 	HitMarkerTimer = FMath::Max(0.f, HitMarkerTimer - Dt);
 	KillMarkerTimer = FMath::Max(0.f, KillMarkerTimer - Dt);
 	DamageFlashTimer = FMath::Max(0.f, DamageFlashTimer - Dt);
+	DoubleFireTimer = FMath::Max(0.f, DoubleFireTimer - Dt);
+	PickupBannerTimer = FMath::Max(0.f, PickupBannerTimer - Dt);
 	TimeSinceHit += Dt;
 	TimeSinceBoost += Dt;
 
@@ -563,6 +701,19 @@ void AFighterPawn::Tick(float DeltaTime)
 	{
 		UpdateExhaustVisuals(0.4f, false);
 		return;
+	}
+
+	// Damaged-hull smoke/fire sparks when below 65% hull (RS2 P1).
+	if (MaxHull > 0.f && CurrentHull < MaxHull * 0.65f)
+	{
+		DamageSmokeTimer -= Dt;
+		if (DamageSmokeTimer <= 0.f)
+		{
+			const float Ratio = FMath::Clamp(CurrentHull / MaxHull, 0.f, 1.f);
+			DamageSmokeTimer = FMath::Lerp(0.18f, 0.72f, Ratio);
+			const FVector SparkLoc = GetActorLocation() + FVector(FMath::FRandRange(-420.f, 420.f), FMath::FRandRange(-420.f, 420.f), 0.f);
+			ASpaceEffectActor::SpawnHitSpark(GetWorld(), SparkLoc, FLinearColor(1.0f, 0.45f, 0.14f), 0.95f);
+		}
 	}
 
 	if (TimeSinceHit >= 3.6f && CurrentShield < MaxShield)
@@ -584,6 +735,12 @@ void AFighterPawn::Tick(float DeltaTime)
 		return;
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::C)) ToggleCameraStyle();
+	if (PC->WasInputKeyJustPressed(EKeys::F1)) SelectWeaponMode(EPilotWeaponMode::Pulse);
+	if (PC->WasInputKeyJustPressed(EKeys::F2)) SelectWeaponMode(EPilotWeaponMode::Beam);
+	if (PC->WasInputKeyJustPressed(EKeys::F3)) SelectWeaponMode(EPilotWeaponMode::Bolt);
+	if (PC->WasInputKeyJustPressed(EKeys::F4)) SelectWeaponMode(EPilotWeaponMode::Rockets);
+	if (PC->WasInputKeyJustPressed(EKeys::Tab) || PC->WasInputKeyJustPressed(EKeys::X)) CycleWeaponMode(1);
+	if (PC->WasInputKeyJustPressed(EKeys::Z)) CycleWeaponMode(-1);
 	if (PC->WasInputKeyJustPressed(EKeys::T) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))
 	{
 		CycleTargetLock();

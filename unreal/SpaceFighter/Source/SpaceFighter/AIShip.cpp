@@ -32,7 +32,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 {
 	ShipKey = InShipKey;
 	Faction = InFaction;
-	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(Faction));
+	FlightCombat::ConfigureHullCollision(HullMesh, Faction);
 	if (const FShipSpec* Found = FShipCatalog::Find(InShipKey))
 	{
 		Spec = *Found;
@@ -52,7 +52,12 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 
 	PatrolAngle = FMath::FRandRange(0.f, 2.f * PI);
 	OrbitDir = FMath::RandBool() ? 1.f : -1.f;
-	FireCooldown = FMath::FRandRange(0.3f, FMath::Max(0.3f, Spec.FireInterval * 1.5f));
+	// RS2 adds +40 ticks (1.6s) initial mount warmup so newly warped-in ships do not insta-fire.
+	FireCooldown = 1.6f + FMath::FRandRange(0.2f, FMath::Max(0.4f, Spec.FireInterval));
+	bLastHitByPlayer = false;
+	CurrentWaypointIndex = 0;
+	DamageSmokeTimer = FMath::FRandRange(0.35f, 0.85f);
+	ContactDamageCooldown = 0.f;
 
 	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Spec.MeshPath))
 	{
@@ -177,6 +182,10 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	if (bDestroyed || DamageAmount <= 0.f) return 0.f;
 
 	TimeSinceHit = 0.f;
+	if (DamageCauser && (Cast<AFighterPawn>(DamageCauser) || Cast<AFighterPawn>(DamageCauser->GetOwner())))
+	{
+		bLastHitByPlayer = true;
+	}
 	float Remainder = DamageAmount * IncomingDamageMultiplier;
 
 	if (CurrentShield > 0.f)
@@ -257,54 +266,139 @@ void AAIShip::FireAt(AActor* Target)
 	if (!Target || !GetWorld() || Spec.WeaponDamage <= 0.f) return;
 
 	const FVector TargetLoc(Target->GetActorLocation().X, Target->GetActorLocation().Y, 0.f);
-	EFlightRound Round = EFlightRound::Plasma;
-	FLinearColor Color = FShipCatalog::FactionBolt(Faction);
-	float BoltSpeed = 16500.f;
-	FName Cue = TEXT("Cannon");
-	if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
+	// RS2 speed calibration (1150 cm/s per RS2 unit @ 25 Hz):
+	//   Grade 1 straight pulse:  Terran 7 (8050),  Katuri 10 (11500)
+	//   Grade 2 boomerang seeker: Terran 6 (6900), Katuri 9  (10350)  -- strictly slower than Grade 1
+	//   Grade 3 straight turret: 12 (13800)
+	//   Grade 4 guided rocket:   Terran 7 (8050),  Katuri 8  (9200)
+	auto ClassifyMount = [this](int32 SocketIdx, EFlightRound& OutRound, FLinearColor& OutColor,
+	                            float& OutSpeed, FName& OutCue)
 	{
-		Round = EFlightRound::Pulse;
-		Color = FLinearColor(0.012f, 0.84f, 0.035f);
-		BoltSpeed = 7800.f;
-		Cue = TEXT("Pulse");
-	}
-	else if (ShipKey == TEXT("hornet") || ShipKey == TEXT("corsair"))
-	{
-		Round = EFlightRound::Seeker;
-		Color = FLinearColor(0.95f, 0.008f, 0.27f);
-		BoltSpeed = 8750.f;
-		Cue = TEXT("Seeker");
-	}
-	else if (ShipKey == TEXT("anvil") || ShipKey == TEXT("bulwark") ||
-	         (ShipKey == TEXT("outpost") && NextWeaponIndex == 0))
-	{
-		Round = EFlightRound::Rocket;
-		Color = FLinearColor(1.f, 0.105f, 0.003f);
-		BoltSpeed = 4600.f;
-		Cue = TEXT("Rocket");
-	}
-	else if (ShipLengthCm > 3500.f)
-	{
-		Color = Faction == EShipFaction::Katuri ? FLinearColor(0.02f, 0.18f, 1.f) : FLinearColor(1.f, 0.015f, 0.004f);
-		Cue = TEXT("Ion");
-	}
-	UBattleAudio::Play(GetWorld(), Cue, GetActorLocation(), Round == EFlightRound::Rocket ? 0.42f : 0.21f);
+		OutRound = EFlightRound::Plasma;
+		OutColor = FShipCatalog::FactionBolt(Faction);
+		OutSpeed = 13800.f;
+		OutCue = TEXT("Cannon");
+
+		if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
+		{
+			OutRound = EFlightRound::Pulse;
+			OutColor = FLinearColor(0.012f, 0.84f, 0.035f);
+			OutSpeed = 8050.f;
+			OutCue = TEXT("Pulse");
+		}
+		else if (ShipKey == TEXT("anvil"))
+		{
+			OutRound = EFlightRound::Pulse;
+			OutColor = FLinearColor(1.0f, 0.14f, 0.08f);
+			OutSpeed = 8050.f;
+			OutCue = TEXT("Pulse");
+		}
+		else if (ShipKey == TEXT("hornet"))
+		{
+			OutRound = EFlightRound::Seeker;
+			OutColor = FLinearColor(0.95f, 0.008f, 0.27f);
+			OutSpeed = 6900.f;
+			OutCue = TEXT("Seeker");
+		}
+		else if (ShipKey == TEXT("corsair"))
+		{
+			OutRound = EFlightRound::Seeker;
+			OutColor = FLinearColor(0.06f, 0.90f, 0.18f);
+			OutSpeed = 6900.f;
+			OutCue = TEXT("Seeker");
+		}
+		else if (ShipKey == TEXT("mite") || ShipKey == TEXT("sickle"))
+		{
+			OutRound = EFlightRound::Seeker;
+			OutColor = FLinearColor(1.0f, 0.26f, 0.12f);
+			OutSpeed = 10350.f;
+			OutCue = TEXT("Seeker");
+		}
+		else if (ShipKey == TEXT("bulwark") || ShipKey == TEXT("halberd") || ShipKey == TEXT("fortress") ||
+		         (ShipKey == TEXT("outpost") && SocketIdx > 0))
+		{
+			OutRound = EFlightRound::Rocket;
+			OutColor = FLinearColor(1.0f, 0.14f, 0.02f);
+			OutSpeed = 8050.f;
+			OutCue = TEXT("Rocket");
+		}
+		else if (ShipKey == TEXT("scarab") || ShipKey == TEXT("talon") ||
+		         ((ShipKey == TEXT("manta") || ShipKey == TEXT("citadel")) && (SocketIdx & 1) == 1))
+		{
+			OutRound = EFlightRound::Rocket;
+			OutColor = FLinearColor(0.20f, 0.86f, 1.0f);
+			OutSpeed = 9200.f;
+			OutCue = TEXT("Rocket");
+		}
+		else if (ShipLengthCm > 3500.f || ShipKey == TEXT("outpost") || ShipKey == TEXT("citadel"))
+		{
+			OutRound = EFlightRound::Plasma;
+			OutColor = Faction == EShipFaction::Katuri
+				? FLinearColor(0.06f, 0.28f, 1.0f)
+				: FLinearColor(1.0f, 0.08f, 0.02f);
+			OutSpeed = 13800.f;
+			OutCue = TEXT("Ion");
+		}
+	};
+
 	FVector TargetVelocity = FVector::ZeroVector;
 	if (const AAIShip* Ship = Cast<AAIShip>(Target)) TargetVelocity = Ship->GetVelocityVector();
 	if (const AFighterPawn* Player = Cast<AFighterPawn>(Target)) TargetVelocity = Player->GetVelocityVector();
 
-	// The catalog rates a volley. Extra sockets widen coverage without
-	// multiplying damage by the number of hardpoints on the mesh.
-	const int32 ShotCount = FMath::Clamp(WeaponSockets.Num(), 1, 2);
-	const float DamagePerShot = Spec.WeaponDamage * 0.65f / ShotCount;
-	auto SpawnBolt = [this, TargetLoc, TargetVelocity, Color, BoltSpeed, DamagePerShot, Round, Target](const FVector& Origin)
+	// Fire one mount per cycle (alternating barrels/turrets) at RS2 per-mount cadence.
+	const float DamagePerShot = Spec.WeaponDamage;
+	bool bPlayedAudio = false;
+
+	auto SpawnBolt = [this, &bPlayedAudio, TargetLoc, TargetVelocity, DamagePerShot, Target, &ClassifyMount](const FVector& Origin, int32 SocketIdx)
 	{
+		EFlightRound Round;
+		FLinearColor Color;
+		float BoltSpeed;
+		FName Cue;
+		ClassifyMount(SocketIdx, Round, Color, BoltSpeed, Cue);
+
+		if (!bPlayedAudio)
+		{
+			UBattleAudio::Play(GetWorld(), Cue, GetActorLocation(), Round == EFlightRound::Rocket ? 0.42f : 0.21f);
+			bPlayedAudio = true;
+		}
+
 		const FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
-		const FVector Lead = FlightCombat::Intercept(FlatOrigin, TargetLoc, TargetVelocity,
-			Round == EFlightRound::Rocket ? 12400.f : BoltSpeed);
-		const float Spread = bCutsceneShip ? 2.5f : 1.4f;
-		const FVector Dir = (Lead - FlatOrigin).GetSafeNormal2D().RotateAngleAxis(
-			FMath::FRandRange(-Spread, Spread), FVector::UpVector);
+		FVector Dir = FVector::ForwardVector;
+
+		if (Round == EFlightRound::Seeker)
+		{
+			// RS2 Grade 2 pursuit: zero predictive lead — launches directly toward current target position.
+			Dir = (TargetLoc - FlatOrigin).GetSafeNormal2D();
+		}
+		else if (Round == EFlightRound::Rocket)
+		{
+			// RS2 Grade 4 rocket: launches along hull/mount heading; target attaches after launch.
+			if (IsStationary())
+			{
+				const FVector Outward = (FlatOrigin - GetActorLocation()).GetSafeNormal2D();
+				Dir = Outward.IsNearlyZero() ? (TargetLoc - FlatOrigin).GetSafeNormal2D() : Outward;
+			}
+			else
+			{
+				const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+				const float SideSign = FMath::Sign(FVector::DotProduct(FlatOrigin - GetActorLocation(), GetActorRightVector()));
+				Dir = Fwd.RotateAngleAxis(SideSign * 14.f, FVector::UpVector);
+			}
+		}
+		else
+		{
+			// RS2 Grades 1 and 3 straight shots: 80% earliest positive intercept when > 1 tick, else direct aim.
+			const FVector AimPoint = FlightCombat::InterceptStraightRS2(FlatOrigin, TargetLoc, TargetVelocity, BoltSpeed);
+			const float Spread = bCutsceneShip ? 2.5f : 1.0f;
+			Dir = (AimPoint - FlatOrigin).GetSafeNormal2D().RotateAngleAxis(
+				FMath::FRandRange(-Spread, Spread), FVector::UpVector);
+		}
+
+		if (Dir.IsNearlyZero())
+		{
+			Dir = GetActorForwardVector().GetSafeNormal2D();
+		}
 
 		FActorSpawnParameters Params;
 		Params.Owner = this;
@@ -323,15 +417,13 @@ void AAIShip::FireAt(AActor* Target)
 
 	if (WeaponSockets.Num() > 0)
 	{
-		for (int32 I = 0; I < ShotCount; ++I)
-		{
-			SpawnBolt(HullMesh->GetSocketTransform(WeaponSockets[NextWeaponIndex], RTS_World).GetLocation());
-			NextWeaponIndex = (NextWeaponIndex + 1) % WeaponSockets.Num();
-		}
+		const int32 Idx = NextWeaponIndex;
+		SpawnBolt(HullMesh->GetSocketTransform(WeaponSockets[Idx], RTS_World).GetLocation(), Idx);
+		NextWeaponIndex = (NextWeaponIndex + 1) % WeaponSockets.Num();
 	}
 	else
 	{
-		SpawnBolt(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.56f));
+		SpawnBolt(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.56f), 0);
 	}
 }
 
@@ -343,6 +435,64 @@ void AAIShip::Tick(float DeltaTime)
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
 	TimeSinceHit += Dt;
 	FireCooldown = FMath::Max(0.f, FireCooldown - Dt);
+	ContactDamageCooldown = FMath::Max(0.f, ContactDamageCooldown - Dt);
+
+	// RS2 P1: damaged hulls emit periodic fire/smoke sparks proportional to missing hull.
+	if (!bCutsceneShip && MaxHull > 0.f && CurrentHull < MaxHull * 0.72f)
+	{
+		DamageSmokeTimer -= Dt;
+		if (DamageSmokeTimer <= 0.f)
+		{
+			const float HullRatio = FMath::Clamp(CurrentHull / MaxHull, 0.f, 1.f);
+			DamageSmokeTimer = FMath::Lerp(0.18f, 0.85f, HullRatio) * FMath::FRandRange(0.75f, 1.3f);
+			const float R = ShipLengthCm * 0.28f;
+			const FVector SparkLoc = GetActorLocation() + FVector(FMath::FRandRange(-R, R), FMath::FRandRange(-R, R), 0.f);
+			ASpaceEffectActor::SpawnHitSpark(GetWorld(), SparkLoc, FLinearColor(1.0f, 0.42f, 0.12f),
+			                                 FMath::Clamp(ShipLengthCm / 1800.f, 0.75f, 2.2f));
+		}
+	}
+
+	// RS2 C12: opposing hulls exchange contact damage on overlap (with brief cooldown).
+	if (!bCutsceneShip && ContactDamageCooldown <= 0.f && Spec.ContactDamage > 0.f)
+	{
+		const FVector MyLoc = GetActorLocation();
+		const float MyRad = ShipLengthCm * 0.42f;
+		if (Faction == EShipFaction::Terran)
+		{
+			if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+			{
+				if (!Player->bDestroyed && !Player->IsInCutscene())
+				{
+					const float Dist = FVector::Dist2D(MyLoc, Player->GetActorLocation());
+					if (Dist < MyRad + 720.f)
+					{
+						ContactDamageCooldown = 1.0f;
+						const FVector Away = (Player->GetActorLocation() - MyLoc).GetSafeNormal2D();
+						Player->ApplyContactKnockback(Away.IsNearlyZero() ? FVector::ForwardVector : Away, 2200.f);
+						UGameplayStatics::ApplyDamage(Player, Spec.ContactDamage, nullptr, this, UDamageType::StaticClass());
+						UGameplayStatics::ApplyDamage(this, 70.f, nullptr, Player, UDamageType::StaticClass());
+						if (bDestroyed) return;
+					}
+				}
+			}
+		}
+		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+		{
+			if (*It == this || It->bDestroyed || It->bEscaped || It->bArriving || It->bCutsceneShip || It->Faction == Faction) continue;
+			const float Combined = MyRad + It->ShipLengthCm * 0.42f;
+			if (FVector::Dist2D(MyLoc, It->GetActorLocation()) < Combined)
+			{
+				ContactDamageCooldown = 1.0f;
+				It->ContactDamageCooldown = 1.0f;
+				const float MyDmg = Spec.ContactDamage;
+				const float TheirDmg = It->Spec.ContactDamage;
+				UGameplayStatics::ApplyDamage(*It, MyDmg, nullptr, this, UDamageType::StaticClass());
+				UGameplayStatics::ApplyDamage(this, TheirDmg, nullptr, *It, UDamageType::StaticClass());
+				if (bDestroyed) return;
+				break;
+			}
+		}
+	}
 
 	if (!bCutsceneShip && TimeSinceHit >= 5.5f && CurrentShield < MaxShield)
 	{
@@ -507,6 +657,26 @@ void AAIShip::Tick(float DeltaTime)
 		{
 			DesiredSpeed = 0.f;
 		}
+		else if (PatrolWaypoints.Num() > 0)
+		{
+			const FVector Goal = PatrolWaypoints[CurrentWaypointIndex % PatrolWaypoints.Num()];
+			const FVector ToGoal(Goal.X - GetActorLocation().X, Goal.Y - GetActorLocation().Y, 0.f);
+			if (ToGoal.Size2D() < 4800.f)
+			{
+				CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
+			}
+			DesiredDir = ToGoal.GetSafeNormal();
+			DesiredSpeed = Spec.MaxSpeed * 0.72f;
+			if (AActor* PatrolThreat = AcquireTarget())
+			{
+				const float Dist = FVector::Dist2D(GetActorLocation(), PatrolThreat->GetActorLocation());
+				if (FireCooldown <= 0.f && Dist < Spec.WeaponRange)
+				{
+					FireAt(PatrolThreat);
+					FireCooldown = Spec.FireInterval * FMath::FRandRange(0.85f, 1.25f);
+				}
+			}
+		}
 		else
 		{
 			PatrolAngle += OrbitDir * (0.20f * Dt);
@@ -516,6 +686,41 @@ void AAIShip::Tick(float DeltaTime)
 			DesiredSpeed = Spec.MaxSpeed * 0.45f;
 		}
 
+	}
+	else if (Behavior == EAIBehavior::RegroupAtOutpost)
+	{
+		// RS2 Mission 3: enemy reinforcement groups converge across the sector to join
+		// the Outpost's 3-waypoint patrol orbit, fighting targets they pass along the way.
+		if (PatrolWaypoints.Num() == 0)
+		{
+			Behavior = EAIBehavior::Combat;
+		}
+		else
+		{
+			const FVector Goal = PatrolWaypoints[CurrentWaypointIndex % PatrolWaypoints.Num()];
+			const FVector ToGoal(Goal.X - GetActorLocation().X, Goal.Y - GetActorLocation().Y, 0.f);
+			if (ToGoal.Size2D() < 5500.f)
+			{
+				CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
+			}
+			DesiredDir = ToGoal.GetSafeNormal();
+			DesiredSpeed = Spec.MaxSpeed * 0.86f;
+
+			if (AActor* Threat = AcquireTarget())
+			{
+				const float Dist = FVector::Dist2D(GetActorLocation(), Threat->GetActorLocation());
+				if (Dist < 9500.f)
+				{
+					// Engaged closely en route — break to fight.
+					Behavior = EAIBehavior::Combat;
+				}
+				else if (FireCooldown <= 0.f && Dist < Spec.WeaponRange)
+				{
+					FireAt(Threat);
+					FireCooldown = Spec.FireInterval * FMath::FRandRange(0.85f, 1.25f);
+				}
+			}
+		}
 	}
 	else
 	{

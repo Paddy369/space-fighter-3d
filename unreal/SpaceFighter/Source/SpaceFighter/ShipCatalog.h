@@ -52,6 +52,9 @@ struct SPACEFIGHTER_API FShipSpec
 	float ExplosionScale = 1.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float ContactDamage = 30.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	bool bIsRammer = false;
 };
 

@@ -10,6 +10,7 @@ enum class EFlightRound : uint8 { Plasma, Pulse, Seeker, Rocket };
 class UPointLightComponent;
 class UProjectileMovementComponent;
 class USphereComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 UCLASS()
@@ -20,8 +21,17 @@ class SPACEFIGHTER_API AFighterProjectile : public AActor
 public:
 	AFighterProjectile();
 	void ConfigureRound(EFlightRound InRound, AActor* Target);
-	bool Tracks(const AActor* Actor) const { return Age < 3.6f && GuidanceTarget.Get() == Actor; }
+	bool Tracks(const AActor* Actor) const
+	{
+		return !bConsumed && (Round == EFlightRound::Seeker || Round == EFlightRound::Rocket)
+			&& GuidanceTarget.Get() == Actor;
+	}
 	EFlightRound GetRound() const { return Round; }
+	bool IsPlayerOwned() const { return bPlayerOwned; }
+	bool IsConsumed() const { return bConsumed; }
+	float GetCollisionRadius() const;
+	FVector GetVelocity2D() const;
+	FVector GetPrevLocation() const { return PrevLocation; }
 	virtual void Tick(float Dt) override;
 
 	void InitProjectile(AActor* InOwner,
@@ -55,9 +65,21 @@ protected:
 	               FVector NormalImpulse, const FHitResult& Hit);
 
 private:
+	static bool IsGuidanceTargetAlive(const AActor* Target);
+	bool CanIntercept(const AFighterProjectile* Other) const;
+	void ResolveInterception(AFighterProjectile* Other, const FVector& ImpactLoc);
+
 	EFlightRound Round = EFlightRound::Plasma;
 	TWeakObjectPtr<AActor> GuidanceTarget;
+	FVector PrevLocation = FVector::ZeroVector;
 	float Age = 0.f;
+	float NominalSpeed = 22000.f;
+	float RocketYawDeg = 0.f;
+	bool bPlayerOwned = false;
+	bool bConsumed = false;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> SphereMesh;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Trail;

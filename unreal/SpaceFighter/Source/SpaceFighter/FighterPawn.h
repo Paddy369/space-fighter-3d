@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "ShipCatalog.h"
+#include "SpacePowerup.h"
 #include "FighterPawn.generated.h"
 
 class AAIShip;
@@ -16,6 +17,15 @@ enum class ECameraStyle : uint8
 {
 	Tactical25D UMETA(DisplayName = "Tactical 2.5D"),
 	ActionChase UMETA(DisplayName = "Action Chase")
+};
+
+UENUM(BlueprintType)
+enum class EPilotWeaponMode : uint8
+{
+	Pulse   UMETA(DisplayName = "Pulse"),
+	Beam    UMETA(DisplayName = "Beam"),
+	Bolt    UMETA(DisplayName = "Bolt"),
+	Rockets UMETA(DisplayName = "Rockets")
 };
 
 UCLASS()
@@ -97,6 +107,29 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	bool bDestroyed = false;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons")
+	EPilotWeaponMode ActiveWeaponMode = EPilotWeaponMode::Pulse;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons")
+	int32 BeamAmmo = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons")
+	int32 BoltAmmo = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons")
+	int32 RocketAmmo = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons")
+	float DoubleFireTimer = 0.f;
+
+	void ApplyPowerup(EPowerupType Type);
+	void ApplyContactKnockback(const FVector& AwayDir, float Speed);
+	void SelectWeaponMode(EPilotWeaponMode Mode);
+	void CycleWeaponMode(int32 Direction);
+	FString GetPickupBannerText() const { return PickupBannerText; }
+	float GetPickupBannerTimer() const { return PickupBannerTimer; }
+	FLinearColor GetPickupBannerColor() const { return PickupBannerColor; }
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void SetCutsceneControl(bool bInCutscene);
@@ -196,6 +229,10 @@ private:
 	float HitMarkerTimer = 0.f;
 	float KillMarkerTimer = 0.f;
 	float DamageFlashTimer = 0.f;
+	float DamageSmokeTimer = 0.5f;
+	float PickupBannerTimer = 0.f;
+	FString PickupBannerText;
+	FLinearColor PickupBannerColor = FLinearColor::White;
 	float TacticalZoomScale = 1.0f;
 	float CameraShakeStrength = 0.f;
 	FVector BaseSocketOffset = FVector::ZeroVector;

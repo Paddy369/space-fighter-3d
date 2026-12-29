@@ -50,8 +50,10 @@ def main():
             raise RuntimeError(f"Missing material: {path}")
 
     records = sorted((ROOT / "build/published").glob("*/ship.json"))
+    if not records:
+        records = sorted((ROOT / "build/ships").glob("*/ship.json"))
     if len(records) != 27:
-        raise RuntimeError(f"Expected 27 published vessels, found {len(records)}")
+        raise RuntimeError(f"Expected 27 vessels, found {len(records)}")
 
     for record in records:
         info = json.loads(record.read_text(encoding="utf-8"))

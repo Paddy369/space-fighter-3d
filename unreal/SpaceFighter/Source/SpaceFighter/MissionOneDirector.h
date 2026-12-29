@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "ShipCatalog.h"
+#include "SpacePowerup.h"
 #include "MissionOneDirector.generated.h"
 
 class AAIShip;
@@ -105,6 +106,7 @@ public:
 	void NotifyEnemyTransportEscaped(AAIShip* Ship);
 	void NotifySupplyDelivered(AAIShip* Ship);
 	void NotifyPlayerDestroyed();
+	void AddPickupScore(int32 Points) { Score += Points; }
 
 	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
 	int32 GetReturningCount() const { return ReturningHulls.Num(); }
@@ -119,6 +121,49 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	struct FTricklePoolEntry
+	{
+		FName Key;
+		int32 Weight = 100;
+	};
+
+	struct FTrickleStage
+	{
+		TArray<FTricklePoolEntry> AddedShips;
+		float MinIntervalSec = 2.8f;
+		float MaxIntervalSec = 3.8f;
+		int32 MaxGroupSize = 1;
+		float StageDurationSec = 15.f; // 0 = indefinite until mission condition stops trickle
+		FString BannerTitle;
+		FString BannerBody;
+		FString ObjectiveLabel;
+	};
+
+	struct FQueuedArrival
+	{
+		FName Key;
+		FVector Location = FVector::ZeroVector;
+		FRotator Rotation = FRotator::ZeroRotator;
+		float Delay = 0.f;
+		bool bTransport = false;
+	};
+
+	struct FDropWeight
+	{
+		EPowerupType Type;
+		int32 Weight = 100;
+	};
+
+	static FVector RS2SectorPos(float U, float V);
+	void ResetTrickleSpawner();
+	void ConfigureMissionDropTable(int32 MissionNumber);
+	void TryDropPowerup(const AAIShip* DestroyedEnemy);
+	void BeginTrickleMission(uint8 EdgeMask, const TArray<FTrickleStage>& Stages, bool bTransportOnly = false);
+	void EnterTrickleStage(int32 StageIndex, bool bSetPhase = true);
+	void UpdateTrickleSpawner(float Dt);
+	FVector PickTrickleSpawnPoint(uint8 EdgeMask) const;
+	FName RollTrickleShip() const;
+
 	void SaveFleet();
 	void RestoreFleet();
 	void DeployVeterans();
@@ -194,6 +239,23 @@ private:
 	bool bReinforcementsReady = false;
 	bool bAllEscapedNotice = false;
 	bool bAlmostClearShown = false;
+
+	// RS2-faithful timed trickle spawner state (used by Missions 1, 2, 4, 5, 6).
+	bool bTrickleActive = false;
+	bool bTrickleFinished = false;
+	bool bTrickleTransports = false;
+	uint8 TrickleEdgeMask = 0;
+	int32 TrickleStageIndex = 0;
+	float TrickleStageElapsed = 0.f;
+	float TrickleNextSpawnTimer = 0.f;
+	TArray<FTrickleStage> TrickleStages;
+	TArray<FTricklePoolEntry> ActiveTricklePool;
+	TArray<FQueuedArrival> PendingArrivals;
+
+	// RS2 per-mission powerup drop table + pity counter.
+	float MissionDropChance = 0.25f;
+	int32 KillsSinceLastDrop = 0;
+	TArray<FDropWeight> MissionDropPool;
 
 	// Automated -SelfReview storyboard & telemetry runner.
 	bool bSelfReviewMode = false;
