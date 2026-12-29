@@ -350,3 +350,390 @@ def bastion(s):
     s.hulls.extend([block((-2.97, 0, 0), (3.76, 3.96, 2.36)),
                     block((1.12, 0, 0), (4.4, 2.93, 1.92)),
                     block((4.26, 0, 0), (1.73, 4.95, 2.14))])
+
+
+def petrel(s):
+    """Ref 200 / k: Broad forward shuttle cabin, narrow waist boom, wide T-stern."""
+    # Rounded forward cargo/pilot cabin with Graphite core inset beneath clean Ceramic armour.
+    s.put("Keel/CabinCore", "Graphite",
+          loft([(-1.25, 0, -.06, 1.62, .92), (-.45, 0, -.04, 1.92, 1.06),
+                (1.65, 0, -.04, 1.96, 1.06), (3.15, 0, -.08, 1.72, .92),
+                (4.05, 0, -.12, 1.12, .64)], n=24 if s.fine else 12, power=.52))
+    s.put("Plating/Deck", "Ceramic",
+          loft([(-1.12, 0, .28, 1.66, .88), (.1, 0, .34, 2.02, 1.02),
+                (1.8, 0, .32, 2.04, 1.0), (3.18, 0, .2, 1.78, .82),
+                (3.92, 0, .06, 1.14, .5)], n=20 if s.fine else 10, power=.5))
+    s.put("Plating/BowLip", "Alloy",
+          loft([(3.05, 0, -.14, 1.82, .62), (3.85, 0, -.14, 1.4, .48),
+                (4.36, 0, -.14, .82, .32)], n=16 if s.fine else 8, power=.55))
+    s.put("Plating/NoseStripe", "Solar",
+          block((2.78, 0, 1.16), (.46, 2.65, .14), .02))
+    s.put("Bridge/Coaming", "Graphite",
+          loft([(1.18, 0, 1.04, 1.16, .34), (2.25, 0, 1.06, 1.22, .38),
+                (3.12, 0, .86, .98, .32)], n=14 if s.fine else 8, power=.58))
+    s.put("Bridge/Glass", "Visor",
+          loft([(1.48, 0, 1.16, .92, .31), (2.35, 0, 1.18, .96, .34),
+                (3.02, 0, .94, .78, .26)], n=14 if s.fine else 8, power=.62))
+    if s.fine:
+        s.put("Plating/Spine", "Alloy", block((.25, 0, 1.32), (2.35, 1.12, .22), .05, .14))
+        s.put("Plating/Beacon", "Ice", block((1.05, 0, 1.44), (.35, .58, .08)))
+        vents(s, "Top", (-.25, 0, 1.42), (1.1, .76), 5)
+    # Narrow tail boom connecting cabin to wide T-shaped aft crossbar.
+    s.put("Keel/Boom", "Graphite", band(-3.75, -.85, .58, .54, power=.55))
+    s.put("Keel/BoomCollar", "Titanium", band(-2.35, -1.75, .74, .66, power=.58))
+    s.put("Keel/BoomSolar", "Solar", band(-2.16, -1.94, .77, .69, power=.58))
+    # Wide aft crossbar.
+    s.put("Plating/Crossbar", "Alloy", block((-4.05, 0, 0), (1.28, 4.15, 1.05), .14, .26))
+    s.put("Plating/SternCap", "Ceramic", block((-3.85, 0, .38), (.92, 3.65, .48), .09, .18))
+    s.put("Keel/Belly", "Titanium", block((1.15, 0, -.92), (3.4, 2.55, .46), .1, .28))
+    s.put("Keel/Hatch", "Graphite", block((.85, 0, -1.16), (1.65, 1.25, .14), .04, .1))
+    s.put("Plating/DockRing", "Titanium", band(4.15, 4.46, .52, .26, 0, -.12, n=12))
+    s.put("Plating/DockPort", "Ice", band(4.42, 4.49, .32, .14, 0, -.12, n=12))
+    engine(s, "Main", -4.78, 0, 0, .62)
+    s.mount("Dock_Bow", (4.58, 0, -.12))
+    with s.pair():
+        s.put("Plating/SideBand", "Titanium", block((1.15, 2.04, -.04), (3.05, .28, .66), .06, .12))
+        s.put("Plating/SideStripe", "Solar", block((1.45, 2.17, .06), (.65, .09, .36), .02))
+        s.put("Keel/Conduit", "Alloy", band(-3.55, -1.05, .16, .16, .76, .08, n=10))
+        s.put("Plating/SternPod", "Titanium", block((-4.05, 1.88, -.02), (1.62, .76, 1.08), .1, .16))
+        s.put("Plating/SternTip", "Graphite", block((-4.52, 2.02, .02), (.68, .56, .76), .07, .1))
+        s.put("Plating/SternLight", "Ice", block((-3.24, 1.92, .12), (.12, .32, .18)))
+        if s.fine:
+            s.put("Keel/Skid", "Graphite", block((1.05, 1.32, -1.16), (2.75, .26, .28), .05, .08))
+            vents(s, "Cabin", (.55, 1.54, 1.2), (1.15, .44), 4)
+            s.put("Plating/Nav", "Ice", block((3.42, 1.52, .06), (.22, .14, .12)))
+    s.hulls.append(block((1.35, 0, .02), (5.55, 4.28, 2.38), .08, .35))
+    s.hulls.append(block((-2.95, 0, 0), (3.65, 1.55, 1.35)))
+    s.hulls.append(block((-4.1, 0, 0), (1.72, 4.48, 1.18)))
+
+
+def dart(s):
+    """Ref 201 / l: Sleek needle-nosed interceptor with oversized stern thruster."""
+    panelled(s, "Fuselage",
+             [(-2.55, 1.02, .88), (-1.65, 1.34, 1.06), (-.45, 1.36, 1.08),
+              (.95, 1.14, .88), (2.65, .74, .58), (4.45, .18, .18)],
+             ["Titanium", "Alloy", "Ceramic", "Ceramic", "Alloy"])
+    cockpit(s, .45, .86, 1.15)
+    gun(s, "Spinal", 4.78, 0, 0, .11, .95)
+    # Oversized bulbous aft engine cowling bridged by twin struts.
+    s.put("Drive/Neck", "Graphite", band(-3.75, -2.25, .64, .58, n=16))
+    s.put("Drive/Housing", "Titanium",
+          loft([(-4.75, 0, 0, 1.12, 1.02), (-4.25, 0, 0, 1.48, 1.24),
+                (-3.45, 0, 0, 1.44, 1.18), (-2.9, 0, 0, .98, .86)],
+               n=20 if s.fine else 10, power=.62))
+    s.put("Drive/Belt", "Solar", band(-4.15, -3.88, 1.49, 1.26, n=20 if s.fine else 10, power=.62))
+    s.put("Drive/Shroud", "Ceramic",
+          loft([(-4.48, 0, .12, 1.26, .92), (-3.85, 0, .18, 1.38, 1.02),
+                (-3.2, 0, .12, 1.12, .82)], n=16 if s.fine else 8, power=.58))
+    engine(s, "Main", -5.22, 0, 0, .96)
+    s.put("Keel/Spine", "Graphite", block((.25, 0, -.92), (3.4, .52, .42), .08, .18))
+    with s.pair():
+        s.put("Plating/Wing", "Alloy",
+              plate([(-2.35, 2.52), (-2.1, .95), (1.35, .82), (-1.1, 2.48)], .02, .34, .07, .08))
+        s.put("Plating/Edge", "Graphite",
+              plate([(-2.42, 2.66), (-2.18, 2.28), (-.78, 2.22), (-1.18, 2.66)], .12, .3, .05))
+        s.put("Plating/Trim", "Solar",
+              plate([(-2.02, 2.16), (-1.85, 1.88), (-.45, 1.92), (-.92, 2.2)], .21, .04, slope=.08))
+        s.put("Drive/Strut", "Graphite",
+              plate([(-3.95, 1.18), (-3.3, .85), (-2.05, 1.05), (-2.4, 1.48)], 0, .42, .07))
+        s.put("Drive/Fin", "Titanium",
+              plate([(-4.55, 1.25), (-3.45, 1.28), (-3.95, 1.82), (-4.48, 1.72)], 0, .16, .04))
+        s.put("Plating/Intake", "Titanium",
+              loft([(-2.25, 1.38, .12, .34, .46), (-.75, 1.32, .08, .4, .52),
+                    (.85, 1.08, .02, .26, .34)], n=10 if s.fine else 6, power=.52))
+        if s.fine:
+            vents(s, "Cowling", (-1.55, 1.28, .78), (.78, .36), 4)
+            s.put("Drive/Light", "Ice", block((-2.02, 2.55, .24), (.36, .08, .08)))
+            s.put("Plating/Sensor", "Graphite", band(1.4, 2.55, .075, .09, .62, .28, n=8))
+            s.put("Plating/Position", "Ice", band(2.15, 2.42, .08, .1, .62, .28, n=8))
+    s.hulls.append(spindle([(-2.65, 1.12, 1.02), (-.4, 1.45, 1.24), (2.4, .88, .75),
+                            (4.78, .15, .16)], n=8))
+    s.hulls.append(spindle([(-5.2, 1.05, 1.02), (-3.9, 1.54, 1.32), (-2.4, .85, .72)], n=8))
+    s.hulls.append(plate([(-2.38, -2.62), (-1.12, -2.62), (1.28, -.88),
+                          (1.28, .88), (-1.12, 2.62), (-2.38, 2.62)], .02, .38))
+
+
+def hornet(s):
+    """Ref 203 / n: Compact stubby wider-than-long armoured pill with ribbed side pods."""
+    # Graphite pressure core tucked cleanly inside the Ceramic armoured shell.
+    s.put("Core/Hull", "Graphite",
+          loft([(-3.2, 0, -.06, 1.98, 1.06), (-1.85, 0, -.06, 2.58, 1.28),
+                (.85, 0, -.06, 2.62, 1.26), (2.45, 0, -.1, 2.24, 1.08),
+                (3.55, 0, -.14, 1.36, .68)], n=24 if s.fine else 12, power=.54))
+    s.put("Core/Cap", "Ceramic",
+          loft([(-3.02, 0, .28, 2.04, 1.16), (-1.25, 0, .34, 2.72, 1.38),
+                (.95, 0, .3, 2.76, 1.36), (2.68, 0, .14, 2.26, 1.06),
+                (3.58, 0, -.04, 1.32, .62)], n=24 if s.fine else 12, power=.52))
+    s.put("Core/Spine", "Alloy", block((-.68, 0, 1.56), (3.35, 1.72, .38), .08, .22))
+    s.put("Core/Crest", "Solar", block((-.38, 0, 1.76), (1.35, .64, .1), .02))
+    # Prominent raised wrap-around panoramic visor on the broad nose.
+    s.put("Bridge/Frame", "Graphite",
+          loft([(1.18, 0, 1.24, 1.98, .42), (2.25, 0, 1.12, 1.88, .38),
+                (3.02, 0, .86, 1.44, .28)], n=20 if s.fine else 10, power=.52))
+    s.put("Bridge/Visor", "Visor",
+          loft([(1.42, 0, 1.34, 1.78, .38), (2.38, 0, 1.18, 1.68, .34),
+                (3.08, 0, .9, 1.24, .24)], n=20 if s.fine else 10, power=.56))
+    s.put("Bridge/Glow", "Ice",
+          block((2.75, 0, 1.32), (.2, 2.05, .1), .02))
+    s.put("Keel/Belly", "Titanium", block((-.35, 0, -1.16), (4.65, 3.1, .52), .12, .38))
+    gun(s, "Spinal", 4.18, 0, -.14, .16, 1.15)
+    with s.pair():
+        engine(s, "Main", -3.95, 1.22, 0, .82)
+        # Thick ribbed solar/titanium flank pods creating the pill width.
+        s.put("Pod/Core", "Titanium",
+              loft([(-2.85, 2.85, 0, .88, 1.06), (-1.45, 3.32, 0, 1.12, 1.24),
+                    (.85, 3.36, 0, 1.12, 1.22), (2.25, 2.72, -.04, .82, .96)],
+                   n=16 if s.fine else 8, power=.54))
+        s.put("Pod/Shield", "Solar",
+              block((-.25, 4.18, .08), (3.85, .44, 1.08), .08, .14))
+        if s.fine:
+            for i in range(6):
+                xx = -1.95 + i * .72
+                s.put(f"Pod/Rib_{i}", "Graphite",
+                      block((xx, 4.12, .08), (.22, .72, 1.54), .04, .12))
+            vents(s, "Side", (-.55, 2.02, 1.54), (1.35, .56), 5)
+            s.put("Pod/Light", "Ice", block((2.58, 2.68, .08), (.32, .22, .18)))
+    s.hulls.append(block((-.12, 0, 0), (7.15, 5.65, 2.96), .12, .65))
+    with s.pair():
+        s.hulls.append(block((-.25, 3.22, 0), (5.25, 2.15, 2.24), .1, .35))
+
+
+def atlas(s):
+    """Ref 210 / o: Heavy boxy rounded-bow cargo transport with twin stern drives."""
+    # Main freight hull inset slightly beneath proud Ceramic/Alloy armour.
+    s.put("Core/Hull", "Graphite",
+          loft([(-3.55, 0, -.04, 2.86, 1.32), (-2.15, 0, -.04, 3.12, 1.46),
+                (2.25, 0, -.04, 3.12, 1.46), (3.85, 0, -.08, 2.72, 1.24),
+                (4.62, 0, -.12, 1.82, .86)], n=24 if s.fine else 12, power=.46))
+    # Forward rounded armoured shield.
+    s.put("Plating/BowShield", "Alloy",
+          loft([(1.25, 0, .08, 3.38, 1.66), (2.75, 0, .06, 3.3, 1.58),
+                (3.98, 0, -.02, 2.88, 1.36), (4.68, 0, -.08, 1.82, .9)],
+               n=24 if s.fine else 12, power=.48))
+    s.put("Plating/BowCap", "Ceramic", block((2.55, 0, 1.02), (2.65, 4.45, .82), .14, .34))
+    # Glowing dorsal conduit strip separating cargo deck and bridge bow.
+    s.put("Plating/Conduit", "Ice", block((.88, 0, 1.72), (.28, 5.15, .14), .02))
+    s.put("Plating/ConduitFrame", "Titanium", block((.88, 0, 1.58), (.58, 5.45, .28), .05))
+    # Modular dorsal cargo bay deck cleanly proud.
+    s.put("Cargo/Deck", "Ceramic", block((-1.35, 0, 1.18), (3.95, 4.55, .92), .14, .28))
+    s.put("Cargo/ClampA", "Alloy", block((-2.55, 0, 1.58), (.85, 4.88, .34), .06, .12))
+    s.put("Cargo/ClampB", "Alloy", block((-.15, 0, 1.58), (.85, 4.88, .34), .06, .12))
+    s.put("Cargo/Latch", "Solar", block((-1.35, 0, 1.66), (1.15, 1.85, .14), .02))
+    # Dual recessed forward visor slits.
+    s.put("Bridge/Coaming", "Graphite", block((2.98, 0, 1.38), (1.28, 2.45, .42), .06, .14))
+    s.put("Keel/Belly", "Titanium", block((0., 0, -1.42), (6.55, 4.35, .58), .14, .38))
+    s.put("Keel/DockCollar", "Titanium", band(4.45, 4.82, .68, .34, 0, -.12, n=14))
+    s.put("Keel/DockLight", "Ice", band(4.78, 4.86, .44, .18, 0, -.12, n=14))
+    s.mount("Dock_Bow", (4.95, 0, -.12))
+    with s.pair():
+        engine(s, "Main", -4.78, 1.62, -.02, 1.04)
+        s.put("Drive/Fairing", "Titanium", band(-4.15, -2.55, 1.12, 1.24, 1.62, -.02, power=.5))
+        s.put("Drive/Belt", "Solar", band(-3.95, -3.68, 1.15, 1.27, 1.62, -.02, power=.5))
+        s.put("Bridge/Slit", "Visor", block((3.32, .62, 1.48), (.76, .74, .28), .03, .05))
+        s.put("Plating/SideRail", "Titanium", block((-.65, 3.24, -.04), (5.85, .44, 1.28), .09, .18))
+        s.put("Plating/SideStripe", "Solar", block((2.25, 3.36, .12), (.45, .28, .66), .04))
+        if s.fine:
+            vents(s, "Cargo", (-1.35, 1.48, 1.68), (1.35, .64), 5)
+            vents(s, "Bow", (2.05, 1.68, 1.42), (.88, .48), 4)
+            for i in range(4):
+                s.put(f"Plating/Marker_{i}", "Ice",
+                      block((-2.35 + i * 1.18, 3.47, .24), (.22, .08, .12)))
+            s.put("Keel/Runner", "Graphite", block((.15, 1.75, -1.72), (5.2, .42, .26), .05, .08))
+    s.hulls.append(block((.58, 0, 0), (8.25, 6.72, 3.28), .14, .55))
+    with s.pair():
+        s.hulls.append(block((-3.85, 1.62, -.02), (2.25, 2.15, 2.28), .08, .22))
+
+
+def anvil(s):
+    """Ref 211 / p: Broad wider-than-long heavy bomber slab with triple stern drives."""
+    # Wide armoured rectangular-oval deck.
+    s.put("Core/Body", "Graphite", block((-.35, 0, 0), (6.05, 7.65, 1.78), .22, .72))
+    s.put("Core/Armor", "Titanium", block((-.55, 0, .38), (5.35, 7.25, 1.24), .18, .62))
+    s.put("Core/Deck", "Ceramic", block((-.65, 0, .92), (4.45, 5.75, .52), .12, .42))
+    # Rounded forward bridge dome joined cleanly ahead of Core/Armor.
+    s.put("Bridge/Dome", "Alloy",
+          loft([(1.25, 0, .14, 3.05, 1.08), (2.45, 0, .12, 2.86, .96),
+                (3.45, 0, .06, 2.15, .72), (4.08, 0, 0, 1.18, .44)],
+               n=24 if s.fine else 12, power=.5))
+    s.put("Bridge/Brow", "Graphite",
+          loft([(1.72, 0, .82, 2.48, .54), (2.68, 0, .7, 2.18, .44),
+                (3.38, 0, .5, 1.56, .32)], n=20 if s.fine else 10, power=.52))
+    s.put("Bridge/Visor", "Visor",
+          loft([(1.96, 0, .88, 2.24, .52), (2.82, 0, .76, 1.94, .42),
+                (3.45, 0, .54, 1.38, .3)], n=20 if s.fine else 10, power=.56))
+    # Central dorsal conduit ribs and vents.
+    s.put("Plating/CenterBay", "Alloy", block((-.65, 0, 1.16), (3.45, 2.45, .24), .06, .18))
+    s.put("Plating/HatchSolar", "Solar", block((.78, 0, 1.28), (.42, 1.92, .08), .02))
+    s.put("Keel/Belly", "Alloy", block((-.15, 0, -.98), (5.35, 5.45, .52), .14, .48))
+    s.put("Keel/BombBay", "Graphite", block((-.25, 0, -1.25), (3.35, 2.85, .26), .06, .2))
+    engine(s, "Main", -4.22, 0, 0, .86)
+    with s.pair():
+        engine(s, "Wing", -3.98, 2.45, -.02, .76)
+        s.put("Drive/Pod", "Titanium", band(-3.55, -1.95, .86, .92, 2.45, -.02, power=.52))
+        s.put("Drive/Trim", "Solar", band(-3.35, -3.1, .89, .95, 2.45, -.02, power=.52))
+        # Wingtip forward cannon pods.
+        s.put("Guns/Pod", "Graphite", block((1.45, 3.88, .08), (3.15, .86, .88), .1, .16))
+        s.put("Guns/Shroud", "Alloy", block((1.85, 3.92, .16), (2.25, .64, .58), .08, .12))
+        gun(s, "Wing", 4.18, 3.88, .08, .19, 1.45)
+        s.put("Plating/Shoulder", "Alloy", block((-.55, 2.95, 1.02), (4.05, 1.25, .36), .08, .18))
+        s.put("Plating/SideRib", "Solar", block((-.55, 3.65, .72), (3.45, .28, .22), .04))
+        if s.fine:
+            vents(s, "Deck", (-1.15, 2.02, 1.2), (1.85, .68), 6)
+            vents(s, "Aft", (-2.65, .95, 1.18), (.85, .58), 4)
+            s.put("Plating/Marker", "Ice", block((2.45, 3.22, .68), (.42, .22, .12)))
+            s.put("Keel/Skid", "Graphite", block((-.15, 2.45, -1.24), (4.1, .34, .28), .05, .08))
+    s.hulls.append(block((-.15, 0, 0), (6.85, 7.95, 2.24), .16, .68))
+    s.hulls.append(block((2.85, 0, .06), (2.75, 4.95, 1.72), .12, .52))
+    with s.pair():
+        s.hulls.append(block((1.55, 3.88, .08), (4.1, 1.02, 1.02), .08, .12))
+
+
+def corsair(s):
+    """Ref 212 / q: Square-shouldered compact strike fighter with four drives and rail pods."""
+    # Central stepped armoured fuselage inset below bright Ceramic deck.
+    s.put("Core/Hull", "Graphite",
+          loft([(-3.45, 0, -.06, 1.98, 1.06), (-1.45, 0, -.06, 2.26, 1.18),
+                (1.65, 0, -.06, 2.26, 1.14), (3.25, 0, -.1, 1.88, .92),
+                (4.02, 0, -.14, 1.06, .56)], n=20 if s.fine else 10, power=.48))
+    s.put("Core/Deck", "Ceramic", block((-.58, 0, .86), (4.55, 3.55, 1.12), .16, .34))
+    s.put("Core/Spine", "Alloy", block((-.45, 0, 1.44), (3.85, 1.85, .34), .08, .18))
+    # Panoramic curved bow visor cap cleanly proud on nose.
+    s.put("Bridge/Coaming", "Alloy",
+          loft([(1.48, 0, .38, 2.34, 1.02), (2.85, 0, .28, 2.06, .88),
+                (3.78, 0, .1, 1.32, .52)], n=20 if s.fine else 10, power=.48))
+    s.put("Bridge/Frame", "Graphite",
+          loft([(1.92, 0, .68, 2.12, .68), (2.92, 0, .54, 1.86, .56),
+                (3.58, 0, .34, 1.32, .38)], n=20 if s.fine else 10, power=.52))
+    s.put("Bridge/Visor", "Visor",
+          loft([(2.15, 0, .78, 1.92, .64), (3.02, 0, .62, 1.68, .54),
+                (3.62, 0, .38, 1.16, .36)], n=20 if s.fine else 10, power=.56))
+    s.put("Bridge/Glow", "Ice", block((3.08, 0, .92), (.24, 2.15, .1), .02))
+    s.put("Keel/Belly", "Titanium", block((-.35, 0, -1.04), (5.25, 3.15, .52), .12, .32))
+    gun(s, "Spinal", 4.58, 0, -.16, .15, 1.25)
+    with s.pair():
+        # Twin inner + twin outer aft drives.
+        engine(s, "Core", -4.45, .82, 0, .64)
+        engine(s, "Wing", -4.22, 2.76, -.02, .62)
+        # Chunky armoured flank rail-pods.
+        s.put("Pod/Rail", "Titanium", block((-.28, 2.78, -.02), (6.15, 1.48, 1.42), .14, .24))
+        s.put("Pod/Cap", "Alloy", block((-.18, 2.86, .62), (5.25, 1.12, .38), .08, .16))
+        s.put("Pod/Stripe", "Ice", block((.25, 3.48, .12), (4.15, .14, .22), .02))
+        s.put("Pod/Band", "Solar", block((-2.55, 2.82, .12), (.55, 1.54, .92), .05))
+        s.put("Plating/VentBox", "Solar", block((-.25, .68, 1.6), (1.05, .48, .14), .03))
+        if s.fine:
+            vents(s, "Rail", (-1.15, 2.84, .84), (1.85, .62), 6)
+            vents(s, "Core", (-1.85, .68, 1.58), (.95, .52), 4)
+            s.put("Pod/NoseTip", "Graphite", block((2.82, 2.78, -.02), (.68, 1.18, .92), .08, .14))
+            s.put("Pod/Nav", "Ice", block((2.98, 2.95, .36), (.28, .22, .14)))
+            s.put("Keel/Skid", "Graphite", block((-.15, 2.15, -1.26), (4.15, .32, .26), .05, .08))
+    s.hulls.append(block((.15, 0, 0), (8.25, 4.78, 2.68), .14, .48))
+    with s.pair():
+        s.hulls.append(block((-.65, 2.78, -.02), (7.15, 1.65, 1.58), .1, .2))
+
+
+def halberd(s):
+    """Ref 221 / u: Heavy frigate with tapered prow, swept engine wings and shoulder gun pods."""
+    panelled(s, "Prow",
+             [(-2.45, 1.98, 1.48), (-1.1, 2.18, 1.58), (.75, 2.02, 1.44),
+              (2.35, 1.52, 1.12), (3.85, .94, .74), (4.92, .34, .34)],
+             ["Titanium", "Ceramic", "Ceramic", "Alloy", "Ceramic"])
+    s.put("Keel/Ram", "Titanium", band(4.65, 5.15, .4, .34, n=10))
+    panelled(s, "Reactor",
+             [(-4.15, 1.48, 1.16), (-3.25, 2.02, 1.46), (-2.15, 2.08, 1.52)],
+             ["Titanium", "Alloy"])
+    bridge(s, -.25, 1.54, .82)
+    collar(s, -1.65, 2.24, 1.68, .72)
+    engine(s, "Main", -5.22, 0, 0, .96)
+    s.put("Keel/Skeg", "Graphite", block((.85, 0, -1.32), (4.85, .92, .56), .12, .28))
+    s.put("Keel/Radar", "Alloy", block((1.45, 0, -1.58), (2.45, .58, .38), .08, .18))
+    with s.pair():
+        # Broad swept-back rear engine wings.
+        s.put("Drive/Wing", "Titanium",
+              plate([(-4.35, 1.25), (-4.18, 3.65), (-2.95, 3.65), (-1.15, 1.55)], 0, .78, .14))
+        s.put("Drive/WingPlate", "Alloy",
+              plate([(-4.15, 3.35), (-3.15, 3.45), (-1.65, 1.85), (-2.45, 1.65)], .36, .28, .06))
+        s.put("Drive/Nacelle", "Alloy",
+              loft([(-4.15, 2.85, 0, .58, .74), (-3.45, 2.82, 0, .68, .82),
+                    (-2.35, 2.35, 0, .56, .66), (-1.35, 1.82, 0, .32, .42)], power=.54))
+        s.put("Drive/Sash", "Solar", band(-3.82, -3.52, .72, .85, 2.82, power=.54))
+        engine(s, "Wing", -4.88, 2.85, 0, .68)
+        # Forward shoulder weapon pods with heavy cannons.
+        s.put("Guns/Pylon", "Graphite", block((1.55, 2.02, .22), (1.95, 1.15, .92), .1, .16))
+        s.put("Guns/Housing", "Titanium", block((1.65, 2.78, .28), (2.35, 1.18, 1.04), .12, .2))
+        s.put("Guns/Deck", "Alloy", block((1.65, 2.78, .82), (1.92, .94, .26), .06, .12))
+        s.put("Guns/Stripe", "Solar", block((1.88, 3.38, .28), (.42, .12, .72), .02))
+        gun(s, "Pod", 4.18, 2.78, .28, .24, 1.65)
+        if s.fine:
+            vents(s, "Hull", (-2.95, .92, 1.48), (1.15, .52), 5)
+            vents(s, "Pod", (1.45, 2.78, .96), (1.12, .56), 4)
+            for i in range(6):
+                s.put(f"Plating/Light_{i}", "Ice",
+                      block((.25 + i * .42, 1.98 - i * .16, .08), (.18, .12, .12)))
+            s.put("Drive/Fin", "Titanium",
+                  plate([(-4.35, .58), (-2.35, .52), (-3.75, 1.38), (-4.28, 1.38)], 0, .14, .04)
+                  .transform(lambda x, y, z: (x, 2.78 + y * .18 - z, y)))
+    s.hulls.append(spindle([(-5.18, .96, .96), (-2.9, 2.15, 1.62), (-1.1, 2.28, 1.72),
+                            (1.3, 1.85, 1.44), (5.05, .28, .28)], n=8))
+    with s.pair():
+        s.hulls.append(block((-3.25, 2.68, 0), (3.15, 1.85, 1.56), .08, .18))
+        s.hulls.append(block((2.05, 2.72, .28), (3.55, 1.38, 1.18), .08, .16))
+
+
+def haven(s):
+    """Ref 223 / w: Wide crescent C-shaped armoured bow carrier around open stern launch deck."""
+    # Central forward bow spine and command deck.
+    s.put("Bow/Center", "Ceramic", block((2.55, 0, .06), (3.65, 4.15, 1.88), .22, .45))
+    s.put("Bow/Shield", "Alloy", block((4.15, 0, .04), (1.38, 3.65, 1.52), .18, .42))
+    s.put("Bow/Rib", "Graphite", block((3.25, 0, 1.02), (1.85, 2.45, .36), .08, .18))
+    s.put("Bow/Emblem", "Solar", block((3.65, 0, 1.18), (.82, 1.55, .12), .02))
+    s.put("Bow/Belly", "Titanium", block((2.15, 0, -1.04), (3.95, 3.55, .52), .14, .34))
+    # Recessed open stern launch deck nestled inside the C-curve.
+    s.put("Bay/Floor", "Graphite", block((.15, 0, -.36), (3.95, 4.25, .64), .12, .22))
+    s.put("Bay/Runway", "Titanium", block((-.15, 0, .01), (3.45, 2.35, .16), .04))
+    s.put("Bay/Wall", "Alloy", block((1.45, 0, .18), (.65, 2.75, .92), .08))
+    s.put("Bay/CoreGlow", "Ice", block((1.1, 0, .18), (.18, 1.95, .42)))
+    s.put("Bay/CentreStripe", "Solar", block((-.25, 0, .1), (2.75, .18, .05)))
+    s.mount("Bay_Stern", (-2.25, 0, .15), 180)
+    with s.pair():
+        # Swept crescent shoulders built from overlapping convex blocks/plates.
+        s.put("Bow/Shoulder", "Ceramic",
+              plate([(.85, 1.75), (4.48, 1.45), (3.15, 3.95), (-.25, 4.25)], .04, 1.76, .2))
+        s.put("Bow/ShoulderArmor", "Alloy",
+              plate([(1.15, 1.95), (3.95, 1.75), (2.88, 3.72), (.25, 3.92)], .84, .36, .08))
+        s.put("Bow/ShoulderBelly", "Titanium",
+              plate([(1.15, 1.95), (3.95, 1.75), (2.88, 3.72), (.25, 3.92)], -.82, .36, .08))
+        s.put("Bow/Horn", "Ceramic",
+              plate([(-3.55, 4.35), (.95, 3.45), (1.35, 5.15), (-3.85, 5.45)], .02, 1.62, .18))
+        s.put("Bow/HornDeck", "Titanium",
+              plate([(-3.35, 4.55), (.65, 3.75), (.98, 4.95), (-3.55, 5.18)], .78, .34, .08))
+        s.put("Bow/HornBelt", "Solar",
+              block((-.85, 4.95, .14), (2.65, .72, .42), .05))
+        s.put("Bow/RimGuard", "Graphite",
+              plate([(2.45, 3.55), (3.65, 2.35), (3.98, 2.75), (2.65, 4.18)], .06, 1.45, .14))
+        # Paired forward command islands and bow defense turrets.
+        s.put("Bridge/Island", "Titanium", block((1.45, 2.78, 1.02), (1.85, .86, .68), .08, .14))
+        s.put("Bridge/IslandBand", "Ice", block((1.58, 2.78, 1.24), (1.42, .68, .12)))
+        s.put("Bridge/IslandRoof", "Ceramic", block((1.42, 2.78, 1.42), (1.58, .78, .26), .05, .1))
+        turret(s, "Bow", 3.22, 1.45, 1.02, .36)
+        # Launch bay guide rails & lights.
+        s.put("Bay/Guide", "Ice", block((-.15, 1.26, .08), (3.15, .16, .08)))
+        s.put("Bay/Rail", "Graphite", block((-.25, 2.02, .12), (3.55, .48, .58), .06, .1))
+        # Twin aft drives on each crescent horn (4 drives total).
+        s.put("Drive/PodOuter", "Titanium", band(-4.25, -2.55, .62, .66, 4.92, .02, power=.54))
+        s.put("Drive/PodInner", "Titanium", band(-3.95, -2.35, .56, .6, 3.98, .02, power=.54))
+        engine(s, "Outer", -4.78, 4.92, .02, .56)
+        engine(s, "Inner", -4.45, 3.98, .02, .5)
+        if s.fine:
+            vents(s, "Shoulder", (1.65, 3.25, 1.06), (1.55, .62), 6)
+            vents(s, "Horn", (-1.85, 4.68, .98), (1.45, .54), 5)
+            for i in range(5):
+                s.put(f"Bay/Light_{i}", "Solar",
+                      block((-1.45 + i * .68, 1.54, -.02), (.28, .12, .1)))
+            s.put("Bow/Mast", "Titanium", block((1.22, 2.86, 1.72), (.12, .12, .68)))
+    # Convex hull decomposition matching the C-shaped bow + recessed bay + horns.
+    s.hulls.append(block((2.75, 0, .04), (4.25, 4.45, 2.15), .16, .45))
+    s.hulls.append(block((.15, 0, -.36), (4.05, 4.35, .82)))
+    with s.pair():
+        s.hulls.append(block((1.95, 2.98, .04), (4.15, 2.45, 1.98), .12, .32))
+        s.hulls.append(block((-1.85, 4.62, .02), (5.35, 1.95, 1.75), .12, .25))
+

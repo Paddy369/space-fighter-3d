@@ -20,13 +20,28 @@ are local to this project.
 
 | Ship | Role | ID / group | Atlas x, y | Shape to preserve |
 | --- | --- | --- | --- | --- |
+| Terran Hornet | Assault fighter | 203 / n | 12, 159 | Stubby pill body with ribbed flank pods and wide visor |
+| Terran Petrel | Shuttle | 200 / k | 4, 55 | Broad forward cabin, narrow boom and T-stern crossbar |
 | Terran Kestrel | Interceptor | 202 / m | 7, 123 | Short fins and a narrow, pointed nose |
+| Terran Dart | Light interceptor | 201 / l | 5, 91 | Needle nose with oversized aft thruster pod |
+| Terran Corsair | Strike fighter | 212 / q | 47, 148 | Square-shouldered flank rail-pods and four drives |
+| Terran Anvil | Heavy bomber | 211 / p | 47, 96 | Wide slab hull with curved bow dome and triple drives |
 | Terran Bulwark | Heavy fighter | 213 / r | 95, 8 | Circular armour with two exposed drives |
+| Terran Atlas | Transport | 210 / o | 44, 55 | Rounded boxy cargo hull with twin stern drives |
+| Terran Halberd | Frigate | 221 / u | 150, 125 | Tapered prow, swept aft wings and shoulder gun pods |
 | Terran Lancer | Destroyer | 220 / t | 152, 10 | Long tapered bow and wide midship collar |
 | Terran Bastion | Capital ship | 222 / v | 8, 192 | Armoured crossbar ahead of a narrow waist |
+| Terran Haven | Fleet carrier | 223 / w | 390, 169 | Wide C-shaped bow curving around open stern launch deck |
+| Katuri Mite | Scout interceptor | 101 / V | 16, 98 | Compact ovoid core with swept indigo crescent wings |
+| Katuri Nymph | Courier | 100 / U | 7, 60 | Bulbous pod with luminous dorsal dome and swept fins |
+| Katuri Wasp | Rammer | 103 / X | 10, 178 | Glowing warhead bulb with diverging forward lances |
 | Katuri Vesper | Pilot fighter | 150 / Y | 53, 54 | Fork around a luminous central eye |
+| Katuri Scarab | Light fighter | 102 / W | 11, 136 | Muscular twin mandibles framing open nose notch |
+| Katuri Talon | Heavy striker | 112 / z | 57, 151 | Swept-back V-wing delta blades with elongated beak |
 | Katuri Sickle | Heavy fighter | 111 / i | 55, 105 | Two curved limbs around open space |
 | Katuri Manta | Battleship | 120 / c | 108, 47 | Wide swept shoulders feeding a small forward head |
+| Katuri Nautilus | Cruiser | 121 / b | 111, 159 | Twin tail limbs, lateral turrets and bulbous head |
+| Katuri Calyx | Escort carrier | 122 / d | 233, 6 | Ribbed spine with one oversized pair of launch pods |
 | Katuri Chrysalis | Carrier | 123 / f | 228, 117 | Two ribbed swells along one spine |
 
 The reference is optional and read-only. Its `LICENSE` and `doc/license.txt`

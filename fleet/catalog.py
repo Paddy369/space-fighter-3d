@@ -14,13 +14,30 @@ class Design(NamedTuple):
 
 
 DESIGNS = {
+    # Terran United Fleet (12 ships)
+    "hornet": Design("Terran", "Assault fighter", 12, terran.hornet),
+    "petrel": Design("Terran", "Shuttle", 13, terran.petrel),
     "kestrel": Design("Terran", "Interceptor", 14, terran.kestrel),
+    "dart": Design("Terran", "Light interceptor", 15, terran.dart),
+    "corsair": Design("Terran", "Strike fighter", 20, terran.corsair),
+    "anvil": Design("Terran", "Heavy bomber", 22, terran.anvil),
     "bulwark": Design("Terran", "Heavy fighter", 23, terran.bulwark),
+    "atlas": Design("Terran", "Transport", 28, terran.atlas),
+    "halberd": Design("Terran", "Frigate", 58, terran.halberd),
     "lancer": Design("Terran", "Destroyer", 74, terran.lancer),
     "bastion": Design("Terran", "Capital ship", 128, terran.bastion),
+    "haven": Design("Terran", "Fleet carrier", 136, terran.haven),
+    # Katuri Empire (11 ships)
+    "mite": Design("Katuri", "Scout interceptor", 12, katuri.mite),
+    "nymph": Design("Katuri", "Courier", 13, katuri.nymph),
+    "wasp": Design("Katuri", "Rammer", 15, katuri.wasp),
     "vesper": Design("Katuri", "Pilot fighter", 16, katuri.vesper),
+    "scarab": Design("Katuri", "Light fighter", 17, katuri.scarab),
+    "talon": Design("Katuri", "Heavy striker", 24, katuri.talon),
     "sickle": Design("Katuri", "Heavy fighter", 25, katuri.sickle),
     "manta": Design("Katuri", "Battleship", 81, katuri.manta),
+    "nautilus": Design("Katuri", "Cruiser", 88, katuri.nautilus),
+    "calyx": Design("Katuri", "Escort carrier", 96, katuri.calyx),
     "chrysalis": Design("Katuri", "Carrier", 146, katuri.chrysalis),
 }
 

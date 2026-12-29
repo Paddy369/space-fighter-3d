@@ -329,3 +329,278 @@ def chrysalis(s):
         seed(s, f"Body/Scale_{i}", "Wine", (x, 0, -.91), (.89, .88, .4))
     s.hulls.append(spindle([(-5.24, 1.07, .72), (-2.41, 1.25, 1.78),
                             (2.11, 1.21, 1.68), (5.03, .45, .5)], n=8))
+
+
+def nymph(s):
+    """Ref 100 / U: Bulbous bio-courier with luminous dorsal dome and swept flank fins."""
+    seed(s, "Body/Core", "Wine", (-.65, 0, -.06), (3.25, 1.92, 1.18))
+    seed(s, "Body/Carapace", "Carapace", (.45, 0, .04), (2.95, 2.02, 1.16))
+    seed(s, "Body/Belly", "Tendon", (-.35, 0, -.68), (2.85, 1.56, .68))
+    # Prominent luminous cyan-teal dorsal capsule dome.
+    seed(s, "Crown/Dome", "Ocellus", (.65, 0, .72), (1.68, 1.38, .82))
+    seed(s, "Crown/Pearl", "Pearl", (.78, 0, 1.05), (.92, .74, .46))
+    eye(s, 2.35, .48, .72)
+    limb(s, "Body/Crest", "Vermilion", [
+        (-3.55, 0, .28, .48, .54), (-2.15, 0, .72, .86, .76),
+        (-.85, 0, .86, .72, .68), (.15, 0, .72, .42, .46)])
+    drive(s, "Core", -4.45, 0, -.02, .94)
+    s.mount("Sensor_Bow", (4.35, 0, .06))
+    with s.pair():
+        limb(s, "Body/Fin", "Indigo", [
+            (-2.65, 1.45, -.04, .68, .74), (-1.25, 2.48, -.08, .86, .78),
+            (.55, 2.95, -.08, .74, .58), (2.25, 2.35, -.1, .38, .34)])
+        limb(s, "Mantle/Rim", "Vermilion", [
+            (-1.95, 2.42, .22, .44, .46), (-.25, 3.12, .16, .62, .54),
+            (1.45, 2.95, .04, .44, .38), (2.85, 2.02, -.08, .18, .22)])
+        limb(s, "Mantle/Feeler", "Gold", [
+            (2.25, 1.08, .06, .16, .18), (3.15, 1.24, .06, .13, .14),
+            (3.98, .92, .06, .06, .08)])
+        limb(s, "Mantle/Vein", "Gold", [
+            (-2.15, 1.85, .72, .09, .1), (-.55, 2.38, .64, .11, .12),
+            (.95, 2.42, .48, .08, .09)], detail=True)
+        for i in range(3):
+            seed(s, f"Body/Node_{i}", "Pearl", (-1.45 + i * .72, 2.55, .42),
+                 (.14, .16, .16), detail=True)
+        s.hulls.append(oval((.15, 2.35, -.02), (2.55, 1.05, .86), n=8, steps=4))
+    s.hulls.append(spindle([(-4.52, .85, .92), (-.65, 2.15, 1.52), (2.35, 1.65, 1.18),
+                            (4.05, .42, .46)], n=8))
+
+
+def mite(s):
+    """Ref 101 / V: Compact stubby scout interceptor with swept-back indigo crescent wings."""
+    seed(s, "Body/Core", "Carapace", (-.35, 0, -.04), (3.05, 1.88, 1.26))
+    seed(s, "Body/Shell", "Vermilion", (.45, 0, .28), (2.42, 1.54, .98))
+    seed(s, "Body/Belly", "Tendon", (-.15, 0, -.64), (2.35, 1.48, .68))
+    eye(s, 1.08, .78, 1.02)
+    drive(s, "Core", -4.25, 0, 0, .92)
+    emitter(s, "Spinal", 3.62, 0, -.08, .34)
+    with s.pair():
+        limb(s, "Body/Wing", "Indigo", [
+            (-3.45, 2.18, -.08, .12, .18), (-2.65, 2.82, -.06, .68, .72),
+            (-1.25, 3.38, -.02, .94, .84), (.55, 3.12, -.02, .78, .68),
+            (1.95, 2.15, -.06, .34, .34), (2.48, 1.48, -.08, .09, .12)])
+        limb(s, "Mantle/WingEdge", "Tendon", [
+            (-3.42, 2.38, -.16, .08, .12), (-2.25, 3.38, -.14, .48, .48),
+            (-.35, 3.74, -.12, .52, .48), (1.15, 3.05, -.1, .34, .32),
+            (2.05, 2.08, -.08, .09, .12)])
+        limb(s, "Mantle/Ridge", "Gold", [
+            (-2.05, 3.15, .64, .09, .1), (-.25, 3.45, .62, .11, .11),
+            (1.15, 2.78, .44, .07, .08)], detail=True)
+        limb(s, "Body/Plate", "Wine", [
+            (-2.45, 1.28, .16, .16, .22), (-1.45, 1.58, .22, .68, .64),
+            (-.05, 1.66, .22, .72, .64), (1.28, 1.28, .14, .18, .2)])
+        for i in range(3):
+            seed(s, f"Mantle/Glow_{i}", "Ocellus", (-1.15 + i * .78, 3.15, .44),
+                 (.18, .22, .24), detail=True)
+        s.hulls.append(oval((-.55, 2.85, -.04), (2.75, 1.25, .92), n=8, steps=4))
+    s.hulls.append(spindle([(-4.35, .82, .88), (-.35, 2.02, 1.56), (2.45, 1.35, 1.15),
+                            (4.05, .32, .36)], n=8))
+
+
+def scarab(s):
+    """Ref 102 / W: Muscular twin-mandible light fighter framing an open nose notch."""
+    seed(s, "Body/Thorax", "Wine", (-1.25, 0, -.04), (2.68, 2.38, 1.38))
+    seed(s, "Body/Back", "Carapace", (-1.35, 0, .28), (2.32, 2.12, 1.18))
+    seed(s, "Body/Belly", "Tendon", (-1.15, 0, -.78), (2.15, 1.76, .74))
+    eye(s, .42, .68, .98)
+    limb(s, "Body/Crest", "Vermilion", [
+        (-3.65, 0, .38, .14, .18), (-2.45, 0, .88, .88, .78),
+        (-.85, 0, .96, .74, .68), (.15, 0, .78, .24, .26)])
+    with s.pair():
+        drive(s, "Main", -4.45, 1.32, -.02, .74)
+        # Thick curving forward pincer mandibles around open centre notch.
+        limb(s, "Mantle/Mandible", "Carapace", [
+            (-3.85, 1.85, .02, .22, .28), (-2.85, 2.55, .04, .82, .92),
+            (-1.15, 3.05, .06, 1.08, 1.06), (.85, 3.05, .04, 1.04, .94),
+            (2.45, 2.65, -.04, .78, .7), (3.82, 2.12, -.1, .42, .4)])
+        limb(s, "Mantle/ClawCap", "Vermilion", [
+            (-2.55, 2.75, .52, .28, .32), (-.85, 3.16, .66, .76, .66),
+            (1.65, 2.86, .48, .58, .48), (3.45, 2.18, .18, .22, .22)])
+        limb(s, "Mantle/InnerJaw", "Wine", [
+            (-.95, 2.12, -.18, .48, .54), (1.15, 2.18, -.22, .58, .58),
+            (2.95, 1.98, -.16, .34, .34)])
+        limb(s, "Mantle/Ridge", "Gold", [
+            (-1.85, 3.2, 1.24, .1, .12), (.15, 3.38, 1.32, .12, .14),
+            (2.15, 2.92, .94, .1, .1)], detail=True)
+        emitter(s, "Claw", 4.18, 2.08, -.1, .28)
+        for i in range(4):
+            seed(s, f"Mantle/Pore_{i}", "Ocellus", (-1.15 + i * .82, 3.25, .36),
+                 (.16, .22, .22), detail=True)
+        s.hulls.append(spindle([(-4.52, .72, .78), (-1.25, 1.25, 1.28),
+                                (1.85, 1.05, 1.04), (4.22, .32, .38)], 2.65, 0, n=8))
+    s.hulls.append(spindle([(-4.15, 1.45, 1.02), (-1.25, 2.55, 1.65),
+                            (1.15, 1.45, 1.15)], n=8))
+
+
+def wasp(s):
+    """Ref 103 / X: Stinger rammer with luminous warhead bulb and diverging lance blades."""
+    # Segmented abdomen leading into luminous forward warhead.
+    limb(s, "Body/Abdomen", "Wine", [
+        (-4.15, 0, -.04, .68, .66), (-2.95, 0, 0, 1.18, 1.02),
+        (-1.45, 0, .02, 1.56, 1.22), (.05, 0, .04, 1.48, 1.14),
+        (1.35, 0, 0, 1.08, .88)])
+    seed(s, "Body/Core", "Tendon", (-1.85, 0, -.42), (2.15, 1.32, .88))
+    # Luminous bulbous warhead.
+    seed(s, "Crown/Warhead", "Ocellus", (.65, 0, .28), (1.72, 1.26, 1.02))
+    seed(s, "Crown/CoreGlow", "Pearl", (1.65, 0, .18), (.88, .72, .62))
+    drive(s, "Core", -4.75, 0, -.02, .78)
+    s.mount("Ram_Warhead", (2.75, 0, .18))
+    with s.pair():
+        # Stubby swept mid-body fins with sleek tapered tips.
+        limb(s, "Body/Fin", "Carapace", [
+            (-2.65, 1.08, -.08, .18, .22), (-1.95, 2.38, -.14, .74, .58),
+            (-.85, 2.88, -.16, .46, .38), (.22, 2.32, -.12, .1, .12)])
+        # Dramatic forward-swept lance blades diverging around clear centreline.
+        limb(s, "Sting/Lance", "Vermilion", [
+            (.15, 1.08, .08, .44, .48), (1.35, 1.72, .08, .46, .42),
+            (2.95, 2.48, .04, .34, .32), (4.65, 3.08, 0, .12, .12)])
+        limb(s, "Sting/Edge", "Gold", [
+            (.75, 1.44, .44, .14, .14), (2.15, 2.18, .38, .15, .14),
+            (3.75, 2.82, .22, .09, .09)], detail=True)
+        limb(s, "Body/Band", "Gold", [
+            (-3.25, .62, .74, .12, .14), (-2.15, .98, .92, .14, .16),
+            (-1.05, 1.15, .8, .12, .14)], detail=True)
+        s.hulls.append(oval((-.95, 2.15, -.1), (1.55, 1.02, .68), n=8, steps=4))
+        s.hulls.append(spindle([(0., .45, .48), (2.25, .42, .38), (4.68, .14, .14)], 2.08, .04, n=8))
+    s.hulls.append(spindle([(-4.82, .72, .74), (-1.45, 1.68, 1.38), (1.25, 1.38, 1.12),
+                            (2.58, .52, .52)], n=8))
+
+
+def talon(s):
+    """Ref 112 / z: Dramatic swept-back V-wing delta striker with elongated beak."""
+    # Elongated central beak and tapered tail spine.
+    limb(s, "Body/Spine", "Carapace", [
+        (-4.35, 0, -.06, .18, .22), (-3.15, 0, -.02, 1.06, .92),
+        (-1.45, 0, .02, 1.52, 1.2), (.45, 0, .06, 1.56, 1.24),
+        (2.35, 0, .04, 1.28, 1.02), (3.95, 0, -.04, .82, .68),
+        (4.95, 0, -.12, .22, .24)])
+    limb(s, "Body/Belly", "Tendon", [
+        (-3.65, 0, -.44, .18, .22), (-1.65, 0, -.78, 1.16, .66),
+        (1.65, 0, -.62, .98, .54), (3.85, 0, -.26, .34, .26)])
+    limb(s, "Crown/Ridge", "Vermilion", [
+        (-3.35, 0, .58, .18, .22), (-1.25, 0, 1.12, .84, .54),
+        (1.25, 0, 1.02, .68, .44), (2.25, 0, .78, .2, .22)])
+    eye(s, 3.05, .64, .76)
+    with s.pair():
+        # Swept-back V-wing blades with tapered hooks and gold ridges.
+        limb(s, "Mantle/Wing", "Carapace", [
+            (1.38, 1.08, .02, .24, .28), (.45, 1.72, .04, .84, .74),
+            (-1.25, 2.78, .04, 1.04, .82), (-2.85, 3.72, .02, .86, .68),
+            (-4.25, 4.25, -.02, .32, .32), (-4.52, 3.85, -.04, .12, .16)])
+        limb(s, "Mantle/WingCap", "Vermilion", [
+            (.78, 1.38, .42, .22, .24), (-1.15, 2.65, .52, .72, .48),
+            (-3.15, 3.78, .42, .42, .34), (-3.95, 4.08, .24, .14, .14)])
+        limb(s, "Mantle/GoldVein", "Gold", [
+            (.65, 1.48, .76, .1, .11), (-1.15, 2.68, .92, .14, .14),
+            (-3.05, 3.78, .72, .11, .11)], detail=True)
+        limb(s, "Mantle/UnderWing", "Wine", [
+            (.45, 1.48, -.32, .42, .36), (-1.35, 2.55, -.36, .74, .48),
+            (-3.15, 3.42, -.28, .42, .32)])
+        # Tucked indigo stern drives.
+        limb(s, "Drive/Pod", "Indigo", [
+            (-3.85, 2.38, -.04, .68, .72), (-2.35, 2.08, -.04, .78, .78),
+            (-1.15, 1.52, -.04, .58, .62)])
+        drive(s, "Wing", -4.45, 2.42, -.04, .62)
+        # Forward shoulder weapon emitters.
+        limb(s, "Sting/Mount", "Indigo", [
+            (-.25, 1.72, .08, .44, .46), (1.15, 1.62, .08, .42, .44)])
+        emitter(s, "Wing", 2.08, 1.58, .08, .28)
+        if s.fine:
+            for i in range(4):
+                seed(s, f"Mantle/Node_{i}", "Ocellus", (-.35 - i * .82, 2.35 + i * .44, .56),
+                     (.14, .18, .16), detail=True)
+        s.hulls.append(spindle([(-4.48, .92, .86), (-2.15, 1.56, 1.05),
+                                (.95, .72, .68)], 2.65, 0, n=8))
+    s.hulls.append(spindle([(-3.75, .95, .92), (-.25, 1.68, 1.42), (3.15, 1.25, 1.06),
+                            (4.95, .28, .32)], n=8))
+
+
+def nautilus(s):
+    """Ref 121 / b: Long twin-tailed cruiser with lateral turret pods and bulbous cephalon."""
+    # Narrow waist connecting tapered aft tail arch to large bulbous forward cephalon.
+    limb(s, "Body/Waist", "Tendon", [
+        (-3.05, 0, -.06, .22, .24), (-2.15, 0, -.04, .96, .82),
+        (-.85, 0, -.02, 1.24, .98), (.65, 0, .02, 1.08, .92),
+        (2.25, 0, .06, 1.48, 1.18), (3.85, 0, .04, 1.88, 1.28),
+        (4.85, 0, -.04, .96, .74)])
+    # Large bulbous forward cephalon head.
+    seed(s, "Crown/Cephalon", "Wine", (3.25, 0, .14), (2.02, 2.12, 1.42))
+    seed(s, "Crown/Carapace", "Carapace", (2.95, 0, .34), (1.72, 1.86, 1.24))
+    seed(s, "Crown/Belly", "Tendon", (3.15, 0, -.58), (1.65, 1.68, .76))
+    eye(s, 3.65, 1.18, .92)
+    limb(s, "Body/BridgeSpine", "Carapace", [
+        (-2.25, 0, .42, .18, .2), (-.95, 0, .72, .94, .64),
+        (1.15, 0, .86, .82, .58), (2.65, 0, .92, .62, .48)])
+    limb(s, "Body/GoldLine", "Gold", [
+        (-1.55, 0, 1.08, .12, .12), (.05, 0, 1.38, .16, .14),
+        (1.65, 0, 1.42, .14, .12)], detail=True)
+    with s.pair():
+        # Long sweeping aft tail limbs carrying outboard drives.
+        limb(s, "Body/TailArch", "Carapace", [
+            (-4.25, 2.18, .02, .72, .78), (-2.65, 2.48, .04, 1.06, 1.04),
+            (-1.05, 2.02, .06, 1.04, 1.02), (.15, 1.08, .04, .78, .82)])
+        limb(s, "Mantle/TailCap", "Vermilion", [
+            (-3.75, 2.28, .54, .54, .48), (-2.15, 2.58, .72, .78, .58),
+            (-.55, 2.04, .6, .64, .52)])
+        limb(s, "Mantle/TailRim", "Wine", [
+            (-3.95, 2.68, -.16, .48, .52), (-2.15, 2.95, -.22, .68, .62),
+            (-.55, 2.22, -.2, .54, .52)])
+        drive(s, "Wing", -4.88, 2.18, .02, .78)
+        # Paired lateral turret pods midship.
+        limb(s, "Body/TurretArm", "Indigo", [
+            (.55, .92, .04, .44, .48), (.58, 1.98, .04, .52, .52)])
+        seed(s, "Sting/Pod", "Indigo", (.58, 2.42, .08), (.76, .74, .68))
+        seed(s, "Sting/PodGem", "Ocellus", (.65, 2.44, .48), (.56, .54, .42))
+        emitter(s, "Turret", 1.48, 2.42, .08, .28)
+        if s.fine:
+            for i in range(4):
+                limb(s, f"Crown/Rib_{i}", "Gold" if i == 0 else "Vermilion", [
+                    (2.25 + i * .58, .55, 1.46, .11, .12),
+                    (2.25 + i * .58, 1.52, 1.04, .12, .13),
+                    (2.25 + i * .58, 2.02, .16, .1, .11)], detail=True)
+            for i in range(4):
+                seed(s, f"Mantle/TailNode_{i}", "Ocellus", (-3.15 + i * .68, 2.62, .64),
+                     (.15, .18, .18), detail=True)
+        s.hulls.append(spindle([(-4.95, .78, .82), (-2.35, 1.24, 1.22),
+                                (.15, .78, .84)], 2.22, 0, n=8))
+        s.hulls.append(oval((.68, 2.38, .08), (1.02, .86, .78), n=8, steps=4))
+    s.hulls.append(spindle([(-2.55, .95, .86), (.65, 1.38, 1.25), (3.35, 2.15, 1.56),
+                            (5.05, .68, .66)], n=8))
+
+
+def calyx(s):
+    """Ref 122 / d: Compact single-chambered Katuri escort carrier."""
+    limb(s, "Body/Sheath", "Tendon", [
+        (-4.15, 0, 0, 1.38, .92), (-2.65, 0, .02, 1.68, 1.22),
+        (-.25, 0, .04, 1.62, 1.28), (2.25, 0, .04, 1.54, 1.18),
+        (3.95, 0, .08, 1.04, .84), (4.85, 0, .14, .36, .42)], power=.66)
+    seed(s, "Crown/Mask", "Carapace", (3.15, 0, .18), (1.72, 1.38, 1.08))
+    eye(s, 3.65, .86, .82)
+    for i, x in enumerate((-2.85, -1.35, .15, 1.65)):
+        z = 1.18 if i in (1, 2) else 1.04
+        seed(s, f"Crown/Scale_{i}", "Carapace", (x, 0, z), (1.08, 1.04, .58))
+        seed(s, f"Crown/Shield_{i}", "Vermilion", (x + .14, 0, z + .2), (.78, .62, .46),
+             detail=True)
+        seed(s, f"Crown/Line_{i}", "Gold", (x + .22, 0, z + .54), (.46, .1, .11),
+             detail=True)
+        seed(s, f"Body/Scale_{i}", "Wine", (x, 0, -.92), (.96, 1.08, .44))
+    with s.pair():
+        drive(s, "Core", -4.78, .78, -.02, .56)
+        brood_chamber(s, "Main", -.25, 2.02)
+        limb(s, "Mantle/Fibre", "Wine", [
+            (-3.85, .94, .38, .64, .72), (-1.45, 1.04, .44, .72, .92),
+            (.95, .98, .42, .68, .88), (3.85, .64, .28, .28, .36)])
+        limb(s, "Mantle/Stripe", "Gold", [
+            (-3.55, 1.12, .86, .09, .1), (-.25, 1.18, 1.28, .12, .14),
+            (3.45, .88, .72, .06, .08)])
+        limb(s, "Mantle/Spur", "Indigo", [
+            (-3.25, 1.48, -.38, .34, .42), (-.25, 1.38, -.58, .54, .64),
+            (2.55, 1.18, -.38, .28, .34)])
+        s.hulls.append(spindle([(-.22 * 2.02, .72 * 2.02, .65 * 2.02),
+                                (.78 * 2.02, 1.03 * 2.02, .85 * 2.02),
+                                (1.73 * 2.02, .91 * 2.02, .71 * 2.02),
+                                (2.09 * 2.02, .54 * 2.02, .43 * 2.02)], n=8)
+                       .transform(lambda a, b, c: (-.25 - b, a, c)))
+    s.hulls.append(spindle([(-4.82, 1.42, .96), (-.25, 1.75, 1.82),
+                            (3.15, 1.48, 1.48), (4.92, .48, .54)], n=8))
+

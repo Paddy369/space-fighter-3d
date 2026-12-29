@@ -77,3 +77,19 @@ class ExportTests(unittest.TestCase):
             for bay in bays:
                 self.assertEqual(bay["yaw_degrees"], -90 if bay["name"].endswith("_L") else 90)
                 self.assertGreater(bay["yaw_degrees"] * bay["position_cm"][1], 0)
+        with TemporaryDirectory() as work:
+            info = write_pair(Path(work), *build_pair("calyx"))
+            bays = [s for s in info["sockets"] if s["name"].startswith("Bay_")]
+            self.assertEqual(len(bays), 2)
+            for bay in bays:
+                self.assertEqual(bay["yaw_degrees"], -90 if bay["name"].endswith("_L") else 90)
+                self.assertGreater(bay["yaw_degrees"] * bay["position_cm"][1], 0)
+        with TemporaryDirectory() as work:
+            info = write_pair(Path(work), *build_pair("haven"))
+            bays = [s for s in info["sockets"] if s["name"] == "Bay_Stern"]
+            self.assertEqual(len(bays), 1)
+            self.assertEqual(bays[0]["yaw_degrees"], 180)
+            weapons = [s for s in info["sockets"] if s["name"].startswith("Weapon_Bow_")]
+            self.assertEqual(len(weapons), 2)
+            for w in weapons:
+                self.assertEqual(w["yaw_degrees"], 0)
