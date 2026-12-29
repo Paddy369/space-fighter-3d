@@ -3,6 +3,13 @@
     "EngineAssociation": "5.9",
     "Category": "Games",
     "Description": "Space Fighter 3D fleet development",
+    "Modules": [
+        {
+            "Name": "SpaceFighter",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
     "Plugins": [
         { "Name": "AndroidFileServer", "Enabled": false },
         { "Name": "Interchange", "Enabled": true },

@@ -94,11 +94,20 @@ def main():
         raise RuntimeError("Open the SpaceFighter project in this checkout first")
     if ASSETS is None or MESHES is None:
         raise RuntimeError("Start the full editor using tools/import_unreal.py or the Python menu")
-    use_published = "--published" in sys.argv or os.getenv("SF_IMPORT_PUBLISHED") == "1"
-    source = "published" if use_published else "ships"
-    records = sorted((ROOT / "build" / source).glob("*/ship.json"))
+    custom_source = os.getenv("SF_IMPORT_SOURCE")
+    if custom_source:
+        source_dir = Path(custom_source).resolve()
+    else:
+        use_published = "--published" in sys.argv or os.getenv("SF_IMPORT_PUBLISHED") == "1"
+        source = "published" if use_published else "ships"
+        source_dir = ROOT / "build" / source
+    records = sorted(source_dir.glob("*/ship.json"))
+    ship_filter = os.getenv("SF_IMPORT_SHIP")
+    if ship_filter:
+        wanted = {item.strip() for item in ship_filter.split(",") if item.strip()}
+        records = [r for r in records if r.parent.name in wanted]
     if not records:
-        raise FileNotFoundError(f"Build the fleet first. No ships under build/{source}")
+        raise FileNotFoundError(f"Build the fleet first. No matching ships under {source_dir}")
     for record in records:
         import_ship(record)
     ue.log(f"Fleet import complete for {len(records)} ships")

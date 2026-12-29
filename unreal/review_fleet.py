@@ -1,5 +1,6 @@
 """Create a true-scale showroom in the active SpaceFighter editor after importing."""
 
+import os
 from pathlib import Path
 
 import unreal as ue
@@ -49,10 +50,15 @@ def main():
     if ue.EditorLoadingAndSavingUtils.get_dirty_map_packages():
         raise RuntimeError("Save your current level before opening FleetReview")
     if ASSETS.does_asset_exist(MAP):
-        if not LEVELS.load_level(MAP):
-            raise RuntimeError(f"Unable to open {MAP}")
-        ue.log("Reopened FleetReview without replacing existing actor placements")
-        return
+        if os.getenv("SF_REBUILD_REVIEW") == "1":
+            if not ASSETS.delete_asset(MAP):
+                raise RuntimeError(f"Unable to remove existing {MAP}")
+            ue.log("Rebuilding FleetReview for updated fleet roster")
+        else:
+            if not LEVELS.load_level(MAP):
+                raise RuntimeError(f"Unable to open {MAP}")
+            ue.log("Reopened FleetReview without replacing existing actor placements")
+            return
 
     groups = roster()
     if not LEVELS.new_level(MAP):

@@ -24,17 +24,25 @@ def editor_path():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--published", action="store_true", help="Use Blender's published GLBs.")
+    parser.add_argument("--source", type=Path, help="Override directory containing <ship>/ship.json packages.")
     args = parser.parse_args()
     editor = editor_path()
     if not editor.is_file():
         parser.error("Set UE_EDITOR to the path to your UnrealEditor-Cmd executable.")
-    source = ROOT / "build" / ("published" if args.published else "ships")
+    if args.source:
+        source = args.source.resolve()
+    else:
+        source = ROOT / "build" / ("published" if args.published else "ships")
     if not any(source.glob("*/ship.json")):
         parser.error(f"No ships under {source}. Build them first.")
     script = ROOT / "unreal/import_fleet.py"
     log = ROOT / "build/ue-import.log"
     # Pass the input choice separately so project paths with spaces stay intact.
     env = dict(os.environ, SF_IMPORT_PUBLISHED="1" if args.published else "0")
+    if args.source:
+        env["SF_IMPORT_SOURCE"] = str(source)
+    else:
+        env.pop("SF_IMPORT_SOURCE", None)
     # The Python commandlet starts before StaticMeshEditorSubsystem is available.
     command = [str(editor), str(PROJECT), f"-ExecutePythonScript={script}",
                "-unattended", "-nop4", "-nullrhi", "-nosplash", "-nosound",

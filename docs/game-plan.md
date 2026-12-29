@@ -2,51 +2,61 @@
 
 ## Where to resume
 
-**Start with an Unreal visual review.** On this workstation the fleet has
-already been imported. Open [SpaceFighter.uproject](../unreal/SpaceFighter/SpaceFighter.uproject)
-in UE 5.9, save any unsaved map and execute
-[review_fleet.py](../unreal/review_fleet.py) from **Tools → Execute Python Script**.
-An empty entry map on startup is expected. On a fresh checkout, follow the
-[import instructions](unreal.md) first.
+**Playtest `/Game/Maps/FlightRange` in UE 5.9.** Open
+[SpaceFighter.uproject](../unreal/SpaceFighter/SpaceFighter.uproject) — it now
+boots straight into `/Game/Maps/FlightRange` with `SpaceFighterGameMode`.
+Press **Play** to fly the Terran Kestrel, toggle between **Overhead 2.5D** and
+**Free 3D Chase** with **C** / **Tab**, fire at the Katuri Vesper target 100 m
+ahead (**Space** / **Left Click**), cycle through all 23 ships (**[** / **]**),
+and reset the arena (**R**).
 
 ## Last verified checkpoint
 
-- Four Terran and four Katuri static ships have editable
-  [Blender masters](../art/ships/). The [fleet sheet](fleet.jpg) frames
-  each ship separately. The [reference map](art-direction.md) records how
-  each original design relates to the two sprite sheets.
-- Blender 5.2.5 LTS saved, reopened and published all eight scenes. The
-  portable and Blender builds agree on triangle counts at both detail levels.
-  Blender's glTF decoder checked 32 portable and 24 published files.
-- UE 5.9 imported all eight Blender packages. The importer checked size,
-  collision counts, LOD1 and 39 named sockets. The source packages contain
-  27 collision proxies. The local log ends the import with
-  `Fleet import complete for 8 ships`.
-- The review level has yet to be created and checked visually. The project
-  has no playable pawn, controls, combat, AI or missions yet.
+- **Full 23-ship fleet complete.** All 12 Terran and 11 Katuri mobile ships
+  have original geometry, LOD0/LOD1, convex UCX hulls, named sockets, and
+  editable [Blender masters](../art/ships/). The [fleet sheet](fleet.jpg)
+  frames all 23 hulls individually. The [reference map](art-direction.md)
+  links each ship to its Realspace 2 atlas coordinates.
+- **Portable & Blender verification passed.** `python3 -m unittest discover -s tests -v`
+  passes all 8 tests (closed meshes, connected parts, unobstructed firing /
+  exhaust / bay rays, LOD ratios, material/triangle budgets, UCX hulls, carrier
+  launch vectors). Blender 5.2.5 LTS built, saved, reopened and published all
+  15 new masters alongside the original 8. Blender's glTF decoder
+  (`blender/verify.py`) passed every file under `build/ships/` and
+  `build/published/`.
+- **UE 5.9 fleet import & showroom verified.** All 23 published packages
+  imported cleanly into `/Game/Generated/Ships/` (`Fleet import complete for 23 ships`).
+  `/Game/Generated/FleetReview` was rebuilt with both faction rows, three-point
+  lighting and `PlayerStart`. `unreal/verify_fleet.py` checked bounds, origin
+  centring, +X forward, LOD1 material slots, UCX hull counts, socket positions
+  and yaws, and level actor references (`Fleet verification passed for 23 ships`).
+- **Blender → Publish → Unreal round trip verified.** A working copy of Vesper
+  (`build/roundtrip/vesper.blend`) had its iris Z scaled (`569.56` → `592.59 cm`),
+  published, passed `blender/verify.py`, reimported into UE 5.9, and confirmed
+  the new height, all 5 sockets, and unchanged `FleetReview` actor transform
+  without touching the tracked master. Clean Vesper was restored and re-verified.
+- **Playable C++ prototype built & verified.** The `SpaceFighter` runtime
+  module compiles cleanly in UE 5.9 with `AFighterPawn` (toggleable Overhead 2.5D
+  / Free 3D Chase flight, exponential frame-rate independent damping, dynamic
+  `Engine_*` exhaust plumes & lights, `Weapon_*` firing, 23-ship cycling),
+  `AFighterProjectile`, `ATargetShip`, `ASpaceFighterHUD`, and
+  `ASpaceFighterGameMode`. `unreal/verify_prototype.py` verified `/Game/Maps/FlightRange`,
+  game mode, sockets, simple collision, and weapon line-of-sight to the Vesper target.
 
-## Recommended sequence
+## Next steps
 
-1. **Review the fleet.** Check both rows at actual scale. Inspect Kestrel
-   beside Bastion and Vesper beside Chrysalis. Verify the nose points along
-   +X, lighting reveals the underside, material slots match across LODs and
-   simple collision follows the hulls. Capture overhead and chase views.
-2. **Prove one editing round trip.** In a copy of Vesper, adjust a shell,
-   update LOD1 and check both `Weapon_Tusk` exits. Follow the
-   [modelling pipeline](pipeline.md) to publish and reimport. Confirm the
-   level picks up the change without losing actor placement or socket names.
-   Commit the master only after accepting the change.
-3. **Choose the flight model.** Compare an overhead, plane-constrained
-   prototype with a chase camera and free 3D flight. Use the same two
-   fighters and test range for both. Decide on movement and camera before
-   tuning speeds, aiming or encounter distances.
-4. **Build a small playable scene.** Put hand-authored content outside
-   `Content/Generated/`. Start with a controllable Kestrel, thrust, braking,
-   turn input and a reset action. Verify movement at different frame rates.
-5. **Test a single engagement.** Add a Vesper target, attach exhaust at
-   engine sockets and fire from `Weapon_Spinal`. Check that shots clear the
-   firing ship and hit simple collision. Add damage, destruction and restart
-   before expanding to formations or carrier launches.
-
-Keep production textures, moving turrets and additional ships for a later
-art pass. Test one fighter in motion before applying changes across the fleet.
+1. **Interactive playtest & flight-model choice.** Fly both Overhead 2.5D and
+   Free 3D Chase in PIE. Tune thrust, drag, turn rates, camera distance/lag,
+   and decide which camera mode becomes the primary default.
+2. **Visual review of `FleetReview` in the lit viewport.** Confirm lighting,
+   underside fill, material sheen across LOD0/LOD1, and true-scale comparisons
+   (Hornet/Kestrel vs Haven/Bastion, Mite/Vesper vs Chrysalis).
+3. **Enemy AI & skirmish loop.** Add steering, pursuit, weapon firing and
+   evasion on `ATargetShip` (or a new `AAIFighterPawn`), plus player health/shields
+   and scoring.
+4. **Formations, carrier launches & missions.** Spawn wings from `Bay_*` sockets
+   on `Chrysalis`, `Calyx`, and `Haven` with verified outward launch vectors.
+   Add wave progression and mission objectives inspired by Realspace 2.
+5. **Art & audio polish.** Upgrade placeholder exhaust cones, bolts and burst
+   spheres to Niagara VFX, add procedural/authored space backdrop and engine/weapon
+   audio, and bake unique UV texture atlases for hero ships.

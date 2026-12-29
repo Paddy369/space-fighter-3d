@@ -11,12 +11,23 @@ __pycache__/
 
 # Unreal Editor and generated assets
 /unreal/SpaceFighter/Binaries/
+/unreal/SpaceFighter/Build/
 /unreal/SpaceFighter/DerivedDataCache/
 /unreal/SpaceFighter/Intermediate/
 /unreal/SpaceFighter/Saved/
+/unreal/SpaceFighter/Content/Collections/
+/unreal/SpaceFighter/Content/Developers/
 /unreal/SpaceFighter/Content/Generated/
 *.xcworkspace/
 *.xcodeproj/
+*.dSYM/
+*.code-workspace
 *.sln
 *.suo
+*.DotSettings.user
+*.VC.db
+*.sdf
+*.opensdf
 .vs/
+.vsconfig
+compile_commands.json
