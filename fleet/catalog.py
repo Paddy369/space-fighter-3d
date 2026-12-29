@@ -27,7 +27,9 @@ DESIGNS = {
     "lancer": Design("Terran", "Destroyer", 74, terran.lancer),
     "bastion": Design("Terran", "Capital ship", 128, terran.bastion),
     "haven": Design("Terran", "Fleet carrier", 136, terran.haven),
-    # Katuri Empire (11 ships)
+    "outpost": Design("Terran", "Orbital outpost", 155, terran.outpost),
+    "fortress": Design("Terran", "Orbital starbase", 210, terran.fortress),
+    # Katuri Empire (13 vessels)
     "mite": Design("Katuri", "Scout interceptor", 12, katuri.mite),
     "nymph": Design("Katuri", "Courier", 13, katuri.nymph),
     "wasp": Design("Katuri", "Rammer", 15, katuri.wasp),
@@ -38,7 +40,9 @@ DESIGNS = {
     "manta": Design("Katuri", "Battleship", 81, katuri.manta),
     "nautilus": Design("Katuri", "Cruiser", 88, katuri.nautilus),
     "calyx": Design("Katuri", "Escort carrier", 96, katuri.calyx),
+    "citadel": Design("Katuri", "Orbital defender", 140, katuri.citadel),
     "chrysalis": Design("Katuri", "Carrier", 146, katuri.chrysalis),
+    "starbase": Design("Katuri", "Orbital starbase", 195, katuri.starbase),
 }
 
 

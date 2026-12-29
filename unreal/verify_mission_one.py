@@ -1,0 +1,73 @@
+"""Verify /Game/Maps/MissionOne, C++ actors, 11 materials, and all 27 catalog vessels."""
+
+import json
+from pathlib import Path
+
+import unreal as ue
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
+ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+MESHES = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+LEVELS = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
+MAP = "/Game/Maps/MissionOne"
+MATERIALS = (
+    "M_SpaceBackdrop",
+    "M_SiriusPrime",
+    "M_SaturnRings",
+    "M_Moon",
+    "M_StarPoint",
+    "M_PlanetAtmosphere",
+    "M_PlasmaBolt",
+    "M_EnginePlume",
+    "M_WarpPortal",
+    "M_ExplosionCore",
+    "M_ShieldHit",
+)
+
+
+def main():
+    if not LEVELS.load_level(MAP):
+        raise RuntimeError(f"Unable to open {MAP}")
+
+    world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+    gm = world.get_world_settings().get_editor_property("default_game_mode")
+    if not gm or gm.get_name() != "MissionOneGameMode":
+        raise RuntimeError(f"Unexpected default_game_mode: {gm}")
+
+    found_classes = set()
+    for actor in ACTORS.get_all_level_actors():
+        found_classes.add(actor.get_class().get_name())
+
+    for required in ("PlayerStart", "SpaceEnvironment", "MissionOneDirector", "PostProcessVolume"):
+        if required not in found_classes:
+            raise RuntimeError(f"MissionOne missing required actor class: {required} (found {sorted(found_classes)})")
+
+    for mat_name in MATERIALS:
+        path = f"/Game/Materials/{mat_name}"
+        mat = ASSETS.load_asset(path)
+        if not isinstance(mat, ue.Material):
+            raise RuntimeError(f"Missing material: {path}")
+
+    records = sorted((ROOT / "build/published").glob("*/ship.json"))
+    if len(records) != 27:
+        raise RuntimeError(f"Expected 27 published vessels, found {len(records)}")
+
+    for record in records:
+        info = json.loads(record.read_text(encoding="utf-8"))
+        name = info["asset"]
+        path = f"/Game/Generated/Ships/{name[3:]}/{name}/StaticMeshes/{name}"
+        mesh = ASSETS.load_asset(path)
+        if not isinstance(mesh, ue.StaticMesh):
+            raise RuntimeError(f"Missing catalog mesh: {path}")
+        if MESHES.get_convex_collision_count(mesh) < len(info["collision_cm"]):
+            raise RuntimeError(f"{name} missing convex collision hulls")
+        for spec in info["sockets"]:
+            if not mesh.find_socket(spec["name"]):
+                raise RuntimeError(f"{name} missing socket {spec['name']}")
+
+    ue.log(f"MissionOne map, {len(MATERIALS)} materials and {len(records)}-vessel catalog verified")
+
+
+if __name__ == "__main__":
+    main()

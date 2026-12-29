@@ -13,5 +13,8 @@ public:
 	ASpaceFighterGameMode();
 
 	UFUNCTION(BlueprintCallable, Category = "Arena")
-	void ResetArena();
+	virtual void ResetArena();
+
+protected:
+	virtual void BeginPlay() override;
 };

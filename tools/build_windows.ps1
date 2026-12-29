@@ -1,0 +1,196 @@
+<#
+.SYNOPSIS
+    One-command setup, build, import, verify, and optional Shipping package for Space Fighter 3D on Windows 11.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -OpenEditor
+    powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Package -SelfReview
+    powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -UeRoot "D:\Epic Games\UE_5.9" -Package
+#>
+param(
+    [string]$UeRoot = "",
+    [switch]$Package,
+    [switch]$SelfReview,
+    [switch]$OpenEditor,
+    [switch]$SkipImport
+)
+
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$ProjectFile = Join-Path $RepoRoot "unreal\SpaceFighter\SpaceFighter.uproject"
+$ArchiveDir = Join-Path $RepoRoot "build\win64-package"
+
+function Resolve-Python {
+    $candidates = @(
+        @{ Exe = "python"; Args = @() },
+        @{ Exe = "py"; Args = @("-3") }
+    )
+    foreach ($c in $candidates) {
+        if (Get-Command $c.Exe -ErrorAction SilentlyContinue) {
+            try {
+                $ver = & $c.Exe @($c.Args) -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+                if ($LASTEXITCODE -eq 0 -and $ver) {
+                    $parts = $ver.Trim().Split(".")
+                    if ([int]$parts[0] -gt 3 -or ([int]$parts[0] -eq 3 -and [int]$parts[1] -ge 11)) {
+                        return $c
+                    }
+                }
+            } catch {}
+        }
+    }
+    throw "Python 3.11+ not found in PATH. Install Python 3.11+ from python.org and enable 'Add python.exe to PATH'."
+}
+
+function Resolve-UeRoot {
+    param([string]$Requested)
+    $candidates = @()
+    if ($Requested) { $candidates += $Requested }
+    if ($env:UE_ROOT) { $candidates += $env:UE_ROOT }
+    $candidates += @(
+        "C:\Program Files\Epic Games\UE_5.9",
+        "D:\Epic Games\UE_5.9",
+        "C:\Epic Games\UE_5.9"
+    )
+    foreach ($dir in $candidates) {
+        if ($dir -and (Test-Path (Join-Path $dir "Engine\Build\BatchFiles\Build.bat"))) {
+            return (Resolve-Path $dir).Path
+        }
+    }
+    throw "Could not locate Unreal Engine 5.9. Pass -UeRoot `"C:\Path\To\UE_5.9`" or set `$env:UE_ROOT."
+}
+
+function Invoke-Checked {
+    param(
+        [string]$Exe,
+        [string[]]$Arguments,
+        [string]$Label
+    )
+    Write-Host "`n==> $Label" -ForegroundColor Cyan
+    & $Exe @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Label failed with exit code $LASTEXITCODE"
+    }
+}
+
+$Py = Resolve-Python
+$PyExe = $Py.Exe
+$PyArgs = $Py.Args
+Write-Host "Using Python: $PyExe $($PyArgs -join ' ')"
+
+$Ue = Resolve-UeRoot -Requested $UeRoot
+$BuildBat = Join-Path $Ue "Engine\Build\BatchFiles\Build.bat"
+$RunUatBat = Join-Path $Ue "Engine\Build\BatchFiles\RunUAT.bat"
+$EditorCmd = Join-Path $Ue "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+$EditorExe = Join-Path $Ue "Engine\Binaries\Win64\UnrealEditor.exe"
+
+if (-not (Test-Path $EditorCmd)) {
+    throw "UnrealEditor-Cmd.exe not found at $EditorCmd"
+}
+
+$env:UE_ROOT = $Ue
+$env:UE_EDITOR = $EditorCmd
+Write-Host "Using Unreal Engine 5.9: $Ue"
+
+# Soft check for Visual Studio 2022 C++ toolchain
+$VsWhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+if (Test-Path $VsWhere) {
+    $VsInstall = & $VsWhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not $VsInstall) {
+        Write-Warning "Visual Studio C++ x64 build tools were not detected via vswhere.exe. UnrealBuildTool may fail unless 'Desktop development with C++' is installed."
+    } else {
+        Write-Host "Detected Visual Studio C++ tools: $VsInstall"
+    }
+} else {
+    Write-Warning "vswhere.exe not found. Ensure Visual Studio 2022 with 'Desktop development with C++' and Windows 11 SDK is installed."
+}
+
+Push-Location $RepoRoot
+try {
+    if (-not $SkipImport) {
+        # 1. Build all 27 portable GLB ship packages (stdlib-only, no Blender required)
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @("-m", "fleet")) -Label "Build 27 portable ship packages"
+    }
+
+    # 2. Compile SpaceFighterEditor Win64 Development
+    Invoke-Checked -Exe $BuildBat -Arguments @(
+        "SpaceFighterEditor", "Win64", "Development",
+        "-Project=$ProjectFile", "-WaitMutex", "-FromMsBuild"
+    ) -Label "Compile SpaceFighterEditor (Win64 Development)"
+
+    if (-not $SkipImport) {
+        # 3. Import all 27 ships into /Game/Generated/Ships and disable Nanite on ship meshes
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
+            "tools\run_unreal.py", "unreal\import_fleet.py",
+            "--expect", "Fleet import complete for 27 ships"
+        )) -Label "Import 27 vessels into Unreal"
+
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
+            "tools\run_unreal.py", "unreal\fix_ship_materials.py",
+            "--expect", "Disabled Nanite on 27 ship meshes"
+        )) -Label "Disable Nanite on 27 ship meshes"
+    }
+
+    # 4. Verify MissionOne map, 11 materials, and 27-vessel catalog
+    Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
+        "tools\run_unreal.py", "unreal\verify_mission_one.py",
+        "--rhi",
+        "--expect", "MissionOne map, 11 materials and 27-vessel catalog verified"
+    )) -Label "Verify MissionOne map, 11 materials, and 27-vessel catalog"
+
+    # 5. Optional standalone Win64 Shipping package
+    $PackagedExe = $null
+    if ($Package) {
+        Invoke-Checked -Exe $RunUatBat -Arguments @(
+            "BuildCookRun",
+            "-project=$ProjectFile",
+            "-noP4",
+            "-platform=Win64",
+            "-clientconfig=Shipping",
+            "-serverconfig=Shipping",
+            "-cook", "-allmaps", "-build", "-stage", "-pak", "-archive",
+            "-archivedirectory=$ArchiveDir",
+            "-utf8output"
+        ) -Label "Cook, build, stage, and archive Win64 Shipping"
+
+        $PossibleExes = @(
+            (Join-Path $ArchiveDir "Windows\SpaceFighter.exe"),
+            (Join-Path $ArchiveDir "WindowsNoEditor\SpaceFighter.exe")
+        )
+        foreach ($cand in $PossibleExes) {
+            if (Test-Path $cand) {
+                $PackagedExe = $cand
+                break
+            }
+        }
+        if ($PackagedExe) {
+            Write-Host "`nPackaged Windows executable: $PackagedExe" -ForegroundColor Green
+        } else {
+            Write-Warning "BuildCookRun succeeded, check $ArchiveDir for SpaceFighter.exe."
+        }
+    }
+
+    # 6. Optional dual-suite visual + telemetry self-review
+    if ($SelfReview) {
+        $CommonReviewArgs = @("tools\self_review.py")
+        if ($PackagedExe) {
+            $CommonReviewArgs += @("--app", $PackagedExe)
+        }
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $CommonReviewArgs + @(
+            "--suite", "core", "--tag", "win64_core"
+        )) -Label "Self-review suite: core (Missions 1-3)"
+
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $CommonReviewArgs + @(
+            "--suite", "campaign", "--tag", "win64_campaign"
+        )) -Label "Self-review suite: campaign (Missions 4-10)"
+    }
+
+    Write-Host "`nWindows build complete." -ForegroundColor Green
+
+    if ($OpenEditor -and (Test-Path $EditorExe)) {
+        Write-Host "Launching Unreal Editor..." -ForegroundColor Cyan
+        Start-Process -FilePath $EditorExe -ArgumentList "`"$ProjectFile`""
+    }
+} finally {
+    Pop-Location
+}

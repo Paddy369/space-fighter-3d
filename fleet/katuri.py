@@ -604,3 +604,121 @@ def calyx(s):
     s.hulls.append(spindle([(-4.82, 1.42, .96), (-.25, 1.75, 1.82),
                             (3.15, 1.48, 1.48), (4.92, .48, .54)], n=8))
 
+
+def citadel(s):
+    """Ref 130 / j: Katuri crescent orbital defender outpost with luminous eye core."""
+    # Central bulbous carapace bastion dome.
+    seed(s, "Station/Core", "Wine", (-.65, 0, -.06), (2.85, 2.65, 1.72))
+    seed(s, "Station/Shell", "Carapace", (-.45, 0, .28), (2.52, 2.42, 1.56))
+    seed(s, "Station/Belly", "Tendon", (-.65, 0, -.92), (2.35, 2.12, .88))
+    # Prominent dorsal turquoise sensory core.
+    seed(s, "Crown/EyeBasin", "Tendon", (-.25, 0, 1.32), (1.42, 1.38, .66))
+    seed(s, "Crown/EyeGold", "Gold", (-.25, 0, 1.44), (1.28, 1.24, .62))
+    seed(s, "Crown/EyeIris", "Ocellus", (-.22, 0, 1.58), (1.06, 1.02, .56))
+    seed(s, "Crown/EyePearl", "Pearl", (-.18, 0, 1.86), (.56, .54, .34))
+    # Forward defensive maw and stabilizing rear drive.
+    seed(s, "Station/Maw", "Indigo", (1.65, 0, -.08), (.92, 1.18, .92))
+    drive(s, "Core", -4.15, 0, -.08, .92)
+    with s.pair():
+        # Sweeping organic crescent arms curving forward around open defense bay.
+        limb(s, "Arm/Strut", "Indigo", [
+            (-2.35, 1.75, -.08, .68, .82), (-1.45, 2.75, -.06, .92, .94),
+            (-.25, 3.25, -.04, .78, .82)])
+        limb(s, "Arm/Crescent", "Carapace", [
+            (-3.25, 2.35, -.08, .28, .36), (-1.85, 3.65, -.04, 1.02, 1.08),
+            (.35, 4.42, -.02, 1.18, 1.16), (2.45, 4.18, -.04, .98, .96),
+            (3.98, 2.95, -.06, .62, .68), (4.65, 1.78, -.08, .22, .26)])
+        limb(s, "Arm/Ridge", "Vermilion", [
+            (-2.25, 3.45, .64, .32, .38), (.25, 4.42, .84, .78, .62),
+            (2.45, 4.12, .66, .58, .48), (3.85, 2.95, .36, .24, .24)])
+        limb(s, "Arm/GoldBand", "Gold", [
+            (-1.45, 3.92, 1.18, .12, .12), (.45, 4.62, 1.46, .14, .14),
+            (2.35, 4.25, 1.22, .11, .11)], detail=True)
+        limb(s, "Arm/Inner", "Wine", [
+            (-.65, 3.35, -.38, .68, .68), (1.75, 3.32, -.38, .64, .62),
+            (3.45, 2.48, -.28, .38, .38)])
+        # Forward claw emitters + lateral broadside defensive sockets.
+        emitter(s, "Inner", 4.88, 1.78, -.06, .34)
+        seed(s, "Arm/SideNode", "Ocellus", (.65, 5.22, -.02), (.42, .38, .48))
+        s.mount("Weapon_Arm", (.65, 5.72, -.02), 90)
+        if s.fine:
+            for i in range(5):
+                a = -.85 + i * .72
+                seed(s, f"Arm/Pore_{i}", "Ocellus", (a + .35, 4.58 - abs(a - .65) * .35, .42),
+                     (.18, .22, .24), detail=True)
+            for i in range(3):
+                seed(s, f"Crown/Stud_{i}", "Pearl", (-1.55 + i * .95, 1.78, .92),
+                     (.16, .18, .2), detail=True)
+        s.hulls.append(spindle([(-3.2, .75, .85), (.35, 1.28, 1.22), (3.85, .78, .85),
+                                (4.72, .28, .32)], 3.72, -.04, n=8))
+    s.hulls.append(spindle([(-4.22, .95, .95), (-.55, 2.75, 1.95), (2.42, 1.22, 1.05)], n=8))
+
+
+def starbase(s):
+    """Ref 131 / h: Grand Katuri Starbase 69 sanctuary with docking mandibles & crescent wings."""
+    # Layered organic sanctuary dome.
+    seed(s, "Station/Base", "Wine", (-.45, 0, -.12), (3.05, 2.95, 1.88))
+    seed(s, "Station/Shell", "Carapace", (-.35, 0, .28), (2.68, 2.62, 1.66))
+    seed(s, "Station/Mantle", "Vermilion", (-.25, 0, .58), (2.12, 2.08, 1.22))
+    seed(s, "Station/Belly", "Tendon", (-.45, 0, -1.04), (2.48, 2.28, .92))
+    # Huge luminous sanctuary eye core crowned by ceremonial gold ring.
+    seed(s, "Crown/EyeBasin", "Tendon", (-.22, 0, 1.48), (1.58, 1.54, .74))
+    seed(s, "Crown/EyeGold", "Gold", (-.22, 0, 1.62), (1.42, 1.38, .68))
+    seed(s, "Crown/EyeIris", "Ocellus", (-.2, 0, 1.76), (1.18, 1.15, .62))
+    seed(s, "Crown/EyePearl", "Pearl", (-.18, 0, 2.08), (.66, .64, .38))
+    # Forward central docking bay maw (+X) and rear stabilizer drive.
+    seed(s, "Station/Maw", "Indigo", (2.15, 0, -.06), (.96, 1.42, .92))
+    seed(s, "Station/BayGlow", "Ocellus", (2.78, 0, -.08), (.42, .88, .44))
+    drive(s, "Core", -4.25, 0, -.08, .96)
+    with s.pair():
+        # Forward resupply docking mandibles curving around open central landing bay.
+        limb(s, "Mandible/Root", "Indigo", [
+            (.55, 1.85, -.06, .74, .78), (1.65, 2.55, -.06, .88, .86),
+            (2.85, 2.85, -.06, .72, .72)])
+        limb(s, "Mandible/Outer", "Carapace", [
+            (.15, 2.35, -.04, .36, .42), (1.55, 3.35, -.02, .96, .98),
+            (3.15, 3.25, -.04, .88, .86), (4.45, 2.35, -.06, .56, .58),
+            (5.12, 1.48, -.08, .22, .24)])
+        limb(s, "Mandible/Ridge", "Vermilion", [
+            (.95, 3.15, .58, .38, .4), (2.75, 3.25, .68, .66, .54),
+            (4.15, 2.45, .42, .34, .32)])
+        limb(s, "Mandible/Gold", "Gold", [
+            (1.15, 3.38, 1.04, .12, .12), (2.85, 3.45, 1.24, .14, .14),
+            (4.15, 2.58, .86, .11, .11)], detail=True)
+        emitter(s, "Mandible", 5.28, 1.45, -.08, .32)
+
+        # Sweeping aft crescent stabilizer wings with inner indigo struts.
+        limb(s, "Wing/Strut", "Indigo", [
+            (-2.15, 1.85, -.1, .68, .78), (-1.65, 3.05, -.08, .92, .92),
+            (-.75, 3.65, -.06, .74, .78)])
+        limb(s, "Wing/Crescent", "Carapace", [
+            (-4.25, 2.75, -.12, .28, .32), (-3.15, 4.15, -.08, .98, 1.02),
+            (-1.25, 4.95, -.04, 1.18, 1.14), (.55, 4.65, -.04, .88, .88),
+            (1.45, 3.85, -.06, .34, .38)])
+        limb(s, "Wing/Crest", "Vermilion", [
+            (-3.25, 4.05, .58, .38, .38), (-1.25, 4.88, .82, .74, .58),
+            (.35, 4.55, .54, .36, .34)])
+        limb(s, "Wing/Gold", "Gold", [
+            (-2.85, 4.32, 1.04, .12, .12), (-1.25, 5.12, 1.42, .14, .14),
+            (.22, 4.68, .94, .11, .11)], detail=True)
+        # Lateral wing emitter clearing outer wing contour.
+        seed(s, "Wing/SideNode", "Ocellus", (-1.15, 5.88, -.04), (.44, .38, .48))
+        s.mount("Weapon_Wing", (-1.15, 6.38, -.04), 90)
+        # Elevated crown sanctuary defense emitter.
+        seed(s, "Crown/Pod", "Indigo", (.95, 1.52, 1.65), (.44, .36, .36))
+        s.mount("Weapon_Crown", (1.42, 1.52, 1.65))
+
+        if s.fine:
+            for i in range(6):
+                a = -2.8 + i * .72
+                seed(s, f"Wing/Pore_{i}", "Ocellus", (a, 4.92 - abs(a + 1.1) * .36, .42),
+                     (.18, .22, .22), detail=True)
+            for i in range(4):
+                seed(s, f"Mandible/Beacon_{i}", "Pearl", (1.55 + i * .82, 2.38, .42),
+                     (.16, .16, .18), detail=True)
+
+        s.hulls.append(spindle([(0.2, .78, .88), (2.75, 1.18, 1.08), (4.95, .36, .38)], 2.85, -.05, n=8))
+        s.hulls.append(spindle([(-4.2, .75, .78), (-1.35, 1.32, 1.24), (1.35, .62, .68)], 4.25, -.06, n=8))
+    s.hulls.append(spindle([(-4.32, 1.02, 1.02), (-.45, 3.05, 2.15), (2.88, 1.48, 1.02)], n=8))
+
+

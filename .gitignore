@@ -11,7 +11,13 @@ __pycache__/
 
 # Unreal Editor and generated assets
 /unreal/SpaceFighter/Binaries/
-/unreal/SpaceFighter/Build/
+/unreal/SpaceFighter/Build/*
+!/unreal/SpaceFighter/Build/Mac/
+/unreal/SpaceFighter/Build/Mac/*
+!/unreal/SpaceFighter/Build/Mac/Application.icns
+!/unreal/SpaceFighter/Build/Windows/
+/unreal/SpaceFighter/Build/Windows/*
+!/unreal/SpaceFighter/Build/Windows/Application.ico
 /unreal/SpaceFighter/DerivedDataCache/
 /unreal/SpaceFighter/Intermediate/
 /unreal/SpaceFighter/Saved/

@@ -1,11 +1,14 @@
 # Space Fighter 3D
 
-All 23 mobile ships from Realspace 2 — 12 Terran United Fleet and 11 Katuri
-Empire — built from original geometry with two visual traditions. Open the
-**[Blender masters](art/ships/)** to edit a hull, build the offline 3D hangar,
-or launch the playable UE 5.9 flight and combat prototype.
+All 27 vessels from Realspace 2 — 14 Terran United Fleet (including the
+orbital Outpost and Earth Starbase) and 13 Katuri Empire (including the
+Citadel defender and Starbase 69) — built from original geometry with two
+visual traditions. Open the **[Blender masters](art/ships/)** to edit a hull,
+build the offline 3D hangar, or launch the playable UE 5.9 **full 10-mission
+Realspace 2 campaign** with 2.5D combat, 6 authored worlds, Saturn's rings,
+carrier launches, and live overhead cutscenes.
 
-[![Twelve silver Terran ships above eleven red Katuri ships, with roles and lengths](docs/fleet.jpg)](docs/fleet.jpg)
+[![Thirteen silver Terran vessels above twelve red Katuri vessels, with roles and lengths](docs/fleet.jpg)](docs/fleet.jpg)
 
 ## Inspect the fleet
 
@@ -28,7 +31,7 @@ The tracked Blender 5.2 scenes contain distinct parts, materials, both
 detail levels, attachment points, collision proxies, lights and three cameras.
 Each ship points along +X. Lengths are design choices in metres.
 
-| Terran United Fleet (12) | Length | Katuri Empire (11) | Length |
+| Terran United Fleet (14) | Length | Katuri Empire (13) | Length |
 | --- | ---: | --- | ---: |
 | [Hornet](art/ships/hornet.blend) · assault fighter | 12 | [Mite](art/ships/mite.blend) · scout interceptor | 12 |
 | [Petrel](art/ships/petrel.blend) · shuttle | 13 | [Nymph](art/ships/nymph.blend) · courier | 13 |
@@ -40,8 +43,10 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Atlas](art/ships/atlas.blend) · transport | 28 | [Manta](art/ships/manta.blend) · battleship | 81 |
 | [Halberd](art/ships/halberd.blend) · frigate | 58 | [Nautilus](art/ships/nautilus.blend) · cruiser | 88 |
 | [Lancer](art/ships/lancer.blend) · destroyer | 74 | [Calyx](art/ships/calyx.blend) · escort carrier | 96 |
-| [Bastion](art/ships/bastion.blend) · capital ship | 128 | [Chrysalis](art/ships/chrysalis.blend) · carrier | 146 |
-| [Haven](art/ships/haven.blend) · fleet carrier | 136 | | |
+| [Bastion](art/ships/bastion.blend) · capital ship | 128 | [Citadel](art/ships/citadel.blend) · orbital defender | 140 |
+| [Haven](art/ships/haven.blend) · fleet carrier | 136 | [Chrysalis](art/ships/chrysalis.blend) · carrier | 146 |
+| [Outpost](art/ships/outpost.blend) · orbital outpost | 155 | [Starbase](art/ships/starbase.blend) · Starbase 69 | 195 |
+| [Fortress](art/ships/fortress.blend) · Earth Starbase | 210 | | |
 
 ## Publish a change
 
@@ -61,18 +66,32 @@ for the full fleet, rendering, validation and adding ships.
 ## Unreal Engine
 
 The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
-runtime C++ module (`SpaceFighter`) and opens directly into the playable
-`/Game/Maps/FlightRange` prototype (Terran Kestrel vs destructible Katuri
-Vesper at 100 m).
+runtime C++ module (`SpaceFighter`), 11 authored space materials under
+`/Game/Materials/`, 8 equirectangular planet/moon textures under
+`/Game/Textures/`, 8 procedural sci-fi WAVs under `/Game/Audio/`, and opens
+directly into `/Game/Maps/MissionOne` — featuring **2.5D plane combat**,
+corner **tactical radar**, overhead 2D-style warp-in cutscenes, carrier
+fighter launches, transport convoy missions, and the **complete 10-mission
+Realspace 2 campaign**: **Defilers** (1), **The Gathering** (2),
+**System's Edge** (3), **Transport Alley** (4), **Siege Lines** (5),
+**Desperate Times** (6), **Starbase 69** (7), **Carrier Battle** (8),
+**God of War** (9), and **Apocalypse Now** (0) with its grand finale cutscene.
+`/Game/Maps/FlightRange` remains available as a quick target-practice range.
 
-- **W / S** thrust & brake, **A / D** turn (yaw)
-- **Up / Down** pitch and **Q / E** roll in Free 3D Chase mode (mouse also steers in 3D)
-- **C / Tab** toggle **Overhead 2.5D** vs **Free 3D Chase** flight/camera mode
-- **Space / Left Click** fire from `Weapon_*` sockets
-- **[ / ]** cycle player hull across all 23 imported ships
-- **R** reset fighter and respawn targets
+- **Mouse / A / D** aim on the 2.5D flight plane or turn with visual bank
+- **W / S** thrust & retro-brake, **Q / E** lateral strafe
+- **Shift** afterburner boost (FOV kick & plasma plumes)
+- **Scroll** zoom in/out in `Tactical 2.5D` view
+- **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
+- **Left Click / Space** primary plasma cannons (converging onto lead pip)
+- **Right Click / F** overcharged twin salvo
+- **T / Middle Click** lock / cycle hostile target
+- **[ / ]** cycle player hull across all 27 imported vessels
+- **1–9, 0 / PageUp / PageDown** jump to Missions 1–10 anytime
+- **Space / Enter** skip intro cutscene or advance on victory, **R** restart
 
 See the [Unreal guide](docs/unreal.md) to compile, import, verify
-`FleetReview` and rebuild `FlightRange`. See the [game plan](docs/game-plan.md),
-[art direction and source notes](docs/art-direction.md) and
-[contributor guidelines](AGENTS.md). The reference checkout is optional.
+`FleetReview` and rebuild `MissionOne`. See the [Windows 11 guide](docs/windows.md)
+for cloning and building with `tools/build_windows.ps1`. See the
+[game plan](docs/game-plan.md), [art direction and source notes](docs/art-direction.md)
+and [contributor guidelines](AGENTS.md). The reference checkout is optional.

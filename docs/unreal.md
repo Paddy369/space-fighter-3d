@@ -15,19 +15,56 @@ On macOS:
 
 The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 
-- `AFighterPawn` — playable fighter with toggleable **Overhead 2.5D** and
-  **Free 3D Chase** flight/camera modes, frame-rate independent damping,
-  socket-attached `Engine_*` exhaust plumes/lights, `Weapon_*` firing, and
-  live hull cycling across all 23 ships.
-- `AFighterProjectile` — collision-safe bolt spawning ahead of the firing
-  socket and ignoring the firing ship.
-- `ATargetShip` — destructible/respawnable ship defaulting to Katuri Vesper,
-  hit via UCX simple collision with hit flash and destruction burst.
-- `ASpaceFighterHUD` — minimal ship/mode/speed readout, target HP bar, reticle
-  and controls hint.
-- `ASpaceFighterGameMode` — spawns `AFighterPawn` and implements `ResetArena()`.
+- `FShipCatalog` — all 27 imported vessel specs (including `outpost`,
+  `citadel`, `starbase`, and `fortress`), exact Interchange mesh paths,
+  faction colors, shields, hull, tuned Realspace 2 speeds, turn rates, and
+  weapon stats.
+- `ASpaceEnvironment` — `M_SpaceBackdrop` sky dome, 1,660 crisp 3D instanced
+  stars (`StarsWhite`, `StarsBlue`, `StarsGold` using `M_StarPoint`),
+  parameterized planet shader (`M_SiriusPrime` + limb-only
+  `M_PlanetAtmosphere`) dynamically swapping all 6 worlds (`Sirius Prime`,
+  `Tarymar`, `Centauri`, `Saturn`, `Mars`, `Earth`) plus cratered Moon
+  (`M_Moon`), tilted concentric Saturn rings (`M_SaturnRings`), sector lighting
+  for all 10 missions, and color-coded pulsing Jump Point disc
+  (`M_WarpPortal`).
+- `ASpaceEffectActor` — animated warp-in portals (`M_WarpPortal`), shield
+  ripples (`M_ShieldHit`), plasma hit sparks (`M_PlasmaBolt`), and shockwave
+  explosions (`M_ExplosionCore` + `M_WarpPortal` + outward ember sparks), with
+  distance-scaled audio and player camera shake.
+- `AFighterPawn` — 2.5D plane (`Z = 0`) fighter with cosmetic 3D turn
+  banking, mouse-on-plane aiming or `A`/`D` turn, `W`/`S` thrust/brake,
+  `Q`/`E` strafe, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
+  camera toggle (`C`), scroll-wheel tactical zoom (`0.65×–2.20×`), decaying
+  camera shake, dual-cannon convergence, Overcharged Twin Salvo, target lock
+  cycling, `M_EnginePlume` exhausts, SFX playback, and 27-vessel hull cycling.
+- `AFighterProjectile` — flat `Z = 0` faction-safe bolts using
+  `M_PlasmaBolt` with configurable scale, damage, and hit confirmation.
+- `AAIShip` — 2.5D AI vessels with cosmetic banking, station-clearance
+  avoidance, supporting `Patrol`, `HoldBase`, `EscortToJump`, `TransportRun`
+  (with Starbase 69 outer-ring docking), `StationaryOutpost` (360°
+  multi-socket firing), `Combat`, `Rammer` (`Wasp`), and `Retreat` behaviors,
+  plus periodic carrier `Bay_*` fighter launches (`Chrysalis`, `Calyx`,
+  `Haven`).
+- `AMissionOneDirector` — orchestrates the **complete 10-mission Realspace 2
+  campaign** with overhead 2D-style warp-in cutscenes, skip/advance
+  (`Space`/`Enter`), hotkeys (`1–9, 0` and `PageUp`/`PageDown`), multi-station
+  objective tracking, transport convoy victory/defeat rules (M4 & M7), and the
+  **M10 Apocalypse Now Grand Finale Cutscene** (orbital bombardment, fleet
+  warp-out, and *Realspace 3* epilogue).
+- `ATargetShip` — destructible/respawnable target used in `FlightRange` with
+  `M_EnginePlume` exhausts and shockwave explosions.
+- `ASpaceFighterHUD` — bottom-right `184×184 px` tactical corner radar (with
+  color-coded Jump Points for M2/M4/M7, station squares, and highlighted
+  transport diamonds), letterbox cutscene captions, mouse-on-plane crosshair,
+  hit/kill markers, 3D projected brackets, locked target diamond + predictive
+  lead pip, off-screen chevrons, mission-aware status panel (`JUMPED` in M2,
+  `TRANSPORTS` in M4, `SUPPLIES/LOST` in M7, and multi-station integrity bar
+  in M3/M6/M7/M9/M10), shield/hull/boost/salvo bars, and `FlightRange` fallback.
+- `ASpaceFighterGameMode` / `AMissionOneGameMode` — map-appropriate ship
+  spawning (`KFS Vengeance` in `MissionOne`, `Terran Kestrel` in `FlightRange`)
+  and `ResetArena()`.
 
-## Import & verify the ships
+## Import & verify maps
 
 Use **one** of these sources. The launcher imports every directory containing
 a `ship.json` in the selected build tree. Publishing one ship leaves previous
@@ -46,39 +83,97 @@ log markers, and recovers cleanly if UE 5.9 stalls during Python interpreter
 shutdown after saving.
 
 ```sh
+python3 tools/make_planet_textures.py
+python3 tools/make_sfx.py
+python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "Imported 8 SpaceFighter planet textures"
+python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 8 SpaceFighter audio assets"
+python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 11 SpaceFighter materials"
+python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 27 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
-python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 23 ships"
+python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 27 ships"
+python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 11 materials and 27-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
 
-## Asset layout & levels
+## Self-review pipeline
+
+Run automated visual + telemetry captures across **both suites** (`core` = 7
+shots covering Missions 1–3, both cameras & hero close-up; `campaign` = 8 shots
+covering Missions 4–10 & colossal starbases close-up; `1600×900`, saved under
+`build/review/<tag>/`):
+
+```sh
+python3 tools/self_review.py --tag core_final --suite core
+python3 tools/self_review.py --tag campaign_pass2 --suite campaign
+python3 tools/self_review.py --tag desktop_core_10m --suite core --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
+python3 tools/self_review.py --tag desktop_campaign_10m --suite campaign --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
+```
+
+`self_review.py` verifies all screenshots in the chosen suite are non-empty
+and non-black, prints `telemetry.json` (average FPS, frame time, max Z-drift,
+loaded materials `11/11`, entity counts, player pixel size, cutscene phase
+check), and flags any `Failed to compile Material` errors or
+`missing usage flag Nanite` warnings in `unreal.log`.
+
+Pass `--rhi` to `tools/run_unreal.py` whenever a script compiles materials
+(`MaterialEditingLibrary.recompile_material()` requires a renderer).
+
+## Asset layout, materials & packaging
 
 Interchange writes imported ships to `/Game/Generated/Ships/<Faction>_<Name>/SM_<Faction>_<Name>/StaticMeshes/SM_<Faction>_<Name>`,
-with reduced meshes under `SourceLOD/.../StaticMeshes/..._LOD1`. The script
-checks bounds, convex hull counts, LOD1 material slots, and all named sockets,
-and stores faction, name and role as metadata. The `Content/Generated/` folder
-is ignored by Git.
+with reduced meshes under `SourceLOD/.../StaticMeshes/..._LOD1`. The `Content/Generated/`
+folder is ignored by Git.
 
-- **`/Game/Generated/FleetReview`** — true-scale showroom with all 23 ships in
-  two faction rows, three lights and a `PlayerStart`. Re-running
+- **`/Game/Materials/`** — 11 authored procedural/textured materials generated
+  by `unreal/build_materials.py`: `M_SpaceBackdrop`, `M_SiriusPrime`
+  (parameterized for all 6 worlds), `M_SaturnRings`, `M_Moon`, `M_StarPoint`,
+  `M_PlanetAtmosphere`, `M_PlasmaBolt`, `M_EnginePlume`, `M_WarpPortal`,
+  `M_ExplosionCore`, and `M_ShieldHit`.
+- **`/Game/Textures/`** — 8 seamless equirectangular textures generated by
+  `tools/make_planet_textures.py` and imported by `unreal/import_textures.py`:
+  `T_SiriusPrime_Color`, `T_SiriusPrime_Clouds`, `T_Tarymar_Color`,
+  `T_Centauri_Color`, `T_Saturn_Color`, `T_Mars_Color`, `T_Earth_Color`, and
+  `T_Moon_Color`.
+- **`/Game/Audio/`** — 8 original procedural sci-fi WAVs generated by
+  `tools/make_sfx.py` and imported by `unreal/import_audio.py`.
+- **`/Game/Maps/MissionOne`** — default startup map (`MissionOneGameMode`).
+  Stages `ASpaceEnvironment`, `AMissionOneDirector`, unbound
+  `PostProcessVolume` (locked exposure + bloom + subtle vignette), orbital
+  3-point lighting, and `PlayerStart` for all 10 campaign missions.
+- **`/Game/Maps/FlightRange`** — quick target-practice range
+  (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
+  destructible `Katuri Vesper` at `(10000, 0, 0)`.
+- **`/Game/Generated/FleetReview`** — true-scale showroom with all 27 vessels in
+  two faction rows, three lights, and a `PlayerStart`. Re-running
   `review_fleet.py` without `SF_REBUILD_REVIEW=1` preserves existing actor
   placements.
-- **`/Game/Maps/FlightRange`** — default startup map stored outside
-  `Content/Generated/`. Spawns the player at `(0, 0, 0)` facing a destructible
-  `Katuri Vesper` target at `(10000, 0, 0)` (100 m) with off-axis range markers.
+- **Packaging (`DefaultGame.ini` & macOS icon)** —
+  `[/Script/UnrealEd.ProjectPackagingSettings]` always cooks
+  `/Game/Generated/Ships`, `/Game/Materials`, `/Game/Textures`, `/Game/Audio`,
+  `/Game/Maps/MissionOne`, and `/Game/Maps/FlightRange`.
+  `tools/make_mac_icon.py` generates `unreal/SpaceFighter/Build/Mac/Application.icns`
+  for macOS and `unreal/SpaceFighter/Build/Windows/Application.ico` for Windows
+  (both tracked in Git). On Windows 11, see the [Windows build guide](windows.md)
+  and run `tools\build_windows.ps1 -Package -SelfReview` after cloning.
 
-## Flight & combat controls
+## 2.5D Flight & combat controls
 
 | Input | Action |
 | --- | --- |
-| `W` / `S` | Thrust / Brake (`Up` / `Down` also thrust/brake in Overhead 2.5D) |
-| `A` / `D` or `Left` / `Right` | Turn / Yaw (mouse also steers in Free 3D Chase) |
-| `Up` / `Down` (Free 3D Chase) | Pitch |
-| `Q` / `E` (Free 3D Chase) | Roll |
-| `C` / `Tab` | Toggle Overhead 2.5D ↔ Free 3D Chase |
-| `Space` / `Left Click` | Fire from `Weapon_*` sockets |
-| `[` / `]` | Cycle player hull across all 23 ships |
-| `R` | Reset fighter and respawn target ships |
+| `Mouse` / `A` / `D` | Aim cursor on `Z = 0` plane or turn left/right (with visual bank) |
+| `W` / `S` | Forward thrust / retro-brake |
+| `Q` / `E` | Lateral strafe left / right |
+| `Shift` | Afterburner boost (FOV kick & plasma plumes) |
+| `Scroll` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) |
+| `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
+| `Left Click` / `Space` | Fire primary plasma cannons (converges onto lead pip) |
+| `Right Click` / `F` | Fire overcharged twin salvo |
+| `T` / `Middle Click` | Lock / cycle nearest hostile target |
+| `[` / `]` | Cycle player hull across all 27 imported vessels |
+| `1–9, 0` / `PageUp` / `PageDown` | Jump to Missions 1–10 anytime |
+| `Space` / `Enter` | Skip opening cutscene or advance on victory |
+| `R` | Restart current mission / reset arena |
 
 See [next steps](game-plan.md) for the playtest checklist and follow-on milestones.

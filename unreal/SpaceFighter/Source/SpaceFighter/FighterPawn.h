@@ -2,18 +2,20 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "ShipCatalog.h"
 #include "FighterPawn.generated.h"
 
+class AAIShip;
 class UCameraComponent;
 class UPointLightComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 
 UENUM(BlueprintType)
-enum class EFlightMode : uint8
+enum class ECameraStyle : uint8
 {
-	Overhead2D UMETA(DisplayName = "Overhead 2.5D"),
-	Chase3D UMETA(DisplayName = "Free 3D Chase")
+	Tactical25D UMETA(DisplayName = "Tactical 2.5D"),
+	ActionChase UMETA(DisplayName = "Action Chase")
 };
 
 UCLASS()
@@ -25,6 +27,9 @@ public:
 	AFighterPawn();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USceneComponent> SceneRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> HullMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -33,50 +38,112 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UCameraComponent> Camera;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	EFlightMode FlightMode = EFlightMode::Overhead2D;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ship")
+	FName DefaultShipKey = FName(TEXT("vesper"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ship")
+	FString Callsign = TEXT("KFS Vengeance");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float ThrustAcceleration = 5600.f;
+	ECameraStyle CameraStyle = ECameraStyle::Tactical25D;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float BrakeDeceleration = 6.5f;
+	float ThrustAcceleration = 7600.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float PassiveDrag = 1.6f;
+	float StrafeAcceleration = 5400.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float MaxSpeed = 6500.f;
+	float BoostMultiplier = 1.60f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float YawRateDeg = 125.f;
+	float PassiveDrag = 2.4f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float PitchRateDeg = 95.f;
+	float BrakeDrag = 7.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float RollRateDeg = 140.f;
+	float MaxSpeed = 3600.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
+	float YawRateDeg = 165.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	float FireCooldown = 0.18f;
+	float FireCooldown = 0.14f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	float ProjectileSpeed = 28000.f;
+	float SalvoCooldown = 1.15f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+	float ProjectileSpeed = 24000.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+	float MaxShield = 260.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+	float MaxHull = 200.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	float CurrentShield = 260.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	float CurrentHull = 200.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	float MaxBoost = 100.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	float CurrentBoost = 100.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	bool bDestroyed = false;
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
-	void ToggleFlightMode();
+	void SetCutsceneControl(bool bInCutscene);
+
+	UFUNCTION(BlueprintCallable, Category = "Flight")
+	void ToggleCameraStyle();
+
+	UFUNCTION(BlueprintCallable, Category = "Flight")
+	void SetCameraStyle(ECameraStyle Style);
+
+	void TriggerReviewSalvo();
+	void LockNearestHostile();
+	void AddCameraShake(float Amount);
+	float GetSalvoReadyFraction() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void ResetFlightState(const FTransform& ResetTransform);
 
 	UFUNCTION(BlueprintCallable, Category = "Fleet")
+	void ApplyShipByKey(FName ShipKey);
+
+	UFUNCTION(BlueprintCallable, Category = "Fleet")
 	void CycleShip(int32 Direction);
 
+	void NotifyHitConfirmed(bool bKilled);
+
+	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
+	                         AController* EventInstigator, AActor* DamageCauser) override;
+
 	float GetCurrentSpeedMs() const { return Velocity.Size() * 0.01f; }
-	FString GetCurrentShipName() const;
-	EFlightMode GetFlightMode() const { return FlightMode; }
+	FVector GetVelocityVector() const { return Velocity; }
+	FString GetCurrentShipName() const { return CurrentShipName; }
+	EShipFaction GetFaction() const { return CurrentFaction; }
+	ECameraStyle GetCameraStyle() const { return CameraStyle; }
 	int32 GetWeaponSocketCount() const { return WeaponSockets.Num(); }
 	int32 GetEngineSocketCount() const { return EngineSockets.Num(); }
+	bool IsInCutscene() const { return bCutsceneControl; }
+	bool IsBoosting() const { return bBoosting; }
+	FVector GetWorldAimPoint() const { return WorldAimPoint; }
+	FVector2D GetAimCursorScreen() const { return AimCursorScreen; }
+	bool HasMouseAim() const { return bHasMouseAim; }
+	float GetHitMarkerTimer() const { return HitMarkerTimer; }
+	float GetKillMarkerTimer() const { return KillMarkerTimer; }
+	float GetDamageFlashTimer() const { return DamageFlashTimer; }
+	AAIShip* GetLockedTarget() const { return LockedTarget.Get(); }
+	FVector ComputeLeadPoint(const AAIShip* Target) const;
+	void EnsureValidTarget();
 
 protected:
 	virtual void BeginPlay() override;
@@ -91,22 +158,47 @@ private:
 		float BaseScale = 1.f;
 	};
 
-	void ApplyFlightModeCamera();
+	void ApplyCameraStyle();
 	void RebuildSocketAttachments();
-	void FireWeapons();
-	void UpdateExhaustVisuals(float Throttle);
-	void InitializeFleetRoster();
+	void FirePrimary();
+	void FireSalvo();
+	void CycleTargetLock();
+	void UpdateExhaustVisuals(float Throttle, bool bBoostActive);
+	FVector GetAimDirection(FVector* OutConvergencePoint = nullptr) const;
 
-	TArray<FString> FleetPaths;
 	int32 CurrentShipIndex = 0;
+	FString CurrentShipName = TEXT("Katuri Vesper");
+	EShipFaction CurrentFaction = EShipFaction::Katuri;
+
 	TArray<FName> WeaponSockets;
 	TArray<FName> EngineSockets;
 	TArray<FEngineAttachment> EngineAttachments;
 
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> PlumeConeMesh;
+
 	FVector Velocity = FVector::ZeroVector;
-	float InitialZ = 0.f;
-	float ShipLengthCm = 1400.f;
+	FVector WorldAimPoint = FVector(10000.f, 0.f, 0.f);
+	FVector2D AimCursorScreen = FVector2D::ZeroVector;
+	FVector2D LastMousePos = FVector2D::ZeroVector;
+	bool bHasMouseAim = false;
+
+	float ShipLengthCm = 1600.f;
+	float VisualBankDeg = 0.f;
 	float FireTimer = 0.f;
-	float VisualBank = 0.f;
-	float CurrentThrottle = 0.f;
+	float SalvoTimer = 0.f;
+	float CurrentThrottle = 0.3f;
+	float TimeSinceHit = 10.f;
+	float TimeSinceBoost = 10.f;
+	float HitMarkerTimer = 0.f;
+	float KillMarkerTimer = 0.f;
+	float DamageFlashTimer = 0.f;
+	float TacticalZoomScale = 1.0f;
+	float CameraShakeStrength = 0.f;
+	FVector BaseSocketOffset = FVector::ZeroVector;
+
+	bool bCutsceneControl = false;
+	bool bBoosting = false;
+
+	TWeakObjectPtr<AAIShip> LockedTarget;
 };

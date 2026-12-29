@@ -8,10 +8,9 @@ MAP = "/Game/Maps/FlightRange"
 ROOT = Path(__file__).resolve().parent
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
-LEVELS = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
 
 
-def add_light(name, pitch, yaw, intensity, rgb):
+def add_light(name, pitch, yaw, intensity, rgb, priority=0):
     actor = ACTORS.spawn_actor_from_class(
         ue.DirectionalLight, ue.Vector(0, 0, 5000), ue.Rotator(pitch=pitch, yaw=yaw))
     actor.set_actor_label(name)
@@ -21,6 +20,7 @@ def add_light(name, pitch, yaw, intensity, rgb):
     comp.set_intensity(intensity)
     comp.set_light_color(ue.LinearColor(*rgb, 1.0), False)
     comp.set_editor_property("atmosphere_sun_light", False)
+    comp.set_editor_property("forward_shading_priority", int(priority))
 
 
 def add_range_marker(name, location, radius=250.0):
@@ -40,17 +40,13 @@ def main():
         raise RuntimeError("Open the SpaceFighter project in this checkout first")
     if ue.EditorLoadingAndSavingUtils.get_dirty_map_packages():
         raise RuntimeError("Save your current level before building FlightRange")
-    if ASSETS.does_asset_exist(MAP):
-        if not ASSETS.delete_asset(MAP):
-            raise RuntimeError(f"Unable to replace existing {MAP}")
-
-    if not LEVELS.new_level(MAP):
+    world = ue.EditorLoadingAndSavingUtils.new_blank_map(False)
+    if not world:
         raise RuntimeError(f"Could not create {MAP}")
 
     gm_class = ue.load_class(None, "/Script/SpaceFighter.SpaceFighterGameMode")
     if not gm_class:
         raise RuntimeError("SpaceFighterGameMode class not found. Compile the C++ module first.")
-    world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
     settings = world.get_world_settings()
     settings.set_editor_property("default_game_mode", gm_class)
 
@@ -75,16 +71,16 @@ def main():
     )):
         add_range_marker(f"Marker_{idx:02}", ue.Vector(x, y, 0), 180.0)
 
-    add_light("Key", -53, 141, 9.0, (1.0, 0.94, 0.84))
-    add_light("Rim", -24, -45, 5.0, (0.45, 0.68, 1.0))
-    add_light("Keel fill", 53, 37, 2.5, (0.52, 0.69, 1.0))
+    add_light("Key", -53, 141, 6.2, (1.0, 0.94, 0.84), priority=2)
+    add_light("Rim", -24, -45, 3.0, (0.45, 0.68, 1.0), priority=1)
+    add_light("Keel fill", 53, 37, 1.6, (0.52, 0.69, 1.0), priority=0)
 
     cam_loc = ue.Vector(-2500, -8500, 6500)
     cam_rot = ue.MathLibrary.find_look_at_rotation(cam_loc, ue.Vector(5000, 0, 0))
     ue.get_editor_subsystem(ue.UnrealEditorSubsystem).set_level_viewport_camera_info(cam_loc, cam_rot)
     ACTORS.set_selected_level_actors([])
 
-    if not LEVELS.save_current_level():
+    if not ue.EditorLoadingAndSavingUtils.save_map(world, MAP):
         raise RuntimeError(f"Could not save {MAP}")
     ue.log(f"Saved playable FlightRange at {MAP}")
 

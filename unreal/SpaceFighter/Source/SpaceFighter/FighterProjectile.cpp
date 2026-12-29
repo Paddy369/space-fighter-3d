@@ -1,24 +1,26 @@
 #include "FighterProjectile.h"
 
+#include "AIShip.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Engine/World.h"
+#include "FighterPawn.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SpaceEffectActor.h"
 #include "UObject/ConstructorHelpers.h"
 
 AFighterProjectile::AFighterProjectile()
 {
 	PrimaryActorTick.bCanEverTick = false;
-	InitialLifeSpan = 3.5f;
+	InitialLifeSpan = 3.2f;
 
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
-	Collision->InitSphereRadius(45.f);
+	Collision->InitSphereRadius(95.f);
 	Collision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	Collision->SetNotifyRigidBodyCollision(true);
 	Collision->SetGenerateOverlapEvents(false);
@@ -30,7 +32,7 @@ AFighterProjectile::AFighterProjectile()
 	BoltMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BoltMesh->SetCastShadow(false);
 	BoltMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-	BoltMesh->SetRelativeScale3D(FVector(0.22f, 0.22f, 3.6f));
+	BoltMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 7.2f));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderAsset(
 		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -39,33 +41,33 @@ AFighterProjectile::AFighterProjectile()
 		BoltMesh->SetStaticMesh(CylinderAsset.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMatAsset(
-		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (BasicMatAsset.Succeeded())
-	{
-		BoltMesh->SetMaterial(0, BasicMatAsset.Object);
-	}
-
 	BoltLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("BoltLight"));
 	BoltLight->SetupAttachment(Collision);
-	BoltLight->SetIntensity(8000.f);
-	BoltLight->SetAttenuationRadius(1200.f);
+	BoltLight->SetIntensity(12000.f);
+	BoltLight->SetAttenuationRadius(1800.f);
 	BoltLight->SetCastShadows(false);
 	BoltLight->SetLightColor(ActiveColor);
 
 	Movement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Movement"));
 	Movement->UpdatedComponent = Collision;
-	Movement->InitialSpeed = 28000.f;
-	Movement->MaxSpeed = 40000.f;
+	Movement->InitialSpeed = 22000.f;
+	Movement->MaxSpeed = 32000.f;
 	Movement->ProjectileGravityScale = 0.f;
 	Movement->bRotationFollowsVelocity = true;
 	Movement->bShouldBounce = false;
 }
 
-void AFighterProjectile::InitProjectile(AActor* InOwner, const FVector& InitialVelocity, const FLinearColor& BoltColor)
+void AFighterProjectile::InitProjectile(AActor* InOwner,
+                                        const FVector& InitialVelocity,
+                                        const FLinearColor& BoltColor,
+                                        EShipFaction InFaction,
+                                        float InDamage,
+                                        float BoltScale)
 {
 	SetOwner(InOwner);
 	ActiveColor = BoltColor;
+	SourceFaction = InFaction;
+	Damage = InDamage;
 
 	if (InOwner)
 	{
@@ -76,24 +78,31 @@ void AFighterProjectile::InitProjectile(AActor* InOwner, const FVector& InitialV
 		}
 	}
 
-	if (BoltLight)
-	{
-		BoltLight->SetLightColor(BoltColor);
-	}
-
+	Collision->SetSphereRadius(95.f * FMath::Clamp(BoltScale, 0.7f, 2.2f));
 	if (BoltMesh)
 	{
-		if (UMaterialInstanceDynamic* MID = BoltMesh->CreateAndSetMaterialInstanceDynamic(0))
+		BoltMesh->SetRelativeScale3D(FVector(0.32f * BoltScale, 0.32f * BoltScale, 7.2f * BoltScale));
+		if (UMaterialInterface* BoltMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
 		{
-			MID->SetVectorParameterValue(TEXT("Color"), BoltColor * 4.f);
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BoltMat, BoltMesh);
+			MID->SetVectorParameterValue(TEXT("BoltColor"), BoltColor);
+			BoltMesh->SetMaterial(0, MID);
 		}
 	}
 
+	if (BoltLight)
+	{
+		BoltLight->SetLightColor(BoltColor);
+		BoltLight->SetIntensity(12000.f * BoltScale);
+	}
+
+	FVector FlatVel = InitialVelocity;
+	FlatVel.Z = 0.f;
 	if (Movement)
 	{
-		Movement->Velocity = InitialVelocity;
+		Movement->Velocity = FlatVel;
 	}
-	SetActorRotation(InitialVelocity.Rotation());
+	SetActorRotation(FlatVel.Rotation());
 }
 
 void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* OtherActor,
@@ -105,57 +114,33 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
 		return;
 	}
 
-	UGameplayStatics::ApplyDamage(OtherActor, Damage, GetInstigatorController(), this, UDamageType::StaticClass());
-	SpawnImpactFlash(Hit.ImpactPoint.IsZero() ? GetActorLocation() : FVector(Hit.ImpactPoint), ActiveColor);
+	if (const AAIShip* OtherShip = Cast<AAIShip>(OtherActor))
+	{
+		if (OtherShip->Faction == SourceFaction)
+		{
+			return;
+		}
+	}
+	else if (const AFighterPawn* PlayerPawn = Cast<AFighterPawn>(OtherActor))
+	{
+		if (PlayerPawn->GetFaction() == SourceFaction)
+		{
+			return;
+		}
+	}
+
+	const FVector ImpactLoc = Hit.ImpactPoint.IsZero() ? GetActorLocation() : FVector(Hit.ImpactPoint);
+	const float Applied = UGameplayStatics::ApplyDamage(
+		OtherActor, Damage, GetInstigatorController(), this, UDamageType::StaticClass());
+	if (Applied > 0.f)
+	{
+		if (AFighterPawn* OwnerPawn = Cast<AFighterPawn>(GetOwner()))
+		{
+			const bool bKill = Cast<AAIShip>(OtherActor) && Cast<AAIShip>(OtherActor)->bDestroyed;
+			OwnerPawn->NotifyHitConfirmed(bKill);
+		}
+	}
+
+	ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, ActiveColor, 1.1f);
 	Destroy();
-}
-
-void AFighterProjectile::SpawnImpactFlash(const FVector& Location, const FLinearColor& Color) const
-{
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AActor* Flash = World->SpawnActor<AActor>(AActor::StaticClass(), Location, FRotator::ZeroRotator, Params);
-	if (!Flash)
-	{
-		return;
-	}
-
-	UPointLightComponent* Light = NewObject<UPointLightComponent>(Flash);
-	if (Light)
-	{
-		Light->SetIntensity(35000.f);
-		Light->SetAttenuationRadius(2600.f);
-		Light->SetLightColor(Color);
-		Light->SetCastShadows(false);
-		Flash->SetRootComponent(Light);
-		Light->RegisterComponent();
-	}
-
-	UStaticMeshComponent* Sphere = NewObject<UStaticMeshComponent>(Flash);
-	if (Sphere)
-	{
-		Sphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Sphere->SetCastShadow(false);
-		Sphere->SetWorldScale3D(FVector(1.6f));
-		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
-		{
-			Sphere->SetStaticMesh(Mesh);
-		}
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, Sphere);
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.72f, 0.35f) * 6.f);
-			Sphere->SetMaterial(0, MID);
-		}
-		Sphere->SetupAttachment(Flash->GetRootComponent());
-		Sphere->RegisterComponent();
-	}
-
-	Flash->SetLifeSpan(0.14f);
 }

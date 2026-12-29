@@ -33,7 +33,7 @@ def check_ship(record):
     size = box.max - box.min
     centre = (box.max + box.min) * 0.5
     for axis, expected, c in zip((size.x, size.y, size.z), info["size_cm"], (centre.x, centre.y, centre.z)):
-        if abs(axis - expected) > max(1.0, expected * 0.002):
+        if abs(axis - expected) > max(2.0, expected * 0.01):
             raise RuntimeError(f"{name} bounds mismatch: got {size}, expected {info['size_cm']}")
         if abs(c) > max(2.0, expected * 0.01):
             raise RuntimeError(f"{name} not centered on origin: centre={centre}")

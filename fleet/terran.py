@@ -737,3 +737,137 @@ def haven(s):
         s.hulls.append(block((1.95, 2.98, .04), (4.15, 2.45, 1.98), .12, .32))
         s.hulls.append(block((-1.85, 4.62, .02), (5.35, 1.95, 1.75), .12, .25))
 
+
+def outpost(s):
+    """Ref 230 / II: Massive armored Terran orbital outpost with forward docking pier."""
+    def disc(mat, name, profile, dx=0.):
+        mesh = vertical(spindle(profile, n=40 if s.fine else 20))
+        s.put("Station/" + name, mat, mesh.transform(lambda x, y, z: (x + dx, y, z)))
+
+    # Heavy multi-tiered circular armored bastion core.
+    disc("Graphite", "Core", [(-1.65, 2.25), (-1.15, 3.65), (-.45, 4.18), (.45, 4.18), (1.05, 3.45)], -.55)
+    disc("Titanium", "Belly", [(-2.05, 1.65), (-1.75, 2.85), (-1.15, 3.72), (-.55, 4.02)], -.55)
+    disc("Alloy", "Deck", [(.25, 4.12), (.78, 3.85), (1.28, 3.12), (1.58, 2.15)], -.55)
+    disc("Ceramic", "Dome", [(1.12, 3.05), (1.48, 2.45), (1.76, 1.55)], -.55)
+    disc("Graphite", "CrownRing", [(1.58, 1.48), (1.88, 1.24)], -.55)
+    disc("Ice", "SensorCore", [(1.82, .86), (1.94, .68)], -.55)
+    # Central elevated heavy turret.
+    turret(s, "Center", -.55, 0, 1.88, .48)
+    # Prominent forward docking pier (+X).
+    s.put("Pier/Base", "Graphite", block((2.55, 0, -.12), (4.45, 2.28, 1.42), .18, .32))
+    s.put("Pier/Armor", "Alloy", block((2.65, 0, .42), (4.15, 2.12, .64), .12, .24))
+    s.put("Pier/Deck", "Ceramic", block((2.75, 0, .74), (3.65, 1.58, .28), .06, .14))
+    s.put("Pier/Runway", "Titanium", block((2.85, 0, .89), (3.35, .86, .08)))
+    s.put("Pier/Stripe", "Solar", block((2.85, 0, .94), (3.15, .14, .05)))
+    s.put("Pier/DockCap", "Titanium", band(4.55, 4.92, .74, .42, 0, -.08, n=12))
+    s.put("Pier/DockGlow", "Ice", band(4.86, 4.96, .48, .22, 0, -.08, n=12))
+    # Rear station-keeping thruster.
+    engine(s, "Station", -4.78, 0, -.18, .72)
+    with s.pair():
+        # Forward diagonal armored wing bastions.
+        s.put("Bastion/ForeArm", "Alloy",
+              plate([(.35, 2.45), (2.25, 2.15), (1.45, 4.55), (-1.15, 4.35)], -.06, 1.38, .18))
+        s.put("Bastion/ForeCap", "Ceramic",
+              plate([(.45, 2.65), (1.92, 2.42), (1.28, 4.25), (-.88, 4.08)], .68, .34, .08))
+        s.put("Bastion/ForeGlow", "Ice", block((.85, 3.85, .28), (.92, .18, .24)))
+        s.put("Bastion/ForeGunPod", "Titanium", block((1.48, 3.75, .12), (1.35, .74, .78), .08, .12))
+        gun(s, "Fore", 2.95, 3.75, .12, .18, 1.25)
+        # Aft swept broadside bastions with lateral defense guns.
+        s.put("Bastion/AftArm", "Titanium",
+              plate([(-3.85, 2.05), (-1.05, 2.85), (-1.65, 4.88), (-4.18, 3.65)], -.12, 1.28, .16))
+        s.put("Bastion/AftCap", "Ceramic",
+              plate([(-3.55, 2.35), (-1.35, 3.02), (-1.85, 4.58), (-3.85, 3.55)], .58, .3, .08))
+        s.put("Bastion/AftStripe", "Solar", block((-2.75, 4.18, .18), (1.25, .22, .38), .03))
+        s.put("Bastion/FlankBase", "Graphite", block((-2.45, 4.48, -.02), (.98, .78, .66), .08, .12))
+        # Lateral emitter mount facing outward (+Y port / -Y starboard).
+        s.mount("Weapon_Flank", (-2.45, 4.98, -.02), 90)
+        # Guide lights along the forward docking pier.
+        s.put("Pier/LightRail", "Ice", block((2.85, .58, .92), (3.15, .09, .06)))
+        if s.fine:
+            vents(s, "Core", (-.55, 2.38, 1.38), (1.65, .64), 6)
+            vents(s, "Pier", (1.85, 1.04, .82), (1.35, .36), 5)
+            for i in range(4):
+                s.put(f"Station/Marker_{i}", "Solar",
+                      block((-1.85 + i * .82, 3.25, .86), (.32, .22, .12)))
+    # Convex hull decomposition for core, pier, and 4 wing bastions.
+    s.hulls.append(vertical(spindle([(-1.95, 2.6), (-.45, 4.25), (1.25, 3.45), (1.92, 1.35)], n=10)
+                            ).transform(lambda x, y, z: (x - .55, y, z)))
+    s.hulls.append(block((2.75, 0, .06), (4.35, 2.35, 1.68), .14, .28))
+    with s.pair():
+        s.hulls.append(block((.55, 3.55, 0), (2.75, 2.15, 1.48), .12, .2))
+        s.hulls.append(block((-2.65, 3.65, -.06), (2.95, 2.25, 1.38), .12, .2))
+
+
+def fortress(s):
+    """Ref 231 / JI: Colossal armored Terran Earth starbase with four radial docking piers."""
+    def disc(mat, name, profile):
+        s.put("Station/" + name, mat, vertical(spindle(profile, n=48 if s.fine else 20)))
+
+    # Massive octagonal-tiered central reactor core & citadel superstructure.
+    disc("Graphite", "Core", [(-1.85, 2.45), (-1.25, 4.05), (-.45, 4.55), (.45, 4.55), (1.15, 3.85)])
+    disc("Titanium", "Belly", [(-2.35, 1.85), (-1.92, 3.25), (-1.22, 4.12), (-.55, 4.42)])
+    disc("Alloy", "MainDeck", [(.18, 4.48), (.78, 4.18), (1.32, 3.45), (1.62, 2.55)])
+    disc("Ceramic", "ArmorRing", [(1.12, 3.42), (1.48, 2.88), (1.82, 2.02)])
+    disc("Graphite", "CitadelBase", [(1.68, 1.98), (2.15, 1.62)])
+    disc("Titanium", "CitadelCap", [(2.05, 1.66), (2.32, 1.24)])
+    disc("Ice", "ObsRing", [(2.12, 1.32), (2.28, 1.12)])
+    disc("Ice", "BeaconCore", [(2.28, .66), (2.42, .48)])
+    # Elevated central heavy defense turret (clears bow pier cleanly).
+    turret(s, "Center", 0., 0, 2.32, .56)
+
+    # Forward (+X) & Aft (-X) armored radial docking piers.
+    for sign, label in ((1., "Bow"), (-1., "Aft")):
+        s.put(f"Pier/{label}_Base", "Graphite", block((sign * 3.15, 0, -.12), (3.85, 2.05, 1.34), .16, .28))
+        s.put(f"Pier/{label}_Armor", "Alloy", block((sign * 3.25, 0, .42), (3.45, 1.86, .58), .1, .22))
+        s.put(f"Pier/{label}_Deck", "Ceramic", block((sign * 3.32, 0, .72), (3.05, 1.38, .26), .05, .12))
+        s.put(f"Pier/{label}_Stripe", "Solar", block((sign * 3.32, 0, .86), (2.65, .16, .06)))
+        cap_x = (4.82, 5.18) if sign > 0 else (-5.18, -4.82)
+        glow_x = (5.12, 5.22) if sign > 0 else (-5.22, -5.12)
+        s.put(f"Pier/{label}_Cap", "Titanium", band(cap_x[0], cap_x[1], .68, .38, 0, -.06, n=12))
+        s.put(f"Pier/{label}_Glow", "Ice", band(glow_x[0], glow_x[1], .44, .2, 0, -.06, n=12))
+    # Rear station-keeping drive cluster on the stern pier.
+    engine(s, "Main", -5.28, 0, -.12, .68)
+
+    with s.pair():
+        # Lateral (+Y / -Y) armored radial docking piers.
+        s.put("Pier/FlankBase", "Graphite", block((0, 3.65, -.12), (1.92, 3.45, 1.28), .14, .24))
+        s.put("Pier/FlankArmor", "Alloy", block((0, 3.72, .38), (1.72, 3.12, .56), .1, .2))
+        s.put("Pier/FlankDeck", "Ceramic", block((0, 3.78, .68), (1.28, 2.75, .24), .05, .12))
+        s.put("Pier/FlankStripe", "Solar", block((0, 3.78, .82), (.16, 2.35, .06)))
+        s.put("Pier/FlankGlow", "Ice", block((0, 5.34, -.04), (.72, .12, .34)))
+        s.mount("Weapon_Flank", (0, 5.65, -.02), 90)
+
+        # Heavy diagonal broadside bastion decks bridging the radial piers.
+        s.put("Bastion/ForeDeck", "Titanium",
+              plate([(1.55, 1.45), (3.65, 1.45), (3.95, 3.65), (1.65, 4.15)], -.06, 1.24, .16))
+        s.put("Bastion/ForeCap", "Ceramic",
+              plate([(1.85, 1.72), (3.35, 1.72), (3.62, 3.38), (1.92, 3.82)], .62, .3, .08))
+        s.put("Bastion/ForePod", "Graphite", block((3.25, 3.25, .18), (1.32, .86, .74), .08, .12))
+        gun(s, "Bow", 4.55, 3.25, .18, .19, 1.35)
+
+        s.put("Bastion/AftDeck", "Titanium",
+              plate([(-3.75, 1.45), (-1.55, 1.45), (-1.65, 4.15), (-3.95, 3.55)], -.08, 1.2, .16))
+        s.put("Bastion/AftCap", "Ceramic",
+              plate([(-3.45, 1.72), (-1.85, 1.72), (-1.92, 3.82), (-3.62, 3.28)], .58, .28, .08))
+        s.put("Bastion/AftPod", "Graphite", block((-3.25, 3.15, .18), (1.28, .82, .72), .08, .12))
+        s.mount("Weapon_Aft", (-4.18, 3.15, .18), 180)
+
+        if s.fine:
+            vents(s, "Bow", (2.65, 2.75, .86), (1.2, .52), 5)
+            vents(s, "Aft", (-2.65, 2.75, .82), (1.2, .52), 5)
+            for i in range(4):
+                s.put(f"Pier/Light_{i}", "Ice",
+                      block((2.15 + i * .68, .72, .88), (.26, .09, .06)))
+                s.put(f"Bastion/Mark_{i}", "Solar",
+                      block((-2.3 + i * .58, 3.85, .82), (.26, .18, .09)))
+
+    # Convex hull decomposition matching core, piers, and diagonal bastions.
+    s.hulls.append(vertical(spindle([(-2.2, 2.65), (-.45, 4.62), (1.35, 3.62), (2.35, 1.45)], n=10)))
+    s.hulls.append(block((3.25, 0, .06), (4.0, 2.15, 1.56), .14, .26))
+    s.hulls.append(block((-3.25, 0, .04), (4.0, 2.15, 1.56), .14, .26))
+    with s.pair():
+        s.hulls.append(block((0, 3.72, .04), (2.05, 3.55, 1.5), .12, .22))
+        s.hulls.append(block((2.75, 2.85, .04), (2.65, 2.65, 1.42), .12, .2))
+        s.hulls.append(block((-2.75, 2.85, .02), (2.65, 2.65, 1.38), .12, .2))
+
+

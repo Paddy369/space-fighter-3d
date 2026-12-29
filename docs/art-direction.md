@@ -32,6 +32,8 @@ are local to this project.
 | Terran Lancer | Destroyer | 220 / t | 152, 10 | Long tapered bow and wide midship collar |
 | Terran Bastion | Capital ship | 222 / v | 8, 192 | Armoured crossbar ahead of a narrow waist |
 | Terran Haven | Fleet carrier | 223 / w | 390, 169 | Wide C-shaped bow curving around open stern launch deck |
+| Terran Outpost | Orbital outpost | 230 / II | 244, 136 | Heavy octagonal armoured station with radial docking arms and central beacon core |
+| Terran Earth Starbase (Fortress) | Colossal starbase | 231 / JI | 244, 210 | Massive multi-tiered domed fortress ringed by heavy gun bastions and hangar decks |
 | Katuri Mite | Scout interceptor | 101 / V | 16, 98 | Compact ovoid core with swept indigo crescent wings |
 | Katuri Nymph | Courier | 100 / U | 7, 60 | Bulbous pod with luminous dorsal dome and swept fins |
 | Katuri Wasp | Rammer | 103 / X | 10, 178 | Glowing warhead bulb with diverging forward lances |
@@ -42,7 +44,9 @@ are local to this project.
 | Katuri Manta | Battleship | 120 / c | 108, 47 | Wide swept shoulders feeding a small forward head |
 | Katuri Nautilus | Cruiser | 121 / b | 111, 159 | Twin tail limbs, lateral turrets and bulbous head |
 | Katuri Calyx | Escort carrier | 122 / d | 233, 6 | Ribbed spine with one oversized pair of launch pods |
+| Katuri Citadel | Orbital defender | 130 / j | 322, 5 | Ringed carapace bastion with swept crescent arms and gold-banded command core |
 | Katuri Chrysalis | Carrier | 123 / f | 228, 117 | Two ribbed swells along one spine |
+| Katuri Starbase 69 | Colossal starbase | 131 / h | 322, 118 | Vast organic carapace starbase with four sweeping armoured claws and central cyan core |
 
 The reference is optional and read-only. Its `LICENSE` and `doc/license.txt`
 describe different terms. Keep the Java, sprites and audio outside this

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ShipCatalog.h"
 #include "FighterProjectile.generated.h"
 
 class UPointLightComponent;
@@ -17,10 +18,18 @@ class SPACEFIGHTER_API AFighterProjectile : public AActor
 public:
 	AFighterProjectile();
 
-	void InitProjectile(AActor* InOwner, const FVector& InitialVelocity, const FLinearColor& BoltColor);
+	void InitProjectile(AActor* InOwner,
+	                    const FVector& InitialVelocity,
+	                    const FLinearColor& BoltColor,
+	                    EShipFaction InFaction,
+	                    float InDamage,
+	                    float BoltScale = 1.0f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	float Damage = 25.f;
+	float Damage = 22.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	EShipFaction SourceFaction = EShipFaction::Katuri;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -40,7 +49,5 @@ protected:
 	               FVector NormalImpulse, const FHitResult& Hit);
 
 private:
-	void SpawnImpactFlash(const FVector& Location, const FLinearColor& Color) const;
-
-	FLinearColor ActiveColor = FLinearColor(0.35f, 0.92f, 1.0f);
+	FLinearColor ActiveColor = FLinearColor(0.28f, 0.98f, 0.86f);
 };

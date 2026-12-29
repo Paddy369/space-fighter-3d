@@ -49,20 +49,18 @@ def main():
         raise RuntimeError("Open the SpaceFighter project in this checkout first")
     if ue.EditorLoadingAndSavingUtils.get_dirty_map_packages():
         raise RuntimeError("Save your current level before opening FleetReview")
-    if ASSETS.does_asset_exist(MAP):
-        if os.getenv("SF_REBUILD_REVIEW") == "1":
-            if not ASSETS.delete_asset(MAP):
-                raise RuntimeError(f"Unable to remove existing {MAP}")
-            ue.log("Rebuilding FleetReview for updated fleet roster")
-        else:
-            if not LEVELS.load_level(MAP):
-                raise RuntimeError(f"Unable to open {MAP}")
-            ue.log("Reopened FleetReview without replacing existing actor placements")
-            return
+    if ASSETS.does_asset_exist(MAP) and os.getenv("SF_REBUILD_REVIEW") != "1":
+        if not LEVELS.load_level(MAP):
+            raise RuntimeError(f"Unable to open {MAP}")
+        ue.log("Reopened FleetReview without replacing existing actor placements")
+        return
 
     groups = roster()
-    if not LEVELS.new_level(MAP):
+    world = ue.EditorLoadingAndSavingUtils.new_blank_map(False)
+    if not world:
         raise RuntimeError(f"Could not create {MAP}")
+    if ASSETS.does_asset_exist(MAP):
+        ue.log("Rebuilding FleetReview for updated fleet roster")
     gap = 2000.
     depth = max(size.y for row in groups.values() for _, _, size in row) + gap * 1.6
     width = 0.
@@ -86,7 +84,7 @@ def main():
     ACTORS.spawn_actor_from_class(ue.PlayerStart, location, rotation)
     ACTORS.set_selected_level_actors([])
     ue.get_editor_subsystem(ue.UnrealEditorSubsystem).set_level_viewport_camera_info(location, rotation)
-    if not LEVELS.save_current_level():
+    if not ue.EditorLoadingAndSavingUtils.save_map(world, MAP):
         raise RuntimeError("Could not save FleetReview")
     ue.log(f"Saved true-scale fleet comparison at {MAP}")
 

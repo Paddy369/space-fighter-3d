@@ -1,16 +1,23 @@
 #include "FighterPawn.h"
 
+#include "AIShip.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "MissionOneDirector.h"
+#include "Sound/SoundBase.h"
+#include "SpaceEffectActor.h"
 #include "SpaceFighterGameMode.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -19,182 +26,210 @@ AFighterPawn::AFighterPawn()
 	PrimaryActorTick.bCanEverTick = true;
 	AutoPossessPlayer = EAutoReceiveInput::Player0;
 
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	RootComponent = SceneRoot;
+
 	HullMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HullMesh"));
+	HullMesh->SetupAttachment(SceneRoot);
 	HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	HullMesh->SetNotifyRigidBodyCollision(true);
-	RootComponent = HullMesh;
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> KestrelAsset(
-		TEXT("/Game/Generated/Ships/Terran_Kestrel/SM_Terran_Kestrel/StaticMeshes/SM_Terran_Kestrel.SM_Terran_Kestrel"));
-	if (KestrelAsset.Succeeded())
-	{
-		HullMesh->SetStaticMesh(KestrelAsset.Object);
-	}
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
-	CameraBoom->SetupAttachment(HullMesh);
+	CameraBoom->SetupAttachment(SceneRoot);
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bEnableCameraLag = true;
-	CameraBoom->CameraLagSpeed = 6.f;
-	CameraBoom->TargetArmLength = 14000.f;
+	CameraBoom->CameraLagSpeed = 6.5f;
+	CameraBoom->TargetArmLength = 15500.f;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	Camera->bUsePawnControlRotation = false;
+	Camera->FieldOfView = 72.f;
 
-	InitializeFleetRoster();
-}
-
-void AFighterPawn::InitializeFleetRoster()
-{
-	FleetPaths = {
-		TEXT("/Game/Generated/Ships/Terran_Kestrel/SM_Terran_Kestrel/StaticMeshes/SM_Terran_Kestrel.SM_Terran_Kestrel"),
-		TEXT("/Game/Generated/Ships/Terran_Hornet/SM_Terran_Hornet/StaticMeshes/SM_Terran_Hornet.SM_Terran_Hornet"),
-		TEXT("/Game/Generated/Ships/Terran_Petrel/SM_Terran_Petrel/StaticMeshes/SM_Terran_Petrel.SM_Terran_Petrel"),
-		TEXT("/Game/Generated/Ships/Terran_Dart/SM_Terran_Dart/StaticMeshes/SM_Terran_Dart.SM_Terran_Dart"),
-		TEXT("/Game/Generated/Ships/Terran_Corsair/SM_Terran_Corsair/StaticMeshes/SM_Terran_Corsair.SM_Terran_Corsair"),
-		TEXT("/Game/Generated/Ships/Terran_Anvil/SM_Terran_Anvil/StaticMeshes/SM_Terran_Anvil.SM_Terran_Anvil"),
-		TEXT("/Game/Generated/Ships/Terran_Bulwark/SM_Terran_Bulwark/StaticMeshes/SM_Terran_Bulwark.SM_Terran_Bulwark"),
-		TEXT("/Game/Generated/Ships/Terran_Atlas/SM_Terran_Atlas/StaticMeshes/SM_Terran_Atlas.SM_Terran_Atlas"),
-		TEXT("/Game/Generated/Ships/Terran_Halberd/SM_Terran_Halberd/StaticMeshes/SM_Terran_Halberd.SM_Terran_Halberd"),
-		TEXT("/Game/Generated/Ships/Terran_Lancer/SM_Terran_Lancer/StaticMeshes/SM_Terran_Lancer.SM_Terran_Lancer"),
-		TEXT("/Game/Generated/Ships/Terran_Bastion/SM_Terran_Bastion/StaticMeshes/SM_Terran_Bastion.SM_Terran_Bastion"),
-		TEXT("/Game/Generated/Ships/Terran_Haven/SM_Terran_Haven/StaticMeshes/SM_Terran_Haven.SM_Terran_Haven"),
-		TEXT("/Game/Generated/Ships/Katuri_Mite/SM_Katuri_Mite/StaticMeshes/SM_Katuri_Mite.SM_Katuri_Mite"),
-		TEXT("/Game/Generated/Ships/Katuri_Nymph/SM_Katuri_Nymph/StaticMeshes/SM_Katuri_Nymph.SM_Katuri_Nymph"),
-		TEXT("/Game/Generated/Ships/Katuri_Wasp/SM_Katuri_Wasp/StaticMeshes/SM_Katuri_Wasp.SM_Katuri_Wasp"),
-		TEXT("/Game/Generated/Ships/Katuri_Vesper/SM_Katuri_Vesper/StaticMeshes/SM_Katuri_Vesper.SM_Katuri_Vesper"),
-		TEXT("/Game/Generated/Ships/Katuri_Scarab/SM_Katuri_Scarab/StaticMeshes/SM_Katuri_Scarab.SM_Katuri_Scarab"),
-		TEXT("/Game/Generated/Ships/Katuri_Talon/SM_Katuri_Talon/StaticMeshes/SM_Katuri_Talon.SM_Katuri_Talon"),
-		TEXT("/Game/Generated/Ships/Katuri_Sickle/SM_Katuri_Sickle/StaticMeshes/SM_Katuri_Sickle.SM_Katuri_Sickle"),
-		TEXT("/Game/Generated/Ships/Katuri_Manta/SM_Katuri_Manta/StaticMeshes/SM_Katuri_Manta.SM_Katuri_Manta"),
-		TEXT("/Game/Generated/Ships/Katuri_Nautilus/SM_Katuri_Nautilus/StaticMeshes/SM_Katuri_Nautilus.SM_Katuri_Nautilus"),
-		TEXT("/Game/Generated/Ships/Katuri_Calyx/SM_Katuri_Calyx/StaticMeshes/SM_Katuri_Calyx.SM_Katuri_Calyx"),
-		TEXT("/Game/Generated/Ships/Katuri_Chrysalis/SM_Katuri_Chrysalis/StaticMeshes/SM_Katuri_Chrysalis.SM_Katuri_Chrysalis"),
-	};
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeAsset(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	if (ConeAsset.Succeeded())
+	{
+		PlumeConeMesh = ConeAsset.Object;
+	}
 }
 
 void AFighterPawn::BeginPlay()
 {
 	Super::BeginPlay();
-	InitialZ = GetActorLocation().Z;
-	RebuildSocketAttachments();
-	ApplyFlightModeCamera();
+	ApplyShipByKey(DefaultShipKey);
+	CurrentShield = MaxShield;
+	CurrentHull = MaxHull;
+	CurrentBoost = MaxBoost;
+	bDestroyed = false;
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->bShowMouseCursor = false;
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
+		Mode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Mode);
+	}
+	ApplyCameraStyle();
 }
 
-FString AFighterPawn::GetCurrentShipName() const
+void AFighterPawn::ApplyCameraStyle()
 {
-	if (!HullMesh || !HullMesh->GetStaticMesh())
-	{
-		return TEXT("Unknown");
-	}
-	FString Name = HullMesh->GetStaticMesh()->GetName();
-	Name.RemoveFromStart(TEXT("SM_"));
-	Name.ReplaceInline(TEXT("_"), TEXT(" "));
-	return Name;
-}
+	if (!CameraBoom) return;
 
-void AFighterPawn::ApplyFlightModeCamera()
-{
-	if (!CameraBoom)
-	{
-		return;
-	}
-
-	if (FlightMode == EFlightMode::Overhead2D)
+	if (CameraStyle == ECameraStyle::Tactical25D)
 	{
 		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = false;
 		CameraBoom->bInheritRoll = false;
-		CameraBoom->SetWorldRotation(FRotator(-89.f, 0.f, 0.f));
-		CameraBoom->TargetArmLength = FMath::Max(12500.f, ShipLengthCm * 7.5f);
-		CameraBoom->bEnableCameraLag = true;
-		CameraBoom->CameraLagSpeed = 7.f;
-
-		FRotator R = GetActorRotation();
-		SetActorRotation(FRotator(0.f, R.Yaw, 0.f));
-		FVector Loc = GetActorLocation();
-		Loc.Z = InitialZ;
-		SetActorLocation(Loc);
-		Velocity.Z = 0.f;
+		CameraBoom->bEnableCameraRotationLag = false;
+		CameraBoom->SetWorldRotation(FRotator(-66.f, 0.f, 0.f));
+		CameraBoom->TargetArmLength = FMath::Max(30500.f, ShipLengthCm * 12.5f) * TacticalZoomScale;
+		BaseSocketOffset = FVector::ZeroVector;
+		CameraBoom->SocketOffset = BaseSocketOffset;
+		if (Camera) Camera->SetFieldOfView(62.f);
 	}
 	else
 	{
-		CameraBoom->bInheritPitch = true;
+		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = true;
-		CameraBoom->bInheritRoll = true;
-		CameraBoom->SetRelativeRotation(FRotator(-14.f, 0.f, 0.f));
-		CameraBoom->TargetArmLength = FMath::Max(2600.f, ShipLengthCm * 2.15f);
-		CameraBoom->bEnableCameraLag = true;
-		CameraBoom->CameraLagSpeed = 9.f;
-		VisualBank = 0.f;
+		CameraBoom->bInheritRoll = false;
+		CameraBoom->bEnableCameraRotationLag = true;
+		CameraBoom->CameraRotationLagSpeed = 8.f;
+		CameraBoom->SetRelativeRotation(FRotator(-19.f, 0.f, 0.f));
+		CameraBoom->TargetArmLength = FMath::Max(6000.f, ShipLengthCm * 3.5f);
+		BaseSocketOffset = FVector(0.f, 0.f, FMath::Max(1050.f, ShipLengthCm * 0.62f));
+		CameraBoom->SocketOffset = BaseSocketOffset;
+		if (Camera) Camera->SetFieldOfView(74.f);
 	}
 }
 
-void AFighterPawn::ToggleFlightMode()
+void AFighterPawn::ToggleCameraStyle()
 {
-	FlightMode = (FlightMode == EFlightMode::Overhead2D) ? EFlightMode::Chase3D : EFlightMode::Overhead2D;
-	ApplyFlightModeCamera();
+	CameraStyle = (CameraStyle == ECameraStyle::Tactical25D)
+		? ECameraStyle::ActionChase
+		: ECameraStyle::Tactical25D;
+	ApplyCameraStyle();
+}
+
+void AFighterPawn::SetCameraStyle(ECameraStyle Style)
+{
+	CameraStyle = Style;
+	ApplyCameraStyle();
+}
+
+void AFighterPawn::TriggerReviewSalvo()
+{
+	FirePrimary();
+	FireSalvo();
+}
+
+void AFighterPawn::LockNearestHostile()
+{
+	if (!LockedTarget.IsValid() || LockedTarget->bDestroyed)
+	{
+		CycleTargetLock();
+	}
+}
+
+void AFighterPawn::AddCameraShake(float Amount)
+{
+	CameraShakeStrength = FMath::Clamp(CameraShakeStrength + Amount, 0.f, 650.f);
+}
+
+float AFighterPawn::GetSalvoReadyFraction() const
+{
+	return 1.f - FMath::Clamp(SalvoTimer / FMath::Max(SalvoCooldown, 0.01f), 0.f, 1.f);
+}
+
+void AFighterPawn::SetCutsceneControl(bool bInCutscene)
+{
+	bCutsceneControl = bInCutscene;
+	if (bCutsceneControl)
+	{
+		Velocity = FVector::ZeroVector;
+		bBoosting = false;
+		VisualBankDeg = 0.f;
+		HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
+	}
 }
 
 void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 {
-	SetActorTransform(ResetTransform, false, nullptr, ETeleportType::ResetPhysics);
-	InitialZ = ResetTransform.GetLocation().Z;
+	FVector Loc = ResetTransform.GetLocation();
+	Loc.Z = 0.f;
+	FRotator Rot = ResetTransform.GetRotation().Rotator();
+	Rot.Pitch = 0.f;
+	Rot.Roll = 0.f;
+	SetActorLocationAndRotation(Loc, Rot, false, nullptr, ETeleportType::ResetPhysics);
+	HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
+
 	Velocity = FVector::ZeroVector;
-	VisualBank = 0.f;
-	CurrentThrottle = 0.f;
+	VisualBankDeg = 0.f;
+	CurrentThrottle = 0.3f;
 	FireTimer = 0.f;
-	ApplyFlightModeCamera();
+	SalvoTimer = 0.f;
+	CurrentShield = MaxShield;
+	CurrentHull = MaxHull;
+	CurrentBoost = MaxBoost;
+	TimeSinceHit = 10.f;
+	TimeSinceBoost = 10.f;
+	bDestroyed = false;
+	bBoosting = false;
+	HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	HullMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	HullMesh->SetVisibility(true, true);
+	LockedTarget.Reset();
+	ApplyCameraStyle();
+}
+
+void AFighterPawn::ApplyShipByKey(FName ShipKey)
+{
+	const TArray<FShipSpec>& All = FShipCatalog::GetAll();
+	const int32 Idx = FShipCatalog::IndexOf(ShipKey);
+	if (!All.IsValidIndex(Idx)) return;
+
+	const FShipSpec& Spec = All[Idx];
+	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Spec.MeshPath))
+	{
+		CurrentShipIndex = Idx;
+		CurrentShipName = Spec.DisplayName;
+		CurrentFaction = Spec.Faction;
+		HullMesh->SetStaticMesh(Mesh);
+		RebuildSocketAttachments();
+		ApplyCameraStyle();
+	}
 }
 
 void AFighterPawn::CycleShip(int32 Direction)
 {
-	if (FleetPaths.Num() == 0)
-	{
-		return;
-	}
-	const int32 NextIndex = (CurrentShipIndex + Direction + FleetPaths.Num()) % FleetPaths.Num();
-	if (UStaticMesh* NewMesh = LoadObject<UStaticMesh>(nullptr, *FleetPaths[NextIndex]))
-	{
-		CurrentShipIndex = NextIndex;
-		HullMesh->SetStaticMesh(NewMesh);
-		RebuildSocketAttachments();
-		ApplyFlightModeCamera();
-	}
+	const TArray<FShipSpec>& All = FShipCatalog::GetAll();
+	if (All.Num() == 0) return;
+	const int32 Next = (CurrentShipIndex + Direction + All.Num()) % All.Num();
+	ApplyShipByKey(All[Next].Key);
 }
 
 void AFighterPawn::RebuildSocketAttachments()
 {
 	for (FEngineAttachment& Att : EngineAttachments)
 	{
-		if (Att.Plume)
-		{
-			Att.Plume->DestroyComponent();
-		}
-		if (Att.Light)
-		{
-			Att.Light->DestroyComponent();
-		}
+		if (Att.Plume) Att.Plume->DestroyComponent();
+		if (Att.Light) Att.Light->DestroyComponent();
 	}
 	EngineAttachments.Empty();
 	WeaponSockets.Empty();
 	EngineSockets.Empty();
 
-	if (!HullMesh || !HullMesh->GetStaticMesh())
-	{
-		return;
-	}
+	if (!HullMesh || !HullMesh->GetStaticMesh()) return;
 
-	ShipLengthCm = FMath::Max(800.f, static_cast<float>(HullMesh->GetStaticMesh()->GetBoundingBox().GetSize().X));
-	const float BaseScale = FMath::Clamp(ShipLengthCm / 1400.f, 0.55f, 7.f);
-	const bool bKaturi = HullMesh->GetStaticMesh()->GetName().Contains(TEXT("Katuri"));
-	const FLinearColor ExhaustColor = bKaturi
-		? FLinearColor(0.24f, 0.96f, 0.88f)
-		: FLinearColor(1.0f, 0.56f, 0.22f);
+	ShipLengthCm = FMath::Max(900.f, static_cast<float>(HullMesh->GetStaticMesh()->GetBoundingBox().GetSize().X));
+	const float BaseScale = FMath::Clamp(ShipLengthCm / 1500.f, 0.55f, 7.5f);
+	const FLinearColor ExhaustColor = FShipCatalog::FactionAccent(CurrentFaction);
 
-	UStaticMesh* ConeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	UMaterialInterface* BasicMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	UStaticMesh* ConeMesh = PlumeConeMesh
+		? PlumeConeMesh.Get()
+		: LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	UMaterialInterface* PlumeMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnginePlume.M_EnginePlume"));
 
 	for (const FName SocketName : HullMesh->GetAllSocketNames())
 	{
@@ -206,30 +241,26 @@ void AFighterPawn::RebuildSocketAttachments()
 		else if (Label.StartsWith(TEXT("Engine_")))
 		{
 			EngineSockets.Add(SocketName);
-			if (!ConeMesh || !BasicMat)
-			{
-				continue;
-			}
+			if (!ConeMesh || !PlumeMat) continue;
+
 			UStaticMeshComponent* Plume = NewObject<UStaticMeshComponent>(this);
 			Plume->SetStaticMesh(ConeMesh);
 			Plume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Plume->SetCastShadow(false);
 			Plume->SetupAttachment(HullMesh, SocketName);
 			Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-			Plume->SetRelativeLocation(FVector(140.f * BaseScale, 0.f, 0.f));
-			Plume->SetRelativeScale3D(FVector(1.0f * BaseScale, 1.0f * BaseScale, 2.8f * BaseScale));
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BasicMat, Plume);
-			MID->SetVectorParameterValue(TEXT("Color"), ExhaustColor * 4.5f);
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
+			MID->SetVectorParameterValue(TEXT("FlameColor"), ExhaustColor);
 			Plume->SetMaterial(0, MID);
 			Plume->RegisterComponent();
 
 			UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
 			Light->SetLightColor(ExhaustColor);
-			Light->SetIntensity(4000.f * BaseScale);
-			Light->SetAttenuationRadius(1500.f * BaseScale);
+			Light->SetIntensity(5500.f * BaseScale);
+			Light->SetAttenuationRadius(2000.f * BaseScale);
 			Light->SetCastShadows(false);
 			Light->SetupAttachment(HullMesh, SocketName);
-			Light->SetRelativeLocation(FVector(110.f * BaseScale, 0.f, 0.f));
+			Light->SetRelativeLocation(FVector(120.f * BaseScale, 0.f, 0.f));
 			Light->RegisterComponent();
 
 			FEngineAttachment Att;
@@ -242,51 +273,202 @@ void AFighterPawn::RebuildSocketAttachments()
 	}
 }
 
-void AFighterPawn::UpdateExhaustVisuals(float Throttle)
+void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive)
 {
-	const float Pulse = 0.92f + 0.08f * FMath::Sin(GetWorld()->GetTimeSeconds() * 26.f);
-	const float Factor = FMath::Lerp(0.45f, 1.65f, FMath::Clamp(Throttle, 0.f, 1.f)) * Pulse;
+	const float Time = GetWorld()->GetTimeSeconds();
+	const float Pulse = 0.90f + 0.10f * FMath::Sin(Time * (bBoostActive ? 42.f : 26.f));
+	const float BaseFactor = FMath::Lerp(0.45f, 1.45f, FMath::Clamp(Throttle, 0.f, 1.f));
+	const float BoostFactor = bBoostActive ? 1.8f : 1.0f;
+	const float Factor = BaseFactor * BoostFactor * Pulse;
+
 	for (FEngineAttachment& Att : EngineAttachments)
 	{
 		if (Att.Plume)
 		{
-			const float Len = 2.4f * Att.BaseScale * Factor;
+			const float Len = 3.2f * Att.BaseScale * Factor;
+			const float Width = (bBoostActive ? 1.25f : 0.95f) * Att.BaseScale;
 			Att.Plume->SetRelativeLocation(FVector(55.f * Len, 0.f, 0.f));
-			Att.Plume->SetRelativeScale3D(FVector(0.9f * Att.BaseScale, 0.9f * Att.BaseScale, Len));
+			Att.Plume->SetRelativeScale3D(FVector(Width, Width, Len));
 		}
 		if (Att.Light)
 		{
-			Att.Light->SetIntensity(3500.f * Att.BaseScale * Factor);
+			Att.Light->SetIntensity(5000.f * Att.BaseScale * Factor);
 		}
 	}
 }
 
-void AFighterPawn::FireWeapons()
+void AFighterPawn::NotifyHitConfirmed(bool bKilled)
 {
-	UWorld* World = GetWorld();
-	if (!World)
+	HitMarkerTimer = 0.16f;
+	if (bKilled) KillMarkerTimer = 0.55f;
+}
+
+float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
+                               AController* EventInstigator, AActor* DamageCauser)
+{
+	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	if (bDestroyed || bCutsceneControl || DamageAmount <= 0.f) return 0.f;
+
+	TimeSinceHit = 0.f;
+	DamageFlashTimer = 0.22f;
+	AddCameraShake(FMath::Clamp(DamageAmount * 6.5f, 90.f, 340.f));
+	float Remainder = DamageAmount;
+
+	if (CurrentShield > 0.f)
 	{
-		return;
+		const float Absorbed = FMath::Min(CurrentShield, Remainder);
+		CurrentShield -= Absorbed;
+		Remainder -= Absorbed;
+		ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(), FLinearColor(0.24f, 0.92f, 1.0f), 1.5f);
+	}
+	if (Remainder > 0.f)
+	{
+		CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
+		ASpaceEffectActor::SpawnHitSpark(GetWorld(), GetActorLocation(), FLinearColor(1.0f, 0.46f, 0.20f), 1.6f);
 	}
 
-	const bool bKaturi = HullMesh && HullMesh->GetStaticMesh()
-		&& HullMesh->GetStaticMesh()->GetName().Contains(TEXT("Katuri"));
-	const FLinearColor BoltColor = bKaturi
-		? FLinearColor(0.28f, 0.98f, 0.86f)
-		: FLinearColor(0.45f, 0.9f, 1.0f);
-
-	auto SpawnFrom = [this, World, BoltColor](const FVector& Origin, const FVector& Dir)
+	if (CurrentHull <= 0.f)
 	{
-		const FVector SpawnLoc = Origin + Dir * 140.f;
+		bDestroyed = true;
+		HullMesh->SetVisibility(false, true);
+		HullMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), 2.8f);
+		if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
+		{
+			It->NotifyPlayerDestroyed();
+		}
+	}
+	return Applied;
+}
+
+void AFighterPawn::EnsureValidTarget()
+{
+	if (AAIShip* Cur = LockedTarget.Get())
+	{
+		if (!Cur->bDestroyed && Cur->Faction != CurrentFaction)
+		{
+			return;
+		}
+	}
+	LockedTarget.Reset();
+
+	float BestDistSq = TNumericLimits<float>::Max();
+	const FVector MyLoc = GetActorLocation();
+	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+	{
+		if (It->bDestroyed || It->bCutsceneShip || It->Faction == CurrentFaction) continue;
+		const float D = FVector::DistSquared(MyLoc, It->GetActorLocation());
+		if (D < BestDistSq)
+		{
+			BestDistSq = D;
+			LockedTarget = *It;
+		}
+	}
+}
+
+void AFighterPawn::CycleTargetLock()
+{
+	TArray<AAIShip*> Hostiles;
+	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+	{
+		if (!It->bDestroyed && !It->bCutsceneShip && It->Faction != CurrentFaction)
+		{
+			Hostiles.Add(*It);
+		}
+	}
+	if (Hostiles.Num() == 0)
+	{
+		LockedTarget.Reset();
+		return;
+	}
+	const FVector MyLoc = GetActorLocation();
+	Hostiles.Sort([MyLoc](const AAIShip& A, const AAIShip& B)
+	{
+		return FVector::DistSquared(MyLoc, A.GetActorLocation()) < FVector::DistSquared(MyLoc, B.GetActorLocation());
+	});
+	const int32 CurIdx = Hostiles.IndexOfByKey(LockedTarget.Get());
+	LockedTarget = Hostiles[(CurIdx + 1) % Hostiles.Num()];
+}
+
+FVector AFighterPawn::ComputeLeadPoint(const AAIShip* Target) const
+{
+	if (!Target)
+	{
+		return GetActorLocation() + GetActorForwardVector() * 18000.f;
+	}
+	const FVector TargetLoc(Target->GetActorLocation().X, Target->GetActorLocation().Y, 0.f);
+	const float Dist = FVector::Dist(GetActorLocation(), TargetLoc);
+	const float TimeToHit = FMath::Clamp(Dist / FMath::Max(1000.f, ProjectileSpeed), 0.f, 2.2f);
+	FVector Lead = TargetLoc + Target->GetVelocityVector() * TimeToHit;
+	Lead.Z = 0.f;
+	return Lead;
+}
+
+FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
+{
+	FVector Dir = GetActorForwardVector();
+	Dir.Z = 0.f;
+	Dir.Normalize();
+	FVector Point = GetActorLocation() + Dir * 22000.f;
+
+	if (bHasMouseAim && CameraStyle == ECameraStyle::Tactical25D)
+	{
+		const FVector ToMouse = (WorldAimPoint - GetActorLocation());
+		if (ToMouse.Size2D() > 300.f)
+		{
+			const FVector FlatMouseDir = FVector(ToMouse.X, ToMouse.Y, 0.f).GetSafeNormal();
+			if (FVector::DotProduct(Dir, FlatMouseDir) > FMath::Cos(FMath::DegreesToRadians(28.f)))
+			{
+				Dir = FlatMouseDir;
+				Point = FVector(WorldAimPoint.X, WorldAimPoint.Y, 0.f);
+			}
+		}
+	}
+
+	if (const AAIShip* Target = LockedTarget.Get())
+	{
+		if (!Target->bDestroyed)
+		{
+			const FVector Lead = ComputeLeadPoint(Target);
+			const FVector ToLead = FVector(Lead.X - GetActorLocation().X, Lead.Y - GetActorLocation().Y, 0.f).GetSafeNormal();
+			if (FVector::DotProduct(Dir, ToLead) > FMath::Cos(FMath::DegreesToRadians(12.f)))
+			{
+				Dir = ToLead;
+				Point = Lead;
+			}
+		}
+	}
+	if (OutConvergencePoint) *OutConvergencePoint = Point;
+	return Dir;
+}
+
+void AFighterPawn::FirePrimary()
+{
+	UWorld* World = GetWorld();
+	if (!World || bDestroyed) return;
+
+	FVector ConvPoint;
+	GetAimDirection(&ConvPoint);
+	const FLinearColor BoltColor = FShipCatalog::FactionBolt(CurrentFaction);
+
+	auto SpawnAt = [this, World, ConvPoint, BoltColor](const FVector& Origin, const FVector& FallbackDir)
+	{
+		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
+		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
+		Dir = Dir.GetSafeNormal();
+		if (Dir.IsNearlyZero() || FVector::DotProduct(Dir, FallbackDir) < 0.7f)
+		{
+			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
+		}
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.Instigator = this;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
-			AFighterProjectile::StaticClass(), SpawnLoc, Dir.Rotation(), Params))
+			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 180.f, Dir.Rotation(), Params))
 		{
-			const FVector BoltVel = Dir * ProjectileSpeed + Velocity * 0.45f;
-			Bolt->InitProjectile(this, BoltVel, BoltColor);
+			Bolt->InitProjectile(this, Dir * ProjectileSpeed + Velocity * 0.25f,
+			                     BoltColor, CurrentFaction, 26.f, 1.0f);
 		}
 	};
 
@@ -295,14 +477,65 @@ void AFighterPawn::FireWeapons()
 		for (const FName SocketName : WeaponSockets)
 		{
 			const FTransform SockXform = HullMesh->GetSocketTransform(SocketName, RTS_World);
-			const FVector Dir = SockXform.GetUnitAxis(EAxis::X).GetSafeNormal();
-			SpawnFrom(SockXform.GetLocation(), Dir);
+			SpawnAt(SockXform.GetLocation(), SockXform.GetUnitAxis(EAxis::X).GetSafeNormal());
 		}
 	}
 	else
 	{
-		const FVector Dir = GetActorForwardVector();
-		SpawnFrom(GetActorLocation() + Dir * (ShipLengthCm * 0.56f), Dir);
+		SpawnAt(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.58f), GetActorForwardVector());
+	}
+	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_PlasmaFire.SFX_PlasmaFire")))
+	{
+		UGameplayStatics::PlaySound2D(World, Sfx, 0.28f, FMath::FRandRange(0.95f, 1.06f));
+	}
+}
+
+void AFighterPawn::FireSalvo()
+{
+	UWorld* World = GetWorld();
+	if (!World || bDestroyed) return;
+
+	FVector ConvPoint;
+	GetAimDirection(&ConvPoint);
+	const FLinearColor SalvoColor(1.0f, 0.85f, 0.28f);
+
+	auto SpawnHeavy = [this, World, ConvPoint, SalvoColor](const FVector& Origin, const FVector& FallbackDir)
+	{
+		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
+		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
+		Dir = Dir.GetSafeNormal();
+		if (Dir.IsNearlyZero() || FVector::DotProduct(Dir, FallbackDir) < 0.7f)
+		{
+			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
+		}
+		FActorSpawnParameters Params;
+		Params.Owner = this;
+		Params.Instigator = this;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
+			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 220.f, Dir.Rotation(), Params))
+		{
+			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f) + Velocity * 0.25f,
+			                     SalvoColor, CurrentFaction, 72.f, 1.85f);
+		}
+	};
+
+	if (WeaponSockets.Num() > 0)
+	{
+		for (const FName SocketName : WeaponSockets)
+		{
+			const FTransform SockXform = HullMesh->GetSocketTransform(SocketName, RTS_World);
+			SpawnHeavy(SockXform.GetLocation(), SockXform.GetUnitAxis(EAxis::X).GetSafeNormal());
+		}
+	}
+	else
+	{
+		SpawnHeavy(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.62f), GetActorForwardVector());
+	}
+	AddCameraShake(160.f);
+	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_SalvoFire.SFX_SalvoFire")))
+	{
+		UGameplayStatics::PlaySound2D(World, Sfx, 0.45f, FMath::FRandRange(0.96f, 1.04f));
 	}
 }
 
@@ -310,18 +543,31 @@ void AFighterPawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
-	FireTimer = FMath::Max(0.f, FireTimer - Dt);
 
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC)
+	FireTimer = FMath::Max(0.f, FireTimer - Dt);
+	SalvoTimer = FMath::Max(0.f, SalvoTimer - Dt);
+	HitMarkerTimer = FMath::Max(0.f, HitMarkerTimer - Dt);
+	KillMarkerTimer = FMath::Max(0.f, KillMarkerTimer - Dt);
+	DamageFlashTimer = FMath::Max(0.f, DamageFlashTimer - Dt);
+	TimeSinceHit += Dt;
+	TimeSinceBoost += Dt;
+
+	if (bCutsceneControl || bDestroyed)
 	{
+		UpdateExhaustVisuals(0.4f, false);
 		return;
 	}
 
-	if (PC->WasInputKeyJustPressed(EKeys::C) || PC->WasInputKeyJustPressed(EKeys::Tab))
+	if (TimeSinceHit >= 3.6f && CurrentShield < MaxShield)
 	{
-		ToggleFlightMode();
+		CurrentShield = FMath::Min(MaxShield, CurrentShield + 34.f * Dt);
 	}
+
+	EnsureValidTarget();
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) return;
+
 	if (PC->WasInputKeyJustPressed(EKeys::R))
 	{
 		if (ASpaceFighterGameMode* GM = GetWorld()->GetAuthGameMode<ASpaceFighterGameMode>())
@@ -330,115 +576,165 @@ void AFighterPawn::Tick(float DeltaTime)
 		}
 		return;
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::LeftBracket))
+	if (PC->WasInputKeyJustPressed(EKeys::C)) ToggleCameraStyle();
+	if (PC->WasInputKeyJustPressed(EKeys::T) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))
 	{
-		CycleShip(-1);
-	}
-	if (PC->WasInputKeyJustPressed(EKeys::RightBracket))
-	{
-		CycleShip(1);
-	}
-
-	const bool bThrust = PC->IsInputKeyDown(EKeys::W)
-		|| (FlightMode == EFlightMode::Overhead2D && PC->IsInputKeyDown(EKeys::Up));
-	const bool bBrake = PC->IsInputKeyDown(EKeys::S)
-		|| (FlightMode == EFlightMode::Overhead2D && PC->IsInputKeyDown(EKeys::Down));
-
-	float YawInput = 0.f;
-	float PitchInput = 0.f;
-	float RollInput = 0.f;
-
-	if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right))
-	{
-		YawInput += 1.f;
-	}
-	if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left))
-	{
-		YawInput -= 1.f;
-	}
-
-	if (FlightMode == EFlightMode::Chase3D)
-	{
-		if (PC->IsInputKeyDown(EKeys::Up))
+		CycleTargetLock();
+		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_TargetLock.SFX_TargetLock")))
 		{
-			PitchInput += 1.f;
+			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.30f);
 		}
-		if (PC->IsInputKeyDown(EKeys::Down))
-		{
-			PitchInput -= 1.f;
-		}
-		if (PC->IsInputKeyDown(EKeys::E))
-		{
-			RollInput += 1.f;
-		}
-		if (PC->IsInputKeyDown(EKeys::Q))
-		{
-			RollInput -= 1.f;
-		}
-		float MouseX = 0.f, MouseY = 0.f;
-		PC->GetInputMouseDelta(MouseX, MouseY);
-		YawInput = FMath::Clamp(YawInput + MouseX * 0.4f, -2.5f, 2.5f);
-		PitchInput = FMath::Clamp(PitchInput + MouseY * 0.4f, -2.5f, 2.5f);
-
-		const FRotator DeltaRot(PitchInput * PitchRateDeg * Dt,
-		                        YawInput * YawRateDeg * Dt,
-		                        RollInput * RollRateDeg * Dt);
-		AddActorLocalRotation(DeltaRot);
 	}
-	else
+	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) && CameraStyle == ECameraStyle::Tactical25D)
 	{
-		AddActorWorldRotation(FRotator(0.f, YawInput * YawRateDeg * Dt, 0.f));
-		const float TargetBank = YawInput * 22.f;
-		VisualBank = FMath::FInterpTo(VisualBank, TargetBank, Dt, 6.f);
-		FRotator Cur = GetActorRotation();
-		Cur.Pitch = 0.f;
-		Cur.Roll = VisualBank;
-		SetActorRotation(Cur);
+		TacticalZoomScale = FMath::Clamp(TacticalZoomScale - 0.10f, 0.65f, 2.20f);
+		ApplyCameraStyle();
 	}
-
-	const float TargetThrottle = bThrust ? 1.f : (bBrake ? 0.1f : 0.35f);
-	CurrentThrottle = FMath::FInterpTo(CurrentThrottle, TargetThrottle, Dt, 8.f);
-
-	if (bThrust)
+	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) && CameraStyle == ECameraStyle::Tactical25D)
 	{
-		Velocity += GetActorForwardVector() * (ThrustAcceleration * Dt);
+		TacticalZoomScale = FMath::Clamp(TacticalZoomScale + 0.10f, 0.65f, 2.20f);
+		ApplyCameraStyle();
 	}
-	const float Drag = bBrake ? BrakeDeceleration : PassiveDrag;
+	if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) CycleShip(-1);
+	if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) CycleShip(1);
+
+	// 2.5D turning: crisp keyboard yaw OR smooth mouse-on-plane cursor aiming.
+	float KeyYaw = 0.f;
+	if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right)) KeyYaw += 1.f;
+	if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left)) KeyYaw -= 1.f;
+
+	float MouseX = 0.f, MouseY = 0.f;
+	if (PC->GetMousePosition(MouseX, MouseY))
+	{
+		AimCursorScreen = FVector2D(MouseX, MouseY);
+		if (FVector2D::DistSquared(AimCursorScreen, LastMousePos) > 1.f)
+		{
+			bHasMouseAim = true;
+			LastMousePos = AimCursorScreen;
+		}
+		FVector RayOrigin, RayDir;
+		if (PC->DeprojectScreenPositionToWorld(MouseX, MouseY, RayOrigin, RayDir) && FMath::Abs(RayDir.Z) > 0.001f)
+		{
+			const float T = -RayOrigin.Z / RayDir.Z;
+			if (T > 0.f)
+			{
+				WorldAimPoint = RayOrigin + RayDir * T;
+				WorldAimPoint.Z = 0.f;
+			}
+		}
+	}
+
+	float TurnVisualSign = KeyYaw;
+	if (!FMath::IsNearlyZero(KeyYaw))
+	{
+		AddActorWorldRotation(FRotator(0.f, KeyYaw * YawRateDeg * Dt, 0.f));
+	}
+	else if (bHasMouseAim && CameraStyle == ECameraStyle::Tactical25D)
+	{
+		const FVector ToAim(WorldAimPoint.X - GetActorLocation().X, WorldAimPoint.Y - GetActorLocation().Y, 0.f);
+		if (ToAim.Size2D() > 260.f)
+		{
+			const FRotator Cur = GetActorRotation();
+			const FRotator Desired(0.f, ToAim.Rotation().Yaw, 0.f);
+			const float Diff = FMath::FindDeltaAngleDegrees(Cur.Yaw, Desired.Yaw);
+			TurnVisualSign = FMath::Clamp(Diff / 45.f, -1.f, 1.f);
+			const FRotator Next = FMath::RInterpConstantTo(Cur, Desired, Dt, YawRateDeg * 1.45f);
+			SetActorRotation(FRotator(0.f, Next.Yaw, 0.f));
+		}
+	}
+
+	// Cosmetic 3D banking on HullMesh so turns feel lush while combat stays strictly 2.5D!
+	const float TargetBank = FMath::Clamp(TurnVisualSign * 28.f, -30.f, 30.f);
+	VisualBankDeg = FMath::FInterpTo(VisualBankDeg, TargetBank, Dt, 8.f);
+	HullMesh->SetRelativeRotation(FRotator(0.f, 0.f, VisualBankDeg));
+
+	// Thrust, strafe & boost on Z = 0.
+	const bool bThrust = PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up);
+	const bool bBrake = PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down);
+	float Strafe = 0.f;
+	if (PC->IsInputKeyDown(EKeys::E)) Strafe += 1.f;
+	if (PC->IsInputKeyDown(EKeys::Q)) Strafe -= 1.f;
+
+	const bool bWantsBoost = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	bBoosting = bWantsBoost && CurrentBoost > 2.f;
+	if (bBoosting)
+	{
+		CurrentBoost = FMath::Max(0.f, CurrentBoost - 30.f * Dt);
+		TimeSinceBoost = 0.f;
+	}
+	else if (TimeSinceBoost >= 0.85f && CurrentBoost < MaxBoost)
+	{
+		CurrentBoost = FMath::Min(MaxBoost, CurrentBoost + 26.f * Dt);
+	}
+
+	const float BoostFactor = bBoosting ? BoostMultiplier : 1.0f;
+	if (bThrust || bBoosting)
+	{
+		Velocity += GetActorForwardVector() * (ThrustAcceleration * BoostFactor * Dt);
+	}
+	if (!FMath::IsNearlyZero(Strafe))
+	{
+		Velocity += GetActorRightVector() * (Strafe * StrafeAcceleration * Dt);
+	}
+
+	const float Drag = bBrake ? BrakeDrag : PassiveDrag;
 	Velocity *= FMath::Exp(-Drag * Dt);
+	Velocity.Z = 0.f;
 
-	if (Velocity.SizeSquared() > FMath::Square(MaxSpeed))
+	const float SpeedCap = MaxSpeed * BoostFactor;
+	if (Velocity.SizeSquared() > FMath::Square(SpeedCap))
 	{
-		Velocity = Velocity.GetSafeNormal() * MaxSpeed;
-	}
-
-	if (FlightMode == EFlightMode::Overhead2D)
-	{
-		Velocity.Z = 0.f;
+		Velocity = Velocity.GetSafeNormal() * SpeedCap;
 	}
 
 	FHitResult MoveHit;
 	AddActorWorldOffset(Velocity * Dt, true, &MoveHit);
 	if (MoveHit.bBlockingHit)
 	{
-		Velocity = FVector::VectorPlaneProject(Velocity, MoveHit.Normal) * 0.5f;
+		Velocity = FVector::VectorPlaneProject(Velocity, MoveHit.Normal) * 0.45f;
+		Velocity.Z = 0.f;
 	}
 
-	if (FlightMode == EFlightMode::Overhead2D)
+	FVector Loc = GetActorLocation();
+	if (!FMath::IsNearlyZero(Loc.Z, 0.1f))
 	{
-		FVector Loc = GetActorLocation();
-		if (!FMath::IsNearlyEqual(Loc.Z, InitialZ, 0.1f))
+		Loc.Z = 0.f;
+		SetActorLocation(Loc);
+	}
+
+	// Subtle dynamic FOV kick during boost + decaying camera shake offset.
+	if (Camera)
+	{
+		const float BaseFOV = CameraStyle == ECameraStyle::Tactical25D ? 62.f : 74.f;
+		Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, bBoosting ? BaseFOV + 7.f : BaseFOV, Dt, 6.f));
+	}
+	if (CameraBoom)
+	{
+		if (CameraShakeStrength > 1.f)
 		{
-			Loc.Z = InitialZ;
-			SetActorLocation(Loc);
+			const FVector Jitter(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.5f, 0.5f));
+			CameraBoom->SocketOffset = BaseSocketOffset + Jitter * CameraShakeStrength;
+			CameraShakeStrength = FMath::FInterpTo(CameraShakeStrength, 0.f, Dt, 10.f);
+		}
+		else
+		{
+			CameraShakeStrength = 0.f;
+			CameraBoom->SocketOffset = BaseSocketOffset;
 		}
 	}
 
-	UpdateExhaustVisuals(CurrentThrottle);
+	const float TargetThrottle = bBoosting ? 1.0f : (bThrust ? 0.85f : (bBrake ? 0.08f : 0.35f));
+	CurrentThrottle = FMath::FInterpTo(CurrentThrottle, TargetThrottle, Dt, 8.f);
+	UpdateExhaustVisuals(CurrentThrottle, bBoosting);
 
-	const bool bFire = PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::LeftMouseButton);
-	if (bFire && FireTimer <= 0.f)
+	if ((PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::LeftMouseButton)) && FireTimer <= 0.f)
 	{
-		FireWeapons();
+		FirePrimary();
 		FireTimer = FireCooldown;
+	}
+	if ((PC->IsInputKeyDown(EKeys::RightMouseButton) || PC->IsInputKeyDown(EKeys::F)) && SalvoTimer <= 0.f)
+	{
+		FireSalvo();
+		SalvoTimer = SalvoCooldown;
 	}
 }

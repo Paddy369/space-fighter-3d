@@ -1,0 +1,192 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ShipCatalog.h"
+#include "MissionOneDirector.generated.h"
+
+class AAIShip;
+class ACameraActor;
+
+UENUM(BlueprintType)
+enum class EMissionPhase : uint8
+{
+	IntroCutscene,
+	CombatWave1,
+	CombatWave2,
+	CombatWave3,
+	Victory,
+	Defeat
+};
+
+UCLASS()
+class SPACEFIGHTER_API AMissionOneDirector : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AMissionOneDirector();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 CurrentMission = 1;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	EMissionPhase Phase = EMissionPhase::IntroCutscene;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FString MissionTitle;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FString CaptionTitle;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FString CaptionBody;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FString ObjectiveText;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 Score = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 Kills = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 InitialAllies = 5;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 EscapedAllies = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 TransportsTotal = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 TransportsDestroyed = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 TransportsEscaped = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 SuppliesTotal = 12;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 SuppliesDelivered = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 SuppliesLost = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 MaxSuppliesLost = 6;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FString StationGroupLabel;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	bool bFinaleActive = false;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FVector JumpPointLocation = FVector(46000.f, 22000.f, 0.f);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	FVector BaseLocation = FVector(-18000.f, -10000.f, 0.f);
+
+	UFUNCTION(BlueprintCallable, Category = "Mission")
+	void StartMission(int32 MissionNumber);
+
+	UFUNCTION(BlueprintCallable, Category = "Mission")
+	void SkipIntro();
+
+	UFUNCTION(BlueprintCallable, Category = "Mission")
+	void RestartMission();
+
+	AAIShip* SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey, const FVector& Location, const FRotator& Rotation);
+	void NotifyShipDestroyed(AAIShip* Ship);
+	void NotifyShipEscaped(AAIShip* Ship);
+	void NotifyEnemyTransportEscaped(AAIShip* Ship);
+	void NotifySupplyDelivered(AAIShip* Ship);
+	void NotifyPlayerDestroyed();
+
+	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
+	int32 GetAliveAlliesCount() const;
+	int32 GetAliveHostilesCount() const;
+	int32 GetAliveEnemyTransportsCount() const;
+	AAIShip* GetBossOutpost() const;
+	void GetObjectiveStationSummary(int32& OutAlive, int32& OutTotal, float& OutHealthPct, FString& OutLabel) const;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+
+private:
+	void ClearAllShips();
+	AAIShip* SpawnFleetShip(FName Key, EShipFaction Faction, const FVector& Location, const FRotator& Rotation,
+	                        bool bCutscene, bool bAlliedObjective = false, const FString& Callsign = TEXT(""));
+	void SpawnSupplyPair();
+	void SetupMissionCombat(int32 MissionNumber, bool bStartCombatPhase = true);
+	void FinishIntroIntoCombat();
+	void StartM1Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM2Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM4Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM5Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM6Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM7Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM8Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM9Reinforcements();
+	void StartM10Reinforcements();
+	void UpdateM1Intro(float Dt);
+	void UpdateM2Intro(float Dt);
+	void UpdateM3Intro(float Dt);
+	void UpdateM4Intro(float Dt);
+	void UpdateM5Intro(float Dt);
+	void UpdateM6Intro(float Dt);
+	void UpdateM7Intro(float Dt);
+	void UpdateM8Intro(float Dt);
+	void UpdateM9Intro(float Dt);
+	void UpdateM10Intro(float Dt);
+	void UpdateM10Finale(float Dt);
+	void UpdateCombat(float Dt);
+	void UpdateEndOrbit(float Dt);
+	void SetOverheadCamera(const FVector& Focus, float Height);
+	void EnterEndPhase(EMissionPhase EndPhase, const FString& Title, const FString& Body);
+	void UpdateSelfReview(float Dt);
+	void UpdateSelfReviewCampaign(float Dt);
+	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);
+	void WriteReviewTelemetry();
+
+	UPROPERTY()
+	TObjectPtr<ACameraActor> CutsceneCamera;
+
+	TArray<TWeakObjectPtr<AAIShip>> CutsceneShips;
+	TArray<TWeakObjectPtr<AAIShip>> AlliedShips;
+	TArray<TWeakObjectPtr<AAIShip>> HostileShips;
+	TArray<TWeakObjectPtr<AAIShip>> ObjectiveStations;
+	TWeakObjectPtr<AAIShip> BossOutpost;
+
+	float PhaseTime = 0.f;
+	float WaveTime = 0.f;
+	float DispatchTimer = 0.f;
+	float FinaleExplosionTimer = 0.f;
+	int32 DispatchedCount = 0;
+
+	bool bFlagA = false;
+	bool bFlagB = false;
+	bool bFlagC = false;
+	bool bFlagD = false;
+	bool bFlagE = false;
+	bool bFlagF = false;
+	bool bAllEscapedNotice = false;
+	bool bAlmostClearShown = false;
+
+	// Automated -SelfReview storyboard & telemetry runner.
+	bool bSelfReviewMode = false;
+	FString ReviewOutDir;
+	FString ReviewSuite = TEXT("core");
+	int32 ReviewStep = 0;
+	int32 ReviewStage = 0; // 0 = setup, 1 = settle before shot, 2 = wait after screenshot
+	int32 ReviewFramesLeft = 0;
+	float ReviewTimeSum = 0.f;
+	int32 ReviewFrameCount = 0;
+	float ReviewMaxZDriftCm = 0.f;
+	bool bCutscenePhaseBugDetected = false;
+	TArray<FString> ReviewShotJsonEntries;
+};
