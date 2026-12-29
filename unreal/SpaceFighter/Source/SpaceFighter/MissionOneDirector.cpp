@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "FleetCheckpoint.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -51,6 +52,8 @@ void AMissionOneDirector::BeginPlay()
 			ReviewSuite = TEXT("core");
 		}
 		ReviewSuite = ReviewSuite.ToLower();
+		// Isolate the automated campaign from every player save.
+		FleetSlotPrefix = TEXT("FlightCheck_") + FGuid::NewGuid().ToString() + TEXT("_");
 		IFileManager::Get().MakeDirectory(*ReviewOutDir, true);
 		ReviewStep = 0;
 		ReviewStage = 0;
@@ -61,6 +64,73 @@ void AMissionOneDirector::BeginPlay()
 		ReviewShotJsonEntries.Empty();
 	}
 	StartMission(1);
+}
+
+void AMissionOneDirector::SaveFleet()
+{
+	TArray<FName>& Roster = Checkpoints.FindOrAdd(CurrentMission + 1);
+	Roster = JumpedHulls;
+	for (const auto& Ptr : AlliedShips)
+	{
+		const AAIShip* Ship = Ptr.Get();
+		if (Ship && !Ship->bDestroyed && !Ship->bEscaped && !Ship->IsStationary())
+		{
+			Roster.Add(Ship->ShipKey);
+		}
+	}
+	if (bSelfReviewMode && ReviewSuite != TEXT("flight")) return;
+	UFleetCheckpoint* Save = CastChecked<UFleetCheckpoint>(UGameplayStatics::CreateSaveGameObject(UFleetCheckpoint::StaticClass()));
+	Save->Hulls = Roster;
+	const FString Slot = FleetSlotPrefix + FString::FromInt(CurrentMission + 1);
+	if (!UGameplayStatics::SaveGameToSlot(Save, Slot, 0))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not write %s. Fleet retained for this session."), *Slot);
+	}
+}
+
+void AMissionOneDirector::RestoreFleet()
+{
+	JumpedHulls.Reset();
+	ReturningHulls.Reset();
+	if (CurrentMission < 2 || CurrentMission > 4) return;
+	if ((!bSelfReviewMode || ReviewSuite == TEXT("flight")) && !Checkpoints.Contains(CurrentMission))
+	{
+		const FString Slot = FleetSlotPrefix + FString::FromInt(CurrentMission);
+		if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+		{
+			if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0)))
+			{
+				Checkpoints.Add(CurrentMission, Save->Hulls);
+			}
+		}
+	}
+	for (FName Key : Checkpoints.FindRef(CurrentMission))
+	{
+		const FShipSpec* Spec = FShipCatalog::Find(Key);
+		if (Spec && Spec->Faction == EShipFaction::Katuri && Spec->MaxSpeed > 0.f)
+		{
+			ReturningHulls.Add(Key);
+		}
+	}
+}
+
+void AMissionOneDirector::DeployVeterans()
+{
+	for (int32 I = 0; I < ReturningHulls.Num(); ++I)
+	{
+		// Five slots per rank, with room for a cruiser in any slot.
+		const int32 Rank = I / 5;
+		const int32 Count = FMath::Min(5, ReturningHulls.Num() - Rank * 5);
+		const float Side = (I % 5 - (Count - 1) * 0.5f) * 7300.f;
+		const float Rear = CurrentMission == 3 ? 2300.f : -7200.f;
+		const FVector Position = BaseLocation + FVector(Rear - Rank * 7600.f, Side, 0.f);
+		AAIShip* Ship = SpawnFleetShip(ReturningHulls[I], EShipFaction::Katuri, Position,
+			FRotator(0, CurrentMission == 2 ? 26 : 18, 0), false, true);
+		if (!Ship) continue;
+		Ship->HomeLocation = Position;
+		Ship->Behavior = CurrentMission == 2 ? EAIBehavior::HoldBase : EAIBehavior::Combat;
+	}
+	InitialAllies = AlliedShips.Num();
 }
 
 void AMissionOneDirector::ClearAllShips()
@@ -102,6 +172,27 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	Ship->HomeLocation = BaseLocation;
 	Ship->JumpPointLocation = JumpPointLocation;
 	Ship->ConfigureShip(Key, Faction, Callsign);
+	const bool bStoryboard = bSelfReviewMode && ReviewSuite != TEXT("flight");
+	if (CurrentMission <= 3 && !Ship->IsStationary() && !bStoryboard && Phase != EMissionPhase::Defeat)
+	{
+		const bool bFriendly = Faction == EShipFaction::Katuri;
+		const int32 Index = bCutscene ? CutsceneShips.Num() : (bFriendly ? AlliedShips.Num() : HostileShips.Num());
+		float Delay = (Index % 6) * 0.095f;
+		if (Phase == EMissionPhase::IntroCutscene && !bCutscene)
+		{
+			if (CurrentMission == 2 && bFriendly && Index < 5) Delay += 3.1f;
+			if (CurrentMission == 3)
+			{
+				if (bFriendly) Delay += 10.4f + 0.32f * (Index / 5);
+				else if (Index >= 5) Delay += 5.4f;
+			}
+		}
+		ASpaceEffectActor::WarpIn(Ship, Delay);
+	}
+	else if (CurrentMission > 3 && !Ship->IsStationary())
+	{
+		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Location, FShipCatalog::FactionAccent(Faction));
+	}
 	if (!bCutscene && Phase == EMissionPhase::IntroCutscene && CurrentMission <= 3)
 	{
 		Ship->SetActorTickEnabled(false);
@@ -138,6 +229,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 {
 	ClearAllShips();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, 10);
+	RestoreFleet();
 	Phase = EMissionPhase::IntroCutscene;
 	PhaseTime = 0.f;
 	WaveTime = 0.f;
@@ -265,6 +357,7 @@ void AMissionOneDirector::SkipIntro()
 {
 	if (Phase != EMissionPhase::IntroCutscene) return;
 	ClearAllShips();
+	Phase = EMissionPhase::CombatWave1;
 	SetupMissionCombat(CurrentMission, true);
 	FinishIntroIntoCombat();
 }
@@ -348,9 +441,8 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 			{ FName(TEXT("mite")),     BaseLocation + FVector(0.f,    -8400.f, 0.f) },
 			{ FName(TEXT("scarab")),   BaseLocation + FVector(4800.f, -5700.f, 0.f) },
 			{ FName(TEXT("nautilus")), BaseLocation + FVector(4500.f,     0.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(4800.f,  5700.f, 0.f) },
-			{ FName(TEXT("scarab")),   BaseLocation + FVector(0.f,     8400.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector(-2800.f, 1200.f, 0.f) },
+			{ FName(TEXT("mite")),     BaseLocation + FVector(4800.f,  5700.f, 0.f) },
+			{ FName(TEXT("sickle")),   BaseLocation + FVector(0.f,     8400.f, 0.f) },
 		};
 		InitialAllies = Allies.Num();
 		EscapedAllies = 0;
@@ -365,6 +457,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 				Ally->DefenseRadius = 19000.f;
 			}
 		}
+		DeployVeterans();
 		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 		{
 			const FVector Loc = BaseLocation + FVector(11500.f, 1200.f, 0.f);
@@ -418,6 +511,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 				Ally->Behavior = EAIBehavior::Combat;
 			}
 		}
+		DeployVeterans();
 		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 		{
 			const FVector Loc = BaseLocation + FVector(7600.f, 2800.f, 0.f);
@@ -449,6 +543,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 				Ally->Behavior = EAIBehavior::Combat;
 			}
 		}
+		DeployVeterans();
 		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 		{
 			Player->ResetFlightState(FTransform(FRotator(0.f, 22.f, 0.f), BaseLocation + FVector(8500.f, 0.f, 0.f)));
@@ -746,7 +841,14 @@ void AMissionOneDirector::StartM1Wave(int32 WaveNumber, bool bSetPhase)
 		{
 			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) : 0.f;
 			const float Angle = FMath::DegreesToRadians(CenterAngleDeg + T * SpreadDeg);
-			const FVector Loc = BaseLocation + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, 0.f);
+			const FVector Dir(FMath::Cos(Angle), FMath::Sin(Angle), 0.f);
+			FVector Loc = BaseLocation + Dir * Dist;
+			// A pilot chasing the previous wing may be far ahead of the base.
+			if (APawn* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0))
+			{
+				const double Ahead = FVector::DotProduct(Pilot->GetActorLocation() - BaseLocation, Dir);
+				Loc = BaseLocation + Dir * FMath::Max(double(Dist), Ahead + 44500.0);
+			}
 			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (BaseLocation - Loc).Rotation().Yaw, 0.f), false);
 		}
 	};
@@ -755,27 +857,27 @@ void AMissionOneDirector::StartM1Wave(int32 WaveNumber, bool bSetPhase)
 	{
 		if (bSetPhase) Phase = EMissionPhase::CombatWave1;
 		CaptionTitle = TEXT("WAVE 1 / 3");
-		CaptionBody = TEXT("United Fleet Dart interceptors detected at long range!");
+		CaptionBody = TEXT("Darts inbound. Strafe with Q / E to evade green pulses.");
 		ObjectiveText = TEXT("Keep one ally alive · Defeat the Darts (1/3)");
-		SpawnArc(FName(TEXT("dart")), 6, 38900.f, 0.f, 40.f);
+		SpawnArc(FName(TEXT("dart")), 6, 62500.f, 0.f, 40.f);
 	}
 	else if (WaveNumber == 2)
 	{
 		if (bSetPhase) Phase = EMissionPhase::CombatWave2;
 		CaptionTitle = TEXT("WAVE 2 / 3");
-		CaptionBody = TEXT("Kestrel & Hornet strike wing approaching from outer orbit!");
+		CaptionBody = TEXT("Hornets carry pink seekers. Boost across their path to break lock.");
 		ObjectiveText = TEXT("Defend Sirius Prime (Wave 2/3)");
-		SpawnArc(FName(TEXT("kestrel")), 5, 50000.f, -15.f, 48.f);
-		SpawnArc(FName(TEXT("hornet")),  2, 52000.f,  25.f, 24.f);
+		SpawnArc(FName(TEXT("kestrel")), 5, 66000.f, -15.f, 48.f);
+		SpawnArc(FName(TEXT("hornet")),  2, 69500.f,  25.f, 24.f);
 	}
 	else
 	{
 		if (bSetPhase) Phase = EMissionPhase::CombatWave3;
 		CaptionTitle = TEXT("WAVE 3 / 3  —  FINAL ASSAULT");
-		CaptionBody = TEXT("Anvil heavy bombers & Corsair escorts inbound!");
+		CaptionBody = TEXT("Anvil bombers inbound. Watch for accelerating rockets.");
 		ObjectiveText = TEXT("Destroy final Terran wave (Wave 3/3)");
-		SpawnArc(FName(TEXT("anvil")),   4, 52000.f,  8.f, 38.f);
-		SpawnArc(FName(TEXT("corsair")), 3, 54000.f, -20.f, 32.f);
+		SpawnArc(FName(TEXT("anvil")),   4, 68000.f,  8.f, 38.f);
+		SpawnArc(FName(TEXT("corsair")), 3, 71500.f, -20.f, 32.f);
 	}
 	if (bSetPhase && !bSelfReviewMode)
 	{
@@ -1330,10 +1432,10 @@ void AMissionOneDirector::UpdateM2Intro(float Dt)
 	{
 		CaptionTitle = PhaseTime < 3.2f ? MissionTitle : TEXT("ADDITIONAL REINFORCEMENTS");
 		CaptionBody = PhaseTime < 3.2f
-			? TEXT("The homeworld is now secure — the Terran gambit has failed.")
+			? FString::Printf(TEXT("Sirius Prime secured. %d ships returning to formation."), ReturningHulls.Num())
 			: TEXT("Form up on the cruiser. We have a route through their lines.");
-		SetOverheadCamera(BaseLocation + FVector(4500.f, 0.f, 0.f),
-			FMath::Lerp(46000.f, 37000.f, FMath::SmoothStep(0.f, 6.5f, PhaseTime)));
+		SetOverheadCamera(BaseLocation + FVector(1500.f, 0.f, 0.f),
+			FMath::Lerp(68000.f, 56000.f, FMath::SmoothStep(0.f, 6.5f, PhaseTime)));
 		return;
 	}
 	if (PhaseTime < 11.5f)
@@ -1341,8 +1443,8 @@ void AMissionOneDirector::UpdateM2Intro(float Dt)
 		CaptionTitle = TEXT("ESCORT TO JUMP POINT");
 		CaptionBody = TEXT("Get at least one ship through the gate and clear all three waves.");
 		const float Pan = FMath::SmoothStep(6.5f, 10.5f, PhaseTime);
-		SetOverheadCamera(FMath::Lerp(BaseLocation + FVector(4500.f, 0.f, 0.f), JumpPointLocation, Pan),
-			37000.f + 18000.f * FMath::Sin(PI * Pan));
+		SetOverheadCamera(FMath::Lerp(BaseLocation + FVector(1500.f, 0.f, 0.f), JumpPointLocation, Pan),
+			56000.f - 19000.f * Pan + 18000.f * FMath::Sin(PI * Pan));
 		return;
 	}
 	FinishIntroIntoCombat();
@@ -1367,17 +1469,6 @@ void AMissionOneDirector::UpdateM3Intro(float Dt)
 	}
 	if (PhaseTime < 10.5f)
 	{
-		if (!bFlagB)
-		{
-			bFlagB = true;
-			for (const auto& Ptr : HostileShips)
-			{
-				if (AAIShip* Ship = Ptr.Get(); Ship && Ship->GetActorLocation().X > 40000.f)
-				{
-					ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Ship->Faction), 1.5f);
-				}
-			}
-		}
 		CaptionTitle = TEXT("JUMP SIGNATURES DETECTED");
 		CaptionBody = TEXT("Two reinforcement groups are converging on the outpost.");
 		const float Pan = FMath::SmoothStep(6.f, 10.5f, PhaseTime);
@@ -1387,9 +1478,9 @@ void AMissionOneDirector::UpdateM3Intro(float Dt)
 	if (PhaseTime < 15.f)
 	{
 		CaptionTitle = TEXT("KATURI ASSAULT GROUP");
-		CaptionBody = TEXT("Stay with the cruisers. Clear the outpost and escorts with one ally alive.");
-		const float Pan = FMath::SmoothStep(10.5f, 15.f, PhaseTime);
-		SetOverheadCamera(BaseLocation + FVector(13000.f - 5400.f * Pan, 3500.f, 0), 47000.f - 7000.f * Pan);
+		CaptionBody = FString::Printf(TEXT("%d veterans and five reinforcements. Keep at least one ship alive."), ReturningHulls.Num());
+		const float Pan = FMath::SmoothStep(12.f, 15.f, PhaseTime);
+		SetOverheadCamera(BaseLocation + FVector(6800.f + 800.f * Pan, 3000.f, 0), 82000.f - 42000.f * Pan);
 		return;
 	}
 	FinishIntroIntoCombat();
@@ -1674,7 +1765,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 				}
 			}
 			DispatchedCount++;
-			DispatchTimer = 4.0f;
+			DispatchTimer = FMath::Min(4.f, 21.f / FMath::Max(1, InitialAllies - 1));
 		}
 		if (AliveAllies + EscapedAllies <= 0)
 		{
@@ -1687,6 +1778,17 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 			CaptionTitle = TEXT("CONVOY THROUGH THE GATE");
 			CaptionBody = TEXT("Destroy all remaining enemies!");
 			ObjectiveText = TEXT("Destroy remaining Terran raiders");
+		}
+		if (Phase == EMissionPhase::CombatWave3 && Hostiles == 0 && AliveAllies > 0 && !bAlmostClearShown)
+		{
+			bAlmostClearShown = true;
+			CaptionTitle = TEXT("CORRIDOR SECURE");
+			CaptionBody = TEXT("Convoy accelerating to the gate.");
+			ObjectiveText = TEXT("Cover the last ships through the gate");
+			for (const auto& Ptr : AlliedShips)
+			{
+				if (AAIShip* Ally = Ptr.Get()) Ally->bClearToJump = true;
+			}
 		}
 		if (Phase == EMissionPhase::CombatWave1 && WaveTime >= 16.f && (Hostiles <= 2 || WaveTime >= 30.f)) StartM2Wave(2);
 		else if (Phase == EMissionPhase::CombatWave2 && WaveTime >= 17.f && (Hostiles <= 2 || WaveTime >= 33.f)) StartM2Wave(3);
@@ -1884,10 +1986,15 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) It->SetActorTickEnabled(false);
 		for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It) It->Destroy();
 	}
+	if (EndPhase == EMissionPhase::Victory && CurrentMission <= 3) SaveFleet();
 	Phase = EndPhase;
 	PhaseTime = 0.f;
 	CaptionTitle = Title;
 	CaptionBody = Body;
+	if (EndPhase == EMissionPhase::Victory && CurrentMission <= 3)
+	{
+		CaptionBody = FString::Printf(TEXT("%d allied ships ready for Mission %d"), Checkpoints.FindChecked(CurrentMission + 1).Num(), CurrentMission + 1);
+	}
 	ObjectiveText = EndPhase == EMissionPhase::Victory ? TEXT("Mission Complete") : TEXT("Mission Failed");
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
@@ -1933,6 +2040,7 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 void AMissionOneDirector::NotifyShipEscaped(AAIShip* Ship)
 {
 	if (!Ship || Ship->bCutsceneShip) return;
+	JumpedHulls.Add(Ship->ShipKey);
 	EscapedAllies++;
 	Score += 500;
 }

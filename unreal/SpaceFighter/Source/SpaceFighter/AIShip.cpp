@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
+#include "BattleAudio.h"
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -94,9 +95,6 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	SetActorLocation(Loc);
 
 	AttachExhaust();
-	ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Loc,
-	                                  FShipCatalog::FactionAccent(Faction),
-	                                  FMath::Clamp(ShipLengthCm / 2200.f, 0.7f, 4.2f));
 }
 
 void AAIShip::AttachExhaust()
@@ -209,7 +207,7 @@ AActor* AAIShip::AcquireTarget() const
 
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
-		if (It->bDestroyed || It->bEscaped || It->Faction == Faction || It->bCutsceneShip != bCutsceneShip) continue;
+		if (It->bDestroyed || It->bEscaped || It->bArriving || It->Faction == Faction || It->bCutsceneShip != bCutsceneShip) continue;
 		float Dist = FVector::Dist2D(MyLoc, It->GetActorLocation());
 		const bool bInRange = Dist <= Spec.WeaponRange;
 		if (Behavior == EAIBehavior::HoldBase && Dist > DefenseRadius) continue;
@@ -254,13 +252,43 @@ AActor* AAIShip::AcquireTarget() const
 	return Best;
 }
 
-void AAIShip::FireAt(const AActor* Target)
+void AAIShip::FireAt(AActor* Target)
 {
 	if (!Target || !GetWorld() || Spec.WeaponDamage <= 0.f) return;
 
 	const FVector TargetLoc(Target->GetActorLocation().X, Target->GetActorLocation().Y, 0.f);
-	const FLinearColor Color = FShipCatalog::FactionBolt(Faction);
-	const float BoltSpeed = 16500.f;
+	EFlightRound Round = EFlightRound::Plasma;
+	FLinearColor Color = FShipCatalog::FactionBolt(Faction);
+	float BoltSpeed = 16500.f;
+	FName Cue = TEXT("Cannon");
+	if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
+	{
+		Round = EFlightRound::Pulse;
+		Color = FLinearColor(0.012f, 0.84f, 0.035f);
+		BoltSpeed = 7800.f;
+		Cue = TEXT("Pulse");
+	}
+	else if (ShipKey == TEXT("hornet") || ShipKey == TEXT("corsair"))
+	{
+		Round = EFlightRound::Seeker;
+		Color = FLinearColor(0.95f, 0.008f, 0.27f);
+		BoltSpeed = 8750.f;
+		Cue = TEXT("Seeker");
+	}
+	else if (ShipKey == TEXT("anvil") || ShipKey == TEXT("bulwark") ||
+	         (ShipKey == TEXT("outpost") && NextWeaponIndex == 0))
+	{
+		Round = EFlightRound::Rocket;
+		Color = FLinearColor(1.f, 0.105f, 0.003f);
+		BoltSpeed = 4600.f;
+		Cue = TEXT("Rocket");
+	}
+	else if (ShipLengthCm > 3500.f)
+	{
+		Color = Faction == EShipFaction::Katuri ? FLinearColor(0.02f, 0.18f, 1.f) : FLinearColor(1.f, 0.015f, 0.004f);
+		Cue = TEXT("Ion");
+	}
+	UBattleAudio::Play(GetWorld(), Cue, GetActorLocation(), Round == EFlightRound::Rocket ? 0.42f : 0.21f);
 	FVector TargetVelocity = FVector::ZeroVector;
 	if (const AAIShip* Ship = Cast<AAIShip>(Target)) TargetVelocity = Ship->GetVelocityVector();
 	if (const AFighterPawn* Player = Cast<AFighterPawn>(Target)) TargetVelocity = Player->GetVelocityVector();
@@ -269,10 +297,11 @@ void AAIShip::FireAt(const AActor* Target)
 	// multiplying damage by the number of hardpoints on the mesh.
 	const int32 ShotCount = FMath::Clamp(WeaponSockets.Num(), 1, 2);
 	const float DamagePerShot = Spec.WeaponDamage * 0.65f / ShotCount;
-	auto SpawnBolt = [this, TargetLoc, TargetVelocity, Color, BoltSpeed, DamagePerShot](const FVector& Origin)
+	auto SpawnBolt = [this, TargetLoc, TargetVelocity, Color, BoltSpeed, DamagePerShot, Round, Target](const FVector& Origin)
 	{
 		const FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
-		const FVector Lead = FlightCombat::Intercept(FlatOrigin, TargetLoc, TargetVelocity, BoltSpeed);
+		const FVector Lead = FlightCombat::Intercept(FlatOrigin, TargetLoc, TargetVelocity,
+			Round == EFlightRound::Rocket ? 12400.f : BoltSpeed);
 		const float Spread = bCutsceneShip ? 2.5f : 1.4f;
 		const FVector Dir = (Lead - FlatOrigin).GetSafeNormal2D().RotateAngleAxis(
 			FMath::FRandRange(-Spread, Spread), FVector::UpVector);
@@ -288,6 +317,7 @@ void AAIShip::FireAt(const AActor* Target)
 			Bolt->InitProjectile(this, Dir * BoltSpeed, Color, Faction,
 			                     DamagePerShot,
 			                     ShipLengthCm > 4500.f ? 1.45f : 0.88f);
+			Bolt->ConfigureRound(Round, Target);
 		}
 	};
 
@@ -308,12 +338,11 @@ void AAIShip::FireAt(const AActor* Target)
 void AAIShip::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (bDestroyed || bEscaped) return;
+	if (bDestroyed || bEscaped || bArriving) return;
 
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
 	TimeSinceHit += Dt;
 	FireCooldown = FMath::Max(0.f, FireCooldown - Dt);
-
 
 	if (!bCutsceneShip && TimeSinceHit >= 5.5f && CurrentShield < MaxShield)
 	{
@@ -406,7 +435,7 @@ void AAIShip::Tick(float DeltaTime)
 			return;
 		}
 		DesiredDir = ToJump.GetSafeNormal();
-		DesiredSpeed = FMath::Clamp(Spec.MaxSpeed, 1250.f, 1600.f);
+		DesiredSpeed = bClearToJump ? 3200.f : FMath::Clamp(Spec.MaxSpeed, 1250.f, 1600.f);
 
 		if (AActor* Threat = AcquireTarget())
 		{
@@ -556,7 +585,7 @@ void AAIShip::Tick(float DeltaTime)
 		// Separate independently of aim, so avoidance cannot turn guns away.
 		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 		{
-			if (*It == this || It->bDestroyed || It->bCutsceneShip != bCutsceneShip) continue;
+			if (*It == this || It->bDestroyed || It->bArriving || It->bCutsceneShip != bCutsceneShip) continue;
 			const FVector Delta = GetActorLocation() - It->GetActorLocation();
 			const float Clearance = 0.55f * (ShipLengthCm + It->ShipLengthCm) + 360.f;
 			const float Depth = Clearance - Delta.Size2D();

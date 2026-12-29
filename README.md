@@ -68,7 +68,7 @@ for the full fleet, rendering, validation and adding ships.
 The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
 runtime C++ module (`SpaceFighter`), 11 authored space materials under
 `/Game/Materials/`, 8 equirectangular planet/moon textures under
-`/Game/Textures/`, 8 procedural sci-fi WAVs under `/Game/Audio/`, and opens
+`/Game/Textures/`, 15 procedural sci-fi WAVs under `/Game/Audio/`, and opens
 directly into `/Game/Maps/MissionOne` — featuring **2.5D plane combat**,
 corner **tactical radar**, overhead 2D-style warp-in cutscenes, carrier
 fighter launches, transport convoy missions, and the **complete 10-mission
@@ -89,6 +89,21 @@ Realspace 2 campaign**: **Defilers** (1), **The Gathering** (2),
 - **[ / ]** cycle all 27 hulls in FlightRange
 - **1–9, 0 / PageUp / PageDown** jump to Missions 1–10 anytime
 - **Space / Enter** skip intro cutscene or advance on victory, **R** restart
+
+### Opening campaign
+
+In Defilers, the first Darts arrive at least 445 m away. Use Q/E against
+the straight green pulses. A pink arrow warns when a seeker tracks your
+ship. Boost across its path to break the lock. Orange rockets accelerate
+in a straight line after launch.
+
+Winning Missions 1–3 saves the surviving fleet for the next mission. In
+The Gathering, only ships that reach the gate carry forward. Returning
+ships are repaired and join the new reinforcements. Press 2, 3 or 4 to
+use the corresponding checkpoint after relaunch. Restarting restores
+that mission's starting fleet. Replaying and winning replaces the next
+mission's roster. A direct jump without a checkpoint gives you only the
+local reinforcements.
 
 See the [Unreal guide](docs/unreal.md) to compile, import, verify
 `FleetReview` and rebuild `MissionOne`. See the [Windows 11 guide](docs/windows.md)

@@ -5,6 +5,8 @@
 #include "ShipCatalog.h"
 #include "FighterProjectile.generated.h"
 
+enum class EFlightRound : uint8 { Plasma, Pulse, Seeker, Rocket };
+
 class UPointLightComponent;
 class UProjectileMovementComponent;
 class USphereComponent;
@@ -17,6 +19,10 @@ class SPACEFIGHTER_API AFighterProjectile : public AActor
 
 public:
 	AFighterProjectile();
+	void ConfigureRound(EFlightRound InRound, AActor* Target);
+	bool Tracks(const AActor* Actor) const { return Age < 3.6f && GuidanceTarget.Get() == Actor; }
+	EFlightRound GetRound() const { return Round; }
+	virtual void Tick(float Dt) override;
 
 	void InitProjectile(AActor* InOwner,
 	                    const FVector& InitialVelocity,
@@ -49,5 +55,12 @@ protected:
 	               FVector NormalImpulse, const FHitResult& Hit);
 
 private:
+	EFlightRound Round = EFlightRound::Plasma;
+	TWeakObjectPtr<AActor> GuidanceTarget;
+	float Age = 0.f;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Trail;
+
 	FLinearColor ActiveColor = FLinearColor(0.28f, 0.98f, 0.86f);
 };

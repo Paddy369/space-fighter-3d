@@ -1,7 +1,7 @@
 # Building & Testing on Windows 11
 
 All 27 vessels, all 10 campaign missions, 11 authored materials, 8 planet/moon
-textures, 8 procedural SFX WAVs, both maps (`MissionOne` & `FlightRange`), and
+textures, 15 procedural SFX WAVs, both maps (`MissionOne` & `FlightRange`), and
 the Windows app icon (`unreal/SpaceFighter/Build/Windows/Application.ico`) are
 ready to clone and build natively on Windows 11.
 
@@ -122,7 +122,11 @@ the handoff, flies an automated pilot using the ship's weapons and cooldowns,
 and requires enemy fire, a successful escort and victory in all three missions.
 After each win it restarts, skips the briefing and destroys the allied fleet
 to verify defeat. Finally two coincident bolts must cross an ally and both hit
-the target. Logs are written to `build/flight-<fps>.log`.
+the target. The check also validates the first wave's distance, arrival
+collision state, pulse speed, seeker steering and rocket acceleration.
+It saves and reloads fleet rosters under temporary slot names and removes
+those slots on success. Player slots are named `FleetForMission2` through
+`FleetForMission4` in the game's Saved/SaveGames folder. Logs are written to `build/flight-<fps>.log`.
 
 For a visual check, run `python tools/self_review.py --suite core --tag opening`.
 The screenshots use staged positions. Play with a mouse to judge difficulty

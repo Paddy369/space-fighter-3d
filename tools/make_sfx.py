@@ -1,4 +1,4 @@
-"""Generate 8 original procedural sci-fi WAV sound effects (44.1 kHz, 16-bit mono)."""
+"""Generate original procedural sci-fi WAV sound effects (44.1 kHz, 16-bit mono)."""
 
 import math
 from pathlib import Path
@@ -177,6 +177,45 @@ def make_victory():
     return out
 
 
+def make_combat_sound(kind):
+    """Layer a transient, resonant body, filtered air and a short reflected tail."""
+    duration, start, end, noise, decay = {
+        "Pulse": (0.25, 930, 230, 0.13, 5),
+        "Seeker": (0.61, 425, 1230, 0.22, 3),
+        "Rocket": (0.84, 175, 47, 1.4, 4),
+        "Detonation": (1.32, 132, 31, 1.9, 4),
+        "Rift": (1.03, 1400, 60, 1.2, 4),
+        "Cannon": (0.21, 1740, 175, 0.36, 5),
+        "Ion": (0.46, 1050, 70, 0.65, 4),
+    }[kind]
+    rng = random.Random(kind)
+    phase = air = rumble = 0.0
+    out = []
+    for i in range(round(RATE * duration)):
+        t = i / RATE
+        u = t / duration
+        # The portal draws in air before the pressure wave.
+        v = max(0, u - 0.30) if kind == "Rift" else u
+        env = min(1.0, v * 130) * math.exp(-decay * v)
+        freq = end + (start - end) * math.exp(-v * 8)
+        phase += math.tau * freq / RATE
+        white = rng.uniform(-1, 1)
+        air += (white - air) * (0.035 + 0.38 * math.exp(-v * 12))
+        rumble += (white - rumble) * 0.014
+        tone = math.sin(phase + 1.6 * math.sin(phase * 1.48) * math.exp(-v * 12))
+        if kind == "Seeker":
+            tone *= 0.65 + 0.35 * math.cos(2 * math.pi * 13 * t)
+        body = 0.42 * tone + 0.19 * math.sin(0.504 * phase)
+        signal = (body + noise * (air + 2.8 * rumble)) * env
+        if kind == "Rift" and u < 0.30:
+            signal += (air + 0.18 * math.sin(math.tau * (125 + 890 * t) * t)) * (u / 0.30) ** 2
+        for offset, level in ((1471, 0.16), (2821, 0.09)):
+            if i >= offset:
+                signal += out[i - offset] * level
+        out.append(math.tanh(signal) * min(1, (1 - u) * 12))
+    return out
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     builders = {
@@ -189,6 +228,8 @@ def main():
         "SFX_WaveAlert": make_wave_alert,
         "SFX_Victory": make_victory,
     }
+    for kind in ("Pulse", "Seeker", "Rocket", "Detonation", "Rift", "Cannon", "Ion"):
+        builders[f"SFX_{kind}"] = lambda kind=kind: make_combat_sound(kind)
     for name, fn in builders.items():
         write_wav(name, fn())
     print(f"Generated {len(builders)} SFX WAVs in {OUT_DIR}")

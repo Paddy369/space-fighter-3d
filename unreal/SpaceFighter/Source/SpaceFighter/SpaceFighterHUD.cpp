@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 #include "MissionOneDirector.h"
 #include "TargetShip.h"
@@ -175,7 +176,10 @@ void ASpaceFighterHUD::DrawMissionPanel(const AMissionOneDirector* Director, UFo
 	}
 	DrawShadowedText(FString::Printf(TEXT("HOSTILES: %d"), Director->GetAliveHostilesCount()),
 	                 Orange, 276.f, 78.f, Font, 0.82f);
-	DrawShadowedText(FString::Printf(TEXT("KILLS: %d  |  SCORE: %d  |  1-9,0 Missions"), Director->Kills, Director->Score),
+	const FString FleetLine = Director->GetReturningCount() > 0
+		? FString::Printf(TEXT("RETURNING: %d   |   KILLS: %d   |   SCORE: %d"), Director->GetReturningCount(), Director->Kills, Director->Score)
+		: FString::Printf(TEXT("KILLS: %d  |  SCORE: %d  |  1-9,0 Missions"), Director->Kills, Director->Score);
+	DrawShadowedText(FleetLine,
 	                 Muted, 34.f, 104.f, Font, 0.78f);
 
 	if (bShowStations)
@@ -207,6 +211,36 @@ void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerControlle
 	DrawLine(RX + 8.f, RY, RX + 20.f, RY, Cyan, 1.4f);
 	DrawLine(RX, RY - 20.f, RX, RY - 8.f, Cyan, 1.4f);
 	DrawLine(RX, RY + 8.f, RX, RY + 20.f, Cyan, 1.4f);
+
+	// Only warn about rounds actually tracking the player. The tick points
+	// toward the nearest seeker in the current camera projection.
+	float Nearest = 17500.f;
+	const AFighterProjectile* Threat = nullptr;
+	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tracks(Pawn)) continue;
+		const float Distance = FVector::Dist2D(Pawn->GetActorLocation(), It->GetActorLocation());
+		if (Distance < Nearest)
+		{
+			Threat = *It;
+			Nearest = Distance;
+		}
+	}
+	FVector2D Center, Incoming;
+	if (Threat && PC->ProjectWorldLocationToScreen(Pawn->GetActorLocation(), Center) &&
+		PC->ProjectWorldLocationToScreen(Threat->GetActorLocation(), Incoming))
+	{
+		const FVector2D Dir = (Incoming - Center).GetSafeNormal();
+		const FVector2D Side(-Dir.Y, Dir.X);
+		const FVector2D Tip = Center + Dir * 56.f;
+		const FLinearColor Pink(1.f, 0.08f, 0.45f, 0.95f);
+		for (float Sign : {-1.f, 1.f})
+		{
+			const FVector2D Wing = Tip - Dir * 10.f + Side * (Sign * 9.f);
+			DrawLine(Wing.X, Wing.Y, Tip.X, Tip.Y, Pink, 2.4f);
+		}
+		DrawCenteredText(TEXT("SEEKER"), Pink, Center.X, Center.Y + 64.f, Font, 0.82f);
+	}
 
 	// Hit & kill markers.
 	if (Pawn->GetHitMarkerTimer() > 0.f)
@@ -242,7 +276,7 @@ void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerControlle
 
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
-		if (It->bDestroyed || It->bEscaped || It->bCutsceneShip) continue;
+		if (It->bDestroyed || It->bArriving || It->bEscaped || It->bCutsceneShip) continue;
 		const bool bHostile = It->Faction != Pawn->GetFaction();
 		const bool bIsLocked = (*It == Locked);
 		const FVector WorldPos = It->GetActorLocation();
@@ -369,7 +403,7 @@ void ASpaceFighterHUD::DrawRadar(const AFighterPawn* Pawn, const AMissionOneDire
 	const AAIShip* Locked = Pawn->GetLockedTarget();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
-		if (It->bDestroyed || It->bEscaped || It->bCutsceneShip) continue;
+		if (It->bDestroyed || It->bArriving || It->bEscaped || It->bCutsceneShip) continue;
 		const FVector2D Pt = ToRadar(It->GetActorLocation());
 		const bool bHostile = It->Faction != Pawn->GetFaction();
 		const bool bIsLocked = (*It == Locked);

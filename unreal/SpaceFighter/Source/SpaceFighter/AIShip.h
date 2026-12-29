@@ -70,6 +70,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
 	bool bCutsceneShip = false;
 
+	bool bArriving = false;
+	bool bClearToJump = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
 	bool bEscaped = false;
 
@@ -110,7 +113,7 @@ protected:
 private:
 	void AttachExhaust();
 	AActor* AcquireTarget() const;
-	void FireAt(const AActor* Target);
+	void FireAt(AActor* Target);
 
 	FShipSpec Spec;
 	TArray<FName> WeaponSockets;

@@ -5,10 +5,11 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FighterPawn.h"
+#include "AIShip.h"
+#include "BattleAudio.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
-#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
 ASpaceEffectActor::ASpaceEffectActor()
@@ -60,6 +61,12 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 		PeakIntensity = 180000.f * BaseScale;
 		FlashLight->SetAttenuationRadius(15000.f * BaseScale);
 		CoreMesh->SetVisibility(false);
+		if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
+		{
+			UMaterialInstanceDynamic* Flash = UMaterialInstanceDynamic::Create(Material, CoreMesh);
+			Flash->SetVectorParameterValue(TEXT("BoltColor"), Color);
+			CoreMesh->SetMaterial(0, Flash);
+		}
 		RingMesh->SetVisibility(true);
 		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WarpPortal.M_WarpPortal")))
 		{
@@ -127,6 +134,33 @@ void ASpaceEffectActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	Elapsed += DeltaTime;
+	if (Elapsed >= Duration && !Arrival.IsValid()) { Destroy(); return; }
+	if (Elapsed < 0.f) return;
+	if (AAIShip* Ship = Arrival.Get())
+	{
+		if (Ship->bDestroyed) { Destroy(); return; }
+		if (IsHidden())
+		{
+			SetActorHiddenInGame(false);
+			UBattleAudio::Play(GetWorld(), TEXT("Rift"), GetActorLocation(), 0.62f, 0.38f);
+		}
+		const float Travel = FMath::SmoothStep(0.28f, 0.95f, Elapsed);
+		const float Reveal = FMath::SmoothStep(0.27f, 0.56f, Elapsed);
+		const float Distance = FMath::Clamp(Ship->GetShipLengthCm() * 0.78f, 1750.f, 3900.f);
+		SetActorLocationAndRotation(Ship->GetActorLocation() - Ship->GetActorForwardVector() * Distance,
+			Ship->GetActorRotation());
+		Ship->HullMesh->SetRelativeLocation(FVector(-Distance * (1.f - Travel), 0, 0));
+		Ship->HullMesh->SetRelativeScale3D(NormalScale * (0.32f + 0.68f * Reveal));
+		if (Elapsed >= 0.28f && Ship->IsHidden()) Ship->SetActorHiddenInGame(false);
+		if (Elapsed >= 0.95f)
+		{
+			Ship->HullMesh->SetRelativeScale3D(NormalScale);
+			Ship->HullMesh->SetRelativeLocation(FVector::ZeroVector);
+			Ship->bArriving = false;
+			Ship->SetActorEnableCollision(true);
+			Arrival.Reset();
+		}
+	}
 	const float T = FMath::Clamp(Elapsed / Duration, 0.f, 1.f);
 	const float Fade = FMath::Pow(1.f - T, 1.7f);
 
@@ -134,12 +168,17 @@ void ASpaceEffectActor::Tick(float DeltaTime)
 
 	if (EffectType == ESpaceEffectType::WarpFlash)
 	{
-		const float S = FMath::Lerp(6.f, 24.f, FMath::Sqrt(T)) * BaseScale;
-		RingMesh->SetRelativeScale3D(FVector(S, S, 1.f));
+		const float Aperture = FMath::SmoothStep(0.f, 0.27f, T) * (1.f - FMath::SmoothStep(0.52f, 1.f, T));
+		const float Diameter = (4.f + 27.f * Aperture) * BaseScale;
+		const float Burst = FMath::Max(0.f, 1.f - FMath::Abs(T - 0.26f) * 5.f);
+		CoreMesh->SetVisibility(Burst > 0.f);
+		CoreMesh->SetRelativeScale3D(FVector(4.f, 28.f, 4.f) * (0.01f + Burst * BaseScale));
+		RingMesh->SetRelativeScale3D(FVector(Diameter * 0.58f, Diameter, 1.f));
+		FlashLight->SetIntensity(PeakIntensity * Aperture);
 		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(RingMesh->GetMaterial(0)))
 		{
-			MID->SetScalarParameterValue(TEXT("RingPos"), FMath::Lerp(0.08f, 0.44f, T));
-			MID->SetScalarParameterValue(TEXT("Intensity"), Fade * 1.4f);
+			MID->SetScalarParameterValue(TEXT("RingPos"), 0.38f);
+			MID->SetScalarParameterValue(TEXT("Intensity"), Aperture * (1.8f - T));
 		}
 	}
 	else if (EffectType == ESpaceEffectType::ShipExplosion)
@@ -189,21 +228,28 @@ static ASpaceEffectActor* SpawnEffectInternal(UWorld* World, const FVector& Loca
 	return Actor;
 }
 
+void ASpaceEffectActor::WarpIn(AAIShip* Ship, float Delay)
+{
+	// An independent effect keeps running while the briefing freezes AI ticks.
+	const float Scale = FMath::Clamp(Ship->GetShipLengthCm() / 1750.f, 0.9f, 4.f);
+	ASpaceEffectActor* Gate = SpawnEffectInternal(Ship->GetWorld(), Ship->GetActorLocation(),
+		ESpaceEffectType::WarpFlash, FShipCatalog::FactionAccent(Ship->Faction), Scale, 1.2f);
+	if (!Gate) return;
+	Gate->Arrival = Ship;
+	Gate->NormalScale = Ship->HullMesh->GetRelativeScale3D();
+	Gate->Elapsed = -Delay;
+	Gate->SetLifeSpan(0.f);
+	Gate->SetActorHiddenInGame(true);
+	Gate->FlashLight->SetIntensity(0.f);
+	Ship->bArriving = true;
+	Ship->SetActorHiddenInGame(true);
+	Ship->SetActorEnableCollision(false);
+}
+
 void ASpaceEffectActor::SpawnWarpFlash(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
 {
 	SpawnEffectInternal(World, Location, ESpaceEffectType::WarpFlash, Color, Scale, 0.68f);
-	if (World)
-	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WarpIn.SFX_WarpIn")))
-		{
-			float Vol = 0.35f;
-			if (const APawn* P = UGameplayStatics::GetPlayerPawn(World, 0))
-			{
-				Vol *= FMath::Clamp(1.f - FVector::Dist2D(P->GetActorLocation(), Location) / 65000.f, 0.15f, 1.f);
-			}
-			UGameplayStatics::PlaySound2D(World, Sfx, Vol);
-		}
-	}
+	UBattleAudio::Play(World, TEXT("Rift"), Location, 0.55f, 0.35f);
 }
 
 void ASpaceEffectActor::SpawnHitSpark(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
@@ -214,18 +260,7 @@ void ASpaceEffectActor::SpawnHitSpark(UWorld* World, const FVector& Location, co
 void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
 {
 	SpawnEffectInternal(World, Location, ESpaceEffectType::ShieldRipple, Color, Scale, 0.26f);
-	if (World)
-	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_ShieldHit.SFX_ShieldHit")))
-		{
-			float Vol = 0.22f;
-			if (const APawn* P = UGameplayStatics::GetPlayerPawn(World, 0))
-			{
-				Vol *= FMath::Clamp(1.f - FVector::Dist2D(P->GetActorLocation(), Location) / 45000.f, 0.1f, 1.f);
-			}
-			UGameplayStatics::PlaySound2D(World, Sfx, Vol);
-		}
-	}
+	UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.24f);
 }
 
 void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, float Scale)
@@ -244,18 +279,14 @@ void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, f
 		                    Scale * FMath::FRandRange(0.55f, 0.95f), FMath::FRandRange(0.28f, 0.48f));
 	}
 
-	float Proximity = 0.35f;
 	if (AFighterPawn* P = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(World, 0)))
 	{
 		const float Dist = FVector::Dist2D(P->GetActorLocation(), Location);
-		Proximity = FMath::Clamp(1.f - Dist / 42000.f, 0.12f, 1.f);
+		const float Proximity = FMath::Clamp(1.f - Dist / 42000.f, 0.12f, 1.f);
 		if (Dist < 26000.f)
 		{
 			P->AddCameraShake(FMath::Clamp(Scale * Proximity * 260.f, 60.f, 520.f));
 		}
 	}
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Explosion.SFX_Explosion")))
-	{
-		UGameplayStatics::PlaySound2D(World, Sfx, 0.52f * Proximity);
-	}
+	UBattleAudio::Play(World, TEXT("Detonation"), Location, FMath::Clamp(Scale * 0.42f, 0.24f, 0.8f), 0.12f);
 }

@@ -369,7 +369,7 @@ void AFighterPawn::EnsureValidTarget()
 	const FVector MyLoc = GetActorLocation();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
-		if (It->bDestroyed || It->bCutsceneShip || It->Faction == CurrentFaction) continue;
+		if (It->bDestroyed || It->bArriving || It->bCutsceneShip || It->Faction == CurrentFaction) continue;
 		const float D = FVector::DistSquared(MyLoc, It->GetActorLocation());
 		if (D < BestDistSq)
 		{
@@ -384,7 +384,7 @@ void AFighterPawn::CycleTargetLock()
 	TArray<AAIShip*> Hostiles;
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
-		if (!It->bDestroyed && !It->bCutsceneShip && It->Faction != CurrentFaction)
+		if (!It->bDestroyed && !It->bArriving && !It->bCutsceneShip && It->Faction != CurrentFaction)
 		{
 			Hostiles.Add(*It);
 		}
@@ -491,7 +491,7 @@ void AFighterPawn::FirePrimary()
 	{
 		SpawnAt(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.58f), GetActorForwardVector());
 	}
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_PlasmaFire.SFX_PlasmaFire")))
+	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Cannon.SFX_Cannon")))
 	{
 		UGameplayStatics::PlaySound2D(World, Sfx, 0.28f, FMath::FRandRange(0.95f, 1.06f));
 	}
@@ -540,7 +540,7 @@ void AFighterPawn::FireSalvo()
 		SpawnHeavy(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.62f), GetActorForwardVector());
 	}
 	AddCameraShake(160.f);
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_SalvoFire.SFX_SalvoFire")))
+	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Ion.SFX_Ion")))
 	{
 		UGameplayStatics::PlaySound2D(World, Sfx, 0.45f, FMath::FRandRange(0.96f, 1.04f));
 	}

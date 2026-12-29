@@ -107,6 +107,7 @@ public:
 	void NotifyPlayerDestroyed();
 
 	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
+	int32 GetReturningCount() const { return ReturningHulls.Num(); }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
 	int32 GetAliveEnemyTransportsCount() const;
@@ -118,6 +119,13 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	void SaveFleet();
+	void RestoreFleet();
+	void DeployVeterans();
+	FString FleetSlotPrefix = TEXT("FleetForMission");
+	TMap<int32, TArray<FName>> Checkpoints;
+	TArray<FName> ReturningHulls;
+	TArray<FName> JumpedHulls;
 	void ClearAllShips();
 	AAIShip* SpawnFleetShip(FName Key, EShipFaction Faction, const FVector& Location, const FRotator& Rotation,
 	                        bool bCutscene, bool bAlliedObjective = false, const FString& Callsign = TEXT(""));
@@ -152,6 +160,8 @@ private:
 #if WITH_EDITOR
 	void CheckFlight(float Dt);
 	bool bSawEnemyFire = false;
+	uint8 RoundMask = 0;
+	int32 ExpectedVeterans = 0;
 #endif
 	void UpdateSelfReviewCampaign(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);
