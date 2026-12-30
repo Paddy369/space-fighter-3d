@@ -15,21 +15,37 @@ MANIFEST = ROOT / "images" / "alien_renders" / "manifest.json"
 
 
 def _find_ship_textures(ship_folder: str):
-    """Locate imported macro BaseColor, ORM, and Normal textures under a ship folder."""
+    """Locate imported macro BaseColor, ORM, and Normal textures under a ship folder (excluding SourceLOD)."""
     tex_map = {"BaseColor": None, "ORM": None, "Normal": None}
+    found_paths = []
     for path in sorted(ASSETS.list_assets(ship_folder, recursive=True)):
+        if "/SourceLOD/" in path:
+            continue
         asset = ASSETS.load_asset(path)
         if not isinstance(asset, ue.Texture2D):
             continue
+        found_paths.append(path)
         name = asset.get_name()
         low = name.lower()
         if "normal" in low or low.endswith("_n"):
             tex_map["Normal"] = asset
         elif "orm" in low or "metallicroughness" in low:
             tex_map["ORM"] = asset
-        elif "basecolor" in low or "albedo" in low or "color" in low:
+        elif any(tok in low for tok in ("basecolor", "albedo", "color", "diffuse")):
             tex_map["BaseColor"] = asset
-    return tex_map
+    return tex_map, found_paths
+
+
+def _load_ship_mesh(ship_folder: str, asset_name: str):
+    candidates = (
+        f"{ship_folder}/{asset_name}/StaticMeshes/{asset_name}",
+        f"{ship_folder}/{asset_name}",
+    )
+    for mesh_path in candidates:
+        mesh = ASSETS.load_asset(mesh_path)
+        if isinstance(mesh, ue.StaticMesh):
+            return mesh, mesh_path
+    raise FileNotFoundError(f"Imported StaticMesh not found at any of: {list(candidates)}")
 
 
 def apply_to_ship(key: str):
@@ -39,14 +55,18 @@ def apply_to_ship(key: str):
     length_m = float(manifest["ships"][key]["length_m"])
     asset_name = f"SM_Katuri_{key.title()}"
     ship_folder = f"/Game/Generated/Ships/Katuri_{key.title()}"
-    mesh_path = f"{ship_folder}/{asset_name}"
-    mesh = ASSETS.load_asset(mesh_path)
-    if not isinstance(mesh, ue.StaticMesh):
-        raise FileNotFoundError(f"Imported StaticMesh not found: {mesh_path}")
+    mesh, mesh_path = _load_ship_mesh(ship_folder, asset_name)
 
     parent = ASSETS.load_asset("/Game/Materials/M_CapitalHull_Master")
     if not isinstance(parent, ue.Material):
         raise FileNotFoundError("Missing /Game/Materials/M_CapitalHull_Master; run unreal/build_materials.py first")
+
+    tex_map, found_paths = _find_ship_textures(ship_folder)
+    missing = [k for k, v in tex_map.items() if v is None]
+    if missing:
+        raise RuntimeError(
+            f"Missing macro textures {missing} under {ship_folder}; discovered Texture2D assets: {found_paths}"
+        )
 
     mi_name = f"MI_{key.title()}_CapitalHull"
     mi_path = f"{ship_folder}/{mi_name}"
@@ -63,13 +83,9 @@ def apply_to_ship(key: str):
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailNormalStrength", 0.65)
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailRoughnessStrength", 0.25)
 
-    tex_map = _find_ship_textures(ship_folder)
-    if tex_map["BaseColor"]:
-        MEL.set_material_instance_texture_parameter_value(mi, "MacroBaseColor", tex_map["BaseColor"])
-    if tex_map["ORM"]:
-        MEL.set_material_instance_texture_parameter_value(mi, "MacroORM", tex_map["ORM"])
-    if tex_map["Normal"]:
-        MEL.set_material_instance_texture_parameter_value(mi, "MacroNormal", tex_map["Normal"])
+    MEL.set_material_instance_texture_parameter_value(mi, "MacroBaseColor", tex_map["BaseColor"])
+    MEL.set_material_instance_texture_parameter_value(mi, "MacroORM", tex_map["ORM"])
+    MEL.set_material_instance_texture_parameter_value(mi, "MacroNormal", tex_map["Normal"])
 
     MEL.update_material_instance(mi)
     if not ASSETS.save_loaded_asset(mi, only_if_is_dirty=False):
@@ -83,12 +99,15 @@ def apply_to_ship(key: str):
 
 
 def main():
-    key = os.getenv("SF_CAPITAL_SHIP", "").strip()
-    if not key and len(sys.argv) > 1:
-        key = sys.argv[1].strip()
-    if not key:
-        raise RuntimeError("Set SF_CAPITAL_SHIP=<ship_key>")
-    apply_to_ship(key)
+    raw = os.getenv("SF_CAPITAL_SHIP", "").strip()
+    if not raw and len(sys.argv) > 1:
+        raw = sys.argv[1].strip()
+    keys = [item.strip() for item in raw.split(",") if item.strip()]
+    if not keys:
+        raise RuntimeError("Set SF_CAPITAL_SHIP=<ship_key>[,<ship_key>...]")
+    for key in keys:
+        apply_to_ship(key)
+    ue.log(f"Applied capital detail shader to {len(keys)} capital ships")
 
 
 if __name__ == "__main__":
