@@ -384,11 +384,31 @@ def calibrate_native_pbr(obj, ship_key: str, input_path: Path, tex_dir: Path, te
     return mat, w
 
 
+# Measured rear nozzle positions (+X forward, +Z up, meters) for Rodin Katuri meshes.
+RODIN_ENGINE_SOCKETS = {
+    "nautilus": {"Engine_Wing_L": (-44.1, -16.6, 0.0), "Engine_Wing_R": (-44.1, 16.6, 0.0)},
+    "manta": {"Engine_Wing_L": (-40.6, -21.5, 0.0), "Engine_Wing_R": (-40.6, 21.5, 0.0)},
+    "calyx": {"Engine_Core_L": (-48.1, -7.2, 0.0), "Engine_Core_R": (-48.1, 7.2, 0.0)},
+    "citadel": {"Engine_Core": (-70.1, 0.0, 0.0)},
+    "chrysalis": {
+        "Engine_Core": (-73.1, 0.0, 12.6),
+        "Engine_Wing_L": (-72.5, -8.9, 12.6),
+        "Engine_Wing_R": (-72.5, 8.9, 12.6),
+    },
+    "scarab": {"Engine_Main_L": (-8.55, -2.5, -0.4), "Engine_Main_R": (-8.55, 2.5, -0.4)},
+    "talon": {"Engine_Wing_L": (-12.05, -8.2, -0.7), "Engine_Wing_R": (-12.05, 8.2, -0.7)},
+    "sickle": {"Engine_Core": (-12.55, 0.0, 0.0)},
+    "mite": {"Engine_Core": (-6.05, 0.0, 0.0)},
+    "nymph": {"Engine_Core": (-6.55, 0.0, -0.1)},
+    "wasp": {"Engine_Core": (-7.55, 0.0, 0.1)},
+}
+
+
 def build_sockets(sockets_group, ship_key: str, mn: Vector, mx: Vector):
     near, _ = build_pair(ship_key)
+    overrides = RODIN_ENGINE_SOCKETS.get(ship_key, {})
     for mount in near.mounts:
-        p = Vector(mount.position)
-        # Clamp safely within or just outside actual ship bounding box so sockets stay anchored.
+        p = Vector(overrides[mount.name]) if mount.name in overrides else Vector(mount.position)
         obj = shipyard.link(sockets_group, mount.name, None)
         obj.location = p
         obj.rotation_euler.z = radians(mount.yaw)
@@ -396,6 +416,30 @@ def build_sockets(sockets_group, ship_key: str, mn: Vector, mx: Vector):
         obj.empty_display_size = max(0.35, near.length * 0.04)
         obj.show_name = True
         obj.show_in_front = True
+
+
+def update_sockets_only(ship_key: str, out_dir: Path):
+    edit_blend = out_dir / f"{ship_key}_editable.blend"
+    final_blend = out_dir / f"{ship_key}.blend"
+    src_blend = final_blend if final_blend.is_file() else edit_blend
+    if not src_blend.is_file():
+        raise FileNotFoundError(f"Missing blend file for --sockets-only: {src_blend}")
+    bpy.ops.wm.open_mainfile(filepath=str(src_blend), load_ui=False, use_scripts=False)
+    sockets_group = bpy.data.collections.get("Sockets")
+    if sockets_group is None:
+        raise RuntimeError(f"Missing Sockets collection in {src_blend}")
+    overrides = RODIN_ENGINE_SOCKETS.get(ship_key, {})
+    updated = 0
+    for obj in sockets_group.all_objects:
+        if obj.name in overrides:
+            obj.location = Vector(overrides[obj.name])
+            updated += 1
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(edit_blend), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(final_blend), compress=True)
+    pub_dir = ROOT / "build" / "published" / ship_key
+    shipyard.publish(ship_key, pub_dir)
+    print(f"Updated {updated} engine socket(s) and republished {ship_key} -> {pub_dir}")
 
 
 def main():
@@ -409,14 +453,18 @@ def main():
     parser.add_argument("--crease-deg", type=float, default=38.0)
     parser.add_argument("--flip-z", action="store_true")
     parser.add_argument("--smooth-iters", type=int, default=0)
+    parser.add_argument("--sockets-only", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 
     key = args.ship
     if key not in DESIGNS:
         raise SystemExit(f"Unknown ship key: {key}")
+    out_dir = (args.out or (ROOT / "build" / "ai_ships" / key)).resolve()
+    if args.sockets_only:
+        update_sockets_only(key, out_dir)
+        return
     design = DESIGNS[key]
     asset = f"SM_{design.faction}_{key.title()}"
-    out_dir = (args.out or (ROOT / "build" / "ai_ships" / key)).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     tex_dir = out_dir / "textures"
     input_path = find_rodin_input(key, args.input)

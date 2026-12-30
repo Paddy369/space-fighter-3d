@@ -87,7 +87,7 @@ void ATargetShip::AttachEnginePlumes()
 		Plume->SetCastShadow(false);
 		Plume->SetupAttachment(HullMesh, SocketName);
 		Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Plume->SetRelativeLocation(FVector(160.f * RadiusScale, 0.f, 0.f));
+		Plume->SetRelativeLocation(FVector(215.f * RadiusScale, 0.f, 0.f));
 		Plume->SetRelativeScale3D(FVector(1.3f * RadiusScale, 1.3f * RadiusScale, 4.2f * RadiusScale));
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
 		MID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor(0.22f, 0.95f, 0.88f));

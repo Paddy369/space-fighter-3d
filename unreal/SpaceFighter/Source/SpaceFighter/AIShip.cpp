@@ -129,7 +129,7 @@ void AAIShip::AttachExhaust()
 		Plume->SetCastShadow(false);
 		Plume->SetupAttachment(HullMesh, SocketName);
 		Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Plume->SetRelativeLocation(FVector(165.f * Scale, 0.f, 0.f));
+		Plume->SetRelativeLocation(FVector(185.f * Scale, 0.f, 0.f));
 		Plume->SetRelativeScale3D(FVector(1.05f * Scale, 1.05f * Scale, 3.6f * Scale));
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
 		MID->SetVectorParameterValue(TEXT("FlameColor"), Color);

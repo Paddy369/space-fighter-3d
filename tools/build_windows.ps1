@@ -12,7 +12,8 @@ param(
     [switch]$Package,
     [switch]$SelfReview,
     [switch]$OpenEditor,
-    [switch]$SkipImport
+    [switch]$SkipImport,
+    [switch]$Published
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,6 +50,7 @@ function Resolve-UeRoot {
     if ($env:UE_ROOT) { $candidates += $env:UE_ROOT }
     $candidates += @(
         "C:\Program Files\Epic Games\UE_5.9",
+        "F:\Program Files\Epic Games\UE_5.9",
         "D:\Epic Games\UE_5.9",
         "C:\Epic Games\UE_5.9"
     )
@@ -107,7 +109,18 @@ if (Test-Path $VsWhere) {
 
 Push-Location $RepoRoot
 try {
-    if (-not $SkipImport) {
+    $UsePublished = $false
+    if ($Published) {
+        $PubCount = (Get-ChildItem (Join-Path $RepoRoot "build\published") -Filter "ship.json" -Recurse -ErrorAction SilentlyContinue).Count
+        if ($PubCount -gt 0) {
+            $UsePublished = $true
+            Write-Host "Using $PubCount published ship packages from build\published"
+        } else {
+            Write-Warning "-Published specified, but no ship.json files found under build\published; falling back to python -m fleet."
+        }
+    }
+
+    if (-not $SkipImport -and -not $UsePublished) {
         # 1. Build all 27 portable GLB ship packages (stdlib-only, no Blender required)
         Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @("-m", "fleet")) -Label "Build 27 portable ship packages"
     }
@@ -120,15 +133,38 @@ try {
 
     if (-not $SkipImport) {
         # 3. Import all 27 ships into /Game/Generated/Ships and disable Nanite on ship meshes
-        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
-            "tools\run_unreal.py", "unreal\import_fleet.py",
-            "--expect", "Fleet import complete for 27 ships"
-        )) -Label "Import 27 vessels into Unreal"
+        $ImportArgs = @("tools\run_unreal.py", "unreal\import_fleet.py")
+        if ($UsePublished) {
+            $ImportArgs += @("--env", "SF_IMPORT_PUBLISHED=1")
+        }
+        $ImportArgs += @("--expect", "Fleet import complete for 27 ships")
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $ImportArgs) -Label "Import 27 vessels into Unreal"
 
         Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
             "tools\run_unreal.py", "unreal\fix_ship_materials.py",
             "--expect", "Disabled Nanite on 27 ship meshes"
         )) -Label "Disable Nanite on 27 ship meshes"
+
+        if ($UsePublished) {
+            $MasterMat = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Materials\M_CapitalHull_Master.uasset"
+            if (-not (Test-Path $MasterMat)) {
+                Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
+                    "tools\run_unreal.py", "unreal\import_textures.py",
+                    "--expect", "Imported"
+                )) -Label "Import SpaceFighter textures"
+
+                Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
+                    "tools\run_unreal.py", "unreal\build_materials.py",
+                    "--rhi",
+                    "--expect", "Built"
+                )) -Label "Build SpaceFighter materials"
+            }
+            Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
+                "tools\run_unreal.py", "unreal\apply_capital_detail.py",
+                "--env", "SF_CAPITAL_SHIP=manta,nautilus,calyx,citadel,chrysalis",
+                "--expect", "Applied capital detail shader to 5 capital ships"
+            )) -Label "Apply capital hull detail shader to 5 Katuri capitals"
+        }
     }
 
     # 4. Verify MissionOne map, 11 materials, and 27-vessel catalog
