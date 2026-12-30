@@ -496,6 +496,94 @@ def build_shield_hit():
     finalize(mat)
 
 
+def build_capital_hull_master():
+    """Macro PBR + seamless tiled hard-surface detail normal/roughness shader for 81-146m capitals."""
+    mat = make_material("M_CapitalHull_Master", ue.BlendMode.BLEND_OPAQUE, ue.MaterialShadingModel.MSM_DEFAULT_LIT)
+    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -1100, 0)
+
+    detail_nrm_tex = ASSETS.load_asset("/Game/Textures/T_HullDetail_Normal")
+    detail_rgh_tex = ASSETS.load_asset("/Game/Textures/T_HullDetail_Roughness")
+    if not (detail_nrm_tex and detail_rgh_tex):
+        raise RuntimeError("Missing T_HullDetail_* textures under /Game/Textures/; run unreal/import_textures.py first")
+
+    tiling = scalar_param(mat, "DetailTiling", 14.0, -1100, 180)
+    nrm_strength = scalar_param(mat, "DetailNormalStrength", 0.65, -720, 420)
+    rgh_strength = scalar_param(mat, "DetailRoughnessStrength", 0.25, -720, 560)
+    emi_boost = scalar_param(mat, "EmissiveBoost", 0.0, -240, 620)
+
+    uv_detail = expr(mat, ue.MaterialExpressionMultiply, -880, 120)
+    connect(uv, "", uv_detail, "A")
+    connect(tiling, "", uv_detail, "B")
+
+    # Macro BaseColor (fallback solid neutral grey texture sample param)
+    s_col = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, -340)
+    s_col.set_editor_property("parameter_name", "MacroBaseColor")
+    s_col.set_editor_property("texture", detail_rgh_tex)
+    connect(uv, "", s_col, "UVs")
+    MEL.connect_material_property(s_col, "RGB", ue.MaterialProperty.MP_BASE_COLOR)
+
+    # Macro ORM (R=AO, G=Roughness, B=Metallic)
+    s_orm = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, -80)
+    s_orm.set_editor_property("parameter_name", "MacroORM")
+    s_orm.set_editor_property("texture", detail_rgh_tex)
+    s_orm.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    connect(uv, "", s_orm, "UVs")
+    MEL.connect_material_property(s_orm, "R", ue.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    MEL.connect_material_property(s_orm, "B", ue.MaterialProperty.MP_METALLIC)
+
+    # Tiled Detail Roughness modulation centered at 0.5 -> macro_rgh + (detail - 0.5) * strength
+    s_drgh = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, 440)
+    s_drgh.set_editor_property("parameter_name", "DetailRoughness")
+    s_drgh.set_editor_property("texture", detail_rgh_tex)
+    s_drgh.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    connect(uv_detail, "", s_drgh, "UVs")
+
+    drgh_shift = expr(mat, ue.MaterialExpressionSubtract, -380, 440)
+    connect(s_drgh, "R", drgh_shift, "A")
+    connect(const1(mat, 0.5, -560, 560), "", drgh_shift, "B")
+    drgh_scaled = expr(mat, ue.MaterialExpressionMultiply, -200, 440)
+    connect(drgh_shift, "", drgh_scaled, "A")
+    connect(rgh_strength, "", drgh_scaled, "B")
+    rgh_add = expr(mat, ue.MaterialExpressionAdd, -20, 120)
+    connect(s_orm, "G", rgh_add, "A")
+    connect(drgh_scaled, "", rgh_add, "B")
+    rgh_sat = expr(mat, ue.MaterialExpressionSaturate, 160, 120)
+    connect(rgh_add, "", rgh_sat, "")
+    MEL.connect_material_property(rgh_sat, "", ue.MaterialProperty.MP_ROUGHNESS)
+
+    # Macro + Tiled Detail Normal blend (Metal SM6 safe tangent-space XY additive blend + Normalize)
+    s_mnrm = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, 160)
+    s_mnrm.set_editor_property("parameter_name", "MacroNormal")
+    s_mnrm.set_editor_property("texture", detail_nrm_tex)
+    s_mnrm.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    connect(uv, "", s_mnrm, "UVs")
+
+    s_dnrm = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, 300)
+    s_dnrm.set_editor_property("parameter_name", "DetailNormal")
+    s_dnrm.set_editor_property("texture", detail_nrm_tex)
+    s_dnrm.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    connect(uv_detail, "", s_dnrm, "UVs")
+
+    dnrm_xy = expr(mat, ue.MaterialExpressionMultiply, -340, 300)
+    connect(s_dnrm, "RGB", dnrm_xy, "A")
+    connect(const3(mat, 1.0, 1.0, 0.0, -520, 360), "", dnrm_xy, "B")
+    dnrm_str = expr(mat, ue.MaterialExpressionMultiply, -160, 300)
+    connect(dnrm_xy, "", dnrm_str, "A")
+    connect(nrm_strength, "", dnrm_str, "B")
+    nrm_sum = expr(mat, ue.MaterialExpressionAdd, 20, 240)
+    connect(s_mnrm, "RGB", nrm_sum, "A")
+    connect(dnrm_str, "", nrm_sum, "B")
+    nrm_out = expr(mat, ue.MaterialExpressionNormalize, 200, 240)
+    connect(nrm_sum, "", nrm_out, "")
+    MEL.connect_material_property(nrm_out, "", ue.MaterialProperty.MP_NORMAL)
+
+    emi = expr(mat, ue.MaterialExpressionMultiply, -20, 560)
+    connect(s_col, "RGB", emi, "A")
+    connect(emi_boost, "", emi, "B")
+    MEL.connect_material_property(emi, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
+    finalize(mat)
+
+
 def main():
     build_space_backdrop()
     build_sirius_prime()
@@ -508,7 +596,8 @@ def main():
     build_warp_portal()
     build_explosion_core()
     build_shield_hit()
-    ue.log("Built 11 SpaceFighter materials")
+    build_capital_hull_master()
+    ue.log("Built 12 SpaceFighter materials")
 
 
 if __name__ == "__main__":

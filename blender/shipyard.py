@@ -206,6 +206,10 @@ def export_lod(group, name, output):
         copies.append(copy)
     if not copies or "FINISHED" not in bpy.ops.object.join():
         raise ValueError(f"No exportable mesh in {group.name}")
+    # Ensure UVMap stays active for render after join so Blender 5.2 glTF never emits texCoord: -1.
+    if batch.data.uv_layers:
+        batch.data.uv_layers.active_index = 0
+        batch.data.uv_layers[0].active_render = True
     bpy.context.view_layer.update()
     batch.data.calc_loop_triangles()
     count = len(batch.data.loop_triangles)

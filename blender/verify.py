@@ -51,6 +51,19 @@ def check(path, metadata, lod, importer, decode):
         xyz.append(positions)
 
     assert count == metadata["triangles"][lod], path
+    # Ensure every exported glTF texture binding uses a valid non-negative texCoord index.
+    for mat_idx, mat in enumerate(source.data.materials or []):
+        tex_infos = []
+        if mat.pbr_metallic_roughness is not None:
+            tex_infos.append(("baseColorTexture", mat.pbr_metallic_roughness.base_color_texture))
+            tex_infos.append(("metallicRoughnessTexture", mat.pbr_metallic_roughness.metallic_roughness_texture))
+        tex_infos.append(("normalTexture", mat.normal_texture))
+        tex_infos.append(("occlusionTexture", mat.occlusion_texture))
+        tex_infos.append(("emissiveTexture", mat.emissive_texture))
+        for label, tex_info in tex_infos:
+            if tex_info is not None:
+                tc = tex_info.tex_coord
+                assert tc is None or tc >= 0, (path, f"material[{mat_idx}] {mat.name}.{label} has invalid texCoord={tc}")
     size_cm = np.ptp(np.concatenate(xyz), axis=0)[[0, 2, 1]] * 100
     tolerance = .20 if lod else .0001
     assert np.allclose(size_cm, metadata["size_cm"], rtol=tolerance, atol=.01), (path, size_cm)
@@ -103,6 +116,7 @@ def check_parts(path, info, importer, decode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("build/ships"))
+    parser.add_argument("--ship", action="append", default=None, help="Verify only specific ship folder name(s)")
     default = Path(sys.prefix).parent / "scripts/addons_core/io_scene_gltf2"
     parser.add_argument("--addon", type=Path, default=default)
     args = parser.parse_args()
@@ -112,8 +126,11 @@ def main():
         parser.error("Run without Python optimization so that assertions execute")
     decoder = load_decoder(args.addon)
     records = sorted(args.root.glob("*/ship.json"))
+    if args.ship:
+        wanted = set(args.ship)
+        records = [r for r in records if r.parent.name in wanted]
     if not records:
-        parser.error(f"No ship.json files under {args.root}")
+        parser.error(f"No matching ship.json files under {args.root}")
     for record in records:
         info = json.loads(record.read_text(encoding="utf-8"))
         for lod, suffix in enumerate(("", "_LOD1")):

@@ -2,7 +2,10 @@
 
 Start with [the fleet sheet](fleet.jpg) and [the reference map](art-direction.md).
 The eight [Blender masters](../art/ships/) are ready to edit. For the current
-checkpoint and remaining work, see [next steps](game-plan.md).
+checkpoint and remaining work, see [next steps](game-plan.md). For converting
+2D concept renders into hybrid Blender hard-surface hero ships (Stage 1–4 AI +
+Blender modelling, PBR baking and 7-view QA), see the
+[hybrid AI + Blender pipeline](ai-blender-pipeline.md).
 
 Run the commands below from the repository root. The portable builder needs
 Python 3.11 or newer and no additional packages. The native scenes were

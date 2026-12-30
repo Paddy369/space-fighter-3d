@@ -1,0 +1,105 @@
+# AI + Blender Hard-Surface Ship Pipeline (Option A)
+
+This document defines the rebuilt 4-stage pipeline for turning Gemini concept renders (`images/alien_renders/*.jpeg`) into game-ready hard-surface spacecraft for **Unreal Engine 5.9**.
+
+> **Why we rebuilt this pipeline:** An independent forensic audit found that the previous single-view TRELLIS.2 + procedural Blender script pipeline suffered from:
+> 1. `smart_project(55°)` shattering decimated hulls into 8k–13k UV islands (**2.1–7.5% UV coverage**, destroying 93–98% of texture pixels).
+> 2. Single-view volumetric reconstruction hallucinating undersides, rears, and holes.
+> 3. Untextured `bmesh` primitive overlays (`vesper_hero.py` / `katuri_hero.py`) clipping/Z-fighting at hardcoded coordinates.
+> 4. Invalid PBR clamping (`Metallic ∈ [0.22, 0.50]`, `Roughness ∈ [0.38, 0.58]`) causing waxy toy shading, plus missing glTF `occlusionTexture` and invalid `texCoord: -1`.
+> 5. Destructive `EDGE_SPLIT` (17k–47k ripped open edges) and `CORRECTIVE_SMOOTH` melting creases.
+> 6. Rubber-stamp QA passing broken ships with tabletop-miniature softbox lighting.
+
+---
+
+## Stage 1 — Delighted 5-View Orthographic Pack
+
+Target location: `build/ai_ships/<ship>/stage1_views/` containing five `1024×1024` flat-neutral (`#EAEAEA`) PNGs:
+- `front.png`, `rear.png`, `top.png`, `bottom.png`, `side.png`
+
+Rules:
+- **True delighting:** Soft, even, shadowless diffuse lighting. Zero cast shadows, zero space glare, zero engine plumes, zero decals/text, zero backgrounds.
+- **Remove fragile micro-parts** (small protruding gun barrels, thin antennae) in 2D prep so Stage 2 produces clean mounting pockets rather than melted sticks.
+- **Automatic gutter-splitting & border gate:**
+  ```bash
+  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship vesper
+  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship vesper --front /path/to/front.png
+  python3 tools/prep_stage1_views.py --ship vesper --validate-only
+  ```
+  Every view's 12 px border strip must pass `mean >= 200`, `channel_spread <= 14`, and `std <= 18` before Stage 2 can run (preventing uncleaned space renders from ever entering reconstruction).
+
+---
+
+## Stage 2 — Multi-View Hard-Surface Generation (Hyper3D Rodin Gen-2)
+
+Default backend is **Hyper3D Rodin Gen-2** (`--backend rodin`) using multi-view `condition_mode=concat`, `mesh_mode=Quad`, `material=PBR`, `geometry_file_format=glb`:
+
+```bash
+export HYPER3D_API_KEY=<your-key>
+python3 tools/ship_pipeline.py --ship vesper --stage all --backend rodin
+```
+
+If generating manually in the Rodin web UI, upload all five `stage1_views/*.png` images with `Gen-2`, `Quad`, `PBR`, `GLB`, save the result to `build/ai_ships/<ship>/stage2_rodin.glb`, and continue at Stage 3:
+
+```bash
+python3 tools/ship_pipeline.py --ship vesper --stage stage3 --input build/ai_ships/vesper/stage2_rodin.glb
+python3 tools/ship_pipeline.py --ship vesper --stage qa
+python3 tools/ship_pipeline.py --ship vesper --stage verify
+```
+
+*(The legacy local single-view TRELLIS.2 backend remains available only via `--backend trellis` for regression comparisons.)*
+
+---
+
+## Stage 3 — Non-Destructive Blender 5.2 Game Prep (`blender/process_ai_ship.py`)
+
+Key guarantees (no blind kitbashing, no `CORRECTIVE_SMOOTH`, no `EDGE_SPLIT`, no PBR clamping):
+
+1. **Orientation & gentle cleanup:** Unifies UV layer name to `UVMap` *before* joining objects, orients to `+X` forward / `+Z` up, scales to exact `fleet/catalog.py` length, welds near-coincident vertices, and keeps the main hull.
+2. **Native-UV fast path:** When a Rodin Gen-2 `Quad+PBR` mesh is already within `target_tris × 1.15`, has `uv_coverage >= 55%`, and `uv_islands <= 500`, Stage 3 preserves its native UVs and PBR textures directly without destructive re-baking.
+3. **Mirrored 2× texel density & chart-clustered unwrap (fallback bake path):**
+   - Bisects symmetrical hulls cleanly at `Y = 0` (`--mirror-side none` disables mirroring for asymmetric designs).
+   - Clusters faces into 6 cardinal normal charts (`±X, ±Y, ±Z`), runs 5 passes of weighted majority smoothing, absorbs islands `< 45` faces, marks only chart boundaries as seams, and runs `CONFORMAL` unwrap + `average_islands_scale` + `pack_islands(margin=0.004)`.
+   - Offsets mirrored UVs to UDIM `[1, 2]` during Cycles baking to prevent cross-centerline ray collisions, then wraps them back to `[0, 1]` (**2× effective texel density**).
+   - Bakes at `4096 px` for fighters/hero ships (`< 50 m`) or `2048 px` macro for capitals (`>= 50 m`), with tight `margin = 4–8 px` (never flooding island gutters).
+4. **Non-destructive hard-surface normals:** Marks sharp creases with `edge.smooth = False` (`38°`) instead of physically splitting edges with `EDGE_SPLIT`. Passes `blender/verify.py` winding checks without creating tens of thousands of open boundary edges.
+5. **Physically valid glTF 2.0 PBR export:**
+   - Preserves full `Metallic [0, 1]` and `Roughness [0.04, 0.96]` contrast (zero clamping, zero Sobel blur).
+   - Links an explicit `ShaderNodeUVMap("UVMap")` into every `ShaderNodeTexImage` (guarantees `texCoord: 0`, never `-1`).
+   - Wires `ORM.Red` into the official `"glTF Material Output"` node group's `Occlusion` socket so `occlusionTexture` exports to GLB.
+   - Purges all orphaned images/materials before `pack_all()`.
+   - Also enforced in `blender/shipyard.py` (`active_render = True` after join).
+6. **Legacy kitbashing off by default:** `vesper_hero.py` / `katuri_hero.py` untextured primitive overlays only run if `--legacy-kitbash` is explicitly passed.
+
+---
+
+## Stage 4 — Lookdev, Hard QA Gates & Contact Sheet (`blender/qa_render.py`)
+
+- **Real reflection environments:** Procedural studio reflection ramp for the 6 orthographic views (`1280×960`, 48 samples) and a deep-space reflection gradient + tight directional `SUN` key (`1.8°` angular diameter) + cool rim `SUN` + subtle earthshine fill for `hero_space.png` (`1920×1080`, 64 samples, AgX).
+- **Mandatory side-by-side contact sheet:** `qa/contact_sheet.png` compositing `Concept | Stage 1 | Hero Space` over `Top | Bottom | Rear`.
+- **Hard failure gates (`checks_passed`, enforced strictly in both Stage 3 and Stage 4 unless `--allow-qa-fail`):**
+  - `stage1_border_passed == True` (all `stage1_views/*.png` borders neutral `#EAEAEA`)
+  - `length_error_pct < 2.0%`
+  - `lod_ratio <= 0.45` (`lod0 > 1000`, `lod1 > 200`)
+  - `degenerate_faces == 0`, `non_manifold_edges == 0`, `open_boundary_edges <= 50`
+  - `uv_coverage >= 55%` and `uv_islands <= 500`
+  - `bake_miss_pct <= 1.0%` and `albedo_mean_rgb > 0.02` (catches silent black-bake regressions)
+  - `glb_texcoord_valid == True` (`texCoord >= 0` everywhere)
+  - `glb_has_occlusion_texture == True` (when ORM texture exists)
+  - `verify_glb_passed == True` (`blender/verify.py` runs automatically inside Stage 4)
+  - `orphaned_packed_images == []`
+  - `sockets > 0` and `collision_hulls > 0`
+
+---
+
+## Capital-Ship Material Layering (81–146 m) in UE 5.9
+
+Never cram a 146 m carrier into a single unique 2K texture. Capitals combine their ship-specific macro `BaseColor`/`ORM`/`Normal` maps with seamless tileable `1024×1024` hard-surface detail maps (`T_HullDetail_Normal.png`, `T_HullDetail_Roughness.png` from `tools/make_hull_detail_textures.py`) via `/Game/Materials/M_CapitalHull_Master`.
+
+After importing a capital ship (`>= 50 m`), `tools/ship_pipeline.py --ship <key> --stage ue` automatically runs `unreal/apply_capital_detail.py` to create `MI_<Ship>_CapitalHull` with `DetailTiling = max(8.0, length_m / 6.0)`.
+
+---
+
+## Vertical Slice Rule
+
+Always complete and visually approve **one hero ship (`vesper`)** end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch generation on the remaining 11 Katuri ships.

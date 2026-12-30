@@ -1,0 +1,108 @@
+"""Regression tests for AI ship pipeline QA gates (Stage 1 border & glTF texCoord/Occlusion)."""
+
+import json
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from prep_stage1_views import validate_stage1_border
+
+
+def _make_glb_bytes(gltf_dict: dict) -> bytes:
+    payload = json.dumps(gltf_dict).encode("utf-8")
+    pad = (4 - (len(payload) % 4)) % 4
+    payload += b" " * pad
+    total = 12 + 8 + len(payload)
+    header = struct.pack("<III", 0x46546C67, 2, total)
+    chunk_hdr = struct.pack("<II", len(payload), 0x4E4F534A)
+    return header + chunk_hdr + payload
+
+
+def _check_glb_textures(glb_bytes: bytes):
+    chunk_len = struct.unpack("<I", glb_bytes[12:16])[0]
+    gltf = json.loads(glb_bytes[20:20 + chunk_len].decode("utf-8"))
+    mats = gltf.get("materials") or []
+    bad = []
+    has_occ = False
+    for i, m in enumerate(mats):
+        pbr = m.get("pbrMetallicRoughness") or {}
+        for k, info in (
+            ("baseColorTexture", pbr.get("baseColorTexture")),
+            ("metallicRoughnessTexture", pbr.get("metallicRoughnessTexture")),
+            ("normalTexture", m.get("normalTexture")),
+            ("occlusionTexture", m.get("occlusionTexture")),
+            ("emissiveTexture", m.get("emissiveTexture")),
+        ):
+            if info is None:
+                continue
+            if k == "occlusionTexture":
+                has_occ = True
+            tc = info.get("texCoord", 0)
+            if tc is not None and tc < 0:
+                bad.append((i, k, tc))
+    return len(bad) == 0, has_occ, bad
+
+
+class AiPipelineGateTests(unittest.TestCase):
+    def test_vesper_stage1_views_pass_border_gate(self):
+        vdir = ROOT / "build" / "ai_ships" / "vesper" / "stage1_views"
+        expected = ("front.png", "rear.png", "top.png", "bottom.png", "side.png")
+        for name in expected:
+            p = vdir / name
+            self.assertTrue(p.is_file(), f"Missing {p}")
+            res = validate_stage1_border(p)
+            self.assertTrue(res["ok"], f"{name} failed border gate: {res}")
+
+    def test_dark_space_concept_fails_border_gate(self):
+        raw_citadel = ROOT / "images" / "alien_renders" / "Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg"
+        self.assertTrue(raw_citadel.is_file())
+        res = validate_stage1_border(raw_citadel)
+        self.assertFalse(res["ok"], f"Dark space image unexpectedly passed border gate: {res}")
+
+    def test_glb_gate_rejects_negative_texcoord(self):
+        bad_glb = _make_glb_bytes({
+            "asset": {"version": "2.0"},
+            "materials": [{
+                "name": "BadMat",
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "texCoord": -1}},
+            }],
+        })
+        ok, has_occ, bad = _check_glb_textures(bad_glb)
+        self.assertFalse(ok)
+        self.assertFalse(has_occ)
+        self.assertEqual(bad, [(0, "baseColorTexture", -1)])
+
+    def test_glb_gate_accepts_valid_pbr_with_occlusion(self):
+        good_glb = _make_glb_bytes({
+            "asset": {"version": "2.0"},
+            "materials": [{
+                "name": "GoodMat",
+                "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": 0, "texCoord": 0},
+                    "metallicRoughnessTexture": {"index": 1, "texCoord": 0},
+                },
+                "normalTexture": {"index": 2, "texCoord": 0},
+                "occlusionTexture": {"index": 1, "texCoord": 0},
+            }],
+        })
+        ok, has_occ, bad = _check_glb_textures(good_glb)
+        self.assertTrue(ok)
+        self.assertTrue(has_occ)
+        self.assertEqual(bad, [])
+
+    def test_published_vesper_glb_passes_texcoord_and_occlusion(self):
+        glb = ROOT / "build" / "published" / "vesper" / "SM_Katuri_Vesper.glb"
+        if not glb.is_file():
+            self.skipTest("Vesper GLB not built yet")
+        ok, has_occ, bad = _check_glb_textures(glb.read_bytes())
+        self.assertTrue(ok, f"Invalid texCoords in {glb}: {bad}")
+        self.assertTrue(has_occ, f"Missing occlusionTexture in {glb}")
+
+
+if __name__ == "__main__":
+    unittest.main()

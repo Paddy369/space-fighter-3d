@@ -36,13 +36,19 @@ def main():
         if not isinstance(tex, ue.Texture2D):
             raise RuntimeError(f"Failed to import Texture2D: {asset_path}")
         tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
-        tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
-        if "Clouds" in png.stem:
+        if "HullDetail" in png.stem:
+            tex.set_editor_property("address_y", ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("srgb", False)
+            if "Normal" in png.stem:
+                tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_NORMALMAP)
+        else:
+            tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
+            if "Clouds" in png.stem:
+                tex.set_editor_property("srgb", False)
         ASSETS.save_loaded_asset(tex, only_if_is_dirty=False)
         imported += 1
 
-    ue.log(f"Imported {imported} SpaceFighter planet textures")
+    ue.log(f"Imported {imported} SpaceFighter textures")
 
 
 if __name__ == "__main__":

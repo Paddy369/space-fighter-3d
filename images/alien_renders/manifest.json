@@ -1,0 +1,153 @@
+{
+  "faction": "Katuri",
+  "source_dir": "images/alien_renders",
+  "notes": "1-to-1 mapping of Gemini-generated Katuri concept renders to fleet/catalog.py keys. Organic base hull comes from Stage 2 TRELLIS.2; mechanicals, canopies, weapons, emitters, and satin PBR materials are refined directly in Blender (see docs/ai-blender-pipeline.md).",
+  "ships": {
+    "mite": {
+      "image": "Gemini_Generated_Image_59f6a0225f1d45f8.jpeg",
+      "role": "Scout interceptor",
+      "length_m": 12,
+      "lod0_target_tris": 28000,
+      "lod1_target_tris": 6000,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "nymph": {
+      "image": "Gemini_Generated_Image_82e526aafaf968c8.jpeg",
+      "role": "Courier",
+      "length_m": 13,
+      "lod0_target_tris": 28000,
+      "lod1_target_tris": 6000,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "wasp": {
+      "image": "Gemini_Generated_Image_7b6dc913f61040bb.jpeg",
+      "role": "Rammer",
+      "length_m": 15,
+      "lod0_target_tris": 28000,
+      "lod1_target_tris": 6000,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "vesper": {
+      "image": "Gemini_Generated_Image_42080d34cd80ec4e.jpeg",
+      "role": "Pilot fighter",
+      "length_m": 16,
+      "lod0_target_tris": 25000,
+      "lod1_target_tris": 6000,
+      "tex_size": 4096,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": true,
+      "modular_cockpit": true,
+      "pilot": true,
+      "stage1_notes": "5-view delighted orthographic pack (front, rear, top, bottom, side) on flat #EAEAEA background; plumes, twin mandible gun barrels, and ALLIED RS-2 decals removed."
+    },
+    "scarab": {
+      "image": "Gemini_Generated_Image_b45f07f3629d9fc1.jpeg",
+      "role": "Light fighter",
+      "length_m": 17,
+      "lod0_target_tris": 28000,
+      "lod1_target_tris": 6000,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "talon": {
+      "image": "Gemini_Generated_Image_328ea33787044f31.jpeg",
+      "role": "Heavy striker",
+      "length_m": 24,
+      "lod0_target_tris": 32000,
+      "lod1_target_tris": 6500,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": false,
+      "pilot": false
+    },
+    "sickle": {
+      "image": "Gemini_Generated_Image_55e3487f7d978a86.jpeg",
+      "role": "Heavy fighter",
+      "length_m": 25,
+      "lod0_target_tris": 32000,
+      "lod1_target_tris": 6500,
+      "yaw_deg": -90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": false,
+      "pilot": false
+    },
+    "manta": {
+      "image": "Gemini_Generated_Image_be8a08c45dc91614.jpeg",
+      "role": "Battleship",
+      "length_m": 81,
+      "lod0_target_tris": 36000,
+      "lod1_target_tris": 7500,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "nautilus": {
+      "image": "Gemini_Generated_Image_ed326be238e58a13.jpeg",
+      "role": "Cruiser",
+      "length_m": 88,
+      "lod0_target_tris": 36000,
+      "lod1_target_tris": 7500,
+      "yaw_deg": -90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": true,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "calyx": {
+      "image": "Gemini_Generated_Image_907c5659a3d4a391.jpeg",
+      "role": "Escort carrier",
+      "length_m": 96,
+      "lod0_target_tris": 36000,
+      "lod1_target_tris": 7500,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    },
+    "citadel": {
+      "image": "Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg",
+      "role": "Orbital defender",
+      "length_m": 140,
+      "lod0_target_tris": 40000,
+      "lod1_target_tris": 8500,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": false,
+      "pilot": false
+    },
+    "chrysalis": {
+      "image": "Gemini_Generated_Image_289a86730eceb344.jpeg",
+      "role": "Carrier",
+      "length_m": 146,
+      "lod0_target_tris": 40000,
+      "lod1_target_tris": 8500,
+      "yaw_deg": 90.0,
+      "mirror_side": "pos",
+      "remove_micro_turrets": false,
+      "modular_cockpit": true,
+      "pilot": false
+    }
+  }
+}

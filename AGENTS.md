@@ -40,7 +40,8 @@ Review the overhead silhouette, belly and rear at both detail levels.
 ## Commits and pull requests
 
 Follow the short imperative subjects in the project history. Keep one
-milestone per commit. In a pull request, describe the affected ships,
-link relevant issues and report which checks ran. Include overhead and
-three-quarter views for visual changes. Keep the adjacent reference
-checkout and its assets out of commits.
+milestone per commit. Always commit important changes once relevant checks
+pass. In a pull request, describe the affected ships, link relevant issues
+and report which checks ran. Include overhead and three-quarter views for
+visual changes. Keep the adjacent reference checkout and its assets out of
+commits.
