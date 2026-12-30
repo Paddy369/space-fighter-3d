@@ -142,7 +142,9 @@ def _group_bounds(group):
     return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
 
 
-def _measure_obj_zones(objs, zone_defs):
+def _measure_obj_zones(objs, zone_defs, span=16.0):
+    spike_thresh = max(1e-4, span * 0.00156)
+    wiggle_thresh = max(1e-4, span * 0.00050)
     results = {}
     for zname, pred, *_ in zone_defs:
         results[zname] = {
@@ -211,8 +213,8 @@ def _measure_obj_zones(objs, zone_defs):
                 continue
             avg = sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges)
             dev = abs((v.co - avg).dot(v.normal))
-            is_spike = dev > 0.025
-            is_wiggle = 0.008 < dev <= 0.025
+            is_spike = dev > spike_thresh
+            is_wiggle = wiggle_thresh < dev <= spike_thresh
             totals["verts"] += 1
             if is_spike:
                 totals["spike_verts"] += 1
@@ -311,7 +313,7 @@ def _measure_normal_roughness(lod0_group):
     return reports
 
 
-def _make_clay_material():
+def _make_clay_material(span=16.0):
     """Matte neutral-grey clay + Pointiness & AO cavity shading to expose every lump and crooked line."""
     name = "M_Inspect_Clay"
     if name in bpy.data.materials:
@@ -328,7 +330,7 @@ def _make_clay_material():
     ramp.color_ramp.elements[1].color = (0.82, 0.83, 0.85, 1.0)
     ao = tree.nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 8
-    ao.inputs["Distance"].default_value = 0.55
+    ao.inputs["Distance"].default_value = max(0.25, span * 0.034)
     ao.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
     mix = tree.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
@@ -509,8 +511,8 @@ def main():
 
     hull_objs = [o for o in lod0.all_objects if o.type == "MESH" and o.name.startswith("L0_Hull_")]
     all_objs = [o for o in lod0.all_objects if o.type == "MESH"]
-    hull_totals, hull_zones = _measure_obj_zones(hull_objs or all_objs, zone_defs)
-    lod0_totals, lod0_zones = _measure_obj_zones(all_objs, zone_defs)
+    hull_totals, hull_zones = _measure_obj_zones(hull_objs or all_objs, zone_defs, span=span)
+    lod0_totals, lod0_zones = _measure_obj_zones(all_objs, zone_defs, span=span)
     normal_reports = _measure_normal_roughness(lod0)
 
     worst = sorted(
@@ -531,7 +533,7 @@ def main():
     # Render diagnostic sheets using a temporary collection & material override.
     insp_group = bpy.data.collections.new("InspectTmp")
     scene.collection.children.link(insp_group)
-    clay_mat = _make_clay_material()
+    clay_mat = _make_clay_material(span=span)
     _setup_lighting(scene, insp_group, span, clay_mode=True)
 
     ortho_views = [

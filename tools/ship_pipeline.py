@@ -423,7 +423,11 @@ def print_status(manifest):
         d = ship_dir(key)
         views, is_mv = collect_stage1_views(key)
         s1_mv = f"{len(views)}v" if is_mv else ("1c" if views else "-")
-        if (d / "stage2_rodin.glb").is_file():
+        if (
+            (d / "stage2_rodin.glb").is_file()
+            or (d / "stage2_rodin_fbx" / "base_basic_pbr.fbx").is_file()
+            or (d / "stage2_rodin_fbx" / "lod_basic_pbr.fbx").is_file()
+        ):
             s2 = "rodin"
         elif (d / "stage2_raw.glb").is_file():
             s2 = "trellis"

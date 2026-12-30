@@ -115,6 +115,30 @@ class AiPipelineGateTests(unittest.TestCase):
         for sheet_name in ("clay_sheet.png", "zones_clay_sheet.png", "zones_textured_sheet.png"):
             self.assertTrue((insp_dir / sheet_name).is_file(), f"Missing {sheet_name}")
 
+    def test_built_katuri_ships_pass_qa_and_artifact_audits(self):
+        ships = (
+            "vesper", "nautilus", "mite", "nymph", "wasp",
+            "scarab", "talon", "manta", "citadel", "chrysalis",
+        )
+        checked = 0
+        for ship in ships:
+            qa_path = ROOT / "build" / "ai_ships" / ship / "qa" / "qa_report.json"
+            audit_path = ROOT / "build" / "ai_ships" / ship / "inspect" / "artifact_audit.json"
+            if not qa_path.is_file() or not audit_path.is_file():
+                continue
+            checked += 1
+            qa = json.loads(qa_path.read_text(encoding="utf-8"))
+            audit = json.loads(audit_path.read_text(encoding="utf-8"))
+            self.assertTrue(qa["checks_passed"], f"{ship} QA failed: {qa.get('failures')}")
+            self.assertTrue(qa["verify_glb_passed"], f"{ship} verify.py failed")
+            self.assertTrue(audit["audit_passed"], f"{ship} artifact audit failed")
+            self.assertLessEqual(audit["hull_totals"]["spike_pct"], 15.0, f"{ship} spike_pct > 15%")
+            self.assertEqual(audit["lod0_totals"]["non_manifold_edges"], 0, f"{ship} nm != 0")
+            for nm in audit.get("normal_maps", []):
+                self.assertLessEqual(nm["high_freq_pct"], 12.0, f"{ship} {nm['image']} high_freq_pct > 12%")
+        if checked == 0:
+            self.skipTest("No built Katuri ships found under build/ai_ships/")
+
 
 if __name__ == "__main__":
     unittest.main()
