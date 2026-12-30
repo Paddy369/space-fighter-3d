@@ -93,11 +93,13 @@
       "length_m": 25,
       "lod0_target_tris": 32000,
       "lod1_target_tris": 6500,
+      "tex_size": 4096,
       "yaw_deg": -90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": false,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "1-view delighted 3/4 render on flat #EAEAEA background."
     },
     "manta": {
       "image": "Gemini_Generated_Image_be8a08c45dc91614.jpeg",
@@ -133,11 +135,13 @@
       "length_m": 96,
       "lod0_target_tris": 36000,
       "lod1_target_tris": 7500,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "1-view delighted 3/4 render on flat #EAEAEA background."
     },
     "citadel": {
       "image": "Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg",
