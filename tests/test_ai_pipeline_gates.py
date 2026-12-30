@@ -103,6 +103,18 @@ class AiPipelineGateTests(unittest.TestCase):
         self.assertTrue(ok, f"Invalid texCoords in {glb}: {bad}")
         self.assertTrue(has_occ, f"Missing occlusionTexture in {glb}")
 
+    def test_vesper_artifact_audit_passes(self):
+        insp_dir = ROOT / "build" / "ai_ships" / "vesper" / "inspect"
+        audit_path = insp_dir / "artifact_audit.json"
+        if not audit_path.is_file():
+            self.skipTest("Vesper artifact_audit.json not built yet")
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        self.assertTrue(audit["audit_passed"], f"Artifact audit failed: {audit}")
+        self.assertLessEqual(audit["hull_totals"]["spike_pct"], 15.0)
+        self.assertEqual(audit["lod0_totals"]["non_manifold_edges"], 0)
+        for sheet_name in ("clay_sheet.png", "zones_clay_sheet.png", "zones_textured_sheet.png"):
+            self.assertTrue((insp_dir / sheet_name).is_file(), f"Missing {sheet_name}")
+
 
 if __name__ == "__main__":
     unittest.main()

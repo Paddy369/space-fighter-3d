@@ -327,6 +327,24 @@ def run_stage3(key, info, args):
     run_cmd(cmd, label=f"Stage 3 (clean UV/PBR/normals/publish) -> {key} ({raw.name}, {tex_size}px)")
 
 
+def run_inspect(key, max_spike_pct=15.0):
+    d = ship_dir(key)
+    blend = d / f"{key}.blend"
+    insp_dir = d / "inspect"
+    if not blend.is_file():
+        raise SystemExit(f"Missing processed blend: {blend}")
+    cmd = [
+        "blender", "-b", "--factory-startup", "--python-exit-code", "1",
+        "--python", ROOT / "blender" / "inspect_artifacts.py",
+        "--",
+        "--blend", blend,
+        "--out", insp_dir,
+        "--ship", key,
+        "--max-spike-pct", str(max_spike_pct),
+    ]
+    run_cmd(cmd, label=f"Artifact inspect (clay orthos + 6-zone close-ups + audit) -> {insp_dir}")
+
+
 def run_qa(key, allow_fail=False):
     d = ship_dir(key)
     blend = d / f"{key}.blend"
@@ -430,7 +448,7 @@ def main():
     manifest = load_manifest()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ship", choices=sorted(manifest["ships"]), default=None)
-    parser.add_argument("--stage", choices=("status", "stage2", "stage3", "qa", "verify", "ue", "all"), default="status")
+    parser.add_argument("--stage", choices=("status", "stage2", "stage3", "inspect", "qa", "verify", "ue", "all"), default="status")
     parser.add_argument("--backend", choices=("rodin", "trellis"), default="rodin")
     parser.add_argument("--rodin-tier", default="Gen-2")
     parser.add_argument("--rodin-mesh-mode", choices=("Quad", "Raw"), default="Quad")
@@ -465,6 +483,8 @@ def main():
             run_stage2_trellis(args.ship, quality=args.quality, tex_size=args.tex_size or 2048, seed=args.seed)
     if args.stage in ("stage3", "all"):
         run_stage3(args.ship, info, args)
+    if args.stage == "inspect":
+        run_inspect(args.ship)
     if args.stage in ("qa", "all"):
         run_qa(args.ship, allow_fail=args.allow_qa_fail)
     if args.stage in ("verify", "all"):

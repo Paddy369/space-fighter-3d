@@ -92,6 +92,27 @@ Key guarantees (no blind kitbashing, no `CORRECTIVE_SMOOTH`, no `EDGE_SPLIT`, no
 
 ---
 
+## Artifact Inspection & Hard-Surface Remediation Workflow
+
+Full-ship textured orthos hide subtle geometry lumps, jagged Boolean seams, and wavy baked normal maps. Before approving any refined hero ship, run the reusable Blender artifact inspector:
+
+```bash
+python3 tools/ship_pipeline.py --ship vesper --stage inspect
+```
+
+`blender/inspect_artifacts.py` writes `build/ai_ships/<ship>/inspect/` containing:
+- **`artifact_audit.json`:** Per-zone edge dihedral stats (`>25°`, `>45°`), normal-projected local spike/wiggle vertex percentages, open/non-manifold counts, ranked `worst_zones`, and full-surface normal-map Laplacian roughness (`high_freq_pct <= 12%`). Passes when `hull_totals.spike_pct <= 15%`, `non_manifold_edges == 0`, and normal maps stay clean.
+- **`clay_sheet.png`:** 2×3 untextured matte neutral-grey clay + AO/Pointiness orthos (`top`, `bottom`, `side`, `front`, `rear`, `hero_3q`) exposing lumps, dents, and seam gaps without texture camouflage.
+- **`zones_clay_sheet.png` & `zones_textured_sheet.png`:** Identical 6-zone `960×720` close-up cameras rendered in matte clay and full PBR textures so every mechanical assembly and paint transition is inspected up close.
+
+**Remediation playbook (`blender/refine_rodin_vesper.py`, run iteratively up to 3 passes):**
+1. **Amputate melted mechanical assemblies** via watertight Boolean cuts (`EXACT`), keeping `nm=0, open=0`.
+2. **Smooth the organic shell** with OpenVDB Voxel Remesh (`voxel_size=0.032m`) + unmasked multi-pass `SMOOTH` and volume-preserving `LAPLACIANSMOOTH` (masking only amputation planes — never freezing `>26°` AI wrinkles).
+3. **Never bake raw lumpy Rodin normals.** Transfer only `Base Color` via a temporary `SHRINKWRAP(NEAREST_SURFACEPOINT)` proxy sitting flush on `high_obj`, run iterative neighbor dilation *before* bilateral denoising (plus an 8 px margin dilate to prevent mipmap/downsample bleed), apply linear-space luminance delighting, and self-bake a clean 4K MikkTSpace normal map from synthetic 3D `(x, |y|, z)` CAD-straight panel grooves + micro-grain. Record both `raw_bake_miss_pct` and post-dilation `bake_miss_pct` (the residual shipped in `BaseColor`).
+4. **Replace mechanical sub-assemblies** with clean beveled CAD parts using live `BEVEL` and `ARRAY` modifiers in `<ship>_editable.blend` (turbines with radial blades & cooling ribs, stepped rear thrusters with recessed glowing cores & cones, louver vents, gun-pod cowls & barrels, stadium nose bezel & slats, flush cockpit collar/glass/HUD, quadratic-fitted dorsal spine).
+
+---
+
 ## Capital-Ship Material Layering (81–146 m) in UE 5.9
 
 Never cram a 146 m carrier into a single unique 2K texture. Capitals combine their ship-specific macro `BaseColor`/`ORM`/`Normal` maps with seamless tileable `1024×1024` hard-surface detail maps (`T_HullDetail_Normal.png`, `T_HullDetail_Roughness.png` from `tools/make_hull_detail_textures.py`) via `/Game/Materials/M_CapitalHull_Master`.
