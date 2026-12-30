@@ -118,7 +118,8 @@ class AiPipelineGateTests(unittest.TestCase):
     def test_built_katuri_ships_pass_qa_and_artifact_audits(self):
         ships = (
             "vesper", "nautilus", "mite", "nymph", "wasp",
-            "scarab", "talon", "manta", "citadel", "chrysalis",
+            "scarab", "talon", "sickle", "manta", "calyx",
+            "citadel", "chrysalis",
         )
         checked = 0
         for ship in ships:

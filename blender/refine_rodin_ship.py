@@ -42,6 +42,8 @@ def _orient_matrix(key: str) -> Matrix:
     rz180 = Matrix.Rotation(radians(180.0), 4, "Z")
     if key == "nautilus":
         return rx90 @ rz90
+    if key == "calyx":
+        return Matrix.Rotation(radians(-90.0), 4, "X") @ rz90
     if key == "citadel":
         return rz180 @ ry90
     if key == "sickle":
