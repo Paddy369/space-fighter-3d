@@ -139,7 +139,14 @@ def _find_split_valley(arr: np.ndarray, axis: int) -> int:
     return lo + int(np.argmin(window))
 
 
-def split_turnaround(ship_key: str, turnaround_path: Path | None = None, out_dir: Path | None = None, size: int = 1024):
+def split_turnaround(
+    ship_key: str,
+    turnaround_path: Path | None = None,
+    out_dir: Path | None = None,
+    size: int = 1024,
+    layout: str = "top_bottom_side_front",
+    include_3q: bool = False,
+):
     ship_dir = AI_DIR / ship_key
     src = turnaround_path or (ship_dir / "stage1_turnaround.png")
     if not src.is_file():
@@ -152,12 +159,13 @@ def split_turnaround(ship_key: str, turnaround_path: Path | None = None, out_dir
     w, h = img.size
     mx = _find_split_valley(arr, axis=1)
     my = _find_split_valley(arr, axis=0)
-    print(f"Detected turnaround gutters at x={mx}/{w}, y={my}/{h}")
+    print(f"Detected turnaround gutters at x={mx}/{w}, y={my}/{h} (layout={layout})")
+    br_name = "front" if layout == "top_bottom_side_front" else "rear"
     quads = {
         "top": (0, 0, mx, my),
         "bottom": (mx, 0, w, my),
         "side": (0, my, mx, h),
-        "rear": (mx, my, w, h),
+        br_name: (mx, my, w, h),
     }
     saved = {}
     for name, box in quads.items():
@@ -170,6 +178,9 @@ def split_turnaround(ship_key: str, turnaround_path: Path | None = None, out_dir
         if not res["ok"]:
             raise RuntimeError(f"Stage 1 border validation failed for {out_path}: {res}")
         saved[name] = out_path
+    if include_3q:
+        clean_src = ship_dir / "stage1_clean.png"
+        saved["three_quarter"] = pad_single_view(clean_src, dest / "three_quarter.png", size=size)
     return saved
 
 
@@ -192,6 +203,9 @@ def main():
     parser.add_argument("--ship", required=True)
     parser.add_argument("--turnaround", type=Path, default=None)
     parser.add_argument("--front", type=Path, default=None, help="Optional single front image to pad into stage1_views/front.png")
+    parser.add_argument("--three-quarter", type=Path, default=None, help="Optional single 3/4 image to pad into stage1_views/three_quarter.png")
+    parser.add_argument("--layout", choices=("top_bottom_side_front", "top_bottom_side_rear"), default="top_bottom_side_front")
+    parser.add_argument("--include-3q", action="store_true", help="Also pad stage1_clean.png into stage1_views/three_quarter.png")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--size", type=int, default=1024)
     parser.add_argument("--validate-only", action="store_true")
@@ -205,7 +219,7 @@ def main():
         failed = False
         for f in files:
             res = validate_stage1_border(f)
-            print(f"{'OK  ' if res['ok'] else 'FAIL'} {f.name:12s} mean={res['border_mean']} spread={res['border_channel_spread']} std={res['border_std']}")
+            print(f"{'OK  ' if res['ok'] else 'FAIL'} {f.name:18s} mean={res['border_mean']} spread={res['border_channel_spread']} std={res['border_std']}")
             if not res["ok"]:
                 failed = True
         if failed:
@@ -214,8 +228,17 @@ def main():
 
     if args.front:
         pad_single_view(args.front.resolve(), dest / "front.png", size=args.size)
+    elif args.three_quarter:
+        pad_single_view(args.three_quarter.resolve(), dest / "three_quarter.png", size=args.size)
     else:
-        split_turnaround(args.ship, args.turnaround, dest, size=args.size)
+        split_turnaround(
+            args.ship,
+            args.turnaround,
+            dest,
+            size=args.size,
+            layout=args.layout,
+            include_3q=args.include_3q,
+        )
 
 
 if __name__ == "__main__":

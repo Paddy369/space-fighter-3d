@@ -9,11 +9,13 @@
       "length_m": 12,
       "lod0_target_tris": 28000,
       "lod1_target_tris": 6000,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "nymph": {
       "image": "Gemini_Generated_Image_82e526aafaf968c8.jpeg",
@@ -21,11 +23,13 @@
       "length_m": 13,
       "lod0_target_tris": 28000,
       "lod1_target_tris": 6000,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "wasp": {
       "image": "Gemini_Generated_Image_7b6dc913f61040bb.jpeg",
@@ -33,11 +37,13 @@
       "length_m": 15,
       "lod0_target_tris": 28000,
       "lod1_target_tris": 6000,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "vesper": {
       "image": "Gemini_Generated_Image_42080d34cd80ec4e.jpeg",
@@ -59,11 +65,13 @@
       "length_m": 17,
       "lod0_target_tris": 28000,
       "lod1_target_tris": 6000,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "talon": {
       "image": "Gemini_Generated_Image_328ea33787044f31.jpeg",
@@ -71,11 +79,13 @@
       "length_m": 24,
       "lod0_target_tris": 32000,
       "lod1_target_tris": 6500,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": false,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "sickle": {
       "image": "Gemini_Generated_Image_55e3487f7d978a86.jpeg",
@@ -95,11 +105,13 @@
       "length_m": 81,
       "lod0_target_tris": 36000,
       "lod1_target_tris": 7500,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "nautilus": {
       "image": "Gemini_Generated_Image_ed326be238e58a13.jpeg",
@@ -145,11 +157,13 @@
       "length_m": 146,
       "lod0_target_tris": 40000,
       "lod1_target_tris": 8500,
+      "tex_size": 4096,
       "yaw_deg": 90.0,
       "mirror_side": "pos",
       "remove_micro_turrets": false,
       "modular_cockpit": true,
-      "pilot": false
+      "pilot": false,
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     }
   }
 }

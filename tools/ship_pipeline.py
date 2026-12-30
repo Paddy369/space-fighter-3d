@@ -27,7 +27,7 @@ DINOV3_REPO = "facebook/dinov3-vitl16-pretrain-lvd1689m"
 DINOV3_LOCAL = ROOT / "build" / "models" / "dinov3-vitl16"
 
 RODIN_API_BASE = "https://api.hyper3d.com/api/v2"
-VIEW_ORDER = ("front", "rear", "top", "bottom", "side")
+VIEW_ORDER = ("three_quarter", "front", "top", "bottom", "side", "rear")
 
 sys.path.insert(0, str(ROOT / "tools"))
 from prep_stage1_views import validate_stage1_border  # noqa: E402

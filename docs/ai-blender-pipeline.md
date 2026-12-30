@@ -12,19 +12,21 @@ This document defines the rebuilt 4-stage pipeline for turning Gemini concept re
 
 ---
 
-## Stage 1 — Delighted 5-View Orthographic Pack
+## Stage 1 — Delighted 5-View Pack
 
 Target location: `build/ai_ships/<ship>/stage1_views/` containing five `1024×1024` flat-neutral (`#EAEAEA`) PNGs:
-- `front.png`, `rear.png`, `top.png`, `bottom.png`, `side.png`
+- Default layout (all new ships): `three_quarter.png`, `top.png`, `bottom.png`, `side.png`, `front.png`
+- Legacy layout (`vesper`, `nautilus`): `front.png`, `rear.png`, `top.png`, `bottom.png`, `side.png`
 
 Rules:
 - **True delighting:** Soft, even, shadowless diffuse lighting. Zero cast shadows, zero space glare, zero engine plumes, zero decals/text, zero backgrounds.
 - **Remove fragile micro-parts** (small protruding gun barrels, thin antennae) in 2D prep so Stage 2 produces clean mounting pockets rather than melted sticks.
 - **Automatic gutter-splitting & border gate:**
   ```bash
-  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship vesper
-  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship vesper --front /path/to/front.png
-  python3 tools/prep_stage1_views.py --ship vesper --validate-only
+  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship <key> --layout top_bottom_side_front --include-3q
+  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship <key> --three-quarter /path/to/3q.png
+  build/tools/trellis-silicon/.venv/bin/python tools/prep_stage1_views.py --ship <key> --front /path/to/front.png
+  python3 tools/prep_stage1_views.py --ship <key> --validate-only
   ```
   Every view's 12 px border strip must pass `mean >= 200`, `channel_spread <= 14`, and `std <= 18` before Stage 2 can run (preventing uncleaned space renders from ever entering reconstruction).
 
