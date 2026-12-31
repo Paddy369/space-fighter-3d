@@ -17,23 +17,26 @@ ASpaceFighterGameMode::ASpaceFighterGameMode()
 void ASpaceFighterGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+}
+
+void ASpaceFighterGameMode::RestartPlayer(AController* NewPlayer)
+{
+	Super::RestartPlayer(NewPlayer);
 
 	// Keep FlightRange launching as the Terran Kestrel while MissionOne launches as KFS Vengeance (Vesper).
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || !NewPlayer)
 	{
 		return;
 	}
 	const bool bHasDirector = TActorIterator<AMissionOneDirector>(World).operator bool();
 	if (!bHasDirector)
 	{
-		if (APlayerController* PC = World->GetFirstPlayerController())
+		if (AFighterPawn* Pawn = Cast<AFighterPawn>(NewPlayer->GetPawn()))
 		{
-			if (AFighterPawn* Pawn = Cast<AFighterPawn>(PC->GetPawn()))
-			{
-				Pawn->ApplyShipByKey(FName(TEXT("kestrel")));
-				Pawn->Callsign = TEXT("Terran Kestrel");
-			}
+			Pawn->DefaultShipKey = FName(TEXT("kestrel"));
+			Pawn->Callsign = TEXT("Terran Kestrel");
+			Pawn->ApplyShipByKey(Pawn->DefaultShipKey);
 		}
 	}
 }

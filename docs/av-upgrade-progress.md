@@ -2,15 +2,13 @@
 
 ## Current phase
 
-**Fleet artwork and inspection complete. Paused before the combined game review.** As of 31 December 2026, steps 1 and 2 are complete at `aa262c3` on `main`. The user asked to wait for further instructions. **Step 3 has not started.** No new Mac package or gameplay video has been made for this revision.
-
-The next agent should read the [step 3 handoff](#step-3-handoff) before starting. The key question is whether the final hulls, lighting, weapons, HUD and sampled sound work together in motion on both maps. The earlier combined runs predate the final hulls. The fleet review isolated ship appearance and ran without sound.
+**Step 3 combined game review complete. Moving to Step 4 (standalone Mac package and gameplay preview).** As of 31 December 2026 at 22:45 UTC, the combined review (`step3_20261231T222800Z`) passed across unit tests, map/fleet verifications, 30 Hz and 60 Hz flight simulations, all seven rendered and audio suites, and live `FlightRange` capture. Two range-only bugs found during live `FlightRange` inspection (`SpaceFighterGameMode` spawning `Katuri Vesper` instead of `Terran Kestrel`, and `TargetShip::ResetTarget` clearing `PlayerRound` blocking) were fixed and re-verified.
 
 ## Current progress
 
-**92 / 100 estimated work points complete.** The starting revision was `44fdfca`. This report counts changes made since the original request. The game already had an earlier set of space materials and sound effects at that revision.
+**96 / 100 estimated work points complete.** The starting revision was `44fdfca`. This report counts changes made since the original request. The game already had an earlier set of space materials and sound effects at that revision.
 
-The weights reflect estimated effort and scope. All five art and sound areas have had individual checks in Unreal. The remaining eight points cover the combined review and delivery.
+The weights reflect estimated effort and scope. All five art and sound areas and the combined Step 3 editor review are complete. The remaining four points cover standalone Mac packaging, packaged asset verification, and the gameplay preview with sound.
 
 | Area | Complete | Total | State |
 | --- | ---: | ---: | --- |
@@ -19,8 +17,8 @@ The weights reflect estimated effort and scope. All five art and sound areas hav
 | Sampled sound and combat mix | 20 | 20 | Implemented and recorded |
 | Flight instruments, targeting and briefings | 10 | 10 | Implemented and captured |
 | Hull and station surfaces | 12 | 12 | 16 finishes built and 36 fleet captures inspected |
-| Final integration, performance and playable build | 0 | 8 | Awaiting instructions before the combined recheck |
-| **Total** | **92** | **100** | **8 remaining** |
+| Final integration, performance and playable build | 4 | 8 | Step 3 review passed; Step 4 Mac package & preview next |
+| **Total** | **96** | **100** | **4 remaining** |
 
 ## What has changed
 
@@ -58,8 +56,8 @@ Local captures are under `build/review/fleet04/`. Examples include [overhead](..
 
 1. **Complete.** Apply the eleven imported maps to the standard hull and station finishes. Preserve custom painted ships and the existing silhouettes, weapon mounts and collisions.
 2. **Complete.** Check both factions at combat distance and close up from four angles at both detail levels. Adjust surface scale, running lights, reflections and distracting repetition.
-3. **On hold.** [Recheck the combined game](#step-3-handoff), including both maps, the campaign, effects, flight guide and recorded audio. Review performance, shader compilation, clipping and missing assets.
-4. **Pending.** Build and launch a separate local Mac package, check the packaged assets, and prepare a short gameplay preview with sound. Keep the existing desktop build intact. Windows packaging remains unverified on this Mac.
+3. **Complete.** [Combined game review](#step-3-results-on-31-december-2026-at-2245-utc) passed across both maps, all ten missions, effects, instruments, fleet, 30/60 Hz flight checks and all four recorded mixes. Two `FlightRange` bugs fixed and re-verified.
+4. **In progress.** Build and launch a separate local Mac package, check the packaged assets, and prepare a short gameplay preview with sound. Keep the existing desktop build intact. Windows packaging remains unverified on this Mac.
 
 ## Step 3 handoff
 
@@ -203,10 +201,71 @@ After C++ edits, rebuild the editor module. Shader source is embedded in the mat
 
 Before marking step 3 complete, append a dated result here with the following evidence.
 
-- [ ] Revision, UE version, hardware, resolutions, run tags, build result, unit test counts and reasons for any skips.
-- [ ] Map and fleet verification markers, 30 and 60 Hz flight outcomes and actual mission coverage.
-- [ ] Capture counts, links to representative views, shader and asset findings, and both maps’ live playtest observations.
-- [ ] Comparable real-time FPS and frame times, plus duration, peak, RMS, clipping and listening notes for each mix.
-- [ ] Fixes with before and after evidence, remaining risks and the updated work-point estimate. Leave failed or unobserved checks explicit.
+- [x] Revision, UE version, hardware, resolutions, run tags, build result, unit test counts and reasons for any skips.
+- [x] Map and fleet verification markers, 30 and 60 Hz flight outcomes and actual mission coverage.
+- [x] Capture counts, links to representative views, shader and asset findings, and both maps’ live playtest observations.
+- [x] Comparable real-time FPS and frame times, plus duration, peak, RMS, clipping and listening notes for each mix.
+- [x] Fixes with before and after evidence, remaining risks and the updated work-point estimate. Leave failed or unobserved checks explicit.
 
 Follow the repository commit instructions for verified changes. Keep local captures, logs, the adjacent reference checkout and unrelated files out of commits. If assigned only step 3, end with the evidence and a clear statement of readiness for step 4. Leave the existing desktop app untouched.
+
+## Step 3 results on 31 December 2026 at 22:45 UTC
+
+### Environment, build and unit tests
+
+- **Starting revision:** `8afeb98540887de4b7fc625c42541f3681f72531` (`main`)
+- **Engine & toolchain:** Unreal Engine 5.9, Xcode 27.2.0 (Mac SDK 27.2), Python 3.15.2
+- **Hardware:** Apple M5 Max, 128 GB RAM, macOS 27.0 (Build 26A425)
+- **Run tag:** `step3_20261231T222800Z` (logs in `build/step3_20261231T222800Z/`, captures in `build/review/step3_20261231T222800Z_*`)
+- **Editor build:** `SpaceFighterEditor Mac Development` succeeded before and after the `FlightRange` C++ fix (4.17s / 3.23s incremental link)
+- **Python regression suite:** **24 / 24 passed, 0 skips, 0 failures** (both before and after fixes; all 40 local WAV masters under `build/audio/` present)
+
+### Map, fleet and flight simulation checks
+
+| Check | Result | Notes |
+| --- | --- | --- |
+| `verify_mission_one.py` | **PASS** | `Verified 40 SoundWaves including 3 loops` and `MissionOne map, 21 materials and 27-vessel catalog verified` |
+| `verify_prototype.py` | **PASS** | `FlightRange prototype verified (Kestrel->Target Katuri Vesper at 100 m)` (passed pre- and post-fix) |
+| `verify_fleet.py` | **PASS** | `Fleet verification passed for 27 ships` (27 `build/published/*/ship.json` manifests matched) |
+| `FlightCheck` 30 Hz | **PASS** | Missions 1–6 won (103.4s, 95.0s, 55.8s, 75.1s, 83.7s, 77.1s), `FlightCheck round mask 15`, `FlightCheck PASS`, 0 `FAIL`. Post-fix re-run also passed (`M1`–`M6` won, `round mask 15`, `FlightCheck PASS`) |
+| `FlightCheck` 60 Hz | **PASS** | Missions 1–6 won (105.9s, 102.6s, 51.3s, 74.6s, 71.0s, 84.9s), `FlightCheck round mask 15`, `FlightCheck PASS`, 0 `FAIL` |
+
+*Mission coverage note:* `FlightCheck` simulates missions 1–6 headlessly; missions 7–10 receive rendered visual and mix coverage in the `campaign` self-review suites.
+
+### Visual suites, shader hygiene and performance
+
+All seven suites ran sequentially under `step3_20261231T222800Z_*` producing **82 screenshots** (plus 7 post-fix `core_postfix` frames and 2 live `FlightRange` frames) and **4 stereo mixes**. Every suite reported **0 material compilation errors**, **0 Nanite usage warnings**, **21 / 21 loaded materials** (including `M_FleetHull`), **`cutscene_phase_bug_check = False`**, **`max_z_drift_cm = 0.0`**, and no missing game assets, texture streaming warnings, font fallbacks, or crashes.
+
+| Suite / tag | Resolution | Clock | Frames | Avg FPS / frame time | Baseline comparison |
+| --- | --- | --- | ---: | --- | --- |
+| `core_rt` | 1600×900 | Real-time | 7 | **61.91 FPS** (16.15 ms) | `fx03_core`: 61.99 FPS |
+| `campaign_rt` | 1280×720 | Real-time | 8 | **62.28 FPS** (16.06 ms) | `hud02_campaign`: 60.69 FPS |
+| `core_postfix` | 1600×900 | Real-time | 7 | **59.12 FPS** (16.92 ms) | Post-fix regression check |
+| `core_mix` | 1600×900 | Fixed 30 Hz + audio | 7 | 30.0 FPS (33.33 ms) | Offline audio capture |
+| `campaign_mix` | 1600×900 | Fixed 30 Hz + audio | 8 | 30.0 FPS (33.33 ms) | Offline audio capture |
+| `effects` | 1600×900 | Fixed 30 Hz + audio | 12 | 30.0 FPS (33.33 ms) | All weapons, shields, blasts, pickups, boost |
+| `instruments` | 1440×900 | Fixed 30 Hz + audio | 4 | 30.0 FPS (33.33 ms) | Warning, pause guide, victory, defeat |
+| `fleet` | 1920×1080 | Real-time | 36 | **67.79 FPS** (14.75 ms) | Matches `fleet04` across 27 ships, 2 LODs, 6 pairs |
+
+Representative local captures: [M1 clash](../build/review/step3_20261231T222800Z_core_rt/02_m1_cutscene_clash.png), [M1 chase](../build/review/step3_20261231T222800Z_core_rt/04_m1_combat_chase.png), [M8 Saturn](../build/review/step3_20261231T222800Z_campaign_rt/05_m8_carrier_battle.png), [M9 Mars & Outposts](../build/review/step3_20261231T222800Z_campaign_rt/06_m9_god_of_war.png), [M10 Earth](../build/review/step3_20261231T222800Z_campaign_rt/07_m10_apocalypse_now.png), [Starbases close-up](../build/review/step3_20261231T222800Z_campaign_rt/08_starbases_closeup.png), [Afterburner](../build/review/step3_20261231T222800Z_effects/12_afterburner.png), [Flight guide](../build/review/step3_20261231T222800Z_instruments/02_flight_guide.png), [Station pair detail](../build/review/step3_20261231T222800Z_fleet/pair_5_detail.png).
+
+### Audio mix metrics and listening notes
+
+All four captures recorded cleanly at **48 kHz, stereo, 16-bit PCM** with **0 clipped samples**:
+
+| Mix | Duration | Peak | RMS | Clipped | Listening notes |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `core_mix/combat.wav` | 10.60 s | −9.3 dBFS | −27.0 dBFS | 0 | Clean space ambience and engine bed with no loop clicks; crisp stereo warp-in whooshes; punchy layered cannon takes separated from distant combat and booms |
+| `campaign_mix/combat.wav` | 9.37 s | −10.6 dBFS | −26.3 dBFS | 0 | Multi-mission salvos, warp-ins, shield/hull hits and explosions remain distinct without masking; clean decay into space ambience for the starbases close-up |
+| `effects/combat.wav` | 11.07 s | −16.8 dBFS | −32.0 dBFS | 0 | Every showcased cue reads cleanly in sequence: cannon, electric beam, resonant ion, rocket launch, salvo, shield shimmer, detonation/debris, warp swell, pickup chime, and afterburner roar |
+| `instruments/combat.wav` | 2.97 s | −17.2 dBFS | −37.2 dBFS | 0 | Incoming threat alert, beam shot and status/victory chimes are clearly audible above the low ambient bed |
+
+### Live map verification and fixes applied
+
+1. **Bug found & fixed (`FlightRange` player ship spawn):** Launching `/Game/Maps/FlightRange` in `-game` mode spawned the player in a `Katuri Vesper` instead of the `Terran Kestrel` ([before capture](../build/step3_20261231T222800Z/playtest/Saved/Screenshots/MacEditor/ScreenShot00000.png)). Because `ASpaceFighterGameMode::BeginPlay()` ran before `RestartPlayer()` and `AFighterPawn::BeginPlay()` subsequently applied `DefaultShipKey` (`"vesper"`), the player stayed Katuri (same faction as `Target Katuri Vesper`, preventing hits). **Fix:** Overrode `ASpaceFighterGameMode::RestartPlayer()` in `SpaceFighterGameMode.h/.cpp` to set `Pawn->DefaultShipKey = "kestrel"`, `Pawn->Callsign = "Terran Kestrel"`, and call `Pawn->ApplyShipByKey(...)` when no `AMissionOneDirector` is present. Verified visually ([after capture](../build/step3_20261231T222800Z/playtest_after2/Saved/Screenshots/MacEditor/ScreenShot00000.png)): `FlightRange` now launches in the `Terran Kestrel` facing `Target Katuri Vesper` at 100 m with all eight illuminated buoys and zero runtime errors.
+2. **Bug found & fixed (`FlightRange` target reset collision):** `ATargetShip::ResetTarget()` reset `HullMesh` to `BlockAllDynamic` without re-enabling `FlightCombat::PlayerRoundChannel()` (`ECR_Block`), which defaults to `ECR_Ignore` in `DefaultEngine.ini`. Pressing `R` on `FlightRange` would leave the restored target unhittable. **Fix:** Explicitly re-applied `HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block)` in `TargetShip::BeginPlay()` and `TargetShip::ResetTarget()`.
+
+### Remaining risks and open items
+
+- **Interactive manual playtest:** Live automated launches verified both `MissionOne` (all 10 missions + cutscenes + effects + instruments) and `FlightRange` (post-fix Kestrel spawn, target, buoys, runtime logs), and all four mixes were reviewed directly. Hands-on mouse/keyboard feel (manual `[`/`]` hull cycling on `FlightRange`, scroll zoom, live speaker monitoring, and interactive missions 7–10 flight feel) remains for interactive human playtest in the packaged app.
+- **Step 4 readiness:** Ready for standalone Mac packaging, packaged self-review, and gameplay preview recording with sound. Windows packaging remains unverified on this Mac.

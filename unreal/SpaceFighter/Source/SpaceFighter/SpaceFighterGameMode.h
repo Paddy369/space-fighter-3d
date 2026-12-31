@@ -15,6 +15,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Arena")
 	virtual void ResetArena();
 
+	virtual void RestartPlayer(AController* NewPlayer) override;
+
 protected:
 	virtual void BeginPlay() override;
 };

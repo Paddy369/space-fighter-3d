@@ -42,6 +42,7 @@ void ATargetShip::BeginPlay()
 {
 	Super::BeginPlay();
 	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
+	HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
 	FShipCatalog::ApplyFinishes(HullMesh);
 	InitialTransform = GetActorTransform();
 	CurrentHealth = MaxHealth;
@@ -104,6 +105,7 @@ void ATargetShip::ResetTarget()
 	{
 		HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 		HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
+		HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
 		HullMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		HullMesh->SetVisibility(true, true);
 	}
