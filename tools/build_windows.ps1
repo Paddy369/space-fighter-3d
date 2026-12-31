@@ -135,6 +135,16 @@ try {
         # 3. Import all 27 ships into /Game/Generated/Ships and disable Nanite on ship meshes
         $ImportArgs = @("tools\run_unreal.py", "unreal\import_fleet.py")
         if ($UsePublished) {
+            $ShipsRoot = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Generated\Ships"
+            Get-ChildItem -Path $ShipsRoot -Directory -Filter "Katuri_*" -ErrorAction SilentlyContinue | ForEach-Object {
+                $ShipDir = $_.FullName
+                $MeshName = "SM_" + $_.Name
+                foreach ($Sub in @((Join-Path $ShipDir "$MeshName\Textures"), (Join-Path $ShipDir "$MeshName\Materials"), (Join-Path $ShipDir "SourceLOD"))) {
+                    if (Test-Path $Sub) {
+                        Remove-Item -Path $Sub -Recurse -Force
+                    }
+                }
+            }
             $ImportArgs += @("--env", "SF_IMPORT_PUBLISHED=1", "--env", "SF_CLEAN_IMPORT=1")
         }
         $ImportArgs += @("--expect", "Fleet import complete for 27 ships")
