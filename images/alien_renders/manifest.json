@@ -57,7 +57,7 @@
       "remove_micro_turrets": true,
       "modular_cockpit": true,
       "pilot": true,
-      "stage1_notes": "5-view delighted orthographic pack (front, rear, top, bottom, side) on flat #EAEAEA background; plumes, twin mandible gun barrels, and ALLIED RS-2 decals removed."
+      "stage1_notes": "6-view delighted pack (3/4, front, rear, top, bottom, side) on flat #EAEAEA background; plumes, twin mandible gun barrels, and ALLIED RS-2 decals removed."
     },
     "scarab": {
       "image": "Gemini_Generated_Image_b45f07f3629d9fc1.jpeg",
@@ -127,7 +127,7 @@
       "remove_micro_turrets": true,
       "modular_cockpit": true,
       "pilot": false,
-      "stage1_notes": "5-view delighted orthographic pack (front, rear, top, bottom, side) on flat #EAEAEA background; plumes, turret barrels, and ALLIED FORCES / RS-2 decals removed."
+      "stage1_notes": "6-view delighted pack (3/4, front, rear, top, bottom, side) on flat #EAEAEA background; plumes, turret barrels, and ALLIED FORCES / RS-2 decals removed."
     },
     "calyx": {
       "image": "Gemini_Generated_Image_907c5659a3d4a391.jpeg",
