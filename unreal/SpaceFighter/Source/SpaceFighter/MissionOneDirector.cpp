@@ -332,6 +332,8 @@ void AMissionOneDirector::BeginPlay()
 		ReviewFrameCount = 0;
 		ReviewMaxZDriftCm = 0.f;
 		ReviewShotJsonEntries.Empty();
+		bCaptureFrames = FParse::Param(FCommandLine::Get(), TEXT("CaptureFrames"));
+		CaptureFrameIndex = 0;
 		if (GetWorld()->AllowAudioPlayback() && FParse::Param(FCommandLine::Get(), TEXT("CaptureMix")))
 		{
 			bRecordingMix = true;
@@ -3161,6 +3163,11 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		}
 #endif
 		UpdateSelfReview(Dt);
+		if (bCaptureFrames && bSelfReviewMode && (bRecordingMix || !FParse::Param(FCommandLine::Get(), TEXT("CaptureMix"))))
+		{
+			const FString FramePath = ReviewOutDir / FString::Printf(TEXT("frame_%05d.png"), CaptureFrameIndex++);
+			FScreenshotRequest::RequestScreenshot(FramePath, ReviewSuite != TEXT("effects"), false);
+		}
 		return;
 	}
 

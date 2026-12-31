@@ -2,23 +2,21 @@
 
 ## Current phase
 
-**Step 3 combined game review complete. Moving to Step 4 (standalone Mac package and gameplay preview).** As of 31 December 2026 at 22:45 UTC, the combined review (`step3_20261231T222800Z`) passed across unit tests, map/fleet verifications, 30 Hz and 60 Hz flight simulations, all seven rendered and audio suites, and live `FlightRange` capture. Two range-only bugs found during live `FlightRange` inspection (`SpaceFighterGameMode` spawning `Katuri Vesper` instead of `Terran Kestrel`, and `TargetShip::ResetTarget` clearing `PlayerRound` blocking) were fixed and re-verified.
+**Audiovisual upgrade complete (Steps 1–4 finished).** As of 31 December 2026 at 23:18 UTC, all four remaining milestones from the original checkpoint are complete: hull and station finishes applied and inspected, Step 3 combined game review passed (with two `FlightRange` bugs fixed and re-verified), and Step 4 delivered a separate standalone Mac Shipping package (`build/mac-package-av/Space Fighter 3D.app`) plus a 30.93-second 1600×900 30 FPS gameplay preview with synchronized 48 kHz stereo game audio (`build/preview/space_fighter_3d_preview.mp4`). The existing Desktop build remains untouched.
 
 ## Current progress
 
-**96 / 100 estimated work points complete.** The starting revision was `44fdfca`. This report counts changes made since the original request. The game already had an earlier set of space materials and sound effects at that revision.
-
-The weights reflect estimated effort and scope. All five art and sound areas and the combined Step 3 editor review are complete. The remaining four points cover standalone Mac packaging, packaged asset verification, and the gameplay preview with sound.
+**100 / 100 estimated work points complete.** The starting revision was `44fdfca`. All five art and sound areas, the combined Step 3 editor review, and the Step 4 standalone Mac package and gameplay preview are complete and verified.
 
 | Area | Complete | Total | State |
 | --- | ---: | ---: | --- |
-| Weapons, impacts, engines and interactable objects | 25 | 25 | Implemented and captured |
-| Deep space, planets and lighting | 25 | 25 | Implemented across all ten missions |
-| Sampled sound and combat mix | 20 | 20 | Implemented and recorded |
-| Flight instruments, targeting and briefings | 10 | 10 | Implemented and captured |
-| Hull and station surfaces | 12 | 12 | 16 finishes built and 36 fleet captures inspected |
-| Final integration, performance and playable build | 4 | 8 | Step 3 review passed; Step 4 Mac package & preview next |
-| **Total** | **96** | **100** | **4 remaining** |
+| Weapons, impacts, engines and interactable objects | 25 | 25 | Implemented, captured and packaged |
+| Deep space, planets and lighting | 25 | 25 | Implemented across all ten missions and packaged |
+| Sampled sound and combat mix | 20 | 20 | Implemented, recorded and packaged |
+| Flight instruments, targeting and briefings | 10 | 10 | Implemented, captured and packaged (both fonts in `.pak`) |
+| Hull and station surfaces | 12 | 12 | 16 finishes built, 36 fleet captures inspected and packaged |
+| Final integration, performance and playable build | 8 | 8 | Step 3 review passed; Step 4 Mac package & preview verified |
+| **Total** | **100** | **100** | **0 remaining** |
 
 ## What has changed
 
@@ -57,7 +55,7 @@ Local captures are under `build/review/fleet04/`. Examples include [overhead](..
 1. **Complete.** Apply the eleven imported maps to the standard hull and station finishes. Preserve custom painted ships and the existing silhouettes, weapon mounts and collisions.
 2. **Complete.** Check both factions at combat distance and close up from four angles at both detail levels. Adjust surface scale, running lights, reflections and distracting repetition.
 3. **Complete.** [Combined game review](#step-3-results-on-31-december-2026-at-2245-utc) passed across both maps, all ten missions, effects, instruments, fleet, 30/60 Hz flight checks and all four recorded mixes. Two `FlightRange` bugs fixed and re-verified.
-4. **In progress.** Build and launch a separate local Mac package, check the packaged assets, and prepare a short gameplay preview with sound. Keep the existing desktop build intact. Windows packaging remains unverified on this Mac.
+4. **Complete.** [Standalone Mac Shipping package and gameplay preview](#step-4-results-on-31-december-2026-at-2318-utc) built and verified under `build/mac-package-av/Space Fighter 3D.app` and `build/preview/space_fighter_3d_preview.mp4`. Existing desktop build left untouched. Windows packaging remains unverified on this Mac.
 
 ## Step 3 handoff
 
@@ -269,3 +267,36 @@ All four captures recorded cleanly at **48 kHz, stereo, 16-bit PCM** with **0 cl
 
 - **Interactive manual playtest:** Live automated launches verified both `MissionOne` (all 10 missions + cutscenes + effects + instruments) and `FlightRange` (post-fix Kestrel spawn, target, buoys, runtime logs), and all four mixes were reviewed directly. Hands-on mouse/keyboard feel (manual `[`/`]` hull cycling on `FlightRange`, scroll zoom, live speaker monitoring, and interactive missions 7–10 flight feel) remains for interactive human playtest in the packaged app.
 - **Step 4 readiness:** Ready for standalone Mac packaging, packaged self-review, and gameplay preview recording with sound. Windows packaging remains unverified on this Mac.
+
+## Step 4 results on 31 December 2026 at 23:18 UTC
+
+### Standalone Mac Shipping package
+
+- **Output bundle:** `build/mac-package-av/Space Fighter 3D.app` (1.4 GB self-contained `SpaceFighter-Mac-Shipping` arm64 bundle, ad-hoc signed, with bundled `Application.icns`, `CFBundleDisplayName = Space Fighter 3D`, and `ASSETS_CREDITS.md`). The pre-existing `/Users/paddy369/Desktop/Space Fighter 3D.app` was left completely untouched.
+- **Packaging notes:** Cooked and staged with `RunUAT.sh BuildCookRun -platform=Mac -clientconfig=Shipping -serverconfig=Shipping -cook -allmaps -build -stage -pak`. Two macOS packaging quirks were handled when assembling the standalone archive:
+  1. UE 5.9's `-archive` copied an older `Binaries/Mac/SpaceFighter-Mac-Shipping.app` stub rather than the freshly staged `Saved/StagedBuilds/Mac/SpaceFighter-Mac-Shipping.app`; the final bundle was copied directly from `Saved/StagedBuilds/Mac/`.
+  2. Local Xcode signing attached `com.apple.security.app-sandbox = true`, which blocked standalone self-review output writes; re-signing ad-hoc without the sandbox entitlement restored full filesystem access matching the Desktop bundle.
+- **Packaged asset verification:** Confirmed `SpaceFighter-Mac.pak` (11.3 MB) contains all four staged font/license files (`ChakraPetch-Bold.ttf`, `BarlowSemiCondensed-SemiBold.ttf`, and both OFL licenses) and `SpaceFighter-Mac.ucas` (1.02 GB) / `SpaceFighter-Mac.utoc` contain all 27 vessels, 21 parent materials (plus 16 hull instances), textures, 40 sound assets, and both maps. Confirmed `FlightRange` also boots cleanly from the packaged binary.
+
+### Packaged self-review results
+
+| Tag | Suite | Resolution | Clock | Result | Performance / audio |
+| --- | --- | --- | --- | --- | --- |
+| `step4_pkg_core_rt` | `core` | 1600×900 | Real-time | **PASS** (7/7, 21/21 mats, 0.0 cm Z drift) | **62.65 FPS** (15.96 ms) |
+| `step4_pkg_final_core` | `core` | 1600×900 | Real-time | **PASS** (7/7, 21/21 mats, 0.0 cm Z drift) | **62.79 FPS** (15.92 ms) |
+| `step4_pkg_campaign_rt` | `campaign` | 1280×720 | Real-time | **PASS** (8/8, 21/21 mats, 0.0 cm Z drift) | **62.42 FPS** (16.02 ms) |
+| `step4_pkg_core_mix` | `core` | 1600×900 | 30 Hz + audio | **PASS** (7/7) | 10.60 s, peak −7.5 dBFS, RMS −27.4 dBFS, 0 clipped |
+| `step4_pkg_campaign_mix` | `campaign` | 1600×900 | 30 Hz + audio | **PASS** (8/8) | 9.37 s, peak −10.6 dBFS, RMS −26.3 dBFS, 0 clipped |
+| `step4_pkg_effects` | `effects` | 1600×900 | 30 Hz + audio | **PASS** (12/12) | 11.07 s, peak −16.8 dBFS, RMS −32.0 dBFS, 0 clipped |
+| `step4_pkg_instruments` | `instruments` | 1440×900 | 30 Hz + audio | **PASS** (4/4, both `.ttf` fonts verified) | 2.97 s, peak −17.2 dBFS, RMS −37.2 dBFS, 0 clipped |
+
+### Gameplay preview with sound
+
+- **Output file:** [space_fighter_3d_preview.mp4](../build/preview/space_fighter_3d_preview.mp4) (13.5 MB, 1600×900, 30.00 fps H.264 High `yuv420p` `+faststart`, 48 kHz stereo 192 kbps AAC, 30.93 s).
+- **Capture method:** Added an opt-in `-CaptureFrames` command-line flag to `AMissionOneDirector` (only active alongside `-SelfReview`, zero runtime cost otherwise) to record contiguous 30 Hz frames locked 1:1 with `-CaptureMix` audio directly from `build/mac-package-av/Space Fighter 3D.app` across `core` (317 frames / 10.57 s), `campaign` (280 frames / 9.33 s), and `effects` (331 frames / 11.03 s), then encoded and verified A/V playback with FFmpeg.
+- **Final regression checks:** `python3 -m unittest discover -s tests -v` (**24 / 24 OK**) and `step4_pkg_final_core` (**62.79 FPS**, 21/21 materials, 0.0 cm Z drift) both passed after adding `-CaptureFrames`.
+
+### Remaining open items
+
+- **Interactive manual playtest:** Hands-on mouse/keyboard flight feel and live speaker monitoring in `build/mac-package-av/Space Fighter 3D.app` remain for interactive human playtest.
+- **Windows packaging:** Still unverified on this Mac; run `tools\build_windows.ps1 -Published -Package -SelfReview` on Windows 11.

@@ -264,6 +264,8 @@ private:
 	// Automated -SelfReview storyboard & telemetry runner.
 	bool bSelfReviewMode = false;
 	bool bRecordingMix = false;
+	bool bCaptureFrames = false;
+	int32 CaptureFrameIndex = 0;
 	FString ReviewOutDir;
 	FString ReviewSuite = TEXT("core");
 	int32 ReviewStep = 0;
