@@ -1,641 +1,315 @@
 #include "SpaceFighterHUD.h"
 
 #include "AIShip.h"
-#include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/Font.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
-#include "FighterProjectile.h"
+#include "FlightDisplay.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
-#include "SpacePowerup.h"
 #include "TargetShip.h"
 
-void ASpaceFighterHUD::DrawShadowedText(const FString& Text, const FLinearColor& Color, float X, float Y, UFont* Font, float Scale)
+namespace FlightDisplay
 {
-	DrawText(Text, FLinearColor(0.f, 0.f, 0.f, Color.A * 0.85f), X + 1.5f, Y + 1.5f, Font, Scale);
-	DrawText(Text, Color, X, Y, Font, Scale);
-}
+    // Canvas uses the UFont to choose a glyph cache even when a Slate
+    // font descriptor supplies an explicit size. Keep it alive with the HUD.
+    static UFont* LoadFace(UObject* Owner, const TCHAR* Filename)
+    {
+        const FString Path = FPaths::ProjectContentDir()/TEXT("Fonts")/Filename;
+        if (!IFileManager::Get().FileExists(*Path))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Missing instrument font %s"),*Path);
+            return GEngine->GetMediumFont();
+        }
+        UFont* Face = NewObject<UFont>(Owner,NAME_None,RF_Transient);
+        Face->FontCacheType = EFontCacheType::Runtime;
+        Face->GetMutableInternalCompositeFont() = FCompositeFont(NAME_None,Path,
+            EFontHinting::AutoLight,EFontLoadingPolicy::LazyLoad);
+        return Face;
+    }
 
-void ASpaceFighterHUD::DrawCenteredText(const FString& Text, const FLinearColor& Color, float CenterX, float Y, UFont* Font, float Scale)
-{
-	float TW = 0.f, TH = 0.f;
-	GetTextSize(Text, TW, TH, Font, Scale);
-	DrawShadowedText(Text, Color, CenterX - TW * 0.5f, Y, Font, Scale);
-}
+    static FString MissionName(const AMissionOneDirector& Mission)
+    {
+        FString Name = Mission.MissionTitle;
+        const int32 Split = Name.Find(TEXT("—"));
+        if (Split != INDEX_NONE) Name.RightChopInline(Split+1);
+        return Name.TrimStartAndEnd();
+    }
 
-void ASpaceFighterHUD::DrawRightText(const FString& Text, const FLinearColor& Color, float RightX, float Y, UFont* Font, float Scale)
-{
-	float TW = 0.f, TH = 0.f;
-	GetTextSize(Text, TW, TH, Font, Scale);
-	DrawShadowedText(Text, Color, RightX - TW, Y, Font, Scale);
-}
+    // Twin swept wings and a central ship, repeated in the cockpit and briefings.
+    static void Emblem(FDisplay& D, FVector2D Center, float Size, FLinearColor Color)
+    {
+        for (float S : {-1.f,1.f})
+        {
+            D.Tri(Center+FVector2D(S,-.42)*Size,Center+FVector2D(.36*S,.52)*Size,
+                  Center+FVector2D(.25*S,.06)*Size,Color);
+            D.Tri(Center+FVector2D(.17*S,.52)*Size,Center+FVector2D(0,-.96)*Size,
+                  Center+FVector2D(0,.29)*Size,Ice);
+        }
+    }
 
-void ASpaceFighterHUD::DrawDiamond(float X, float Y, float Radius, const FLinearColor& Color, float Thickness)
-{
-	DrawLine(X, Y - Radius, X + Radius, Y, Color, Thickness);
-	DrawLine(X + Radius, Y, X, Y + Radius, Color, Thickness);
-	DrawLine(X, Y + Radius, X - Radius, Y, Color, Thickness);
-	DrawLine(X - Radius, Y, X, Y - Radius, Color, Thickness);
-}
+    static void Briefing(FDisplay& D, const AMissionOneDirector& M)
+    {
+        const bool Intro = M.Phase == EMissionPhase::IntroCutscene;
+        const bool Won = M.Phase == EMissionPhase::Victory;
+        const float Bar = FMath::Max(88.f,D.H*.094f);
+        const float Lower = D.H - (Intro ? Bar : Bar+34.f);
+        const FLinearColor Hue = Intro ? Cyan : Won ? Mint : Coral;
+        D.Box(0,0,D.W,Bar,Alpha(Ink,.97f));
+        D.Box(0,Lower,D.W,D.H-Lower,Alpha(Ink,.97f));
+        for (float Y : {Bar-1.f,Lower})
+        {
+            D.Fade(0,Y,D.W*.5f,1.3f,Alpha(Hue,.09f),Alpha(Hue,.59f));
+            D.Fade(D.W*.5f,Y,D.W*.5f,1.3f,Alpha(Hue,.59f),Alpha(Hue,.09f));
+        }
+        Emblem(D,{54,Bar*.5f},24.f,Hue);
+        D.Label(FString::Printf(TEXT("MISSION   %02d   /   10"),M.CurrentMission),94,Bar*.5f-12,16,Hue);
+        D.Title(MissionName(M),94,Bar*.5f+11,19,Ice,EAlign::Left,294);
+        const FString Headline = M.CaptionTitle == M.MissionTitle ?
+            TEXT("MISSION BRIEFING") : M.CaptionTitle;
+        if (!Headline.IsEmpty())
+        {
+            D.Title(Headline,D.W*.5f,Bar*.5f,30,Intro ? Ice : Hue,EAlign::Center,D.W-795);
+            D.Box(D.W*.5f-26,Bar-3,52,3,Hue);
+        }
+        if (Intro)
+        {
+            D.Label(TEXT("SPACE  /  ENTER"),D.W-118,Bar*.5f,16,Muted,EAlign::Right);
+            D.Box(D.W-101,Bar*.5f-12,1,24,Alpha(Cyan,.48f));
+            D.Title(TEXT("SKIP"),D.W-33,Bar*.5f,17,Hue,EAlign::Right);
+        }
+        else
+        {
+            D.Label(FString::Printf(TEXT("%02d   KILLS"),M.Kills),D.W-193,Bar*.5f,17,Muted,EAlign::Right);
+            D.Title(FString::Printf(TEXT("%06d"),M.Score),D.W-35,Bar*.5f,26,Hue,EAlign::Right);
+        }
 
-void ASpaceFighterHUD::DrawTriangle(float X, float Y, float Radius, const FLinearColor& Color, float Thickness)
-{
-	DrawLine(X, Y - Radius, X + Radius * 0.9f, Y + Radius * 0.8f, Color, Thickness);
-	DrawLine(X + Radius * 0.9f, Y + Radius * 0.8f, X - Radius * 0.9f, Y + Radius * 0.8f, Color, Thickness);
-	DrawLine(X - Radius * 0.9f, Y + Radius * 0.8f, X, Y - Radius, Color, Thickness);
-}
+        TArray<FString> Lines;
+        M.CaptionBody.ParseIntoArrayLines(Lines,false);
+        const float Step = FMath::Min(30.f,(Bar-9.f)/FMath::Max(1,Lines.Num()));
+        float Y = Lower + Bar*.5f - (Lines.Num()-1)*Step*.5f;
+        for (const FString& Line : Lines)
+        {
+            D.Label(Line,D.W*.5f,Y,FMath::Min(24.f,Step*.85f),Ice,EAlign::Center,D.W-180);
+            Y += Step;
+        }
+        if (!Intro)
+        {
+            D.Label(Won && M.CurrentMission < 10 ? TEXT("SPACE   NEXT MISSION          R   REPLAY") :
+                    TEXT("R   RETRY          1–9, 0   SELECT MISSION"),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
+        }
+    }
 
-void ASpaceFighterHUD::DrawCornerFrame(float X, float Y, float W, float H, const FLinearColor& Color, float CornerLen, float Thickness)
-{
-	const FLinearColor Subtle(Color.R, Color.G, Color.B, Color.A * 0.30f);
-	DrawLine(X, Y, X + W, Y, Subtle, 1.f);
-	DrawLine(X, Y + H, X + W, Y + H, Subtle, 1.f);
-	DrawLine(X, Y, X, Y + H, Subtle, 1.f);
-	DrawLine(X + W, Y, X + W, Y + H, Subtle, 1.f);
+    static void MissionPanel(FDisplay& D, const AMissionOneDirector& M, float Banner)
+    {
+        int32 Alive = 0, Total = 0;
+        float Integrity = 0;
+        FString Station;
+        M.GetObjectiveStationSummary(Alive,Total,Integrity,Station);
+        const bool StationActive = Alive > 0 && Total > 0;
+        TArray<FString> Goals;
+        D.Wrap(M.ObjectiveText,18.f,391.f,Goals);
+        const float Shift = 21.f*FMath::Max(0,Goals.Num()-1);
+        const float Height = (StationActive ? 147.f : 116.f)+Shift;
+        const float Width = 430.f;
+        // Chamfer the outer corner and keep the open edge over the scene quiet.
+        D.Fade(26,24,Width,Height-15,Alpha(Panel,.95f),Alpha(Panel,.76f));
+        D.Quad({26,24+Height-15},{26+Width,24+Height-15},{26+Width-15,24+Height},{26,24+Height},
+               Alpha(Panel,.95f),Alpha(Panel,.76f));
+        D.Box(26,24,3,Height,Cyan);
+        D.Fade(29,24,Width-3,1.2f,Alpha(Cyan,.6f),Alpha(Cyan,0));
+        Emblem(D,{58,50},19,Cyan);
+        D.Label(FString::Printf(TEXT("M%02d"),M.CurrentMission),90,49,17,Cyan);
+        D.Box(129,39,1,21,Alpha(Muted,.6f));
+        D.Title(MissionName(M),144,49,21,Ice,EAlign::Left,Width-138);
+        for (int32 I=0; I<Goals.Num(); ++I)
+        {
+            D.Label(Goals[I],45,80+I*21,18,Ice,EAlign::Left,Width-39);
+        }
+        D.Fade(45,99+Shift,Width-40,1.3f,Alpha(Muted,.4f),Alpha(Muted,.08f));
 
-	DrawLine(X, Y, X + CornerLen, Y, Color, Thickness);
-	DrawLine(X, Y, X, Y + CornerLen, Color, Thickness);
-	DrawLine(X + W - CornerLen, Y, X + W, Y, Color, Thickness);
-	DrawLine(X + W, Y, X + W, Y + CornerLen, Color, Thickness);
-	DrawLine(X, Y + H, X + CornerLen, Y + H, Color, Thickness);
-	DrawLine(X, Y + H - CornerLen, X, Y + H, Color, Thickness);
-	DrawLine(X + W - CornerLen, Y + H, X + W, Y + H, Color, Thickness);
-	DrawLine(X + W, Y + H - CornerLen, X + W, Y + H, Color, Thickness);
-}
+        FString Fleet;
+        switch (M.CurrentMission)
+        {
+            case 2:
+                Fleet = FString::Printf(TEXT("ALLIES   %02d       JUMPED   %02d"),M.GetAliveAlliesCount(),M.EscapedAllies);
+                break;
+            case 4:
+                Fleet = FString::Printf(TEXT("TRANSPORTS   %02d       ESCAPED   %02d"),
+                                        M.GetAliveEnemyTransportsCount(),M.TransportsEscaped);
+                break;
+            case 7:
+                Fleet = FString::Printf(TEXT("SUPPLIES   %d / %d       LOST   %d / %d"),
+                                        M.SuppliesDelivered,M.SuppliesTotal,M.SuppliesLost,M.MaxSuppliesLost);
+                break;
+            default:
+                Fleet = FString::Printf(TEXT("FLEET   %02d / %02d"),M.GetAliveAlliesCount(),M.InitialAllies);
+                break;
+        }
+        D.Diamond({51,118+Shift},5.5f,Cyan,2);
+        D.Label(Fleet,66,118+Shift,16,Cyan,EAlign::Left,235);
+        D.Tri({329,112+Shift},{322,124+Shift},{336,124+Shift},Coral);
+        D.Label(FString::Printf(TEXT("HOSTILES   %02d"),M.GetAliveHostilesCount()),343,118+Shift,16,
+                FLinearColor(1.f,.31f,.18f));
+        if (StationActive)
+        {
+            const FLinearColor Accent = M.CurrentMission == 6 || M.CurrentMission == 7 ? Mint : Amber;
+            if (Total > 1) Station += FString::Printf(TEXT("   %d / %d"),Alive,Total);
+            D.Label(Station.ToUpper(),45,148+Shift,15,Accent,EAlign::Left,155);
+            D.Meter(213,145+Shift,176,7,16,Integrity,Accent);
+            D.Label(FString::Printf(TEXT("%.0f%%"),100*Integrity),436,148+Shift,16,Ice,EAlign::Right);
+        }
 
-void ASpaceFighterHUD::DrawRing(float X, float Y, float Radius, int32 Segments, const FLinearColor& Color, float Thickness)
-{
-	const float Step = (2.f * PI) / Segments;
-	for (int32 i = 0; i < Segments; ++i)
-	{
-		const float A0 = i * Step;
-		const float A1 = (i + 1) * Step;
-		DrawLine(X + FMath::Cos(A0) * Radius, Y + FMath::Sin(A0) * Radius,
-		         X + FMath::Cos(A1) * Radius, Y + FMath::Sin(A1) * Radius, Color, Thickness);
-	}
-}
+        // Separate tactical transmissions from the target and lead reticles.
+        const float Right = D.W-28;
+        D.Fade(Right-350,24,350,55,Alpha(Ink,.05f),Alpha(Panel,.92f));
+        D.Label(TEXT("KILLS"),Right-257,50,16,Muted,EAlign::Right);
+        D.Title(FString::Printf(TEXT("%02d"),M.Kills),Right-215,50,23,Ice,EAlign::Right);
+        D.Box(Right-199,38,1.3f,24,Alpha(Muted,.5f));
+        D.Label(TEXT("SCORE"),Right-131,50,16,Muted,EAlign::Right);
+        D.Title(FString::Printf(TEXT("%06d"),M.Score),Right-14,50,24,Cyan,EAlign::Right,108);
+        D.Box(Right-3,24,3,55,Cyan);
+        if (M.GetReturningCount() > 0)
+        {
+            D.Label(FString::Printf(TEXT("%02d RETURNING"),M.GetReturningCount()),Right-328,50,15,Mint,EAlign::Right);
+        }
+        if (Banner <= 0.f || M.CaptionTitle.IsEmpty()) return;
+        const float A = FMath::Min(1.f,Banner*1.6f);
+        TArray<FString> Lines;
+        D.Wrap(M.CaptionBody,17.f,494.f,Lines);
+        const float BoxHeight = 44.f + Lines.Num()*22;
+        D.Fade(Right-518,91,518,BoxHeight,Alpha(Ink,.42f*A),Alpha(Ink,.88f*A));
+        D.Box(Right-3,91,3,BoxHeight,Alpha(Amber,A));
+        D.Title(M.CaptionTitle,Right-16,111,19,Alpha(Amber,A),EAlign::Right,474);
+        for (int32 I=0; I<Lines.Num(); I++)
+        {
+            D.Label(Lines[I],Right-16,137+I*22,17,Alpha(Ice,A),EAlign::Right,494);
+        }
+    }
 
-void ASpaceFighterHUD::DrawCutsceneOverlay(const AMissionOneDirector* Director, UFont* Font, float W, float H)
-{
-	const float BarH = H * 0.11f * LetterboxAlpha;
-	if (BarH > 1.f)
-	{
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.96f), 0.f, 0.f, W, BarH);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.96f), 0.f, H - BarH, W, BarH);
-		DrawLine(0.f, BarH, W, BarH, FLinearColor(0.24f, 0.90f, 0.88f, 0.4f * LetterboxAlpha), 1.5f);
-		DrawLine(0.f, H - BarH, W, H - BarH, FLinearColor(0.24f, 0.90f, 0.88f, 0.4f * LetterboxAlpha), 1.5f);
-	}
+    static void RangePanel(FDisplay& D, const AFighterPawn& Pawn)
+    {
+        ATargetShip* Target = nullptr;
+        float Nearest = TNumericLimits<float>::Max();
+        for (TActorIterator<ATargetShip> It(Pawn.GetWorld()); It; ++It)
+        {
+            const float Dist = FVector::Distance(Pawn.GetActorLocation(),It->GetActorLocation());
+            if (Dist < Nearest) { Target = *It; Nearest = Dist; }
+        }
+        if (!Target) return;
+        D.Fade(26,24,390,117,Alpha(Panel,.94f),Alpha(Panel,.68f));
+        D.Box(26,24,3,117,Cyan);
+        D.Title(TEXT("FLIGHT RANGE"),46,51,22,Cyan);
+        D.Label(TEXT("[   ]    CYCLE SHIP"),396,51,16,Muted,EAlign::Right);
+        D.Label(Target->bDestroyed ? TEXT("Destroyed    /    R to respawn") : Target->DisplayName,
+                46,87,20,Ice);
+        D.Title(FString::Printf(TEXT("%.0f m"),Nearest*.01f),396,87,17,Amber,EAlign::Right);
+        D.Meter(46,114,351,7,18,Target->CurrentHealth/FMath::Max(1.f,Target->MaxHealth),Amber);
+    }
 
-	const FLinearColor Gold(1.0f, 0.86f, 0.38f, 1.f);
-	const FLinearColor Cyan(0.45f, 0.94f, 0.98f, 1.f);
-	const FLinearColor White(0.95f, 0.97f, 1.0f, 1.f);
-	const FLinearColor Red(1.0f, 0.36f, 0.32f, 1.f);
-	const FLinearColor TitleCol = Director->Phase == EMissionPhase::Defeat ? Red
-		: (Director->Phase == EMissionPhase::Victory ? Cyan : Gold);
-
-	// Keep text on the matte, clear of bright planets and weapon flashes.
-	const bool bIntro = Director->Phase == EMissionPhase::IntroCutscene;
-	const float Scale = FMath::Clamp(FMath::Min(W / 1440.f, H / 810.f), 0.62f, 2.f);
-	if (!Director->CaptionTitle.IsEmpty())
-	{
-		DrawCenteredText(Director->CaptionTitle, TitleCol, W * 0.5f, H * 0.055f - Scale * 14.f, Font, 1.65f * Scale);
-	}
-	if (!Director->CaptionBody.IsEmpty())
-	{
-		TArray<FString> Lines;
-		Director->CaptionBody.ParseIntoArrayLines(Lines, false);
-		float StartY = H * (bIntro ? 0.945f : 0.925f) - Lines.Num() * 13.f * Scale;
-		for (const FString& Line : Lines)
-		{
-			DrawCenteredText(Line, White, W * 0.5f, StartY, Font, 1.24f * Scale);
-			StartY += 26.f * Scale;
-		}
-	}
-
-	if (bIntro)
-	{
-		DrawRightText(TEXT("SPACE / ENTER   SKIP"), FLinearColor(0.65f, 0.77f, 0.86f, 0.9f),
-		              W - 26.f * Scale, H * 0.055f - Scale * 6.f, Font, 0.8f * Scale);
-	}
-	else
-	{
-		DrawShadowedText(FString::Printf(TEXT("SCORE: %d   ·   KILLS: %d"), Director->Score, Director->Kills),
-		                 Cyan, 36.f, H * 0.962f, Font, 0.88f * Scale);
-		DrawRightText(Director->Phase == EMissionPhase::Victory && Director->CurrentMission < 10
-		                  ? TEXT("SPACE Next Mission   ·   R Replay")
-		                  : TEXT("R Replay / Retry   ·   1-9,0 Missions"),
-		              Gold, W - 36.f, H * 0.962f, Font, 0.88f * Scale);
-	}
-}
-
-void ASpaceFighterHUD::DrawMissionPanel(const AMissionOneDirector* Director, UFont* Font, float /*W*/)
-{
-	const FLinearColor PanelBg(0.03f, 0.06f, 0.10f, 0.72f);
-	const FLinearColor Border(0.24f, 0.88f, 0.92f, 0.50f);
-	const FLinearColor Cyan(0.42f, 0.94f, 0.98f, 1.f);
-	const FLinearColor Orange(1.0f, 0.58f, 0.34f, 1.f);
-	const FLinearColor Gold(1.0f, 0.84f, 0.28f, 1.f);
-	const FLinearColor White(0.92f, 0.95f, 1.0f, 1.f);
-	const FLinearColor Muted(0.68f, 0.78f, 0.88f, 1.f);
-
-	int32 StAlive = 0;
-	int32 StTotal = 0;
-	float StPct = 0.f;
-	FString StLabel;
-	Director->GetObjectiveStationSummary(StAlive, StTotal, StPct, StLabel);
-	const bool bShowStations = (StTotal > 0 && StAlive > 0);
-
-	const float PW = 408.f;
-	const float PH = bShowStations ? 148.f : 122.f;
-	DrawRect(PanelBg, 22.f, 20.f, PW, PH);
-	DrawCornerFrame(22.f, 20.f, PW, PH, Border, 14.f, 2.0f);
-
-	DrawShadowedText(Director->MissionTitle, Cyan, 34.f, 28.f, Font, 0.90f);
-	DrawShadowedText(Director->ObjectiveText, White, 34.f, 52.f, Font, 0.82f);
-	if (Director->CurrentMission == 2)
-	{
-		DrawShadowedText(FString::Printf(TEXT("ALLIES: %d   JUMPED: %d"), Director->GetAliveAlliesCount(), Director->EscapedAllies),
-		                 Cyan, 34.f, 78.f, Font, 0.82f);
-	}
-	else if (Director->CurrentMission == 4)
-	{
-		DrawShadowedText(FString::Printf(TEXT("TRANSPORTS: %d   ESC: %d"), Director->GetAliveEnemyTransportsCount(), Director->TransportsEscaped),
-		                 Gold, 34.f, 78.f, Font, 0.82f);
-	}
-	else if (Director->CurrentMission == 7)
-	{
-		DrawShadowedText(FString::Printf(TEXT("SUPPLIES: %d/%d  LOST: %d/%d"),
-		                                 Director->SuppliesDelivered, Director->SuppliesTotal,
-		                                 Director->SuppliesLost, Director->MaxSuppliesLost),
-		                 Cyan, 34.f, 78.f, Font, 0.80f);
-	}
-	else
-	{
-		DrawShadowedText(FString::Printf(TEXT("ALLIED FLEET: %d / %d"), Director->GetAliveAlliesCount(), Director->InitialAllies),
-		                 Cyan, 34.f, 78.f, Font, 0.82f);
-	}
-	DrawShadowedText(FString::Printf(TEXT("HOSTILES: %d"), Director->GetAliveHostilesCount()),
-	                 Orange, 276.f, 78.f, Font, 0.82f);
-	const FString FleetLine = Director->GetReturningCount() > 0
-		? FString::Printf(TEXT("RETURNING: %d   |   KILLS: %d   |   SCORE: %d"), Director->GetReturningCount(), Director->Kills, Director->Score)
-		: FString::Printf(TEXT("KILLS: %d  |  SCORE: %d  |  1-9,0 Missions"), Director->Kills, Director->Score);
-	DrawShadowedText(FleetLine,
-	                 Muted, 34.f, 104.f, Font, 0.78f);
-
-	if (bShowStations)
-	{
-		const bool bAlliedStation = (Director->CurrentMission == 6 || Director->CurrentMission == 7);
-		const FString LabelText = StTotal > 1
-			? FString::Printf(TEXT("%s (%d/%d)"), *StLabel, StAlive, StTotal)
-			: StLabel;
-		DrawShadowedText(LabelText, bAlliedStation ? Cyan : Gold, 34.f, 128.f, Font, 0.72f);
-		DrawRect(FLinearColor(0.08f, 0.12f, 0.18f, 0.9f), 204.f, 130.f, 210.f, 11.f);
-		DrawRect(bAlliedStation ? Cyan : Orange, 205.f, 131.f, 208.f * FMath::Clamp(StPct, 0.f, 1.f), 9.f);
-	}
-}
-
-void ASpaceFighterHUD::DrawCombatIndicators(AFighterPawn* Pawn, APlayerController* PC, UFont* Font, float W, float H)
-{
-	const float CX = W * 0.5f;
-	const float CY = H * 0.5f;
-	const FLinearColor Cyan(0.38f, 0.94f, 0.96f, 0.92f);
-	const FLinearColor Orange(1.0f, 0.44f, 0.28f, 0.92f);
-	const FLinearColor Gold(1.0f, 0.84f, 0.28f, 0.98f);
-	const FLinearColor White(0.95f, 0.98f, 1.0f, 0.95f);
-
-	// Mouse crosshair on screen (2.5D plane aim cursor).
-	const float RX = Pawn->HasMouseAim() ? Pawn->GetAimCursorScreen().X : CX;
-	const float RY = Pawn->HasMouseAim() ? Pawn->GetAimCursorScreen().Y : CY;
-	DrawRing(RX, RY, 13.f, 16, Cyan, 1.6f);
-	DrawLine(RX - 20.f, RY, RX - 8.f, RY, Cyan, 1.4f);
-	DrawLine(RX + 8.f, RY, RX + 20.f, RY, Cyan, 1.4f);
-	DrawLine(RX, RY - 20.f, RX, RY - 8.f, Cyan, 1.4f);
-	DrawLine(RX, RY + 8.f, RX, RY + 20.f, Cyan, 1.4f);
-
-	// Warn about incoming homing seekers or guided rockets actively tracking the player.
-	float Nearest = 19000.f;
-	const AFighterProjectile* Threat = nullptr;
-	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
-	{
-		if (!It->Tracks(Pawn)) continue;
-		const float Distance = FVector::Dist2D(Pawn->GetActorLocation(), It->GetActorLocation());
-		if (Distance < Nearest)
-		{
-			Threat = *It;
-			Nearest = Distance;
-		}
-	}
-	FVector2D Center = FVector2D::ZeroVector;
-	FVector2D Incoming = FVector2D::ZeroVector;
-	if (Threat && PC->ProjectWorldLocationToScreen(Pawn->GetActorLocation(), Center) &&
-		PC->ProjectWorldLocationToScreen(Threat->GetActorLocation(), Incoming))
-	{
-		const FVector2D Dir = (Incoming - Center).GetSafeNormal();
-		const FVector2D Side(-Dir.Y, Dir.X);
-		const FVector2D Tip = Center + Dir * 56.f;
-		const bool bIsRocket = Threat->GetRound() == EFlightRound::Rocket;
-		const FLinearColor WarnCol = bIsRocket
-			? FLinearColor(1.f, 0.32f, 0.08f, 0.95f)
-			: FLinearColor(1.f, 0.08f, 0.45f, 0.95f);
-		for (float Sign : {-1.f, 1.f})
-		{
-			const FVector2D Wing = Tip - Dir * 10.f + Side * (Sign * 9.f);
-			DrawLine(Wing.X, Wing.Y, Tip.X, Tip.Y, WarnCol, 2.4f);
-		}
-		DrawCenteredText(bIsRocket ? TEXT("ROCKET") : TEXT("SEEKER"), WarnCol, Center.X, Center.Y + 64.f, Font, 0.82f);
-	}
-
-	// Hit & kill markers.
-	if (Pawn->GetHitMarkerTimer() > 0.f)
-	{
-		const float A = FMath::Clamp(Pawn->GetHitMarkerTimer() / 0.16f, 0.f, 1.f);
-		const FLinearColor HM(1.0f, 0.92f, 0.45f, A);
-		DrawLine(RX - 18.f, RY - 18.f, RX - 8.f, RY - 8.f, HM, 2.2f);
-		DrawLine(RX + 18.f, RY - 18.f, RX + 8.f, RY - 8.f, HM, 2.2f);
-		DrawLine(RX - 18.f, RY + 18.f, RX - 8.f, RY + 8.f, HM, 2.2f);
-		DrawLine(RX + 18.f, RY + 18.f, RX + 8.f, RY + 8.f, HM, 2.2f);
-	}
-	if (Pawn->GetKillMarkerTimer() > 0.f)
-	{
-		const float A = FMath::Clamp(Pawn->GetKillMarkerTimer() / 0.55f, 0.f, 1.f);
-		DrawCenteredText(TEXT("TARGET DESTROYED"), FLinearColor(1.0f, 0.62f, 0.25f, A), CX, 96.f, Font, 1.0f);
-	}
-
-	if (Pawn->GetDamageFlashTimer() > 0.f)
-	{
-		const float A = FMath::Clamp(Pawn->GetDamageFlashTimer() / 0.22f, 0.f, 1.f) * 0.34f;
-		const FLinearColor Flash(1.0f, 0.16f, 0.12f, A);
-		DrawRect(Flash, 0.f, 0.f, W, 14.f);
-		DrawRect(Flash, 0.f, H - 14.f, W, 14.f);
-		DrawRect(Flash, 0.f, 0.f, 14.f, H);
-		DrawRect(Flash, W - 14.f, 0.f, 14.f, H);
-	}
-
-	FVector CamLoc;
-	FRotator CamRot;
-	PC->GetPlayerViewPoint(CamLoc, CamRot);
-	const FVector CamFwd = CamRot.Vector();
-	const AAIShip* Locked = Pawn->GetLockedTarget();
-
-	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
-	{
-		if (It->bDestroyed || It->bArriving || It->bEscaped || It->bCutsceneShip) continue;
-		const bool bHostile = It->Faction != Pawn->GetFaction();
-		const bool bIsLocked = (*It == Locked);
-		const FVector WorldPos = It->GetActorLocation();
-		const float DistM = FVector::Dist2D(Pawn->GetActorLocation(), WorldPos) * 0.01f;
-		const FLinearColor Col = bIsLocked ? Gold : (bHostile ? Orange : Cyan);
-
-		FVector2D Screen = FVector2D::ZeroVector;
-		const bool bInFront = FVector::DotProduct(CamFwd, (WorldPos - CamLoc).GetSafeNormal()) > 0.05f;
-		const bool bProjected = bInFront && PC->ProjectWorldLocationToScreen(WorldPos, Screen, false);
-		const float Margin = 42.f;
-		const bool bOnScreen = bProjected && Screen.X >= Margin && Screen.X <= W - Margin && Screen.Y >= Margin && Screen.Y <= H - Margin;
-
-		if (bOnScreen)
-		{
-			const float Size = bIsLocked ? 24.f : (It->IsStationary() ? 24.f : 10.f);
-			if (!bIsLocked)
-			{
-				const float Offset = FMath::Min(54.f, Size + 11.f);
-				DrawLine(Screen.X - 5.f, Screen.Y + Offset, Screen.X + 5.f, Screen.Y + Offset, Col, 2.f);
-			}
-			if (bIsLocked)
-			{
-				DrawCornerFrame(Screen.X - Size, Screen.Y - Size, Size * 2.f, Size * 2.f, Gold, 8.f, 1.7f);
-				DrawShadowedText(FString::Printf(TEXT("%s  %.0f m"), *It->DisplayName, DistM),
-				                 Gold, Screen.X - 62.f, Screen.Y - Size - 26.f, Font, 0.80f);
-				const float BW = 66.f;
-				const float BX = Screen.X - BW * 0.5f;
-				const float BY = Screen.Y + Size + 8.f;
-				const float SPct = It->MaxShield > 0.f ? FMath::Clamp(It->CurrentShield / It->MaxShield, 0.f, 1.f) : 0.f;
-				const float HPct = It->MaxHull > 0.f ? FMath::Clamp(It->CurrentHull / It->MaxHull, 0.f, 1.f) : 0.f;
-				DrawRect(FLinearColor(0.04f, 0.08f, 0.14f, 0.8f), BX, BY, BW, 10.f);
-				DrawRect(Cyan, BX + 1.f, BY + 1.f, (BW - 2.f) * SPct, 3.5f);
-				DrawRect(Orange, BX + 1.f, BY + 5.5f, (BW - 2.f) * HPct, 3.5f);
-
-				const FVector LeadWorld = Pawn->ComputeLeadPoint(*It);
-				FVector2D LeadScreen;
-				if (FVector::DotProduct(CamFwd, (LeadWorld - CamLoc).GetSafeNormal()) > 0.05f
-					&& PC->ProjectWorldLocationToScreen(LeadWorld, LeadScreen, false))
-				{
-					DrawLine(Screen.X, Screen.Y, LeadScreen.X, LeadScreen.Y, FLinearColor(1.0f, 0.84f, 0.28f, 0.42f), 1.2f);
-					DrawRing(LeadScreen.X, LeadScreen.Y, 9.f, 12, Gold, 1.8f);
-					DrawRect(White, LeadScreen.X - 1.5f, LeadScreen.Y - 1.5f, 3.f, 3.f);
-				}
-			}
-		}
-		else if (bHostile || bIsLocked)
-		{
-			FVector Local = CamRot.UnrotateVector(WorldPos - CamLoc);
-			FVector2D Dir2D(Local.Y, -Local.Z);
-			if (Dir2D.IsNearlyZero()) Dir2D = FVector2D(0.f, 1.f);
-			Dir2D.Normalize();
-			const float EdgeX = FMath::Clamp(CX + Dir2D.X * (CX - 34.f), 28.f, W - 28.f);
-			const float EdgeY = FMath::Clamp(CY + Dir2D.Y * (CY - 52.f), 28.f, H - 28.f);
-			const FVector2D Tip(EdgeX, EdgeY);
-			const FVector2D Perp(-Dir2D.Y, Dir2D.X);
-			const FVector2D L = Tip - Dir2D * 14.f + Perp * 8.f;
-			const FVector2D R = Tip - Dir2D * 14.f - Perp * 8.f;
-			DrawLine(L.X, L.Y, Tip.X, Tip.Y, Col, bIsLocked ? 2.6f : 1.8f);
-			DrawLine(R.X, R.Y, Tip.X, Tip.Y, Col, bIsLocked ? 2.6f : 1.8f);
-		}
-	}
-}
-
-void ASpaceFighterHUD::DrawRadar(const AFighterPawn* Pawn, const AMissionOneDirector* Director, UFont* Font, float W, float H)
-{
-	const float Size = 184.f;
-	const float RX = W - Size - 24.f;
-	const float RY = H - Size - 44.f;
-	const float RCX = RX + Size * 0.5f;
-	const float RCY = RY + Size * 0.5f;
-	const float RadarRange = 62000.f;
-	const float Scale = (Size * 0.48f) / RadarRange;
-
-	const FLinearColor Bg(0.02f, 0.05f, 0.09f, 0.84f);
-	const FLinearColor Grid(0.20f, 0.56f, 0.64f, 0.32f);
-	const FLinearColor Cyan(0.32f, 0.94f, 0.98f, 1.f);
-	const FLinearColor Orange(1.0f, 0.44f, 0.28f, 1.f);
-	const FLinearColor Gold(1.0f, 0.84f, 0.28f, 1.f);
-	const FLinearColor White(0.95f, 0.98f, 1.0f, 1.f);
-
-	DrawRect(Bg, RX, RY, Size, Size);
-	DrawCornerFrame(RX, RY, Size, Size, Cyan, 12.f, 1.8f);
-	DrawLine(RCX, RY + 6.f, RCX, RY + Size - 6.f, Grid, 1.f);
-	DrawLine(RX + 6.f, RCY, RX + Size - 6.f, RCY, Grid, 1.f);
-	DrawRing(RCX, RCY, Size * 0.24f, 24, Grid, 1.f);
-	DrawRing(RCX, RCY, Size * 0.46f, 32, Grid, 1.f);
-
-	// Subtle rotating scan sweep line.
-	const float SweepAngle = FMath::Fmod(GetWorld()->GetTimeSeconds() * 1.4f, 2.f * PI);
-	DrawLine(RCX, RCY,
-	         RCX + FMath::Cos(SweepAngle) * (Size * 0.46f),
-	         RCY + FMath::Sin(SweepAngle) * (Size * 0.46f),
-	         FLinearColor(0.28f, 0.94f, 0.98f, 0.26f), 1.4f);
-
-	DrawShadowedText(TEXT("RADAR  620m"), Cyan, RX + 6.f, RY - 18.f, Font, 0.72f);
-
-	const FVector Origin = Pawn->GetActorLocation();
-	auto ToRadar = [RCX, RCY, Origin, Scale, Size](const FVector& WorldPos) -> FVector2D
-	{
-		// Match UE overhead screen orientation: +X up, +Y right.
-		const float DX = (WorldPos.Y - Origin.Y) * Scale;
-		const float DY = -(WorldPos.X - Origin.X) * Scale;
-		FVector2D P(DX, DY);
-		const float MaxR = Size * 0.45f;
-		if (P.Size() > MaxR) P = P.GetSafeNormal() * MaxR;
-		return FVector2D(RCX + P.X, RCY + P.Y);
-	};
-
-	if (Director)
-	{
-		const FVector2D BasePt = ToRadar(Director->BaseLocation);
-		DrawRing(BasePt.X, BasePt.Y, 9.f, 14, FLinearColor(0.28f, 0.76f, 0.88f, 0.55f), 1.3f);
-		if (Director->CurrentMission == 2 || Director->CurrentMission == 4 || Director->CurrentMission == 7)
-		{
-			const FVector2D Jp = ToRadar(Director->JumpPointLocation);
-			const FLinearColor JpCol = Director->CurrentMission == 4
-				? FLinearColor(1.0f, 0.34f, 0.16f, 1.f)
-				: (Director->CurrentMission == 7 ? FLinearColor(0.30f, 0.94f, 0.88f, 1.f) : Gold);
-			DrawRing(Jp.X, Jp.Y, 7.f, 14, JpCol, 1.6f);
-			DrawRing(Jp.X, Jp.Y, 11.f, 14, FLinearColor(JpCol.R, JpCol.G, JpCol.B, 0.55f), 1.2f);
-		}
-	}
-
-	const AAIShip* Locked = Pawn->GetLockedTarget();
-	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
-	{
-		if (It->bDestroyed || It->bArriving || It->bEscaped || It->bCutsceneShip) continue;
-		const FVector2D Pt = ToRadar(It->GetActorLocation());
-		const bool bHostile = It->Faction != Pawn->GetFaction();
-		const bool bIsLocked = (*It == Locked);
-		const FLinearColor Col = bIsLocked ? Gold : (bHostile ? Orange : Cyan);
-
-		if (It->IsStationary())
-		{
-			DrawRect(Col, Pt.X - 5.f, Pt.Y - 5.f, 10.f, 10.f);
-			DrawRing(Pt.X, Pt.Y, 8.f, 8, Col, 1.2f);
-		}
-		else if (It->bIsTransport)
-		{
-			const FLinearColor TCol = bHostile ? Gold : FLinearColor(0.45f, 1.0f, 0.72f, 1.f);
-			DrawDiamond(Pt.X, Pt.Y, 5.2f, TCol, 1.8f);
-			DrawRing(Pt.X, Pt.Y, 7.5f, 10, FLinearColor(TCol.R, TCol.G, TCol.B, 0.55f), 1.0f);
-		}
-		else if (bHostile)
-		{
-			DrawTriangle(Pt.X, Pt.Y, bIsLocked ? 5.2f : 3.8f, Col, bIsLocked ? 1.8f : 1.3f);
-		}
-		else
-		{
-			DrawDiamond(Pt.X, Pt.Y, bIsLocked ? 4.8f : 3.4f, Col, bIsLocked ? 1.8f : 1.3f);
-		}
-	}
-
-	// Blinking yellow powerup blips on radar (RS2 gameapp 578).
-	const bool bPickupBlink = FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.32f) < 0.18f;
-	for (TActorIterator<ASpacePowerup> It(GetWorld()); It; ++It)
-	{
-		const FVector2D Pt = ToRadar(It->GetActorLocation());
-		const FLinearColor PCol = bPickupBlink ? FLinearColor(1.0f, 0.96f, 0.22f, 1.f) : FLinearColor(0.58f, 0.50f, 0.08f, 1.f);
-		DrawRect(PCol, Pt.X - 3.f, Pt.Y - 3.f, 6.f, 6.f);
-	}
-
-	// Player blip & facing tick.
-	const FVector Fwd = Pawn->GetActorForwardVector();
-	DrawLine(RCX, RCY, RCX + Fwd.Y * 14.f, RCY - Fwd.X * 14.f, White, 1.8f);
-	DrawRect(White, RCX - 2.5f, RCY - 2.5f, 5.f, 5.f);
-}
-
-void ASpaceFighterHUD::DrawStatusBars(const AFighterPawn* Pawn, UFont* Font, float W, float H)
-{
-	const float PanelW = 416.f;
-	const float PX = (W - PanelW) * 0.5f;
-	const float PY = H - 110.f;
-
-	const float Pulse = 0.5f + 0.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f);
-	const float ShdPct = Pawn->MaxShield > 0.f ? Pawn->CurrentShield / Pawn->MaxShield : 0.f;
-	const float HullPct = Pawn->MaxHull > 0.f ? Pawn->CurrentHull / Pawn->MaxHull : 0.f;
-	const float BstPct = Pawn->MaxBoost > 0.f ? Pawn->CurrentBoost / Pawn->MaxBoost : 0.f;
-	const float SlvPct = Pawn->GetSalvoReadyFraction();
-
-	const FLinearColor Bg(0.03f, 0.06f, 0.10f, 0.80f);
-	const FLinearColor Border(0.24f, 0.88f, 0.92f, 0.50f);
-	const FLinearColor ShieldCol = ShdPct < 0.25f ? FLinearColor::LerpUsingHSV(FLinearColor(0.28f, 0.92f, 0.98f), FLinearColor(1.0f, 0.22f, 0.20f), Pulse) : FLinearColor(0.28f, 0.92f, 0.98f, 1.f);
-	const FLinearColor HullCol = HullPct < 0.30f ? FLinearColor::LerpUsingHSV(FLinearColor(1.0f, 0.46f, 0.24f), FLinearColor(1.0f, 0.12f, 0.12f), Pulse) : FLinearColor(1.0f, 0.46f, 0.24f, 1.f);
-	const FLinearColor BoostCol(1.0f, 0.82f, 0.26f, 1.f);
-	const FLinearColor SalvoCol = SlvPct >= 0.99f ? FLinearColor(0.45f, 1.0f, 0.56f, 1.f) : FLinearColor(0.55f, 0.72f, 0.88f, 1.f);
-	const FLinearColor White(0.92f, 0.95f, 1.0f, 1.f);
-	const FLinearColor Muted(0.68f, 0.78f, 0.88f, 1.f);
-
-	DrawRect(Bg, PX, PY, PanelW, 68.f);
-	DrawCornerFrame(PX, PY, PanelW, 68.f, HullPct < 0.30f ? HullCol : Border, 12.f, 1.8f);
-	DrawShadowedText(FString::Printf(TEXT("%s  (%s)"), *Pawn->Callsign, *Pawn->GetCurrentShipName()),
-	                 White, PX + 10.f, PY + 5.f, Font, 0.82f);
-	DrawRightText(FString::Printf(TEXT("%.0f m/s%s"),
-	                              Pawn->GetCurrentSpeedMs(),
-	                              Pawn->IsBoosting() ? TEXT(" [BOOST]") : TEXT("")),
-	              Pawn->IsBoosting() ? BoostCol : ShieldCol, PX + PanelW - 10.f, PY + 5.f, Font, 0.82f);
-
-	auto DrawBar = [this](float X, float Y, float BW, float BH, float Pct, const FLinearColor& Fill)
-	{
-		DrawRect(FLinearColor(0.08f, 0.12f, 0.18f, 0.9f), X, Y, BW, BH);
-		DrawRect(Fill, X + 1.f, Y + 1.f, FMath::Max(0.f, (BW - 2.f) * FMath::Clamp(Pct, 0.f, 1.f)), BH - 2.f);
-	};
-
-	const float BW = 92.f;
-	const float Gap = 9.f;
-	const float BX0 = PX + 10.f;
-	DrawBar(BX0 + 0 * (BW + Gap), PY + 29.f, BW, 11.f, ShdPct, ShieldCol);
-	DrawBar(BX0 + 1 * (BW + Gap), PY + 29.f, BW, 11.f, HullPct, HullCol);
-	DrawBar(BX0 + 2 * (BW + Gap), PY + 29.f, BW, 11.f, BstPct, BoostCol);
-	DrawBar(BX0 + 3 * (BW + Gap), PY + 29.f, BW, 11.f, SlvPct, SalvoCol);
-
-	DrawShadowedText(FString::Printf(TEXT("SHD %.0f"), Pawn->CurrentShield), ShieldCol, BX0 + 0 * (BW + Gap), PY + 44.f, Font, 0.72f);
-	DrawShadowedText(FString::Printf(TEXT("HULL %.0f"), Pawn->CurrentHull), HullCol, BX0 + 1 * (BW + Gap), PY + 44.f, Font, 0.72f);
-	DrawShadowedText(FString::Printf(TEXT("BST %.0f"), Pawn->CurrentBoost), BoostCol, BX0 + 2 * (BW + Gap), PY + 44.f, Font, 0.72f);
-	DrawShadowedText(SlvPct >= 0.99f ? TEXT("SLV RDY") : FString::Printf(TEXT("SLV %.0f%%"), SlvPct * 100.f),
-	                 SalvoCol, BX0 + 3 * (BW + Gap), PY + 44.f, Font, 0.72f);
-
-	// Bottom-left RS2 4-slot weapon strip + Double Fire indicator.
-	const float WX = 22.f;
-	const float WY = H - 156.f;
-	const float WW = 216.f;
-	const float WH = Pawn->DoubleFireTimer > 0.f ? 116.f : 94.f;
-	DrawRect(Bg, WX, WY, WW, WH);
-	DrawCornerFrame(WX, WY, WW, WH, Border, 10.f, 1.6f);
-	struct FSlotInfo { EPilotWeaponMode Mode; const TCHAR* Name; int32 Ammo; FLinearColor Col; };
-	const FSlotInfo Slots[4] = {
-		{ EPilotWeaponMode::Pulse,   TEXT("[F1] PULSE"),   -1,               FLinearColor(0.28f, 0.98f, 0.88f, 1.f) },
-		{ EPilotWeaponMode::Beam,    TEXT("[F2] BEAM"),    Pawn->BeamAmmo,   FLinearColor(0.28f, 0.80f, 1.0f,  1.f) },
-		{ EPilotWeaponMode::Bolt,    TEXT("[F3] BOLT"),    Pawn->BoltAmmo,   FLinearColor(1.0f,  0.86f, 0.22f, 1.f) },
-		{ EPilotWeaponMode::Rockets, TEXT("[F4] ROCKETS"), Pawn->RocketAmmo, FLinearColor(1.0f,  0.38f, 0.14f, 1.f) },
-	};
-	for (int32 I = 0; I < 4; ++I)
-	{
-		const float RowY = WY + 7.f + I * 21.f;
-		const bool bActive = (Pawn->ActiveWeaponMode == Slots[I].Mode);
-		const bool bHasAmmo = (Slots[I].Ammo != 0);
-		if (bActive)
-		{
-			DrawRect(FLinearColor(Slots[I].Col.R, Slots[I].Col.G, Slots[I].Col.B, 0.18f + 0.12f * Pulse),
-			         WX + 6.f, RowY - 1.f, WW - 12.f, 18.f);
-		}
-		const FLinearColor RowCol = bActive ? Slots[I].Col : (bHasAmmo ? White : FLinearColor(0.42f, 0.48f, 0.56f, 0.75f));
-		DrawShadowedText(Slots[I].Name, RowCol, WX + 12.f, RowY, Font, 0.76f);
-		const FString AmmoStr = Slots[I].Ammo < 0 ? TEXT("INF") : FString::FromInt(Slots[I].Ammo);
-		DrawRightText(AmmoStr, RowCol, WX + WW - 12.f, RowY, Font, 0.76f);
-	}
-	if (Pawn->DoubleFireTimer > 0.f)
-	{
-		const FLinearColor Mag(1.0f, 0.26f, 0.92f, 1.f);
-		DrawShadowedText(FString::Printf(TEXT("DOUBLE FIRE  %.1fs"), Pawn->DoubleFireTimer), Mag, WX + 12.f, WY + 93.f, Font, 0.76f);
-	}
-
-	if (Pawn->GetPickupBannerTimer() > 0.f && !Pawn->GetPickupBannerText().IsEmpty())
-	{
-		const float Alpha = FMath::Clamp(Pawn->GetPickupBannerTimer(), 0.f, 1.f);
-		FLinearColor Col = Pawn->GetPickupBannerColor();
-		Col.A = Alpha;
-		DrawCenteredText(Pawn->GetPickupBannerText(), Col, W * 0.5f, H * 0.22f, Font, 1.25f);
-	}
-
-	DrawCenteredText(
-		FString::Printf(TEXT("Mouse/A,D Turn · W/S Thrust · Q/E Strafe · Shift Boost · LMB/Space Fire · Tab/F1-F4 Wpn · RMB Salvo · P Pause · C Cam:%s · 1-9,0 Mission"),
-		                Pawn->GetCameraStyle() == ECameraStyle::Tactical25D ? TEXT("2.5D") : TEXT("Chase")),
-		Muted, W * 0.5f, H - 24.f, Font, 0.72f);
+    static void PauseGuide(FDisplay& D, const AMissionOneDirector& M)
+    {
+        const float CX = D.W*.5f, CY = D.H*.5f;
+        const float L = CX-455, R = CX+455;
+        D.Box(0,0,D.W,D.H,Alpha(Ink,.70f));
+        D.Box(L,CY-287,910,574,Alpha(Panel,.95f));
+        D.Box(L,CY-287,910,2,Alpha(Cyan,.46f));
+        D.Box(L,CY-287,93,3,Cyan);
+        Emblem(D,{L+62,CY-224},29,Cyan);
+        D.Title(TEXT("FLIGHT PAUSED"),L+110,CY-235,32,Ice);
+        D.Label(FString::Printf(TEXT("MISSION %02d    /    %s"),M.CurrentMission,*MissionName(M)),
+                L+111,CY-201,17,Cyan);
+        D.Box(R-169,CY-246,129,43,Alpha(Cyan,.12f));
+        D.Title(TEXT("P   RESUME"),R-104,CY-225,17,Cyan,EAlign::Center);
+        D.Box(L+40,CY-170,830,1,Alpha(Muted,.3f));
+        struct FHelp
+        {
+            const TCHAR* Key;
+            const TCHAR* Action;
+        };
+        static const FHelp Flight[] = {
+            {TEXT("MOUSE  /  A D"),TEXT("Steer")},
+            {TEXT("W  /  S"),TEXT("Thrust  /  Brake")},
+            {TEXT("Q  /  E"),TEXT("Strafe")},
+            {TEXT("SHIFT"),TEXT("Afterburner")},
+            {TEXT("C"),TEXT("Switch camera")},
+            {TEXT("WHEEL"),TEXT("Tactical zoom")},
+        };
+        static const FHelp Combat[] = {
+            {TEXT("LMB  /  SPACE"),TEXT("Fire weapon")},
+            {TEXT("RMB  /  F"),TEXT("Twin salvo")},
+            {TEXT("T  /  MMB"),TEXT("Cycle target lock")},
+            {TEXT("F1 – F4"),TEXT("Select weapon")},
+            {TEXT("TAB  /  Z X"),TEXT("Cycle weapon")},
+            {TEXT("R"),TEXT("Restart mission")},
+        };
+        for (int32 Column=0; Column<2; ++Column)
+        {
+            const float X = L+43+Column*434;
+            D.Title(Column ? TEXT("WEAPONS") : TEXT("FLIGHT"),X,CY-140,17,Cyan);
+            for (int32 I=0; I<UE_ARRAY_COUNT(Flight); ++I)
+            {
+                const FHelp& Row = Column ? Combat[I] : Flight[I];
+                const float Y = CY-103+I*35;
+                D.Label(Row.Key,X,Y,17,Muted);
+                D.Label(Row.Action,X+160,Y,19,Ice);
+            }
+        }
+        D.Box(L+40,CY+104,830,1,Alpha(Muted,.3f));
+        D.Label(TEXT("1–9, 0   Select mission                  PAGE UP / DOWN   Next or previous mission"),
+                CX,CY+135,18,Ice,EAlign::Center);
+        D.Box(L+40,CY+165,830,1,Alpha(Muted,.3f));
+        D.Label(TEXT("Webb imagery   /   NASA, ESA, CSA, STScI and collaborators     ·     Planetary maps   /   NASA, Solar System Scope"),
+                CX,CY+196,16,Muted,EAlign::Center,816);
+        D.Label(TEXT("Adapted under CC BY 4.0 where indicated. Full image and sound credits in ASSETS_CREDITS.md"),
+                CX,CY+225,16,Muted,EAlign::Center,816);
+    }
 }
 
 void ASpaceFighterHUD::DrawHUD()
 {
-	Super::DrawHUD();
-	if (!Canvas || !GEngine || !GetWorld()) return;
+    Super::DrawHUD();
+    if (!Canvas || Canvas->SizeX < 1 || Canvas->SizeY < 1 || !GetWorld()) return;
+    if (!BodyFont) BodyFont = FlightDisplay::LoadFace(this,TEXT("BarlowSemiCondensed-SemiBold.ttf"));
+    if (!TitleFont) TitleFont = FlightDisplay::LoadFace(this,TEXT("ChakraPetch-Bold.ttf"));
+    if (!TitleFont || !BodyFont) return;
+    FlightDisplay::FDisplay Display(*Canvas,BodyFont,TitleFont);
+    AMissionOneDirector* Mission = nullptr;
+    if (TActorIterator<AMissionOneDirector> It(GetWorld()); It) Mission = *It;
 
-	UFont* Font = GEngine->GetMediumFont();
-	const float W = Canvas->SizeX;
-	const float H = Canvas->SizeY;
-
-	AMissionOneDirector* Director = nullptr;
-	if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
-	{
-		Director = *It;
-	}
-
-	const bool bCutscene = Director && Director->IsCutsceneActive();
-	LetterboxAlpha = FMath::FInterpTo(LetterboxAlpha, bCutscene ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 4.5f);
-
-	if (bCutscene)
-	{
-		DrawCutsceneOverlay(Director, Font, W, H);
-		LastWaveTitle.Empty();
-		return;
-	}
-
-	if (Director)
-	{
-		DrawMissionPanel(Director, Font, W);
-		if (!Director->CaptionTitle.IsEmpty() && Director->CaptionTitle != LastWaveTitle)
-		{
-			LastWaveTitle = Director->CaptionTitle;
-			LastWaveBannerTime = 3.8f;
-		}
-		if (LastWaveBannerTime > 0.f)
-		{
-			LastWaveBannerTime = FMath::Max(0.f, LastWaveBannerTime - GetWorld()->GetDeltaSeconds());
-			const float A = FMath::Clamp(LastWaveBannerTime, 0.f, 1.f);
-			DrawCenteredText(Director->CaptionTitle, FLinearColor(1.0f, 0.84f, 0.32f, A), W * 0.5f, 34.f, Font, 1.25f);
-			if (!Director->CaptionBody.IsEmpty())
-			{
-				DrawCenteredText(Director->CaptionBody, FLinearColor(0.92f, 0.96f, 1.0f, A), W * 0.5f, 64.f, Font, 0.92f);
-			}
-		}
-	}
-
-	if (AFighterPawn* Pawn = Cast<AFighterPawn>(GetOwningPawn()))
-	{
-		if (APlayerController* PC = GetOwningPlayerController())
-		{
-			DrawCombatIndicators(Pawn, PC, Font, W, H);
-		}
-		DrawRadar(Pawn, Director, Font, W, H);
-		DrawStatusBars(Pawn, Font, W, H);
-	}
-
-	if (UGameplayStatics::IsGamePaused(GetWorld()))
-	{
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, W, H);
-		DrawCenteredText(TEXT("PAUSED"), FLinearColor(1.0f, 0.86f, 0.36f, 1.f), W * 0.5f, H * 0.44f, Font, 2.0f);
-		DrawCenteredText(TEXT("Press P to Resume"), FLinearColor(0.92f, 0.95f, 1.0f, 1.f), W * 0.5f, H * 0.51f, Font, 1.05f);
-	}
-
-	if (!Director)
-	{
-		ATargetShip* Nearest = nullptr;
-		float BestDistSq = TNumericLimits<float>::Max();
-		const FVector RefLoc = GetOwningPawn() ? GetOwningPawn()->GetActorLocation() : FVector::ZeroVector;
-		for (TActorIterator<ATargetShip> It(GetWorld()); It; ++It)
-		{
-			const float D = FVector::DistSquared(RefLoc, It->GetActorLocation());
-			if (D < BestDistSq) { BestDistSq = D; Nearest = *It; }
-		}
-		if (Nearest)
-		{
-			const float RightX = W - 300.f;
-			DrawShadowedText(FString::Printf(TEXT("TARGET: %s (%.0f m)"), *Nearest->DisplayName, FMath::Sqrt(BestDistSq) * 0.01f),
-			                 FLinearColor(1.0f, 0.58f, 0.38f, 1.f), RightX, 24.f, Font, 1.0f);
-			if (Nearest->bDestroyed)
-			{
-				DrawShadowedText(TEXT("DESTROYED - Press R to Respawn"), FLinearColor(1.0f, 0.3f, 0.28f, 1.f), RightX, 54.f, Font, 0.9f);
-			}
-			else
-			{
-				const float Pct = Nearest->MaxHealth > 0.f ? FMath::Clamp(Nearest->CurrentHealth / Nearest->MaxHealth, 0.f, 1.f) : 0.f;
-				DrawRect(FLinearColor(0.06f, 0.10f, 0.16f, 0.85f), RightX, 54.f, 250.f, 16.f);
-				DrawRect(FLinearColor(1.0f, 0.56f, 0.32f, 1.f), RightX + 2.f, 56.f, 246.f * Pct, 12.f);
-			}
-		}
-	}
+    if (Mission && Mission->IsCutsceneActive())
+    {
+        FlightDisplay::Briefing(Display,*Mission);
+        LastWaveTitle.Empty();
+    }
+    else if (Mission && UGameplayStatics::IsGamePaused(GetWorld()))
+    {
+        FlightDisplay::PauseGuide(Display,*Mission);
+    }
+    else if (AFighterPawn* Pawn = Cast<AFighterPawn>(GetOwningPawn()))
+    {
+        if (APlayerController* PC = GetOwningPlayerController())
+        {
+            FlightDisplay::DrawContacts(Display,*Pawn,*PC);
+            Display.Flush();
+        }
+        if (Mission)
+        {
+            if (LastWaveTitle != Mission->CaptionTitle)
+            {
+                LastWaveTitle = Mission->CaptionTitle;
+                BannerTime = 4.3f;
+            }
+            BannerTime = FMath::Max(0.f,BannerTime-GetWorld()->GetDeltaSeconds());
+            FlightDisplay::MissionPanel(Display,*Mission,BannerTime);
+        }
+        else
+        {
+            FlightDisplay::RangePanel(Display,*Pawn);
+        }
+        FlightDisplay::DrawInstruments(Display,*Pawn,Mission);
+    }
+    Display.Flush();
 }

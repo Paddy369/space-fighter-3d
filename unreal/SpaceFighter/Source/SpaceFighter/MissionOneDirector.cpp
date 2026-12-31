@@ -2552,6 +2552,11 @@ void AMissionOneDirector::FinishSelfReview()
 
 void AMissionOneDirector::UpdateSelfReview(float Dt)
 {
+	if (ReviewSuite == TEXT("instruments"))
+	{
+		UpdateInstrumentReview(Dt);
+		return;
+	}
 	if (ReviewSuite == TEXT("effects"))
 	{
 		UpdateEffectsReview(Dt);

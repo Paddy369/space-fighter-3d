@@ -149,3 +149,69 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
         ReviewStage = 0;
     }
 }
+
+// Exercise the real pause state, warning projection and mission end panels.
+// Tick frames while paused since world time stands still in the flight guide.
+void AMissionOneDirector::UpdateInstrumentReview(float Dt)
+{
+    static const TCHAR* Captures[] = {
+        TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
+        TEXT("03_victory.png"), TEXT("04_defeat.png")
+    };
+    if (ReviewStep == UE_ARRAY_COUNT(Captures))
+    {
+        FinishSelfReview();
+        return;
+    }
+    UWorld* World = GetWorld();
+    AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(World,0));
+    if (!Player) return;
+    if (Dt > 0) { ReviewTimeSum += Dt; ++ReviewFrameCount; }
+    const int32 Frame = ReviewFramesLeft++;
+    if (Frame == 0)
+    {
+        StartMission(3);
+        SkipIntro();
+        Player->SetCameraStyle(ECameraStyle::Tactical25D);
+        Player->CurrentHull = 48;
+        Player->CurrentShield = 37;
+        Player->CurrentBoost = 63;
+        Player->ApplyPowerup(EPowerupType::DoubleFire);
+        Player->BeamAmmo = 13;
+        Player->BoltAmmo = 8;
+        Player->RocketAmmo = 15;
+        Player->ActiveWeaponMode = EPilotWeaponMode::Beam;
+        Player->LockNearestHostile();
+    }
+    if (Frame == 22)
+    {
+        const FVector Loc = Player->GetActorLocation() + FVector(6500,-7300,0);
+        const FVector Velocity(-6400,4350,0);
+        if (auto* Missile = World->SpawnActor<AFighterProjectile>(Loc,Velocity.Rotation()))
+        {
+            Missile->InitProjectile(nullptr,Velocity,FLinearColor(1,.03f,.25f),EShipFaction::Terran,1.f);
+            Missile->ConfigureRound(EFlightRound::Seeker,Player);
+        }
+        Player->FirePrimary();
+    }
+    if (Frame == 32) UGameplayStatics::SetGamePaused(World,true);
+    if (Frame == 41)
+    {
+        UGameplayStatics::SetGamePaused(World,false);
+        EnterEndPhase(EMissionPhase::Victory,TEXT("ALL CLEAR  —  SYSTEM'S EDGE SECURED"),FString());
+    }
+    if (Frame == 77)
+    {
+        EnterEndPhase(EMissionPhase::Defeat,TEXT("OBJECTIVES FAILED"),TEXT("All allied ships were lost."));
+    }
+    if (Frame >= 41) UpdateEndOrbit(Dt);
+    static const int32 Frames[] = {27,36,71,87};
+    static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
+    if (Frame == Frames[ReviewStep])
+    {
+        const FString Name = Captures[ReviewStep++];
+        RecordReviewShotTelemetry(Name,TEXT("Instruments"));
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / Name,false,false);
+        if (ReviewStep == UE_ARRAY_COUNT(Captures)) ReviewFramesLeft = 5;
+    }
+}

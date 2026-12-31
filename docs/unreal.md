@@ -54,13 +54,11 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   warp-out, and *Realspace 3* epilogue).
 - `ATargetShip` — destructible/respawnable target used in `FlightRange` with
   `M_EnginePlume` exhausts and shockwave explosions.
-- `ASpaceFighterHUD` — bottom-right `184×184 px` tactical corner radar (with
-  color-coded Jump Points for M2/M4/M7, station squares, and highlighted
-  transport diamonds), letterbox cutscene captions, mouse-on-plane crosshair,
-  hit/kill markers, 3D projected brackets, locked target diamond + predictive
-  lead pip, off-screen chevrons, mission-aware status panel (`JUMPED` in M2,
-  `TRANSPORTS` in M4, `SUPPLIES/LOST` in M7, and multi-station integrity bar
-  in M3/M6/M7/M9/M10), shield/hull/boost/salvo bars, and `FlightRange` fallback.
+- `ASpaceFighterHUD` — native-resolution type, mission and station status,
+  timed warnings, segmented gauges and a tactical radar with faction,
+  transport, pickup and jump point markers. The target lock follows projected
+  ship size. Press `P` in combat to pause and see controls and credits.
+  `Content/Fonts` is staged as UFS with the typeface licenses.
 - `ASpaceFighterGameMode` / `AMissionOneGameMode` — map-appropriate ship
   spawning (`KFS Vengeance` in `MissionOne`, `Terran Kestrel` in `FlightRange`)
   and `ResetArena()`.
@@ -114,12 +112,15 @@ python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
 The `campaign` suite covers missions 4–10 and the starbases. The `effects`
 suite takes twelve shots of the actual weapons, incoming rounds, shield,
-blast, cooling cloud, warp arrival, pickups and afterburners. Outputs default to 1600×900
+blast, cooling cloud, warp arrival, pickups and afterburners. The `instruments`
+suite checks the incoming warning, pause guide, victory and defeat screens.
+Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio and effects captures use a
 fixed 30 Hz clock. Use `core` or `campaign` without audio for frame timing.
 
 ```sh
+python3 tools/self_review.py --tag flight_guide --suite instruments --res 1440x900
 python3 tools/self_review.py --tag ordnance --suite effects --audio
 python3 tools/self_review.py --tag core_final --suite core
 python3 tools/self_review.py --tag campaign_pass2 --suite campaign

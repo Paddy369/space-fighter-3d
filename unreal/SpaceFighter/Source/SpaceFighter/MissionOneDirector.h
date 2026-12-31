@@ -210,6 +210,7 @@ private:
 #endif
 	void UpdateSelfReviewCampaign(float Dt);
 	void UpdateEffectsReview(float Dt);
+	void UpdateInstrumentReview(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);
 	void WriteReviewTelemetry();
 	void FinishSelfReview();

@@ -61,3 +61,10 @@ at 48 kHz. Each take and edit point is specified in `tools/master_audio.py`.
 - Kenney [Digital Sound Effects](https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc) provide chimes, pickups and instrument sounds.
 - rubberduck [50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx), [25 CC0 Bang / Firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) and [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) provide cannon reports, rocket, teleport, beeps, switches, ambient loop, glass, hull strikes and debris.
 - [Space Ship Shield Sounds](https://opengameart.org/content/space-ship-shield-sounds) provide impact resonance.
+
+## Flight instruments and captions
+
+- [Chakra Petch Bold](https://github.com/google/fonts/tree/main/ofl/chakrapetch), by Cadson Demak. Copyright 2018 The Chakra Petch Project Authors. [SIL Open Font License 1.1](https://raw.githubusercontent.com/google/fonts/main/ofl/chakrapetch/OFL.txt).
+- [Barlow Semi Condensed SemiBold](https://github.com/google/fonts/tree/main/ofl/barlowsemicondensed), by Jeremy Tribby. Copyright 2017 The Barlow Project Authors. [SIL Open Font License 1.1](https://raw.githubusercontent.com/google/fonts/main/ofl/barlowsemicondensed/OFL.txt).
+
+The unmodified fonts and their license texts are bundled in the game's Content/Fonts folder.

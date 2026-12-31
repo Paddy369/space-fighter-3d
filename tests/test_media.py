@@ -56,6 +56,15 @@ class SpaceMediaTests(unittest.TestCase):
         self.assertCountEqual(authored, editor)
         self.assertCountEqual(editor, runtime)
 
+    def test_hud_typefaces(self):
+        for name in ("ChakraPetch-Bold", "BarlowSemiCondensed-SemiBold"):
+            folder = CONTENT / "Fonts"
+            self.assertEqual((folder / f"{name}.ttf").read_bytes()[:4], b"\x00\x01\x00\x00")
+            terms = (folder / f"{name.split('-')[0]}-OFL.txt").read_text()
+            self.assertIn("SIL OPEN FONT LICENSE Version 1.1", terms)
+        config = (CONTENT.parent / "Config/DefaultGame.ini").read_text()
+        self.assertIn('DirectoriesToAlwaysStageAsUFS=(Path="Fonts")', config)
+
     def test_orbital_maps(self):
         expected = {"T_MilkyWay", "T_Earth_Night", "T_Saturn_Rings", "T_NebulaWisp"}
         expected.update(f"T_{world}_Color" for world in

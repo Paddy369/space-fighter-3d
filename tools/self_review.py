@@ -38,6 +38,12 @@ SUITES = {
         "07_m10_apocalypse_now.png",
         "08_starbases_closeup.png",
     ),
+    "instruments": (
+        "01_incoming.png",
+        "02_flight_guide.png",
+        "03_victory.png",
+        "04_defeat.png",
+    ),
     "effects": (
         "01_cannon.png",
         "02_beam.png",
@@ -228,7 +234,10 @@ def main():
 
     expected_shots = SUITES[args.suite]
     res_x, res_y = args.res.lower().split("x")
-    out_dir = (ROOT / "build" / "review" / args.tag).resolve()
+    base = (ROOT / "build" / "review").resolve()
+    out_dir = (base / args.tag).resolve()
+    if out_dir.parent != base:
+        parser.error("--tag must name one folder within build/review")
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -269,7 +278,7 @@ def main():
     if args.audio:
         cmd.remove("-NoSound")
         cmd.extend(["-CaptureMix", "-DeterministicAudio"])
-    if args.audio or args.suite == "effects":
+    if args.audio or args.suite in {"effects", "instruments"}:
         # UE 5.9's offline device advances 1/30 s per tick on initialization.
         cmd.extend(["-UseFixedTimeStep", "-FPS=30"])
     print(f"Running self-review ({args.tag}): {' '.join(cmd)}")
@@ -286,6 +295,10 @@ def main():
             # Give the last PNG/JSON write a brief beat to flush cleanly.
             time.sleep(1.0)
             break
+        if log_path.is_file():
+            tail = log_path.read_text(encoding="utf-8", errors="ignore")[-16384:]
+            if any(marker in tail for marker in ("Critical error:", "Fatal error:", "StaticShutdownAfterError")):
+                sys.exit(f"Unreal crashed during the capture. See {log_path}")
         time.sleep(0.5)
 
     missing = [name for name in expected_shots if not (out_dir / name).exists()]
@@ -304,7 +317,10 @@ def main():
     print(f"\n--- Log Hygiene ---")
     print(f"  Material Compile Errors: {mat_compile_errors}  [{'PASS' if mat_compile_errors == 0 else 'FAIL'}]")
     print(f"  Nanite Usage Warnings:   {nanite_warnings}  [{'PASS' if nanite_warnings == 0 else 'WARN'}]")
-    if mat_compile_errors > 0:
+    if mat_compile_errors > 0 or any(marker in log_text for marker in (
+        "Critical error:", "Fatal error:", "Missing instrument font", "Missing effect material",
+        "Ensure condition failed:", "StaticShutdownAfterError",
+    )):
         failed = True
 
     print(f"\n=== Self-Review Report: {args.tag} ({args.suite}, {out_dir}) ===")
