@@ -305,7 +305,9 @@ def main():
     data = json.loads(telemetry_path.read_text(encoding="utf-8"))
     mats = data.get("materials_loaded", {})
     missing_mats = [k for k, v in mats.items() if not v]
-    if args.audio and (not measure_mix(out_dir / "combat.wav") or "Missing combat audio" in log_text):
+    if not mats or missing_mats or "Missing orbital" in log_text or "Missing combat audio" in log_text:
+        failed = True
+    if args.audio and not measure_mix(out_dir / "combat.wav"):
         failed = True
     print("\n--- Telemetry ---")
     print(f"  Viewport: {data.get('viewport_w')}x{data.get('viewport_h')}  Avg: {data.get('avg_fps')} FPS ({data.get('avg_frame_ms')} ms)")

@@ -3,9 +3,7 @@ then extract SFX archives into build/downloads/sfx_extracted/ for curation."""
 
 from hashlib import sha256
 from pathlib import Path
-import json
 import sys
-import urllib.parse
 import urllib.request
 import zipfile
 
@@ -18,28 +16,86 @@ SFX_EXT_DIR = DL_DIR / "sfx_extracted"
 
 UA = {"User-Agent": "SpaceFighter3DAssetTool/1.0 (https://github.com/Paddy369/space-fighter-3d)"}
 
-# Wikimedia Commons filenames (CC BY 4.0 Solar System Scope maps) with fallbacks.
-WIKI_FILES = {
-    "earth_daymap.jpg": ["File:Solarsystemscope_texture_8k_earth_daymap.jpg", "File:Solarsystemscope_texture_2k_earth_daymap.jpg"],
-    "earth_clouds.jpg": ["File:Solarsystemscope_texture_8k_earth_clouds.jpg", "File:Solarsystemscope_texture_2k_earth_clouds.jpg"],
-    "earth_nightmap.jpg": ["File:Solarsystemscope_texture_2k_earth_nightmap.jpg"],
-    "mars.jpg": ["File:Solarsystemscope_texture_8k_mars.jpg", "File:Solarsystemscope_texture_2k_mars.jpg"],
-    "saturn.jpg": ["File:Solarsystemscope_texture_8k_saturn.jpg", "File:Solarsystemscope_texture_2k_saturn.jpg"],
-    "saturn_ring_alpha.png": ["File:Solarsystemscope_texture_8k_saturn_ring_alpha.png", "File:Solarsystemscope_texture_2k_saturn_ring_alpha.png"],
-    "moon.jpg": ["File:Solarsystemscope_texture_8k_moon.jpg", "File:Solarsystemscope_texture_2k_moon.jpg"],
-    "jupiter.jpg": ["File:Solarsystemscope_texture_2k_jupiter.jpg"],
-    "venus_atmosphere.jpg": ["File:Solarsystemscope_texture_2k_venus_atmosphere.jpg"],
-    "stars_milky_way.jpg": ["File:Solarsystemscope_texture_8k_stars_milky_way.jpg"],
+# Use the exact source grids, projections and exposures used to author the shipped assets.
+PLANETS = {
+    "earth_daymap.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/0/04/Solarsystemscope_texture_8k_earth_daymap.jpg",
+        "88ab060b6e7d241cfc590c69f528fab2b3247b738d40124cb590999a6fe44abc",
+    ),
+    "earth_clouds.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/7/7a/Solarsystemscope_texture_8k_earth_clouds.jpg",
+        "c792eca228989d36ebb45d3ea6ff1198be5e21a25d70d2fbcb2124ffd14ba7f5",
+    ),
+    "mars.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/7/70/Solarsystemscope_texture_8k_mars.jpg",
+        "4cc52149924abc6ae507d63032f994e1d42a55cb82c09e002d1a567ff66c23ee",
+    ),
+    "saturn.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/1/1e/Solarsystemscope_texture_8k_saturn.jpg",
+        "0d39a4a490c87c3edabe00a3881a29bb3418364178c79c534fe0986e97e09853",
+    ),
+    "saturn_ring_alpha.png": (
+        "https://upload.wikimedia.org/wikipedia/commons/2/29/Solarsystemscope_texture_8k_saturn_ring_alpha.png",
+        "f1f826933c9ff87d64ecf0518d6256b8ed990b003722794f67e96e3d2b876ae4",
+    ),
+    "jupiter.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/b/be/Solarsystemscope_texture_2k_jupiter.jpg",
+        "b0f04d005350252636b0e3396fc592548cbd9e9126b269d32d5c6abd4b0e4f2b",
+    ),
+    "venus_atmosphere.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/6/63/Solarsystemscope_texture_2k_venus_atmosphere.jpg",
+        "225012ad4911730605c4e189ca2a3bf674fce50cc48aab4102b936b47d6991ac",
+    ),
+    "stars_milky_way.jpg": (
+        "https://upload.wikimedia.org/wikipedia/commons/8/85/Solarsystemscope_texture_8k_stars_milky_way.jpg",
+        "1fd005ddd6d53364cc5106e0121b83fd3bca236b1503f6b51f5501d9d51eafaf",
+    ),
+    "BlackMarble_2016_3km_gray.jpg": (
+        "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray.jpg",
+        "3fbc8aae3529dc1ebfcf3aa9361bd3dfc11d19950a6af6d8ed2df61bd8b0134d",
+    ),
+    "gebco_08_rev_elev_5400x2700.tif": (
+        "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_5400x2700.tif",
+        "1a4d9f6774d80b19eb0c37efd8fb3b9a36a974417c24a52e559c6645accb5965",
+    ),
+    "lroc_color_16bit_srgb_4k.tif": (
+        "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif",
+        "9731fa8af425b6c2f88f277ecca82bf8c603f3743894f64ed7b25c5bfefa22ff",
+    ),
+    "ldem_16_uint.tif": (
+        "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16_uint.tif",
+        "45a2b32d56e81ed30db07fead8abc842b249b6511219d9ca2c53f81bc2dc5d62",
+    ),
+    "megt90n000eb.img": (
+        "https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/meg016/megt90n000eb.img",
+        "d18d9b9ab8c5516d02e157dd2cde0f1d0d160c21940e953ba22391269a545e7b",
+    ),
 }
-
-# NASA Public Domain JWST/Hubble nebula IDs from images-api.nasa.gov
-NASA_NEBULA_IDS = {
-    "carina_webb.jpg": "carina_nebula",
-    "mystic_mountain_hubble.jpg": "GSFC_20171208_Archive_e002058",
-    "rosette_nebula.jpg": "PIA09266",
-    "eagle_wise.jpg": "PIA25433",
-    "orion_nebula.jpg": "PIA04227",
-    "tarantula_search": None,
+NEBULAE = {
+    "weic2205a.jpg": (
+        "https://cdn.esawebb.org/archives/images/large/weic2205a.jpg",
+        "99771479d4d83f439c95792b54069e7fd368f416c021346b1aa85058b3ca4d79",
+    ),
+    "weic2212a.jpg": (
+        "https://cdn.esawebb.org/archives/images/large/weic2212a.jpg",
+        "c4b11e8494ee968d6daf3dfaced564bf347ba327e135f5fd2a06673597877ecf",
+    ),
+    "weic2415a.jpg": (
+        "https://cdn.esawebb.org/archives/images/large/weic2415a.jpg",
+        "0021776e36dfb675601ae460db88398a847d889f6f4cd5f8d831899849667516",
+    ),
+    "weic2301d.jpg": (
+        "https://cdn.esawebb.org/archives/images/large/weic2301d.jpg",
+        "0d8d85df1e5a66d4c00e770eb3c8ea6b9d0e9eb1facd115c9b5aa47a39e6d7a0",
+    ),
+    "weic2407e.jpg": (
+        "https://cdn.esawebb.org/archives/images/large/weic2407e.jpg",
+        "651738fa72e6a3ba5f382baeaf37377a869fdf2e1e398e4c04a1f4e884ba9fca",
+    ),
+    "pillarsofcreation_composite.jpg": (
+        "https://cdn.esawebb.org/archives/images/large/pillarsofcreation_composite.jpg",
+        "83a400c37a512fcaafac65891660d6992b738d240ffa9e0f5fd28003d9086c81",
+    ),
 }
 
 # Pin exactly the takes used by master_audio.py, including the original license files.
@@ -96,115 +152,6 @@ def http_get_bytes(url: str, timeout: int = 45) -> bytes:
         return data
 
 
-def download_file(url: str, dest: Path, min_bytes: int = 4096) -> bool:
-    if dest.is_file() and dest.stat().st_size >= min_bytes:
-        print(f"  [skip] {dest.name} ({dest.stat().st_size // 1024} KB)")
-        return True
-    print(f"  [get ] {dest.name} <- {url}")
-    data = http_get_bytes(url, timeout=90)
-    if len(data) < min_bytes:
-        raise RuntimeError(f"Downloaded file too small ({len(data)} bytes): {url}")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(data)
-    print(f"  [ok  ] {dest.name} ({len(data) // 1024} KB)")
-    return True
-
-
-def fetch_wikimedia_planets():
-    print("=== Downloading Solar System Scope textures via Wikimedia Commons (CC BY 4.0) ===")
-    PLANET_DIR.mkdir(parents=True, exist_ok=True)
-    all_titles = []
-    for candidates in WIKI_FILES.values():
-        all_titles.extend(candidates)
-    api = (
-        "https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo"
-        "&iiprop=url|size&format=json&titles=" + urllib.parse.quote("|".join(all_titles))
-    )
-    info = json.loads(http_get_bytes(api).decode("utf-8"))
-    url_map = {}
-    for page in info["query"]["pages"].values():
-        ii = page.get("imageinfo", [{}])[0]
-        if ii.get("url"):
-            norm = page["title"].replace(" ", "_")
-            url_map[norm] = ii["url"]
-
-    for out_name, candidates in WIKI_FILES.items():
-        dest = PLANET_DIR / out_name
-        if dest.is_file() and dest.stat().st_size >= 4096:
-            print(f"  [skip] {out_name} ({dest.stat().st_size // 1024} KB)")
-            continue
-        ok = False
-        for title in candidates:
-            u = url_map.get(title.replace(" ", "_"))
-            if not u:
-                continue
-            try:
-                download_file(u, dest, min_bytes=4096)
-                ok = True
-                break
-            except Exception as exc:
-                print(f"  [warn] failed {title}: {exc}")
-        if not ok:
-            raise RuntimeError(f"Could not download any candidate for {out_name}")
-
-
-def fetch_nasa_nebula_by_id(nasa_id: str, dest: Path):
-    if dest.is_file() and dest.stat().st_size >= 20000:
-        print(f"  [skip] {dest.name} ({dest.stat().st_size // 1024} KB)")
-        return
-    api = f"https://images-api.nasa.gov/asset/{urllib.parse.quote(nasa_id)}"
-    data = json.loads(http_get_bytes(api).decode("utf-8"))
-    hrefs = [it["href"] for it in data.get("collection", {}).get("items", []) if it.get("href")]
-    # Prefer ~large.jpg (fast, crisp 2K), then ~medium.jpg, then ~orig.jpg
-    chosen = None
-    for suffix in ("~large.jpg", "~medium.jpg", "~orig.jpg", ".jpg"):
-        matches = [h for h in hrefs if h.lower().endswith(suffix)]
-        if matches:
-            chosen = matches[0].replace("http://", "https://")
-            break
-    if not chosen:
-        raise RuntimeError(f"No JPG asset found for NASA ID {nasa_id}")
-    download_file(chosen, dest, min_bytes=20000)
-
-
-def fetch_nasa_search_nebula(query: str, dest: Path):
-    if dest.is_file() and dest.stat().st_size >= 20000:
-        print(f"  [skip] {dest.name} ({dest.stat().st_size // 1024} KB)")
-        return
-    api = "https://images-api.nasa.gov/search?media_type=image&q=" + urllib.parse.quote(query)
-    data = json.loads(http_get_bytes(api).decode("utf-8"))
-    for item in data.get("collection", {}).get("items", [])[:6]:
-        nid = item["data"][0]["nasa_id"]
-        try:
-            fetch_nasa_nebula_by_id(nid, dest)
-            return
-        except Exception as exc:
-            print(f"  [warn] {nid}: {exc}")
-    raise RuntimeError(f"Failed NASA nebula search for {query}")
-
-
-def fetch_nasa_nebulae():
-    print("=== Downloading NASA JWST/Hubble Nebulae (Public Domain) ===")
-    NEBULA_DIR.mkdir(parents=True, exist_ok=True)
-    for out_name, nid in NASA_NEBULA_IDS.items():
-        if out_name == "tarantula_search":
-            continue
-        try:
-            fetch_nasa_nebula_by_id(nid, NEBULA_DIR / out_name)
-        except Exception as exc:
-            print(f"  [warn] {out_name}: {exc}")
-    # Also grab one rich blue/teal nebula (Helix / Southern Ring / Veil) and one green/amber nebula (Lagoon)
-    for fname, q in [
-        ("helix_nebula.jpg", "helix nebula infrared"),
-        ("lagoon_nebula.jpg", "lagoon nebula hubble"),
-        ("crab_nebula.jpg", "crab nebula hubble"),
-    ]:
-        try:
-            fetch_nasa_search_nebula(q, NEBULA_DIR / fname)
-        except Exception as exc:
-            print(f"  [warn] {fname}: {exc}")
-
-
 def fetch_pinned(dest, url, digest):
     if dest.is_file() and sha256(dest.read_bytes()).hexdigest() == digest:
         print(f"  [cached] {dest.name}")
@@ -232,9 +179,11 @@ def fetch_sfx():
 def main():
     modes = set(sys.argv[1:]) or {"planets", "nebulae", "sfx"}
     if "planets" in modes:
-        fetch_wikimedia_planets()
+        for name, (url, digest) in PLANETS.items():
+            fetch_pinned(PLANET_DIR / name, url, digest)
     if "nebulae" in modes:
-        fetch_nasa_nebulae()
+        for name, (url, digest) in NEBULAE.items():
+            fetch_pinned(NEBULA_DIR / name, url, digest)
     if "sfx" in modes:
         fetch_sfx()
     print("Done fetching media assets.")

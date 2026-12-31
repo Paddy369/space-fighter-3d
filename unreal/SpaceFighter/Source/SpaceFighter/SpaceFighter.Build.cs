@@ -15,5 +15,12 @@ public class SpaceFighter : ModuleRules
 			"InputCore",
 			"EnhancedInput"
 		});
+
+		if (Target.Type == TargetType.Game)
+		{
+			RuntimeDependencies.Add("$(TargetOutputDir)/ASSETS_CREDITS.md",
+				System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory, "../../../../ASSETS_CREDITS.md")),
+				StagedFileType.NonUFS);
+		}
 	}
 }

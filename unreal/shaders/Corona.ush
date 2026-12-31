@@ -1,0 +1,7 @@
+float2 p = (Coords - 0.5) * 2;
+float d = length(p);
+float3 core = float3(1.0,0.94,0.82)*7.0*exp(-1400*d*d);
+float flare = 1.4*exp(-abs(p.y)*200.0-abs(p.x)*6.0) + 0.42*exp(-abs(p.x)*157.0-abs(p.y)*9.0);
+float ring = 0.035*exp(-abs(d-0.18)*230.0);
+float3 halo = SunColor * (flare + ring + 0.46*exp(-d*10.0) + 0.048*exp(-d*3.0));
+return float4(core + halo, 1.0-smoothstep(0.55,0.99,d));

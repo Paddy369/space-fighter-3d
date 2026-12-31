@@ -6,7 +6,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_DIR = ROOT / "build" / "textures"
+OUT_DIR = ROOT / "build" / "planet_sketches"
 
 SWIFT_SOURCE = r"""
 import AppKit

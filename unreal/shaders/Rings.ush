@@ -1,0 +1,14 @@
+float3 p = RingOffset / BodyRadius;
+float r = length(p);
+float strip = (r - 1.11) / 1.21;
+float4 ice = Texture2DSample(RingTex, RingTexSampler, float2(strip,0.5));
+float3 sun = normalize(SunDirection);
+float toward = dot(-p, sun);
+float closest = length(p + max(0.0,toward)*sun);
+float sunlight = smoothstep(0.965,1.035,closest);
+float tilt = abs(dot(normalize(PlanetNorth),normalize(ToEye)));
+float coverage = 1 - pow(saturate(1.0-ice.a), 0.68 / max(0.18,tilt));
+coverage *= smoothstep(0,0.035,strip)*(1-smoothstep(0.97,1.0,strip));
+float3 radiance = ice.rgb * float3(1.84,1.61,1.44) * sunlight;
+radiance += float3(0.008,0.009,0.016) * ice.a;
+return float4(radiance, coverage);

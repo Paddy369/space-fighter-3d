@@ -1,5 +1,6 @@
 """Import real planetary, skybox, normal & VFX PNG textures from build/textures/ into /Game/Textures/."""
 
+import os
 from pathlib import Path
 
 import unreal as ue
@@ -13,6 +14,12 @@ ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 
 def main():
     pngs = sorted(SRC_DIR.glob("T_*.png"))
+    selection = os.environ.get("SF_TEXTURES", "").split(",")
+    if selection != [""]:
+        pngs = [png for png in pngs if png.stem in selection]
+        missing = set(selection) - {png.stem for png in pngs}
+        if missing:
+            raise FileNotFoundError(f"Missing textures {missing}")
     if not pngs:
         raise FileNotFoundError(f"No T_*.png textures found in {SRC_DIR}; run tools/fetch_media_assets.py first")
 
@@ -48,23 +55,17 @@ def main():
             tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
             tex.set_editor_property("srgb", False)
             tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_NORMALMAP)
-        elif stem.startswith("T_Sky_"):
-            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
-            tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
-            tex.set_editor_property("srgb", True)
-            tex.set_editor_property("never_stream", True)
-            tex.set_editor_property("mip_gen_settings", ue.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-        elif stem in ("T_Saturn_Rings", "T_NebulaWisp"):
-            tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP)
-            tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
-            tex.set_editor_property("srgb", True)
         else:
-            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
+            plate = stem.startswith("T_Sky_") or stem == "T_NebulaWisp"
+            mask = stem.endswith(("_Clouds", "_Night"))
+            clamp = plate or stem == "T_Saturn_Rings"
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP if clamp else ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
-            if "Clouds" in stem:
-                tex.set_editor_property("srgb", False)
-            else:
-                tex.set_editor_property("srgb", True)
+            tex.set_editor_property("srgb", not mask)
+            tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_BC7)
+            tex.set_editor_property("mip_gen_settings", ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
+            # Angular projections use view vectors, not mesh UV derivatives.
+            tex.set_editor_property("never_stream", plate or stem == "T_MilkyWay")
 
         ASSETS.save_loaded_asset(tex, only_if_is_dirty=False)
         imported += 1

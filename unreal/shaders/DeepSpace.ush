@@ -1,0 +1,31 @@
+// Inverse stereographic projections. The camera can fly across the battle
+// plane or roll through a pole without moving the remote sky with the fleet.
+float3 ray = -normalize(ToEye);
+float3 forward = float3(0.406737, 0, -0.913545);
+float3 up = float3(0.913545, 0, 0.406737);
+float2 q = 2.0 * float2(ray.y, dot(up, ray)) / max(0.1, 1.0 + dot(ray, forward));
+float2 uv = SkyCentre.xy + SkyCentre.z * float2(
+    dot(q, SkyRotation.xy), dot(q, float2(SkyRotation.y, -SkyRotation.x))*SkyRotation.z);
+float2 edge = smoothstep(0.0, float2(0.19, 0.26), min(uv, 1.0-uv));
+float3 cloud = Texture2DSample(SkyTex, SkyTexSampler, uv).rgb;
+float luminous = max(max(cloud.r, cloud.g), cloud.b);
+float3 dust = cloud * (0.35 + pow(luminous, 0.64)) * SkyTint;
+dust *= edge.x * edge.y * SkyBrightness;
+
+// The second exposure fills a different solid angle, visible looking ahead
+// along the ecliptic in the chase view. Suppress any detector borders.
+float2 horizon = 2.0 * float2(ray.y, -ray.z) / max(0.1, 1.0 + ray.x);
+float2 hu = float2(0.68,0.42) + float2(dot(horizon, float2(0.44, 0.23)), dot(horizon, float2(-0.38,0.73)));
+float2 hEdge = smoothstep(0.0, 0.21, min(hu, 1.0-hu));
+float3 farCloud = Texture2DSample(HorizonTex, HorizonTexSampler, hu).rgb;
+float window = hEdge.x*hEdge.y * smoothstep(0.087, 0.16, hu.x) * (1.0-smoothstep(0.79, 0.875, hu.x));
+dust += farCloud * HorizonTint * window * (0.45 + dot(farCloud, float3(0.2,0.6,0.2)));
+
+float3 pole = normalize(float3(0.57,0.77,0.31));
+float3 east = normalize(cross(pole, float3(0,0,1)));
+float3 north = cross(east, pole);
+float2 galactic = float2(atan2(dot(ray,east),dot(ray,north))*0.159155 + GalaxyPhase,
+                        0.5 - asin(clamp(dot(ray,pole),-1.0,1.0))*0.31831);
+float3 stars = Texture2DSampleLevel(Galaxy, GalaxySampler, galactic, 0).rgb;
+float3 deep = float3(0.00072,0.00128,0.0040);
+return float4(deep + dust + stars * float3(0.78,1.02,1.55), 1);

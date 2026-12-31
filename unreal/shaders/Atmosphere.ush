@@ -1,0 +1,11 @@
+// Impact parameter of the camera ray, measured in planet radii. Peak at
+// the surface, then thin out until there is zero density at the outer shell.
+float3 n = normalize(SurfaceNormal);
+float mu = saturate(dot(n,normalize(ToEye)));
+float height = sqrt(saturate(1-mu*mu)) * 1.053 - 1;
+float profile = exp(-max(0.0,height)*95.0) * smoothstep(-0.028,-0.001,height);
+profile *= 1.0-smoothstep(0.024,0.053,height);
+float noon = dot(normalize(n - mu * normalize(ToEye)), normalize(SunDirection));
+float3 color = AtmosphereColor * (0.04 + 1.53 * smoothstep(-0.37,0.56,noon));
+color += float3(0.72,0.16,0.04)*exp(-abs(noon+0.08)*11.0);
+return float4(color, profile);

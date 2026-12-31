@@ -5,6 +5,7 @@
 #include "BattleAudio.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -98,6 +99,10 @@ void AFighterPawn::BeginPlay()
 void AFighterPawn::ApplyCameraStyle()
 {
 	if (!CameraBoom) return;
+	if (APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		Eye->SetGameCameraCutThisFrame();
+	}
 
 	if (CameraStyle == ECameraStyle::Tactical25D)
 	{

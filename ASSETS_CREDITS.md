@@ -2,17 +2,32 @@
 
 The game ships with edited media in Unreal packages. The original source files are cached under `build/downloads` for offline authoring.
 
-## Planetary & Skybox Imagery
-- **Solar System Scope** — Equirectangular planetary, cloud, night-light, ring, lunar, and 8K Milky Way starfield textures (sourced via Wikimedia Commons mirror):
-  - `earth_daymap.jpg`, `earth_clouds.jpg`, `earth_nightmap.jpg`, `mars.jpg`, `saturn.jpg`, `saturn_ring_alpha.png`, `moon.jpg`, `jupiter.jpg`, `venus_atmosphere.jpg`, `stars_milky_way.jpg`
-  - **License:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
-  - **Source:** https://www.solarsystemscope.com/textures/
-  - **Modifications:** Resized to 4K/2K, color-graded for in-engine contrast, derived alien worlds (`T_SiriusPrime_Color`, `T_Tarymar_Color`, `T_Centauri_Color`), Sobel relief normal maps, and composited nebula skyboxes.
-- **NASA / ESA / JWST / Hubble / WISE Imagery** — Deep-space nebula photography (sourced via `images-api.nasa.gov`):
-  - Carina Nebula JWST (`carina_nebula`), Mystic Mountain Hubble (`GSFC_20171208_Archive_e002058`), Rosette Nebula (`PIA09266`), Eagle Nebula WISE (`PIA25433`), Orion Nebula (`PIA04227`), Helix Nebula (`PIA09178`), Lagoon Nebula (`GSFC_20171208_Archive_e001955`), Crab Nebula (`PIA03606`)
-  - **License:** Public Domain (NASA Image and Media Usage Guidelines)
-  - **Source:** https://images.nasa.gov/
-  - **Modifications:** Seamlessly feathered, color-graded, and composited into 5 equirectangular sector skyboxes and `T_NebulaWisp`.
+## Planet and sky imagery
+
+### James Webb Space Telescope
+
+The following observations were resampled, projected by viewing angle, feathered
+and colour graded for the ten mission skies. Used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+via [ESA/Webb](https://esawebb.org/copyright/).
+
+| Observation | Credit |
+| --- | --- |
+| [Cosmic Cliffs in the Carina Nebula](https://esawebb.org/images/weic2205a/) | NASA, ESA, CSA, and STScI |
+| [Tarantula Nebula](https://esawebb.org/images/weic2212a/) | NASA, ESA, CSA, and STScI |
+| [Serpens Nebula](https://esawebb.org/images/weic2415a/) | NASA, ESA, CSA, STScI, K. Pontoppidan (NASA’s Jet Propulsion Laboratory), J. Green (Space Telescope Science Institute) |
+| [NGC 346](https://esawebb.org/images/weic2301d/) | NASA, ESA, CSA, STScI, A. Pagan (STScI) |
+| [NGC 604](https://esawebb.org/images/weic2407e/) | NASA, ESA, CSA, STScI |
+| [Pillars of Creation](https://esawebb.org/images/pillarsofcreation_composite/) | NASA, ESA, CSA, STScI, J. DePasquale (STScI), A. Pagan (STScI), A. M. Koekemoer (STScI) |
+
+### Planetary maps and elevation
+
+- [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via Wikimedia Commons. Earth, clouds, Mars, Saturn, rings, Jupiter, Venus atmosphere and Milky Way. Rescaled and graded for the game, including fictional weather, seas, terrain and gas giant bands.
+- [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), NASA Goddard Space Flight Center, Scientific Visualization Studio, Ernie Wright. Lunar Reconnaissance Orbiter Camera (NASA/GSFC/Arizona State University) and Lunar Orbiter Laser Altimeter (NASA/GSFC/MIT). Lunar albedo, surface slopes and fictional flooded terrain.
+- [Mars Global Surveyor MOLA MEGDR](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html), NASA/GSFC, NASA Planetary Data System, Geosciences Node. The 16 samples/degree topography grid supplies surface slopes and fictional coastlines.
+- [Blue Marble topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/), Jesse Allen, NASA Earth Observatory using GEBCO data produced by the British Oceanographic Data Centre. Converted to a terrain normal map.
+- [Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), NASA Earth Observatory, Suomi NPP VIIRS. The grayscale map controls night-side emission.
+
+Source addresses, filenames and exact file checksums are in `tools/fetch_media_assets.py`.
 
 ## Flight and combat audio
 

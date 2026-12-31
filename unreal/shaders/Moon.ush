@@ -1,0 +1,8 @@
+#include "Orbit.ush"
+float3 albedo = Texture2DSampleGrad(AlbedoTex, AlbedoTexSampler, uv, dx,dy).rgb;
+float2 slope = Texture2DSampleGrad(TerrainTex, TerrainTexSampler, uv, dx,dy).rg*2 - 1;
+float3 rock = normalize(n + (east*slope.x + south*slope.y) * 1.27);
+float light = saturate(dot(rock,sun));
+float scattering = light / max(light+mu,0.02);
+float direct = (0.52*scattering + 0.26*light) * smoothstep(-0.13,0.085,noon);
+return float4(albedo * (direct * float3(1.0,0.96,0.91) + float3(0.005,0.008,0.019)), 1);

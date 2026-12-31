@@ -1,0 +1,22 @@
+// The same frame of reference is used for the ground, its penumbra
+// and the cloud shell. U increases eastward on the apparent disc.
+float3 n = normalize(SurfaceNormal);
+float3 v = normalize(ToEye);
+float3 sun = normalize(SunDirection);
+float3 axis = normalize(PlanetNorth);
+float3 prime = normalize(cross(float3(0,1,0), axis));
+float3 meridian = cross(axis, prime);
+float longitude = atan2(dot(n, meridian), dot(n, prime));
+float latitude = asin(clamp(dot(n, axis), -1.0, 1.0));
+float2 uv = float2(0.5 - longitude * 0.15915494 + DayPhase + Clock * RotationRate,
+                   0.5 - latitude * 0.31830989);
+float2 dx = ddx(uv);
+float2 dy = ddy(uv);
+dx.x -= round(dx.x);
+dy.x -= round(dy.x);
+float3 east = normalize(cross(n, axis) + float3(1e-6,0,0));
+float3 south = cross(n, east);
+float mu = saturate(dot(n,v));
+float noon = dot(n,sun);
+float2 sunlight = float2(dot(east,sun), dot(south,sun));
+float2 cloudUV = uv + float2(Clock * 0.00052, 0);

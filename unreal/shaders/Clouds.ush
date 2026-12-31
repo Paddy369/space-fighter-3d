@@ -1,0 +1,9 @@
+#include "Orbit.ush"
+float water = Texture2DSampleGrad(CloudTex, CloudTexSampler, cloudUV, dx,dy).r;
+float ice = Texture2DSampleGrad(CloudTex, CloudTexSampler, cloudUV + sunlight * float2(0.001,0.002), dx,dy).r;
+float detail = clamp(1.04 + (water-ice)*1.1, 0.58, 1.5);
+float rim = pow(1.0-mu, 3.0);
+float3 sunset = lerp(float3(1.0,0.36,0.14), float3(0.87,0.93,1.0),smoothstep(-0.055,0.32,noon));
+float3 cloud = sunset * detail * (0.12 + 0.8*pow(saturate(noon),0.77)) * smoothstep(-0.12,0.10,noon);
+cloud += AtmosphereColor * (0.12 + 0.65*rim) * smoothstep(-0.24,0.42,noon);
+return float4(cloud+float3(0.002,0.004,0.012), saturate(water*CloudOpacity*1.22) * smoothstep(0,0.16,mu));

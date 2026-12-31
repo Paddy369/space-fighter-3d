@@ -1,502 +1,321 @@
 #include "SpaceEnvironment.h"
 
-#include "Components/AudioComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/PointLightComponent.h"
-#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+    // Framing is in the tactical camera's tangent plane. The plate rotates with
+    // the celestial sphere when a pilot changes heading, independent of zoom.
+    struct FSectorSky
+    {
+        const TCHAR* Image;
+        const TCHAR* Horizon;
+        FLinearColor Centre;
+        float Tilt;
+        float Aspect;
+        FLinearColor Tint;
+        float Exposure;
+    };
+
+    const FSectorSky Skies[] = {
+        {TEXT("Sky_SiriusNebula"), TEXT("NebulaWisp"), {.46f,.14f,.64f},  42, 1.73f, {.76f,.88f,1.32f}, .27f},
+        {TEXT("Sky_SiriusNebula"), TEXT("Sky_SolDeep"), {.63f,.19f,.58f}, -28, 1.73f, {.53f,.78f,1.42f}, .33f},
+        {TEXT("Sky_SolDeep"), TEXT("Sky_SiriusNebula"), {.73f,.45f,.68f}, 27, 1.21f, {.55f,1.06f,1.52f}, .68f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_EmeraldVeil"), {.50f,.60f,.53f}, -44, 1.73f, {1.13f,.64f,.78f}, .29f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SaturnGold"), {.33f,.69f,.65f}, 36, 1.73f, {1.08f,.51f,.69f}, .41f},
+        {TEXT("Sky_EmeraldVeil"), TEXT("Sky_CrimsonRift"), {.64f,.43f,.64f}, -32, .84f, {.34f,1.24f,1.18f}, .39f},
+        {TEXT("NebulaWisp"), TEXT("Sky_SolDeep"), {.36f,.42f,.60f}, 148, 1.58f, {.80f,.99f,1.22f}, .38f},
+        {TEXT("Sky_SaturnGold"), TEXT("Sky_EmeraldVeil"), {.75f,.63f,.59f}, 8, 1.07f, {.91f,.92f,1.31f}, .23f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SiriusNebula"), {.46f,.71f,.64f}, 152, 1.73f, {1.16f,.74f,.85f}, .34f},
+        {TEXT("Sky_SolDeep"), TEXT("Sky_SaturnGold"), {.27f,.52f,.66f}, 16, 1.21f, {.70f,.94f,1.56f}, .46f},
+    };
+
+    struct FWorldAppearance
+    {
+        const TCHAR* Surface;
+        const TCHAR* Relief;
+        FVector Centre;
+        float Scale;
+        FVector North;
+        float Phase;
+        FLinearColor Air;
+        float HeightScale;
+        float Clouds;
+        float Ocean;
+        float MoonScale;
+        FVector MoonOffset;
+    };
+
+    UMaterialInstanceDynamic* SetMaterial(UStaticMeshComponent* Mesh, const TCHAR* Name)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Materials/M_%s.M_%s"), Name, Name);
+        UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *Path);
+        if (!ensureMsgf(Material, TEXT("Missing orbital material %s"), *Path)) return nullptr;
+        return Mesh->CreateDynamicMaterialInstance(0, Material);
+    }
+
+    void Texture(UMaterialInstanceDynamic* MID, FName Parameter, const FString& Name)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Textures/T_%s.T_%s"), *Name, *Name);
+        UTexture2D* Map = LoadObject<UTexture2D>(nullptr, *Path);
+        if (ensureMsgf(Map, TEXT("Missing orbital texture %s"), *Path))
+        {
+            MID->SetTextureParameterValue(Parameter, Map);
+        }
+    }
+
+    FLinearColor Direction(const FVector& V)
+    {
+        const FVector N = V.GetSafeNormal();
+        return FLinearColor(N.X, N.Y, N.Z);
+    }
+}
+
 ASpaceEnvironment::ASpaceEnvironment()
 {
-	PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+    Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+    RootComponent = Root;
+    CelestialFrame = CreateDefaultSubobject<USceneComponent>(TEXT("CelestialFrame"));
+    CelestialFrame->SetupAttachment(Root);
 
-	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	RootComponent = Root;
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+    auto Shape = [this](const TCHAR* Name, UStaticMesh* Mesh, USceneComponent* Parent, int32 Order)
+    {
+        UStaticMeshComponent* Component = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+        Component->SetupAttachment(Parent);
+        Component->SetStaticMesh(Mesh);
+        Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Component->SetGenerateOverlapEvents(false);
+        Component->SetCastShadow(false);
+        Component->SetTranslucentSortPriority(Order);
+        return Component;
+    };
 
-	SkyDome = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SkyDome"));
-	SkyDome->SetupAttachment(Root);
-	SkyDome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SkyDome->SetCastShadow(false);
-	SkyDome->SetRelativeScale3D(FVector(4200.f));
+    SkyDome = Shape(TEXT("SkyDome"), Sphere.Object, CelestialFrame, -120);
+    SkyDome->SetRelativeScale3D(FVector(8800));
+    FarDust = Shape(TEXT("FarDust"), Plane.Object, CelestialFrame, -115);
+    FarDust->SetRelativeLocation(FVector(-202000, -48000, -70000));
+    FarDust->SetRelativeRotation(FRotationMatrix::MakeFromZ(-FarDust->GetRelativeLocation()).Rotator());
+    FarDust->SetRelativeScale3D(FVector(3500,3500,1));
+    SunCoronaMesh = Shape(TEXT("SunCorona"), Plane.Object, CelestialFrame, -105);
+    SunCoronaMesh->SetRelativeLocation(FVector(212000,-136000,-34000));
+    SunCoronaMesh->SetRelativeRotation(FRotationMatrix::MakeFromZ(-SunCoronaMesh->GetRelativeLocation()).Rotator());
+    SunCoronaMesh->SetRelativeScale3D(FVector(910,910,1));
 
-	PlanetMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SiriusPrime"));
-	PlanetMesh->SetupAttachment(Root);
-	PlanetMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	PlanetMesh->SetCastShadow(false);
+    for (const TCHAR* Label : {TEXT("Starlight"), TEXT("BlueGiants"), TEXT("RedGiants")})
+    {
+        auto* Stars = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Label);
+        Stars->SetupAttachment(CelestialFrame);
+        Stars->SetStaticMesh(Plane.Object);
+        Stars->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Stars->SetGenerateOverlapEvents(false);
+        Stars->SetCastShadow(false);
+        Stars->SetTranslucentSortPriority(-110);
+        StarLayers.Add(Stars);
+    }
 
-	CloudMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CloudLayer"));
-	CloudMesh->SetupAttachment(PlanetMesh);
-	CloudMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	CloudMesh->SetCastShadow(false);
-	CloudMesh->SetRelativeScale3D(FVector(1.018f));
-	CloudMesh->SetVisibility(false);
-
-	AtmosphereMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AtmosphereHalo"));
-	AtmosphereMesh->SetupAttachment(PlanetMesh);
-	AtmosphereMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	AtmosphereMesh->SetCastShadow(false);
-	AtmosphereMesh->SetRelativeScale3D(FVector(1.068f));
-
-	MoonMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SiriusMoon"));
-	MoonMesh->SetupAttachment(Root);
-	MoonMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	MoonMesh->SetCastShadow(false);
-
-	SaturnRingsMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SaturnRings"));
-	SaturnRingsMesh->SetupAttachment(Root);
-	SaturnRingsMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SaturnRingsMesh->SetCastShadow(false);
-	SaturnRingsMesh->SetVisibility(false);
-
-	JumpPointDisc = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("JumpPointDisc"));
-	JumpPointDisc->SetupAttachment(Root);
-	JumpPointDisc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	JumpPointDisc->SetCastShadow(false);
-	JumpPointDisc->SetVisibility(false);
-
-	SunCoronaMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SunCorona"));
-	SunCoronaMesh->SetupAttachment(Root);
-	SunCoronaMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SunCoronaMesh->SetCastShadow(false);
-	SunCoronaMesh->SetWorldLocation(FVector(96000.f, -88000.f, -18000.f));
-	SunCoronaMesh->SetWorldRotation(FRotator(58.f, 138.f, 0.f));
-	SunCoronaMesh->SetWorldScale3D(FVector(460.f, 460.f, 1.f));
-
-	PlanetRimLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PlanetRimLight"));
-	PlanetRimLight->SetupAttachment(Root);
-	PlanetRimLight->SetCastShadows(false);
-	PlanetRimLight->SetIntensity(4500000.f);
-	PlanetRimLight->SetAttenuationRadius(190000.f);
-	PlanetRimLight->SetLightColor(FLinearColor(0.24f, 0.86f, 1.0f));
-
-	auto MakeStarLayer = [this](const TCHAR* Name) -> UInstancedStaticMeshComponent*
-	{
-		UInstancedStaticMeshComponent* ISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
-		ISM->SetupAttachment(Root);
-		ISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		ISM->SetCastShadow(false);
-		ISM->SetMobility(EComponentMobility::Movable);
-		return ISM;
-	};
-	StarsWhite = MakeStarLayer(TEXT("StarsWhite"));
-	StarsBlue = MakeStarLayer(TEXT("StarsBlue"));
-	StarsGold = MakeStarLayer(TEXT("StarsGold"));
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereAsset(
-		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereAsset.Succeeded())
-	{
-		SkyDome->SetStaticMesh(SphereAsset.Object);
-		PlanetMesh->SetStaticMesh(SphereAsset.Object);
-		CloudMesh->SetStaticMesh(SphereAsset.Object);
-		AtmosphereMesh->SetStaticMesh(SphereAsset.Object);
-		MoonMesh->SetStaticMesh(SphereAsset.Object);
-		StarsWhite->SetStaticMesh(SphereAsset.Object);
-		StarsBlue->SetStaticMesh(SphereAsset.Object);
-		StarsGold->SetStaticMesh(SphereAsset.Object);
-	}
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneAsset(
-		TEXT("/Engine/BasicShapes/Plane.Plane"));
-	if (PlaneAsset.Succeeded())
-	{
-		SaturnRingsMesh->SetStaticMesh(PlaneAsset.Object);
-		JumpPointDisc->SetStaticMesh(PlaneAsset.Object);
-		SunCoronaMesh->SetStaticMesh(PlaneAsset.Object);
-
-		// 5 wide parallax nebula cloud sheets beneath the combat plane for rich 2.5D depth.
-		static const FVector Offsets[5] = {
-			FVector(-42000.f, -26000.f, -14000.f),
-			FVector( 38000.f,  18000.f, -16500.f),
-			FVector( -4000.f,  46000.f, -19000.f),
-			FVector( 48000.f, -34000.f, -22000.f),
-			FVector(-12000.f,   4000.f, -26000.f),
-		};
-		static const float Scales[5] = { 1250.f, 1180.f, 1400.f, 1320.f, 1650.f };
-		static const float Yaws[5] = { 18.f, -42.f, 65.f, 128.f, -15.f };
-		for (int32 i = 0; i < 5; ++i)
-		{
-			UStaticMeshComponent* Sheet = CreateDefaultSubobject<UStaticMeshComponent>(
-				*FString::Printf(TEXT("NebulaPlane_%d"), i));
-			Sheet->SetupAttachment(Root);
-			Sheet->SetStaticMesh(PlaneAsset.Object);
-			Sheet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Sheet->SetCastShadow(false);
-			Sheet->SetRelativeLocation(Offsets[i]);
-			Sheet->SetRelativeRotation(FRotator(0.f, Yaws[i], 0.f));
-			Sheet->SetRelativeScale3D(FVector(Scales[i], Scales[i] * 0.78f, 1.f));
-			NebulaPlanes.Add(Sheet);
-		}
-	}
+    PlanetMesh = Shape(TEXT("SiriusPrime"), Sphere.Object, Root, -95);
+    CloudMesh = Shape(TEXT("CloudLayer"), Sphere.Object, PlanetMesh, -92);
+    CloudMesh->SetRelativeScale3D(FVector(1.0045));
+    AtmosphereMesh = Shape(TEXT("AtmosphereHalo"), Sphere.Object, PlanetMesh, -91);
+    AtmosphereMesh->SetRelativeScale3D(FVector(1.053));
+    MoonMesh = Shape(TEXT("SiriusMoon"), Sphere.Object, Root, -99);
+    SaturnRingsMesh = Shape(TEXT("SaturnRings"), Plane.Object, Root, -90);
+    SaturnRingsMesh->SetVisibility(false);
+    JumpPointDisc = Shape(TEXT("JumpPointDisc"), Plane.Object, Root, -5);
+    JumpPointDisc->SetVisibility(false);
 }
 
 void ASpaceEnvironment::BuildStarfield()
 {
-	StarsWhite->ClearInstances();
-	StarsBlue->ClearInstances();
-	StarsGold->ClearInstances();
-
-	FRandomStream Rng(20261231);
-
-	// 1,600 crisp pinpoint outer-shell stars (smaller, cleaner stars than chunky dots!).
-	for (int32 i = 0; i < 1600; ++i)
-	{
-		const FVector Dir = Rng.VRand();
-		const float Dist = Rng.FRandRange(148000.f, 192000.f);
-		const float Size = (i < 85) ? Rng.FRandRange(2.4f, 4.1f) : Rng.FRandRange(0.75f, 1.95f);
-		const FTransform Xform(FRotator::ZeroRotator, Dir * Dist, FVector(Size));
-		const float Tint = Rng.FRand();
-		if (Tint < 0.28f) StarsBlue->AddInstance(Xform);
-		else if (Tint > 0.80f) StarsGold->AddInstance(Xform);
-		else StarsWhite->AddInstance(Xform);
-	}
-
-	// 420 subtle parallax stars beneath the combat plane (Z = -5200 .. -29000 cm).
-	for (int32 i = 0; i < 420; ++i)
-	{
-		const FVector Pos(Rng.FRandRange(-145000.f, 145000.f),
-		                  Rng.FRandRange(-145000.f, 145000.f),
-		                  Rng.FRandRange(-29000.f, -5200.f));
-		const float Size = Rng.FRandRange(0.65f, 1.7f);
-		const FTransform Xform(FRotator::ZeroRotator, Pos, FVector(Size));
-		const float Tint = Rng.FRand();
-		if (Tint < 0.34f) StarsBlue->AddInstance(Xform);
-		else if (Tint > 0.82f) StarsGold->AddInstance(Xform);
-		else StarsWhite->AddInstance(Xform);
-	}
+    const FLinearColor Colours[] = {
+        {.87f,.88f,1.0f}, {.32f,.62f,1.0f}, {1.0f,.59f,.29f}
+    };
+    FRandomStream Stream(37829);
+    for (int32 Layer = 0; Layer < StarLayers.Num(); ++Layer)
+    {
+        auto* Stars = StarLayers[Layer].Get();
+        if (UMaterialInstanceDynamic* Star = SetMaterial(Stars, TEXT("StarPoint")))
+        {
+            Star->SetVectorParameterValue(TEXT("StarColor"), Colours[Layer]);
+        }
+        // Depth-tested planes, all behind even the most distant mission planet.
+        // A sparse long tail of large stars breaks up the pinprick field.
+        const int32 Count = Layer == 0 ? 4900 : 1850;
+        TArray<FTransform> Instances;
+        Instances.Reserve(Count);
+        for (int32 Index = 0; Index < Count; ++Index)
+        {
+            const FVector Normal = Stream.VRand();
+            const float Span = 7.f + 13.f*FMath::Square(Stream.FRand()) + (Index < 75 ? 23.f : 0.f);
+            Instances.Emplace(FRotationMatrix::MakeFromZ(-Normal).ToQuat(), Normal*335000.0, FVector(Span,Span,1));
+        }
+        Stars->ClearInstances();
+        Stars->AddInstances(Instances, false, false, false);
+    }
 }
 
 void ASpaceEnvironment::BeginPlay()
 {
-	Super::BeginPlay();
-
-	if (UMaterialInterface* SkyMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SpaceBackdrop.M_SpaceBackdrop")))
-	{
-		SkyMID = UMaterialInstanceDynamic::Create(SkyMat, SkyDome);
-		SkyDome->SetMaterial(0, SkyMID);
-	}
-	if (UMaterialInterface* PlanetMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SiriusPrime.M_SiriusPrime")))
-	{
-		PlanetMID = UMaterialInstanceDynamic::Create(PlanetMat, PlanetMesh);
-		PlanetMesh->SetMaterial(0, PlanetMID);
-	}
-	if (UMaterialInterface* CloudMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlanetClouds.M_PlanetClouds")))
-	{
-		CloudMID = UMaterialInstanceDynamic::Create(CloudMat, CloudMesh);
-		CloudMesh->SetMaterial(0, CloudMID);
-	}
-	if (UMaterialInterface* AtmoMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlanetAtmosphere.M_PlanetAtmosphere")))
-	{
-		AtmosphereMID = UMaterialInstanceDynamic::Create(AtmoMat, AtmosphereMesh);
-		AtmosphereMesh->SetMaterial(0, AtmosphereMID);
-	}
-	if (UMaterialInterface* RingsMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SaturnRings.M_SaturnRings")))
-	{
-		SaturnRingsMesh->SetMaterial(0, RingsMat);
-	}
-	if (UMaterialInterface* MoonMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Moon.M_Moon")))
-	{
-		MoonMesh->SetMaterial(0, MoonMat);
-	}
-	if (UMaterialInterface* StarMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_StarPoint.M_StarPoint")))
-	{
-		auto ApplyStarColor = [StarMat](UInstancedStaticMeshComponent* ISM, const FLinearColor& Color)
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(StarMat, ISM);
-			MID->SetVectorParameterValue(TEXT("StarColor"), Color);
-			ISM->SetMaterial(0, MID);
-		};
-		ApplyStarColor(StarsWhite, FLinearColor(0.96f, 0.98f, 1.0f));
-		ApplyStarColor(StarsBlue, FLinearColor(0.48f, 0.84f, 1.0f));
-		ApplyStarColor(StarsGold, FLinearColor(1.0f, 0.84f, 0.56f));
-	}
-	if (UMaterialInterface* SunMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_StarCorona.M_StarCorona")))
-	{
-		SunCoronaMID = UMaterialInstanceDynamic::Create(SunMat, SunCoronaMesh);
-		SunCoronaMesh->SetMaterial(0, SunCoronaMID);
-	}
-	NebulaMIDs.Empty();
-	if (UMaterialInterface* NebMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_NebulaCloud.M_NebulaCloud")))
-	{
-		for (UStaticMeshComponent* Sheet : NebulaPlanes)
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(NebMat, Sheet);
-			Sheet->SetMaterial(0, MID);
-			NebulaMIDs.Add(MID);
-		}
-	}
-	if (UMaterialInterface* PortalMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WarpPortal.M_WarpPortal")))
-	{
-		JumpPointMID = UMaterialInstanceDynamic::Create(PortalMat, JumpPointDisc);
-		JumpPointMID->SetVectorParameterValue(TEXT("PortalColor"), FLinearColor(1.0f, 0.82f, 0.28f));
-		JumpPointMID->SetScalarParameterValue(TEXT("RingPos"), 0.34f);
-		JumpPointMID->SetScalarParameterValue(TEXT("Intensity"), 1.0f);
-		JumpPointDisc->SetMaterial(0, JumpPointMID);
-	}
-
-	BuildStarfield();
-	SetSectorVisuals(1);
-
-	// Subtle looping deep-space ambient bed
-	if (GetWorld() && GetWorld()->AllowAudioPlayback())
-	{
-		if (USoundBase* Amb = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_AmbientSpace.SFX_AmbientSpace")))
-		{
-			AmbientAudio = UGameplayStatics::SpawnSound2D(GetWorld(), Amb, 0.16f, 1.0f, 0.f, nullptr, false, true);
-		}
-	}
-}
-
-void ASpaceEnvironment::ApplySectorBackdrop(const TCHAR* SkyTexPath, const FLinearColor& SkyTint, float Brightness,
-                                            const FLinearColor& NebulaA, const FLinearColor& NebulaB,
-                                            const FLinearColor& SunColor)
-{
-	if (SkyMID)
-	{
-		if (UTexture2D* SkyTex = LoadObject<UTexture2D>(nullptr, SkyTexPath))
-		{
-			SkyMID->SetTextureParameterValue(TEXT("SkyTex"), SkyTex);
-		}
-		SkyMID->SetVectorParameterValue(TEXT("SkyTint"), SkyTint);
-		SkyMID->SetScalarParameterValue(TEXT("SkyBrightness"), Brightness);
-	}
-	for (int32 i = 0; i < NebulaMIDs.Num(); ++i)
-	{
-		if (!NebulaMIDs[i]) continue;
-		const FLinearColor Col = (i & 1) == 0 ? NebulaA : NebulaB;
-		NebulaMIDs[i]->SetVectorParameterValue(TEXT("CloudColor"), Col);
-		NebulaMIDs[i]->SetScalarParameterValue(TEXT("Opacity"), 0.42f + 0.08f * (i % 3));
-	}
-	if (SunCoronaMID)
-	{
-		SunCoronaMID->SetVectorParameterValue(TEXT("CoronaColor"), SunColor);
-	}
-}
-
-void ASpaceEnvironment::ApplyPlanetAppearance(const TCHAR* TexturePath, const TCHAR* CloudTexPath,
-                                              float CloudOpacity, float NightStrength, float OceanGloss,
-                                              const FLinearColor& RimColor, const FLinearColor& AtmoColor)
-{
-	if (PlanetMID)
-	{
-		if (UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, TexturePath))
-		{
-			PlanetMID->SetTextureParameterValue(TEXT("SurfaceTex"), Tex);
-		}
-		PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), NightStrength);
-		PlanetMID->SetScalarParameterValue(TEXT("OceanGloss"), OceanGloss);
-		PlanetMID->SetVectorParameterValue(TEXT("RimColor"), RimColor);
-	}
-	if (CloudTexPath && CloudOpacity > 0.01f && CloudMID)
-	{
-		CloudMesh->SetVisibility(true);
-		if (UTexture2D* CTex = LoadObject<UTexture2D>(nullptr, CloudTexPath))
-		{
-			CloudMID->SetTextureParameterValue(TEXT("CloudTex"), CTex);
-		}
-		CloudMID->SetScalarParameterValue(TEXT("CloudOpacity"), CloudOpacity);
-	}
-	else
-	{
-		CloudMesh->SetVisibility(false);
-	}
-	if (AtmosphereMID)
-	{
-		AtmosphereMID->SetVectorParameterValue(TEXT("AtmosphereColor"), AtmoColor);
-	}
-	PlanetRimLight->SetLightColor(RimColor);
+    Super::BeginPlay();
+    SkyMID = SetMaterial(SkyDome, TEXT("SpaceBackdrop"));
+    PlanetMID = SetMaterial(PlanetMesh, TEXT("SiriusPrime"));
+    CloudMID = SetMaterial(CloudMesh, TEXT("PlanetClouds"));
+    RingsMID = SetMaterial(SaturnRingsMesh, TEXT("SaturnRings"));
+    AtmosphereMID = SetMaterial(AtmosphereMesh, TEXT("PlanetAtmosphere"));
+    JumpPointMID = SetMaterial(JumpPointDisc, TEXT("WarpPortal"));
+    SunCoronaMID = SetMaterial(SunCoronaMesh, TEXT("StarCorona"));
+    DustMID = SetMaterial(FarDust, TEXT("NebulaCloud"));
+    SetMaterial(MoonMesh, TEXT("Moon"));
+    BuildStarfield();
+    SetSectorVisuals(Sector);
+    if (GetWorld()->AllowAudioPlayback())
+    {
+        if (USoundBase* Ambience = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_AmbientSpace.SFX_AmbientSpace")))
+        {
+            UGameplayStatics::SpawnSound2D(GetWorld(), Ambience, 0.16f, 1.f, 0.f, nullptr, false, true);
+        }
+    }
 }
 
 void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
 {
-	const float Scale = PlanetRadiusCm / 50.f;
-	SaturnRingsMesh->SetVisibility(false);
-	MoonMesh->SetVisibility(false);
-	PlanetMesh->SetVisibility(true);
-	AtmosphereMesh->SetVisibility(true);
+    Sector = FMath::Clamp(MissionNumber, 1, UE_ARRAY_COUNT(Skies));
+    // The director can select a mission before this actor begins play.
+    if (!SkyMID || !PlanetMID || !CloudMID || !RingsMID || !AtmosphereMID) return;
+    if (APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0))
+    {
+        Eye->SetGameCameraCutThisFrame();
+    }
+    const FSectorSky& Sky = Skies[Sector-1];
+    Texture(SkyMID, TEXT("SkyTex"), Sky.Image);
+    Texture(SkyMID, TEXT("HorizonTex"), Sky.Horizon);
+    const float Angle = FMath::DegreesToRadians(Sky.Tilt);
+    SkyMID->SetVectorParameterValue(TEXT("SkyRotation"), FLinearColor(FMath::Cos(Angle), FMath::Sin(Angle), Sky.Aspect));
+    SkyMID->SetVectorParameterValue(TEXT("SkyCentre"), Sky.Centre);
+    SkyMID->SetVectorParameterValue(TEXT("SkyTint"), Sky.Tint);
+    SkyMID->SetScalarParameterValue(TEXT("SkyBrightness"), Sky.Exposure);
+    SkyMID->SetVectorParameterValue(TEXT("HorizonTint"), Sky.Tint * .29f);
+    SkyMID->SetScalarParameterValue(TEXT("GalaxyPhase"), .16f + .137f * Sector);
+    if (DustMID) DustMID->SetVectorParameterValue(TEXT("CloudColor"), Sky.Tint*.33f);
+    if (SunCoronaMID) SunCoronaMID->SetVectorParameterValue(TEXT("SunColor"), Sky.Tint);
 
-	if (MissionNumber == 3)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_SiriusNebula.T_Sky_SiriusNebula"),
-		                    FLinearColor(0.95f, 1.0f, 1.12f), 1.32f,
-		                    FLinearColor(0.14f, 0.56f, 1.0f), FLinearColor(0.56f, 0.22f, 0.96f),
-		                    FLinearColor(0.62f, 0.88f, 1.0f));
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_SiriusPrime_Color.T_SiriusPrime_Color"),
-		                      TEXT("/Game/Textures/T_SiriusPrime_Clouds.T_SiriusPrime_Clouds"),
-		                      0.42f, 0.30f, 0.65f,
-		                      FLinearColor(0.16f, 0.84f, 1.0f), FLinearColor(0.16f, 0.78f, 1.0f));
-		PlanetMesh->SetWorldLocation(FVector(-120000.f, -80000.f, -45000.f));
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 0.72f));
-		PlanetMesh->SetRelativeRotation(FRotator(62.f, 25.f, 0.f));
-		PlanetRimLight->SetWorldLocation(FVector(-90000.f, -55000.f, -20000.f));
-		PlanetRimLight->SetIntensity(2400000.f);
-	}
-	else if (MissionNumber == 4 || MissionNumber == 5)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_CrimsonRift.T_Sky_CrimsonRift"),
-		                    FLinearColor(1.08f, 0.92f, 0.96f), 1.35f,
-		                    FLinearColor(1.0f, 0.24f, 0.14f), FLinearColor(0.88f, 0.20f, 0.58f),
-		                    FLinearColor(1.0f, 0.56f, 0.26f));
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_Mars_Color.T_Mars_Color"),
-		                      nullptr, 0.0f, 0.0f, 0.05f,
-		                      FLinearColor(0.98f, 0.34f, 0.18f), FLinearColor(0.94f, 0.26f, 0.14f));
-		PlanetMesh->SetWorldLocation(FVector(-105000.f, 72000.f, -50000.f));
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 0.62f));
-		PlanetMesh->SetRelativeRotation(FRotator(52.f, -15.f, 0.f));
-		PlanetRimLight->SetWorldLocation(FVector(-60000.f, 42000.f, -18000.f));
-		PlanetRimLight->SetIntensity(2200000.f);
-	}
-	else if (MissionNumber == 6)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_EmeraldVeil.T_Sky_EmeraldVeil"),
-		                    FLinearColor(0.92f, 1.08f, 1.02f), 1.32f,
-		                    FLinearColor(0.10f, 0.92f, 0.64f), FLinearColor(0.20f, 0.68f, 1.0f),
-		                    FLinearColor(0.76f, 1.0f, 0.72f));
-		const FVector Pos(18000.f, -8000.f, -32000.f);
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_Tarymar_Color.T_Tarymar_Color"),
-		                      TEXT("/Game/Textures/T_SiriusPrime_Clouds.T_SiriusPrime_Clouds"),
-		                      0.36f, 0.12f, 0.62f,
-		                      FLinearColor(0.20f, 0.94f, 0.74f), FLinearColor(0.18f, 0.88f, 0.70f));
-		PlanetMesh->SetWorldLocation(Pos);
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 1.04f));
-		PlanetMesh->SetRelativeRotation(FRotator(58.f, -18.f, 0.f));
-		MoonMesh->SetVisibility(true);
-		MoonMesh->SetWorldLocation(Pos + FVector(-30000.f, 22000.f, -6000.f));
-		MoonMesh->SetWorldScale3D(FVector((PlanetRadiusCm * 0.20f) / 50.f));
-		PlanetRimLight->SetWorldLocation(Pos + FVector(-34000.f, 20000.f, 12000.f));
-		PlanetRimLight->SetIntensity(2700000.f);
-	}
-	else if (MissionNumber == 7)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_EmeraldVeil.T_Sky_EmeraldVeil"),
-		                    FLinearColor(0.88f, 1.04f, 1.12f), 1.28f,
-		                    FLinearColor(0.14f, 0.72f, 1.0f), FLinearColor(0.96f, 0.74f, 0.24f),
-		                    FLinearColor(0.74f, 0.92f, 1.0f));
-		const FVector Pos(26000.f, -4000.f, -34000.f);
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_Centauri_Color.T_Centauri_Color"),
-		                      nullptr, 0.0f, 0.0f, 0.12f,
-		                      FLinearColor(0.28f, 0.82f, 1.0f), FLinearColor(0.24f, 0.76f, 1.0f));
-		PlanetMesh->SetWorldLocation(Pos);
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 1.04f));
-		PlanetMesh->SetRelativeRotation(FRotator(65.f, 32.f, 0.f));
-		PlanetRimLight->SetWorldLocation(Pos + FVector(-36000.f, 22000.f, 12000.f));
-		PlanetRimLight->SetIntensity(2700000.f);
-	}
-	else if (MissionNumber == 8)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_SaturnGold.T_Sky_SaturnGold"),
-		                    FLinearColor(1.06f, 1.0f, 0.92f), 1.30f,
-		                    FLinearColor(1.0f, 0.68f, 0.22f), FLinearColor(0.36f, 0.42f, 0.92f),
-		                    FLinearColor(1.0f, 0.88f, 0.56f));
-		const FVector Pos(4000.f, 6000.f, -44000.f);
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_Saturn_Color.T_Saturn_Color"),
-		                      nullptr, 0.0f, 0.0f, 0.08f,
-		                      FLinearColor(1.0f, 0.84f, 0.50f), FLinearColor(0.96f, 0.78f, 0.42f));
-		PlanetMesh->SetWorldLocation(Pos);
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 0.88f));
-		PlanetMesh->SetRelativeRotation(FRotator(72.f, 15.f, 0.f));
-		SaturnRingsMesh->SetVisibility(true);
-		SaturnRingsMesh->SetWorldLocation(Pos);
-		SaturnRingsMesh->SetWorldRotation(FRotator(24.f, 18.f, 28.f));
-		SaturnRingsMesh->SetWorldScale3D(FVector(Scale * 0.88f * 2.25f));
-		PlanetRimLight->SetWorldLocation(Pos + FVector(-36000.f, -24000.f, 14000.f));
-		PlanetRimLight->SetIntensity(2700000.f);
-	}
-	else if (MissionNumber == 9)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_SaturnGold.T_Sky_SaturnGold"),
-		                    FLinearColor(1.08f, 0.94f, 0.88f), 1.32f,
-		                    FLinearColor(1.0f, 0.42f, 0.16f), FLinearColor(0.96f, 0.76f, 0.24f),
-		                    FLinearColor(1.0f, 0.66f, 0.34f));
-		const FVector Pos(22000.f, 14000.f, -32000.f);
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_Mars_Color.T_Mars_Color"),
-		                      nullptr, 0.0f, 0.0f, 0.05f,
-		                      FLinearColor(1.0f, 0.50f, 0.24f), FLinearColor(0.96f, 0.42f, 0.18f));
-		PlanetMesh->SetWorldLocation(Pos);
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 0.98f));
-		PlanetMesh->SetRelativeRotation(FRotator(62.f, -25.f, 0.f));
-		MoonMesh->SetVisibility(true);
-		MoonMesh->SetWorldLocation(Pos + FVector(-28000.f, -20000.f, -5000.f));
-		MoonMesh->SetWorldScale3D(FVector((PlanetRadiusCm * 0.14f) / 50.f));
-		PlanetRimLight->SetWorldLocation(Pos + FVector(-34000.f, -22000.f, 12000.f));
-		PlanetRimLight->SetIntensity(2700000.f);
-	}
-	else if (MissionNumber == 10)
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_SolDeep.T_Sky_SolDeep"),
-		                    FLinearColor(0.96f, 1.0f, 1.12f), 1.34f,
-		                    FLinearColor(0.24f, 0.58f, 1.0f), FLinearColor(0.54f, 0.26f, 0.96f),
-		                    FLinearColor(1.0f, 0.94f, 0.78f));
-		const FVector Pos(24000.f, -12000.f, -32000.f);
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_Earth_Color.T_Earth_Color"),
-		                      TEXT("/Game/Textures/T_Earth_Clouds.T_Earth_Clouds"),
-		                      0.46f, 0.85f, 0.78f,
-		                      FLinearColor(0.24f, 0.76f, 1.0f), FLinearColor(0.22f, 0.70f, 1.0f));
-		PlanetMesh->SetWorldLocation(Pos);
-		PlanetMesh->SetWorldScale3D(FVector(Scale * 1.06f));
-		PlanetMesh->SetRelativeRotation(FRotator(58.f, 40.f, 0.f));
-		MoonMesh->SetVisibility(true);
-		MoonMesh->SetWorldLocation(Pos + FVector(-32000.f, 26000.f, -5000.f));
-		MoonMesh->SetWorldScale3D(FVector((PlanetRadiusCm * 0.26f) / 50.f));
-		PlanetRimLight->SetWorldLocation(Pos + FVector(-36000.f, 22000.f, 12000.f));
-		PlanetRimLight->SetIntensity(2800000.f);
-	}
-	else
-	{
-		ApplySectorBackdrop(TEXT("/Game/Textures/T_Sky_SiriusNebula.T_Sky_SiriusNebula"),
-		                    FLinearColor(0.96f, 1.02f, 1.12f), 1.35f,
-		                    FLinearColor(0.14f, 0.62f, 1.0f), FLinearColor(0.58f, 0.20f, 0.98f),
-		                    FLinearColor(0.68f, 0.90f, 1.0f));
-		ApplyPlanetAppearance(TEXT("/Game/Textures/T_SiriusPrime_Color.T_SiriusPrime_Color"),
-		                      TEXT("/Game/Textures/T_SiriusPrime_Clouds.T_SiriusPrime_Clouds"),
-		                      0.44f, 0.35f, 0.68f,
-		                      FLinearColor(0.16f, 0.84f, 1.0f), FLinearColor(0.16f, 0.78f, 1.0f));
-		PlanetMesh->SetWorldLocation(PlanetLocation);
-		PlanetMesh->SetWorldScale3D(FVector(Scale));
-		PlanetMesh->SetRelativeRotation(FRotator(62.f, 25.f, 0.f));
-		MoonMesh->SetVisibility(true);
-		MoonMesh->SetWorldLocation(PlanetLocation + FVector(32000.f, 20000.f, -6000.f));
-		MoonMesh->SetWorldScale3D(FVector((PlanetRadiusCm * 0.24f) / 50.f));
-		PlanetRimLight->SetWorldLocation(PlanetLocation + FVector(38000.f, -24000.f, 12000.f));
-		PlanetRimLight->SetIntensity(2600000.f);
-	}
+    FWorldAppearance Body = {
+        TEXT("SiriusPrime"), TEXT("Mars"), PlanetLocation, 1.f, {-.85,.33,.41}, .36f,
+        {.038f,.395f,1.05f}, .72f, .8f, .63f, .22f, {32000,20000,-6000}
+    };
+    if (Sector == 3)
+    {
+        Body.Centre = FVector(-120000,-80000,-45000);
+        Body.Scale = .72f;
+        Body.MoonScale = 0.f;
+    }
+    else if (Sector == 4 || Sector == 5 || Sector == 9)
+    {
+        Body = {TEXT("Mars"), TEXT("Mars"), {22000,14000,-32000}, .98f, {-.84,-.36,.40}, .28f,
+                {.50f,.14f,.055f}, 1.15f, 0, 0, .14f, {-28000,-20000,-5000}};
+        if (Sector != 9)
+        {
+            Body.Centre = FVector(-105000,72000,-50000);
+            Body.Scale = .62f;
+            Body.MoonScale = 0.f;
+        }
+    }
+    else if (Sector == 6)
+    {
+        Body = {TEXT("Tarymar"), TEXT("Moon"), {18000,-8000,-32000}, 1.04f, {-.86,-.38,.33}, .75f,
+                {.039f,.65f,.58f}, .56f, .74f, .58f, .20f, {-30000,22000,-6000}};
+    }
+    else if (Sector == 7)
+    {
+        Body = {TEXT("Centauri"), nullptr, {26000,-4000,-34000}, 1.04f, {-.76,.49,.43}, .13f,
+                {.045f,.32f,.81f}, 0, 0, 0, 0, {}};
+    }
+    else if (Sector == 8)
+    {
+        Body = {TEXT("Saturn"), nullptr, {4000,6000,-44000}, .88f, {-.977,.34,.11}, 0,
+                {.52f,.30f,.11f}, 0, 0, 0, 0, {}};
+    }
+    else if (Sector == 10)
+    {
+        Body = {TEXT("Earth"), TEXT("Planet"), {24000,-12000,-32000}, 1.06f, {-.89,.26,.33}, .44f,
+                {.038f,.27f,.92f}, 1.05f, .81f, .85f, .26f, {-32000,26000,-5000}};
+    }
+
+    const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
+    PlanetMesh->SetWorldLocation(Body.Centre);
+    PlanetMesh->SetWorldScale3D(FVector(Scale));
+    Texture(PlanetMID, TEXT("AlbedoTex"), FString(Body.Surface) + TEXT("_Color"));
+    if (Body.Relief) Texture(PlanetMID, TEXT("TerrainTex"), FString(Body.Relief) + TEXT("_Normal"));
+    PlanetMID->SetScalarParameterValue(TEXT("HeightScale"), Body.HeightScale);
+    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : 0.f);
+    PlanetMID->SetScalarParameterValue(TEXT("OceanGloss"), Body.Ocean);
+    PlanetMID->SetScalarParameterValue(TEXT("RingStrength"), Sector == 8 ? 1.f : 0.f);
+    CloudMesh->SetVisibility(Body.Clouds > 0);
+    for (auto* Layer : {PlanetMID.Get(), CloudMID.Get()})
+    {
+        if (Body.Clouds > 0) Texture(Layer, TEXT("CloudTex"), FString(Body.Surface) + TEXT("_Clouds"));
+        Layer->SetScalarParameterValue(TEXT("CloudOpacity"), Body.Clouds);
+        Layer->SetScalarParameterValue(TEXT("DayPhase"), Body.Phase);
+        Layer->SetVectorParameterValue(TEXT("PlanetNorth"), Direction(Body.North));
+        Layer->SetVectorParameterValue(TEXT("AtmosphereColor"), Body.Air);
+    }
+    AtmosphereMID->SetVectorParameterValue(TEXT("AtmosphereColor"), Body.Air);
+
+    SaturnRingsMesh->SetVisibility(Sector == 8);
+    if (Sector == 8)
+    {
+        SaturnRingsMesh->SetWorldLocation(Body.Centre);
+        SaturnRingsMesh->SetWorldRotation(FRotationMatrix::MakeFromZ(Body.North).Rotator());
+        SaturnRingsMesh->SetWorldScale3D(FVector(Scale*2.35f,Scale*2.35f,1.f));
+        RingsMID->SetScalarParameterValue(TEXT("BodyRadius"), Body.Scale*PlanetRadiusCm);
+        RingsMID->SetVectorParameterValue(TEXT("PlanetNorth"), Direction(Body.North));
+    }
+    MoonMesh->SetVisibility(Body.MoonScale > 0);
+    if (Body.MoonScale > 0)
+    {
+        MoonMesh->SetWorldLocation(Body.Centre+Body.MoonOffset);
+        MoonMesh->SetWorldScale3D(FVector(PlanetRadiusCm*Body.MoonScale/50.f));
+    }
+    // The streaming heuristic cannot infer the custom spherical projection
+    // from the mesh's UV density. Warm the active sector during its intro.
+    for (auto* Mesh : {PlanetMesh.Get(), CloudMesh.Get(), MoonMesh.Get(), SaturnRingsMesh.Get()})
+    {
+        if (Mesh->IsVisible()) Mesh->PrestreamTextures(12.f, true);
+    }
 }
 
 void ASpaceEnvironment::SetJumpPoint(bool bVisible, const FVector& Location, FLinearColor Color)
 {
-	JumpPointDisc->SetVisibility(bVisible);
-	JumpPointDisc->SetWorldLocation(FVector(Location.X, Location.Y, -25.f));
-	JumpPointDisc->SetWorldScale3D(FVector(88.f, 88.f, 1.f));
-	if (JumpPointMID)
-	{
-		JumpPointMID->SetVectorParameterValue(TEXT("PortalColor"), Color);
-	}
+    JumpPointDisc->SetVisibility(bVisible);
+    JumpPointDisc->SetWorldLocation(FVector(Location.X, Location.Y, -25.f));
+    JumpPointDisc->SetWorldScale3D(FVector(88.f, 88.f, 1.f));
+    if (JumpPointMID) JumpPointMID->SetVectorParameterValue(TEXT("PortalColor"), Color);
 }
 
 void ASpaceEnvironment::Tick(float DeltaTime)
 {
-	Super::Tick(DeltaTime);
-	PulseTime += DeltaTime;
-	if (JumpPointDisc->IsVisible())
-	{
-		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(JumpPointDisc->GetMaterial(0)))
-		{
-			const float Ring = 0.28f + 0.12f * (0.5f + 0.5f * FMath::Sin(PulseTime * 2.4f));
-			MID->SetScalarParameterValue(TEXT("RingPos"), Ring);
-			MID->SetScalarParameterValue(TEXT("Intensity"), 0.92f + 0.28f * FMath::Sin(PulseTime * 3.8f));
-		}
-	}
-	PlanetMesh->AddLocalRotation(FRotator(0.f, DeltaTime * 0.45f, 0.f));
-	if (CloudMesh->IsVisible())
-	{
-		CloudMesh->AddLocalRotation(FRotator(0.f, DeltaTime * 0.28f, 0.f));
-	}
+    Super::Tick(DeltaTime);
+    if (const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0))
+    {
+        CelestialFrame->SetWorldLocation(Eye->GetCameraLocation());
+    }
+    if (JumpPointDisc->IsVisible() && JumpPointMID)
+    {
+        PulseTime += DeltaTime;
+        JumpPointMID->SetScalarParameterValue(TEXT("RingPos"), 0.34f + 0.06f * FMath::Sin(PulseTime * 2.4f));
+        JumpPointMID->SetScalarParameterValue(TEXT("Intensity"), 0.92f + 0.28f * FMath::Sin(PulseTime * 3.8f));
+    }
 }

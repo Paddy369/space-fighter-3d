@@ -1,0 +1,42 @@
+#include "Orbit.ush"
+float3 albedo = Texture2DSampleGrad(AlbedoTex, AlbedoTexSampler, uv, dx, dy).rgb;
+float2 slope = Texture2DSampleGrad(TerrainTex, TerrainTexSampler, uv, dx, dy).rg * 2 - 1;
+float3 relief = normalize(n + HeightScale * (slope.x*east + slope.y*south));
+float direct = dot(relief,sun);
+float day = smoothstep(-0.09,0.12,noon);
+float horizon = 1.0-mu;
+float sea = smoothstep(0.001,0.039,max(albedo.b, albedo.g)-albedo.r*1.52) * OceanGloss;
+
+// An offset lookup in the moving cloud map casts a longer shadow at dusk.
+float2 parallax = sunlight * float2(0.0012, 0.0024) / max(0.22, noon);
+float shadow = Texture2DSampleGrad(CloudTex, CloudTexSampler, cloudUV+parallax, dx, dy).r;
+float light = (1-0.72*CloudOpacity*shadow) * day;
+float dusk = smoothstep(-0.12,0.37,noon);
+float3 sunlightColor = lerp(float3(1.0,0.38,0.19),float3(1.0,0.963,0.92),dusk);
+
+// Intersect a sun ray with the equatorial plane to shadow the gas giant.
+float incidence = dot(axis,sun);
+float t = -dot(axis,n) / (abs(incidence) < 0.002 ? 0.002 : incidence);
+float radius = length(n+sun*t);
+float strip = (radius-1.11)/1.21;
+float radialDensity = Texture2DSampleLevel(RingTex, RingTexSampler, float2(strip,0.5), 3).a;
+float ringShadow = RingStrength * step(0,t) * step(0,strip) * step(strip,1) * radialDensity;
+light *= 1.0 - 0.9*ringShadow;
+
+// Soft blue bounce on the unlit limb, with a warmer forward-scattering
+// terminator. Keep the albedo intact on the day side.
+float3 bounce = float3(0.0035,0.0065,0.017);
+float3 surface = albedo * (bounce + sunlightColor * 1.13 * light * pow(saturate(direct),0.84));
+float3 halfVector = normalize(v + sun);
+float glint = pow(saturate(dot(n,halfVector)), 155.0) + 0.12*pow(saturate(dot(n,halfVector)), 24.0);
+surface += sea * glint * light * float3(0.7,0.86,1.1);
+
+// Night illumination is geographically registered and falls away in daylight.
+float lights = Texture2DSampleGrad(NightTex, NightTexSampler, uv, dx, dy).r;
+float night = (1.0-smoothstep(-0.18,0.06,noon)) * (1.0-0.62*shadow) * NightStrength;
+surface += night * lights * float3(2.5,1.31,0.46);
+float thickness = 0.022 + 0.11*pow(horizon,1.5) + 0.73*pow(horizon,6.0);
+float sunward = smoothstep(-0.25,0.5,noon);
+float3 air = AtmosphereColor * (0.023 + 1.5 * sunward) * thickness;
+air += float3(0.76,0.16,0.036)*exp(-abs(noon+0.008)*18.0)*thickness;
+return float4(surface + air*(1.0-0.48*ringShadow) + float3(0.0012,0.0021,0.0058), 1);

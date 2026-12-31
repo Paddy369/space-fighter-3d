@@ -1,5 +1,8 @@
 """Author 17 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
 
+import os
+from pathlib import Path
+
 import unreal as ue
 
 MEL = ue.MaterialEditingLibrary
@@ -11,9 +14,10 @@ DEST = "/Game/Materials"
 def make_material(name, blend_mode=ue.BlendMode.BLEND_OPAQUE, shading_model=ue.MaterialShadingModel.MSM_UNLIT, two_sided=False):
     path = f"{DEST}/{name}"
     if ASSETS.does_asset_exist(path):
-        ASSETS.delete_asset(path)
-    factory = ue.MaterialFactoryNew()
-    mat = TOOLS.create_asset(name, DEST, ue.Material, factory)
+        mat = ASSETS.load_asset(path)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = TOOLS.create_asset(name, DEST, ue.Material, ue.MaterialFactoryNew())
     if not mat:
         raise RuntimeError(f"Failed to create {path}")
     mat.set_editor_property("blend_mode", blend_mode)
@@ -91,372 +95,168 @@ def radial_dist(mat, x, y):
     return uv, dist
 
 
-def build_space_backdrop():
-    # Parameterized 4K equirectangular deep-space skybox (Milky Way + JWST/Hubble nebulae).
-    mat = make_material("M_SpaceBackdrop", ue.BlendMode.BLEND_OPAQUE, ue.MaterialShadingModel.MSM_UNLIT, two_sided=True)
-    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -780, 0)
-    sky_tex = load_tex("T_Sky_SiriusNebula")
+SHADERS = Path(__file__).with_name("shaders")
+OPAQUE = ue.BlendMode.BLEND_OPAQUE
+BLEND = ue.BlendMode.BLEND_TRANSLUCENT
+ADD = ue.BlendMode.BLEND_ADDITIVE
 
-    s_sky = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -500, -60)
-    s_sky.set_editor_property("parameter_name", "SkyTex")
-    s_sky.set_editor_property("texture", sky_tex)
-    connect(uv, "", s_sky, "UVs")
 
-    tint = vec_param(mat, "SkyTint", 1.0, 1.0, 1.0, -480, 180)
-    bright = scalar_param(mat, "SkyBrightness", 1.18, -480, 320)
+def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
+    """Embed the HLSL in a regular material asset. No run-time source file dependency."""
+    mat = make_material(name, blend, two_sided=two_sided)
+    if name == "M_StarPoint":
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+    node = expr(mat, ue.MaterialExpressionCustom, -400, 0)
+    node.set_editor_property("description", shader)
+    code = (SHADERS / f"{shader}.ush").read_text(encoding="utf-8")
+    if '#include "Orbit.ush"' in code:
+        code = code.replace('#include "Orbit.ush"', (SHADERS / "Orbit.ush").read_text(encoding="utf-8"))
+    node.set_editor_property("code", code)
+    node.set_editor_property("output_type", ue.CustomMaterialOutputType.CMOT_FLOAT4)
 
-    mul_t = expr(mat, ue.MaterialExpressionMultiply, -180, 20)
-    connect(s_sky, "RGB", mul_t, "A")
-    connect(tint, "", mul_t, "B")
+    custom_inputs = []
+    for key in inputs:
+        pin = ue.CustomInput()
+        pin.set_editor_property("input_name", key)
+        custom_inputs.append(pin)
+    node.set_editor_property("inputs", custom_inputs)
 
-    mul_b = expr(mat, ue.MaterialExpressionMultiply, 20, 60)
-    connect(mul_t, "", mul_b, "A")
-    connect(bright, "", mul_b, "B")
-
-    # Subtle animated deep-space stardust shimmer
-    noise_tex = load_tex("T_PlasmaNoise")
-    panner = expr(mat, ue.MaterialExpressionPanner, -500, -280)
-    panner.set_editor_property("speed_x", 0.004)
-    panner.set_editor_property("speed_y", 0.002)
-    connect(uv, "", panner, "Coordinate")
-    s_noise = expr(mat, ue.MaterialExpressionTextureSample, -280, -280)
-    s_noise.set_editor_property("texture", noise_tex)
-    s_noise.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    connect(panner, "", s_noise, "UVs")
-
-    shimmer_amt = expr(mat, ue.MaterialExpressionAdd, -40, -220)
-    connect(const1(mat, 0.90, -240, -160), "", shimmer_amt, "A")
-    shimmer_s = expr(mat, ue.MaterialExpressionMultiply, -60, -320)
-    connect(s_noise, "R", shimmer_s, "A")
-    connect(const1(mat, 0.22, -260, -360), "", shimmer_s, "B")
-    connect(shimmer_s, "", shimmer_amt, "B")
-
-    out = expr(mat, ue.MaterialExpressionMultiply, 220, 0)
-    connect(mul_b, "", out, "A")
-    connect(shimmer_amt, "", out, "B")
-    MEL.connect_material_property(out, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
+    for i, (key, value) in enumerate(inputs.items()):
+        x, y = -900, i*200
+        if isinstance(value, tuple):
+            source = vec_param(mat, key, *value, x, y)
+        elif isinstance(value, (int, float)):
+            source = scalar_param(mat, key, value, x, y)
+        elif isinstance(value, str):
+            source = expr(mat, ue.MaterialExpressionTextureObjectParameter, x, y)
+            source.set_editor_property("texture", load_tex(value))
+            source.set_editor_property("parameter_name", key)
+            if value.endswith("_Normal"):
+                sampler = ue.MaterialSamplerType.SAMPLERTYPE_NORMAL
+            elif value.endswith(("_Clouds", "_Night")) or value in ("T_HexShield", "T_PlasmaNoise"):
+                sampler = ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+            else:
+                sampler = ue.MaterialSamplerType.SAMPLERTYPE_COLOR
+            source.set_editor_property("sampler_type", sampler)
+        else:
+            source = expr(mat, value, x, y)
+            if value == ue.MaterialExpressionSubtract:
+                connect(expr(mat, ue.MaterialExpressionWorldPosition, x-400, y), "", source, "A")
+                connect(expr(mat, ue.MaterialExpressionObjectPositionWS, x-400, y+150), "", source, "B")
+        if not MEL.connect_material_expressions(source, "", node, key):
+            raise RuntimeError(f"Unable to connect {key} in {name}")
+    outputs = [(ue.MaterialProperty.MP_EMISSIVE_COLOR, "rgb")]
+    if blend != OPAQUE:
+        outputs.append((ue.MaterialProperty.MP_OPACITY, "a"))
+    for dest, channels in outputs:
+        split = expr(mat, ue.MaterialExpressionComponentMask, -120, 0 if channels == "rgb" else 260)
+        for channel in "rgba":
+            split.set_editor_property(channel, channel in channels)
+        if not MEL.connect_material_expressions(node, "", split, ""):
+            raise RuntimeError(f"Could not split shader output from {name}")
+        if not MEL.connect_material_property(split, "", dest):
+            raise RuntimeError(f"Could not connect {name} to {dest}")
     finalize(mat)
+
+
+def build_space_backdrop():
+    shader_material("M_SpaceBackdrop", "DeepSpace", {
+        "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "Galaxy": "T_MilkyWay",
+        "SkyTex": "T_Sky_SiriusNebula",
+        "HorizonTex": "T_NebulaWisp",
+        "SkyCentre": (0.46, 0.14, 0.64),
+        "SkyRotation": (0.77, 0.64, 1.73),
+        "SkyTint": (0.8, 0.9, 1.1),
+        "SkyBrightness": 0.3,
+        "HorizonTint": (0.22, 0.28, 0.48),
+        "GalaxyPhase": 0.0,
+    }, two_sided=True)
+
+
+SUN = (0.44, -0.82, 0.35)
+ORBIT = {
+    "SurfaceNormal": ue.MaterialExpressionPixelNormalWS,
+    "ToEye": ue.MaterialExpressionCameraVectorWS,
+    "SunDirection": SUN,
+    "PlanetNorth": (-0.87, 0.26, 0.42),
+    "Clock": ue.MaterialExpressionTime,
+    "DayPhase": 0.0,
+    "RotationRate": 0.00026,
+}
+AIR = {
+    "CloudTex": "T_SiriusPrime_Clouds",
+    "CloudOpacity": 0.72,
+    "AtmosphereColor": (0.072, 0.39, 1.0),
+}
 
 
 def build_sirius_prime():
-    # High-detail planet shader with photographic albedo, Sobel normal relief, ocean specular glint,
-    # night-side city lights & tight atmospheric rim glow.
-    mat = make_material("M_SiriusPrime", ue.BlendMode.BLEND_OPAQUE, ue.MaterialShadingModel.MSM_DEFAULT_LIT)
-    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -980, 0)
-
-    col_tex = load_tex("T_SiriusPrime_Color")
-    nrm_tex = load_tex("T_Planet_Normal")
-    night_tex = load_tex("T_Earth_Night")
-
-    s_col = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, -240)
-    s_col.set_editor_property("parameter_name", "SurfaceTex")
-    s_col.set_editor_property("texture", col_tex)
-    connect(uv, "", s_col, "UVs")
-    MEL.connect_material_property(s_col, "RGB", ue.MaterialProperty.MP_BASE_COLOR)
-
-    # Normal map relief
-    s_nrm = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, 20)
-    s_nrm.set_editor_property("parameter_name", "NormalTex")
-    s_nrm.set_editor_property("texture", nrm_tex)
-    s_nrm.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-    connect(uv, "", s_nrm, "UVs")
-    MEL.connect_material_property(s_nrm, "RGB", ue.MaterialProperty.MP_NORMAL)
-
-    # Ocean specular contrast: bluer pixels get lower roughness (glinting sunlit oceans)
-    b_mask = expr(mat, ue.MaterialExpressionComponentMask, -380, -100)
-    b_mask.set_editor_property("r", False)
-    b_mask.set_editor_property("g", False)
-    b_mask.set_editor_property("b", True)
-    connect(s_col, "RGB", b_mask, "")
-    r_mask = expr(mat, ue.MaterialExpressionComponentMask, -380, -180)
-    r_mask.set_editor_property("r", True)
-    r_mask.set_editor_property("g", False)
-    r_mask.set_editor_property("b", False)
-    connect(s_col, "RGB", r_mask, "")
-    br_sub = expr(mat, ue.MaterialExpressionSubtract, -200, -140)
-    connect(b_mask, "", br_sub, "A")
-    connect(r_mask, "", br_sub, "B")
-    br_sat = expr(mat, ue.MaterialExpressionSaturate, -40, -140)
-    connect(br_sub, "", br_sat, "")
-    ocean_gloss = scalar_param(mat, "OceanGloss", 0.55, -200, -20)
-    ocean_mask = expr(mat, ue.MaterialExpressionMultiply, 120, -100)
-    connect(br_sat, "", ocean_mask, "A")
-    connect(ocean_gloss, "", ocean_mask, "B")
-    rgh = expr(mat, ue.MaterialExpressionLinearInterpolate, 280, -100)
-    connect(const1(mat, 0.80, 120, -200), "", rgh, "A")
-    connect(const1(mat, 0.24, 120, -10), "", rgh, "B")
-    connect(ocean_mask, "", rgh, "Alpha")
-    MEL.connect_material_property(rgh, "", ue.MaterialProperty.MP_ROUGHNESS)
-
-    # Emissive = Fresnel atmospheric rim + warm night-side city lights
-    s_night = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, 280)
-    s_night.set_editor_property("parameter_name", "NightTex")
-    s_night.set_editor_property("texture", night_tex)
-    connect(uv, "", s_night, "UVs")
-    night_str = scalar_param(mat, "NightStrength", 0.25, -420, 420)
-    night_em = expr(mat, ue.MaterialExpressionMultiply, -180, 320)
-    connect(s_night, "RGB", night_em, "A")
-    connect(night_str, "", night_em, "B")
-
-    fresnel = expr(mat, ue.MaterialExpressionFresnel, -420, 520)
-    connect(const1(mat, 4.4, -620, 540), "", fresnel, "ExponentIn")
-    rim_col = vec_param(mat, "RimColor", 0.18, 0.84, 1.0, -420, 640)
-    rim = expr(mat, ue.MaterialExpressionMultiply, -160, 540)
-    connect(fresnel, "", rim, "A")
-    connect(rim_col, "", rim, "B")
-    rim_hdr = expr(mat, ue.MaterialExpressionMultiply, 40, 540)
-    connect(rim, "", rim_hdr, "A")
-    connect(const1(mat, 0.90, -140, 660), "", rim_hdr, "B")
-
-    em_add = expr(mat, ue.MaterialExpressionAdd, 240, 400)
-    connect(night_em, "", em_add, "A")
-    connect(rim_hdr, "", em_add, "B")
-    MEL.connect_material_property(em_add, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_SiriusPrime", "Planet", {
+        **ORBIT, **AIR,
+        "AlbedoTex": "T_SiriusPrime_Color",
+        "TerrainTex": "T_Mars_Normal",
+        "HeightScale": 0.7,
+        "NightTex": "T_Earth_Night",
+        "NightStrength": 0.0,
+        "OceanGloss": 0.55,
+        "RingTex": "T_Saturn_Rings",
+        "RingStrength": 0.0,
+    })
 
 
 def build_planet_clouds():
-    # Separate rotating 3D cloud shell around planets (soft additive wisps + limb glow).
-    mat = make_material("M_PlanetClouds", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT)
-    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -740, 0)
-    panner = expr(mat, ue.MaterialExpressionPanner, -540, 0)
-    panner.set_editor_property("speed_x", 0.0025)
-    panner.set_editor_property("speed_y", 0.0)
-    connect(uv, "", panner, "Coordinate")
-
-    cld_tex = load_tex("T_Earth_Clouds")
-    s_cld = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -340, 0)
-    s_cld.set_editor_property("parameter_name", "CloudTex")
-    s_cld.set_editor_property("texture", cld_tex)
-    s_cld.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    connect(panner, "", s_cld, "UVs")
-
-    op = scalar_param(mat, "CloudOpacity", 0.42, -320, 200)
-    cc = vec_param(mat, "CloudColor", 0.88, 0.94, 1.0, -320, 320)
-
-    c_amt = expr(mat, ue.MaterialExpressionMultiply, -80, 60)
-    connect(s_cld, "R", c_amt, "A")
-    connect(op, "", c_amt, "B")
-    out = expr(mat, ue.MaterialExpressionMultiply, 120, 140)
-    connect(c_amt, "", out, "A")
-    connect(cc, "", out, "B")
-    MEL.connect_material_property(out, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_PlanetClouds", "Clouds", {**ORBIT, **AIR}, BLEND)
 
 
 def build_saturn_rings():
-    # Real Cassini radial Saturn ring strip (T_Saturn_Rings) mapped from r = 0.22..0.49.
-    mat = make_material("M_SaturnRings", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT, two_sided=True)
-    _, dist = radial_dist(mat, -1200, 0)
-
-    # r_norm = saturate((dist - 0.22) / 0.27)
-    r_sub = expr(mat, ue.MaterialExpressionSubtract, -460, 0)
-    connect(dist, "", r_sub, "A")
-    connect(const1(mat, 0.22, -640, 80), "", r_sub, "B")
-    r_mul = expr(mat, ue.MaterialExpressionMultiply, -280, 0)
-    connect(r_sub, "", r_mul, "A")
-    connect(const1(mat, 3.70, -460, 120), "", r_mul, "B")
-    r_norm = expr(mat, ue.MaterialExpressionSaturate, -100, 0)
-    connect(r_mul, "", r_norm, "")
-
-    # Sample 1D radial strip cleanly using AppendVector(r_norm, 0.5)
-    ring_uv = expr(mat, ue.MaterialExpressionAppendVector, 80, 0)
-    connect(r_norm, "", ring_uv, "A")
-    connect(const1(mat, 0.5, -100, 120), "", ring_uv, "B")
-
-    ring_tex = load_tex("T_Saturn_Rings")
-    s_ring = expr(mat, ue.MaterialExpressionTextureSample, 260, 0)
-    s_ring.set_editor_property("texture", ring_tex)
-    connect(ring_uv, "", s_ring, "UVs")
-
-    # Mask strictly inside annulus (dist > 0.22 && dist < 0.49)
-    in_m = expr(mat, ue.MaterialExpressionSaturate, -100, 220)
-    in_s = expr(mat, ue.MaterialExpressionMultiply, -280, 220)
-    connect(r_sub, "", in_s, "A")
-    connect(const1(mat, 40.0, -460, 240), "", in_s, "B")
-    connect(in_s, "", in_m, "")
-
-    out_sub = expr(mat, ue.MaterialExpressionSubtract, -460, 340)
-    connect(const1(mat, 0.49, -640, 340), "", out_sub, "A")
-    connect(dist, "", out_sub, "B")
-    out_s = expr(mat, ue.MaterialExpressionMultiply, -280, 340)
-    connect(out_sub, "", out_s, "A")
-    connect(const1(mat, 40.0, -460, 440), "", out_s, "B")
-    out_m = expr(mat, ue.MaterialExpressionSaturate, -100, 340)
-    connect(out_s, "", out_m, "")
-
-    ann = expr(mat, ue.MaterialExpressionMultiply, 100, 280)
-    connect(in_m, "", ann, "A")
-    connect(out_m, "", ann, "B")
-
-    # Combine RGB * Alpha * Annulus * golden HDR boost
-    ra = expr(mat, ue.MaterialExpressionMultiply, 500, 60)
-    connect(s_ring, "RGB", ra, "A")
-    connect(s_ring, "A", ra, "B")
-    rm = expr(mat, ue.MaterialExpressionMultiply, 660, 120)
-    connect(ra, "", rm, "A")
-    connect(ann, "", rm, "B")
-    tint = expr(mat, ue.MaterialExpressionMultiply, 820, 120)
-    connect(rm, "", tint, "A")
-    connect(const3(mat, 1.0, 0.88, 0.68, 660, 260), "", tint, "B")
-    hdr = expr(mat, ue.MaterialExpressionMultiply, 980, 120)
-    connect(tint, "", hdr, "A")
-    connect(const1(mat, 1.05, 820, 260), "", hdr, "B")
-    MEL.connect_material_property(hdr, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_SaturnRings", "Rings", {
+        "RingTex": "T_Saturn_Rings",
+        "SunDirection": SUN,
+        "PlanetNorth": ORBIT["PlanetNorth"],
+        "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "BodyRadius": 15000.0,
+        "RingOffset": ue.MaterialExpressionSubtract,
+    }, BLEND, two_sided=True)
 
 
 def build_moon():
-    # Real NASA LRO Moon albedo + Sobel crater normal map.
-    mat = make_material("M_Moon", ue.BlendMode.BLEND_OPAQUE, ue.MaterialShadingModel.MSM_DEFAULT_LIT)
-    moon_tex = load_tex("T_Moon_Color")
-    moon_nrm = load_tex("T_Moon_Normal")
-    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -640, 0)
-
-    s_col = expr(mat, ue.MaterialExpressionTextureSample, -380, -100)
-    s_col.set_editor_property("texture", moon_tex)
-    connect(uv, "", s_col, "UVs")
-    MEL.connect_material_property(s_col, "RGB", ue.MaterialProperty.MP_BASE_COLOR)
-
-    s_nrm = expr(mat, ue.MaterialExpressionTextureSample, -380, 140)
-    s_nrm.set_editor_property("texture", moon_nrm)
-    s_nrm.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-    connect(uv, "", s_nrm, "UVs")
-    MEL.connect_material_property(s_nrm, "RGB", ue.MaterialProperty.MP_NORMAL)
-    MEL.connect_material_property(const1(mat, 0.92, -100, 120), "", ue.MaterialProperty.MP_ROUGHNESS)
-
-    fres = expr(mat, ue.MaterialExpressionFresnel, -240, 340)
-    connect(const1(mat, 4.8, -440, 360), "", fres, "ExponentIn")
-    rim = expr(mat, ue.MaterialExpressionMultiply, 0, 340)
-    connect(fres, "", rim, "A")
-    connect(const3(mat, 0.52, 0.64, 0.82, -220, 440), "", rim, "B")
-    rim_hdr = expr(mat, ue.MaterialExpressionMultiply, 180, 340)
-    connect(rim, "", rim_hdr, "A")
-    connect(const1(mat, 0.12, 0, 440), "", rim_hdr, "B")
-    MEL.connect_material_property(rim_hdr, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
-
-
-def build_star_point():
-    # Subtle twinkling pinpoint HDR star material.
-    mat = make_material("M_StarPoint", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property("used_with_instanced_static_meshes", True)
-    time = expr(mat, ue.MaterialExpressionTime, -520, 160)
-    wpos = expr(mat, ue.MaterialExpressionWorldPosition, -520, 260)
-    wdot = expr(mat, ue.MaterialExpressionDotProduct, -340, 260)
-    connect(wpos, "", wdot, "A")
-    connect(const3(mat, 0.0017, 0.0029, 0.0013, -520, 360), "", wdot, "B")
-    tmul = expr(mat, ue.MaterialExpressionMultiply, -340, 140)
-    connect(time, "", tmul, "A")
-    connect(const1(mat, 2.6, -520, 80), "", tmul, "B")
-    ph = expr(mat, ue.MaterialExpressionAdd, -180, 200)
-    connect(tmul, "", ph, "A")
-    connect(wdot, "", ph, "B")
-    sn = expr(mat, ue.MaterialExpressionSine, -20, 200)
-    connect(ph, "", sn, "")
-    tw = expr(mat, ue.MaterialExpressionAdd, 140, 200)
-    connect(const1(mat, 0.72, -20, 320), "", tw, "A")
-    tamp = expr(mat, ue.MaterialExpressionMultiply, -20, 100)
-    connect(sn, "", tamp, "A")
-    connect(const1(mat, 0.28, -180, 60), "", tamp, "B")
-    connect(tamp, "", tw, "B")
-
-    col = vec_param(mat, "StarColor", 0.95, 0.97, 1.0, -260, -40)
-    hdr = expr(mat, ue.MaterialExpressionMultiply, 140, -20)
-    connect(col, "", hdr, "A")
-    connect(const1(mat, 7.2, -60, 0), "", hdr, "B")
-    out = expr(mat, ue.MaterialExpressionMultiply, 320, 80)
-    connect(hdr, "", out, "A")
-    connect(tw, "", out, "B")
-    MEL.connect_material_property(out, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_Moon", "Moon", {
+        **ORBIT, "AlbedoTex": "T_Moon_Color", "TerrainTex": "T_Moon_Normal",
+    })
 
 
 def build_planet_atmosphere():
-    # Crisp luminous Rayleigh atmospheric limb halo.
-    mat = make_material("M_PlanetAtmosphere", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT)
-    fresnel = expr(mat, ue.MaterialExpressionFresnel, -500, 0)
-    connect(const1(mat, 5.2, -700, 40), "", fresnel, "ExponentIn")
-    fpwr = expr(mat, ue.MaterialExpressionPower, -280, 0)
-    connect(fresnel, "", fpwr, "Base")
-    connect(const1(mat, 1.75, -460, 120), "", fpwr, "Exp")
-    col = vec_param(mat, "AtmosphereColor", 0.18, 0.80, 1.0, -320, 220)
-    mul = expr(mat, ue.MaterialExpressionMultiply, -40, 40)
-    connect(fpwr, "", mul, "A")
-    connect(col, "", mul, "B")
-    hdr = expr(mat, ue.MaterialExpressionMultiply, 160, 40)
-    connect(mul, "", hdr, "A")
-    connect(const1(mat, 2.2, -20, 180), "", hdr, "B")
-    MEL.connect_material_property(hdr, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_PlanetAtmosphere", "Atmosphere", {
+        "SurfaceNormal": ue.MaterialExpressionPixelNormalWS,
+        "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "SunDirection": SUN,
+        "AtmosphereColor": AIR["AtmosphereColor"],
+    }, ADD)
+
+
+def build_star_point():
+    shader_material("M_StarPoint", "Star", {
+        "Coords": ue.MaterialExpressionTextureCoordinate,
+        "Clock": ue.MaterialExpressionTime,
+        "Seed": ue.MaterialExpressionPerInstanceRandom,
+        "StarColor": (0.95, 0.97, 1.0),
+    }, ADD, two_sided=True)
 
 
 def build_nebula_cloud():
-    # Soft additive 3D parallax nebula cloud plane beneath the battle plane.
-    mat = make_material("M_NebulaCloud", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT, two_sided=True)
-    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -660, 0)
-    tex = load_tex("T_NebulaWisp")
-    s_wisp = expr(mat, ue.MaterialExpressionTextureSample, -420, 0)
-    s_wisp.set_editor_property("texture", tex)
-    connect(uv, "", s_wisp, "UVs")
-    col = vec_param(mat, "CloudColor", 0.24, 0.58, 1.0, -420, 200)
-    op = scalar_param(mat, "Opacity", 0.28, -420, 340)
-    m1 = expr(mat, ue.MaterialExpressionMultiply, -120, 60)
-    connect(s_wisp, "RGB", m1, "A")
-    connect(col, "", m1, "B")
-    m2 = expr(mat, ue.MaterialExpressionMultiply, 80, 120)
-    connect(m1, "", m2, "A")
-    connect(op, "", m2, "B")
-    MEL.connect_material_property(m2, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_NebulaCloud", "Dust", {
+        "Coords": ue.MaterialExpressionTextureCoordinate,
+        "DustTex": "T_Sky_EmeraldVeil",
+        "CloudColor": (0.23, 0.20, 0.38),
+    }, ADD, two_sided=True)
 
 
 def build_star_corona():
-    # Blazing distant sector star/sun disc with soft exponential corona halo.
-    mat = make_material("M_StarCorona", ue.BlendMode.BLEND_ADDITIVE, ue.MaterialShadingModel.MSM_UNLIT, two_sided=True)
-    _, dist = radial_dist(mat, -1040, 0)
-    # Core = pow(saturate(1 - dist * 5.0), 3.0) * 14.0
-    c_m = expr(mat, ue.MaterialExpressionMultiply, -400, -140)
-    connect(dist, "", c_m, "A")
-    connect(const1(mat, 5.0, -560, -140), "", c_m, "B")
-    c_s = expr(mat, ue.MaterialExpressionSaturate, -240, -140)
-    connect(c_m, "", c_s, "")
-    c_inv = expr(mat, ue.MaterialExpressionOneMinus, -80, -140)
-    connect(c_s, "", c_inv, "")
-    core = expr(mat, ue.MaterialExpressionPower, 80, -140)
-    connect(c_inv, "", core, "Base")
-    connect(const1(mat, 2.8, -80, -40), "", core, "Exp")
-    core_hdr = expr(mat, ue.MaterialExpressionMultiply, 240, -140)
-    connect(core, "", core_hdr, "A")
-    connect(const1(mat, 14.0, 80, -20), "", core_hdr, "B")
-
-    # Halo = pow(saturate(1 - dist * 2.05), 3.2) * 2.2
-    h_m = expr(mat, ue.MaterialExpressionMultiply, -400, 120)
-    connect(dist, "", h_m, "A")
-    connect(const1(mat, 2.05, -560, 120), "", h_m, "B")
-    h_s = expr(mat, ue.MaterialExpressionSaturate, -240, 120)
-    connect(h_m, "", h_s, "")
-    h_inv = expr(mat, ue.MaterialExpressionOneMinus, -80, 120)
-    connect(h_s, "", h_inv, "")
-    halo = expr(mat, ue.MaterialExpressionPower, 80, 120)
-    connect(h_inv, "", halo, "Base")
-    connect(const1(mat, 3.2, -80, 220), "", halo, "Exp")
-    halo_hdr = expr(mat, ue.MaterialExpressionMultiply, 240, 120)
-    connect(halo, "", halo_hdr, "A")
-    connect(const1(mat, 2.2, 80, 240), "", halo_hdr, "B")
-
-    col = vec_param(mat, "CoronaColor", 1.0, 0.86, 0.56, 200, 320)
-    halo_c = expr(mat, ue.MaterialExpressionMultiply, 420, 160)
-    connect(halo_hdr, "", halo_c, "A")
-    connect(col, "", halo_c, "B")
-    core_c = expr(mat, ue.MaterialExpressionMultiply, 420, -120)
-    connect(core_hdr, "", core_c, "A")
-    connect(const3(mat, 1.0, 0.96, 0.88, 240, -280), "", core_c, "B")
-    sum_c = expr(mat, ue.MaterialExpressionAdd, 620, 20)
-    connect(core_c, "", sum_c, "A")
-    connect(halo_c, "", sum_c, "B")
-    MEL.connect_material_property(sum_c, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    finalize(mat)
+    shader_material("M_StarCorona", "Corona", {
+        "Coords": ue.MaterialExpressionTextureCoordinate,
+        "SunColor": (0.52, 0.68, 1.0),
+    }, ADD, two_sided=True)
 
 
 def build_plasma_bolt():
@@ -975,24 +775,33 @@ def build_capital_hull_master():
 
 
 def main():
-    build_space_backdrop()
-    build_sirius_prime()
-    build_planet_clouds()
-    build_saturn_rings()
-    build_moon()
-    build_star_point()
-    build_planet_atmosphere()
-    build_nebula_cloud()
-    build_star_corona()
-    build_plasma_bolt()
-    build_energy_orb()
-    build_engine_plume()
-    build_warp_portal()
-    build_explosion_core()
-    build_shockwave_ring()
-    build_shield_hit()
-    build_capital_hull_master()
-    ue.log("Built 17 SpaceFighter materials")
+    authors = (
+        build_space_backdrop,
+        build_sirius_prime,
+        build_planet_clouds,
+        build_saturn_rings,
+        build_moon,
+        build_star_point,
+        build_planet_atmosphere,
+        build_nebula_cloud,
+        build_star_corona,
+        build_plasma_bolt,
+        build_energy_orb,
+        build_engine_plume,
+        build_warp_portal,
+        build_explosion_core,
+        build_shockwave_ring,
+        build_shield_hit,
+        build_capital_hull_master,
+    )
+    selected = set(filter(None, os.environ.get("SF_MATERIALS", "").split(",")))
+    available = {fn.__name__.removeprefix("build_") for fn in authors}
+    if selected - available:
+        raise ValueError(f"Unknown materials {selected - available}")
+    for fn in authors:
+        if not selected or fn.__name__.removeprefix("build_") in selected:
+            fn()
+    ue.log(f"Built {len(selected or available)} SpaceFighter materials")
 
 
 if __name__ == "__main__":

@@ -659,7 +659,7 @@ void AMissionOneDirector::FinishIntroIntoCombat()
 		Player->HullMesh->SetVisibility(true, true);
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{
-			PC->SetViewTargetWithBlend(Player, CurrentMission <= 3 ? 0.f : 0.85f);
+			PC->SetViewTargetWithBlend(Player, bSelfReviewMode || CurrentMission <= 3 ? 0.f : 0.85f);
 		}
 	}
 }
@@ -2494,15 +2494,21 @@ void AMissionOneDirector::WriteReviewTelemetry()
 	const TArray<FString> MatNames = {
 		TEXT("M_SpaceBackdrop"),
 		TEXT("M_SiriusPrime"),
+		TEXT("M_PlanetClouds"),
 		TEXT("M_SaturnRings"),
 		TEXT("M_Moon"),
 		TEXT("M_StarPoint"),
 		TEXT("M_PlanetAtmosphere"),
+		TEXT("M_NebulaCloud"),
+		TEXT("M_StarCorona"),
 		TEXT("M_PlasmaBolt"),
+		TEXT("M_EnergyOrb"),
 		TEXT("M_EnginePlume"),
 		TEXT("M_WarpPortal"),
 		TEXT("M_ExplosionCore"),
+		TEXT("M_ShockwaveRing"),
 		TEXT("M_ShieldHit"),
+		TEXT("M_CapitalHull_Master"),
 	};
 	TArray<FString> MatEntries;
 	for (const FString& Name : MatNames)

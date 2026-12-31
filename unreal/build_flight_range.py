@@ -1,26 +1,17 @@
 """Create the playable /Game/Maps/FlightRange map outside Content/Generated."""
 
+import sys
 from pathlib import Path
 
 import unreal as ue
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from space_lighting import add_space_environment
 
 MAP = "/Game/Maps/FlightRange"
 ROOT = Path(__file__).resolve().parent
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
-
-
-def add_light(name, pitch, yaw, intensity, rgb, priority=0):
-    actor = ACTORS.spawn_actor_from_class(
-        ue.DirectionalLight, ue.Vector(0, 0, 5000), ue.Rotator(pitch=pitch, yaw=yaw))
-    actor.set_actor_label(name)
-    actor.set_folder_path("Lighting")
-    comp = actor.get_component_by_class(ue.DirectionalLightComponent)
-    comp.set_mobility(ue.ComponentMobility.MOVABLE)
-    comp.set_intensity(intensity)
-    comp.set_light_color(ue.LinearColor(*rgb, 1.0), False)
-    comp.set_editor_property("atmosphere_sun_light", False)
-    comp.set_editor_property("forward_shading_priority", int(priority))
 
 
 def add_range_marker(name, location, radius=250.0):
@@ -71,9 +62,7 @@ def main():
     )):
         add_range_marker(f"Marker_{idx:02}", ue.Vector(x, y, 0), 180.0)
 
-    add_light("Key", -53, 141, 6.2, (1.0, 0.94, 0.84), priority=2)
-    add_light("Rim", -24, -45, 3.0, (0.45, 0.68, 1.0), priority=1)
-    add_light("Keel fill", 53, 37, 1.6, (0.52, 0.69, 1.0), priority=0)
+    add_space_environment()
 
     cam_loc = ue.Vector(-2500, -8500, 6500)
     cam_rot = ue.MathLibrary.find_look_at_rotation(cam_loc, ue.Vector(5000, 0, 0))

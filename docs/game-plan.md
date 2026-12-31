@@ -27,16 +27,10 @@ jump to any of the 10 missions through **Apocalypse Now**.
   launch vectors). Blender 5.2.5 LTS built, saved, reopened and published all
   27 masters; `blender/verify.py` passed every file under `build/published/`.
 - **UE 5.9 authored shaders, 6 worlds, Saturn rings & audio.**
-  - `unreal/build_materials.py` compiles 11 procedural/textured materials under
-    `/Game/Materials/` (`M_SpaceBackdrop`, `M_SiriusPrime` parameterized for
-    all 6 worlds, `M_SaturnRings`, `M_Moon`, `M_StarPoint`,
-    `M_PlanetAtmosphere`, `M_PlasmaBolt`, `M_EnginePlume`, `M_WarpPortal`,
-    `M_ExplosionCore`, `M_ShieldHit`).
-  - `tools/make_planet_textures.py` + `unreal/import_textures.py` generate
-    and import 8 seamless equirectangular textures under `/Game/Textures/`
-    (`T_SiriusPrime_Color`, `T_SiriusPrime_Clouds`, `T_Tarymar_Color`,
-    `T_Centauri_Color`, `T_Saturn_Color`, `T_Mars_Color`, `T_Earth_Color`,
-    `T_Moon_Color`).
+  - `unreal/build_materials.py` embeds the shaders for directional Webb skies,
+    moving cloud layers, surface relief, sunlit rings and night-side cities.
+  - `tools/build_media_textures.swift` converts the [Webb and planetary maps](../ASSETS_CREDITS.md)
+    for `unreal/import_textures.py` and creates the two alien ocean worlds.
   - `tools/master_audio.py` and `unreal/import_audio.py` mix and import 40
     sounds, including three cannon takes, positional shots and stereo drive loops.
   - `unreal/fix_ship_materials.py` disables Nanite on all 27 imported ship
@@ -44,7 +38,7 @@ jump to any of the 10 missions through **Apocalypse Now**.
     warnings).
   - `/Game/Maps/MissionOne` includes an unbound `PostProcessVolume` with locked
     exposure (`min/max = 1.0`, `bias = 0.0`), motion blur disabled (`0.0`), HDR
-    bloom (`0.65`, threshold `1.25`), and subtle vignette (`0.24`).
+    bloom (`0.68`, threshold `1.08`), and subtle vignette (`0.26`).
 - **Dual-suite visual & telemetry self-review pipeline.**
   `tools/self_review.py` supports `--suite core` (7 shots across Missions 1–3,
   both cameras, and hero close-up) and `--suite campaign` (8 shots across

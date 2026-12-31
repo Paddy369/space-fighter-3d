@@ -20,7 +20,9 @@ def main():
 
     player_starts = []
     targets = []
+    classes = set()
     for actor in ACTORS.get_all_level_actors():
+        classes.add(actor.get_class().get_name())
         if isinstance(actor, ue.PlayerStart):
             player_starts.append(actor)
         elif actor.get_class().get_name() == "TargetShip":
@@ -30,6 +32,8 @@ def main():
         raise RuntimeError("FlightRange missing PlayerStart")
     if len(targets) < 1:
         raise RuntimeError("FlightRange missing TargetShip")
+    if not {"PostProcessVolume", "SpaceEnvironment"} <= classes:
+        raise RuntimeError("FlightRange missing space environment or post process volume")
 
     kestrel = ASSETS.load_asset("/Game/Generated/Ships/Terran_Kestrel/SM_Terran_Kestrel/StaticMeshes/SM_Terran_Kestrel")
     vesper = ASSETS.load_asset("/Game/Generated/Ships/Katuri_Vesper/SM_Katuri_Vesper/StaticMeshes/SM_Katuri_Vesper")

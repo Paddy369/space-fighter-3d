@@ -1,10 +1,15 @@
 """Media bank contract and optional checks on locally mastered audio."""
 
 from array import array
+import ast
+from hashlib import sha256
 from pathlib import Path
+import re
 import sys
 import unittest
 import wave
+
+from tools import fetch_media_assets
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +24,51 @@ BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
     "Cannon_C", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
     "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory",
 }
+
+
+class SpaceMediaTests(unittest.TestCase):
+    def test_shader_sources_and_assets(self):
+        source = (ROOT / "unreal/build_materials.py").read_text()
+        tree = ast.parse(source)
+        shaders = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "shader_material":
+                name, shader = (ast.literal_eval(arg) for arg in node.args[:2])
+                shaders[name] = shader
+        self.assertIn("M_SpaceBackdrop", shaders)
+        for name, shader in shaders.items():
+            with self.subTest(name=name):
+                self.assertTrue((CONTENT / "Materials" / f"{name}.uasset").exists())
+                code = (ROOT / "unreal/shaders" / f"{shader}.ush").read_text()
+                for include in re.findall(r'#include "([^"]+)"', code):
+                    self.assertTrue((ROOT / "unreal/shaders" / include).exists())
+        for texture in set(re.findall(r'"(T_[A-Za-z0-9_]+)"', source)):
+            self.assertTrue((CONTENT / "Textures" / f"{texture}.uasset").exists(), texture)
+
+    def test_orbital_maps(self):
+        expected = {"T_MilkyWay", "T_Earth_Night", "T_Saturn_Rings", "T_NebulaWisp"}
+        expected.update(f"T_{world}_Color" for world in
+                        ("Earth", "SiriusPrime", "Tarymar", "Centauri", "Saturn", "Moon", "Mars"))
+        expected.update(f"T_{world}_Clouds" for world in ("Earth", "SiriusPrime", "Tarymar"))
+        expected.update(f"T_{world}_Normal" for world in ("Planet", "Moon", "Mars"))
+        expected.update(f"T_Sky_{sky}" for sky in
+                        ("SiriusNebula", "SolDeep", "EmeraldVeil", "SaturnGold", "CrimsonRift"))
+        present = {path.stem for path in (CONTENT / "Textures").glob("*.uasset")}
+        self.assertFalse(expected - present)
+
+    def test_source_pins(self):
+        media = fetch_media_assets
+        for directory, manifest in (
+            (media.PLANET_DIR, media.PLANETS), (media.NEBULA_DIR, media.NEBULAE),
+            (media.SFX_EXT_DIR / "field", media.RECORDINGS), (media.SFX_ZIP_DIR, media.SOUND_PACKS),
+        ):
+            for name, (url, digest) in manifest.items():
+                with self.subTest(source=name):
+                    self.assertTrue(url.startswith("https://"))
+                    self.assertRegex(digest, r"^[0-9a-f]{64}$")
+                    path = directory / name
+                    if path.exists():
+                        self.assertEqual(sha256(path.read_bytes()).hexdigest(), digest)
 
 
 class AudioTests(unittest.TestCase):

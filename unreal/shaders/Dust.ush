@@ -1,0 +1,4 @@
+// A very distant, feathered dust lane opposite the main camera direction.
+float2 fade = smoothstep(0.0,0.26,min(Coords,1.0-Coords));
+float3 gas = Texture2DSample(DustTex,DustTexSampler,Coords).rgb;
+return float4(gas * CloudColor, fade.x*fade.y);
