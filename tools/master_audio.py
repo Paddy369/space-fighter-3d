@@ -1,174 +1,274 @@
-"""Master 21 studio-grade CC0 space combat SFX WAVs (44.1 kHz, 16-bit mono PCM)
-from downloaded OpenGameArt / Kenney CC0 packs using ffmpeg."""
+"""Mix the downloaded field recordings and CC0 effects into game-ready SoundWaves.
 
+Run tools/fetch_media_assets.py sfx first. Requires ffmpeg, numpy and scipy.
+All samples are decoded as floating point to retain inter-sample peaks until
+the final mix. Times are seconds, gains are dB relative to the loudest 30 ms.
+"""
+
+from functools import lru_cache
 from pathlib import Path
 import subprocess
+import wave
 
-ROOT = Path(__file__).resolve().parents[1]
-EXT = ROOT / "build" / "downloads" / "sfx_extracted"
+import numpy as np
+from scipy import signal
+
+from fetch_media_assets import KENNEY_REV, SFX_EXT_DIR, ROOT
+
 OUT = ROOT / "build" / "audio"
+RATE = 48000
+KENNEY = f"kenney_combat/assets-sfx-combat-{KENNEY_REV}/assets/kenney"
+PACKS = {
+    "ship": f"{KENNEY}/sci-fi-sounds/Audio/{{}}.ogg",
+    "hit": f"{KENNEY}/impact-sounds/Audio/{{}}.ogg",
+    "field": "field/{}.mp3",
+    "digital": "Digital_SFX_Set/{}.mp3",
+    "shield": "space_shield_sounds/space shield sounds - {}.wav",
+    "bang": "25-CC0-bang-sfx/{}.ogg",
+    "fx": "100-CC0-SFX_0/{}.ogg",
+    "space": "sci-fi-sfx/{}.ogg",
+}
 
 
-def src(rel: str) -> str:
-    p = EXT / rel
-    if not p.is_file():
-        raise FileNotFoundError(f"Missing CC0 audio source: {p}")
-    return str(p)
+def samples(duration):
+    return round(duration * RATE)
 
 
-def build_single(name: str, rel: str, filters: str = "", trim_end: float | None = None):
-    out = OUT / f"{name}.wav"
-    af_parts = []
-    if trim_end is not None:
-        af_parts.append(f"atrim=0:{trim_end:.3f}")
-        af_parts.append(f"afade=t=out:st={max(0.0, trim_end - 0.08):.3f}:d=0.08")
-    if filters:
-        af_parts.append(filters)
-    af_parts.append("loudnorm=I=-15:TP=-1.0:LRA=9")
-    cmd = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-        "-i", src(rel),
-        "-af", ",".join(af_parts),
-        "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le",
-        str(out),
-    ]
-    subprocess.run(cmd, check=True)
-    print(f"Wrote {out.name} ({out.stat().st_size // 1024} KB)")
+def gain(db):
+    return 10 ** (db / 20)
 
 
-def build_layered(name: str, inputs: list[tuple[str, str]], mix_filter: str = ""):
-    out = OUT / f"{name}.wav"
-    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
-    for rel, _ in inputs:
-        cmd.extend(["-i", src(rel)])
-    parts = []
-    labels = []
-    for idx, (_, flt) in enumerate(inputs):
-        lbl = f"a{idx}"
-        parts.append(f"[{idx}:a]{flt}[{lbl}]")
-        labels.append(f"[{lbl}]")
-    amix = f"{''.join(labels)}amix=inputs={len(inputs)}:duration=longest:normalize=0"
-    if mix_filter:
-        amix += f",{mix_filter}"
-    amix += ",loudnorm=I=-14:TP=-0.8:LRA=9[out]"
-    parts.append(amix)
-    cmd.extend([
-        "-filter_complex", ";".join(parts),
-        "-map", "[out]",
-        "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le",
-        str(out),
+@lru_cache(maxsize=96)
+def read(source):
+    pack, name = source.split("/")
+    path = SFX_EXT_DIR / PACKS[pack].format(name)
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} missing. Run python3 tools/fetch_media_assets.py sfx")
+    pcm = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(path), "-ar", str(RATE), "-ac", "1",
+        "-f", "f32le", "pipe:1",
     ])
-    subprocess.run(cmd, check=True)
-    print(f"Wrote {out.name} ({out.stat().st_size // 1024} KB) [layered]")
+    return np.frombuffer(pcm, dtype="<f4").astype(float)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+def loudest_window(data):
+    block = samples(.030)
+    frames = np.pad(data, (0, -len(data) % block)).reshape(-1, block)
+    return np.sqrt(np.max(np.mean(frames ** 2, axis=1)))
 
-    # Punchy, layered space-cannon weapon fire (replaced pure sine sweeps!)
-    build_layered("SFX_Cannon", [
-        ("SpaceSFX1/SpaceSFX1/laser1.ogg", "atrim=0:0.30,volume=0.95"),
-        ("sci-fi-sfx/shoot_01.ogg", "atrim=0:0.24,volume=0.55,asetrate=44100*0.88,aresample=44100"),
-    ], "equalizer=f=240:t=q:w=1.2:g=4,equalizer=f=3200:t=q:w=1.4:g=3")
 
-    build_layered("SFX_Pulse", [
-        ("SpaceSFX1/SpaceSFX1/laser4.ogg", "atrim=0:0.26,volume=0.90"),
-        ("sci-fi-sfx/shoot_02.ogg", "volume=0.50"),
-    ], "equalizer=f=1800:t=q:w=1.2:g=3")
+def take(source, length, db=0, rate=1., *, start=0., delay=0., low=32, high=15500,
+         attack=.0008, release=None, reverse=False):
+    """Band-limit each layer at its final pitch and soften both edit points."""
+    data = read(source)[samples(start):samples(start + length * rate)]
+    if reverse:
+        data = data[::-1]
+    if rate != 1.:
+        data = signal.resample_poly(data, 1000, round(rate * 1000))
+    band = signal.butter(2, (low, high), btype="bandpass", fs=RATE, output="sos")
+    data = signal.sosfilt(band, data)
+    if release is None:
+        release = length * .44
+    for end, seconds in ((data, attack), (data[::-1], release)):
+        count = min(len(data), samples(seconds))
+        end[:count] *= .5 - .5 * np.cos(np.linspace(0, np.pi, count))
+    level = loudest_window(data)
+    if level < 1e-6:
+        raise ValueError(f"Silent edit of {source} at {start}")
+    return np.pad(data * (gain(db) / level), (samples(delay), 0))
 
-    build_layered("SFX_PlasmaFire", [
-        ("SpaceSFX1/SpaceSFX1/laser2.ogg", "atrim=0:0.42,volume=0.95"),
-        ("SpaceSFX1/SpaceSFX1/laser6.ogg", "atrim=0:0.28,volume=0.45,asetrate=44100*0.82,aresample=44100"),
-    ], "equalizer=f=200:t=q:w=1.0:g=5,equalizer=f=2600:t=q:w=1.2:g=3")
 
-    build_layered("SFX_Ion", [
-        ("25-CC0-bang-sfx/cannon_01.ogg", "atrim=0:0.55,afade=t=out:st=0.42:d=0.13,volume=0.80"),
-        ("SpaceSFX1/SpaceSFX1/laser5.ogg", "volume=0.85,asetrate=44100*0.76,aresample=44100"),
-    ], "equalizer=f=140:t=q:w=1.0:g=6")
+def mix(*layers):
+    result = np.zeros(max(map(len, layers)))
+    for layer in layers:
+        result[:len(layer)] += layer
+    return result
 
-    build_layered("SFX_SalvoFire", [
-        ("25-CC0-bang-sfx/cannon_02.ogg", "atrim=0:0.75,afade=t=out:st=0.58:d=0.17,volume=0.85"),
-        ("SpaceSFX1/SpaceSFX1/laser3.ogg", "volume=0.75,asetrate=44100*0.72,aresample=44100"),
-    ], "equalizer=f=110:t=q:w=0.9:g=6")
 
-    build_layered("SFX_Seeker", [
-        ("Digital_SFX_Set/laser5.mp3", "atrim=0:0.65,afade=t=out:st=0.50:d=0.15,volume=0.70"),
-        ("sci-fi-sfx/shoot_01.ogg", "volume=0.55,asetrate=44100*1.12,aresample=44100"),
-    ])
+def write(name, data):
+    path = OUT / f"SFX_{name}.wav"
+    with wave.open(str(path), "wb") as stream:
+        stream.setparams((1 if data.ndim == 1 else data.shape[1], 2, RATE, 0, "NONE", "NONE"))
+        stream.writeframes(np.rint(data * 32767).astype("<i2").tobytes())
+    print(f"{path.name:28s} {len(data)/RATE:5.2f}s  peak {20*np.log10(abs(data).max()):5.1f} dBFS")
 
-    build_layered("SFX_Rocket", [
-        ("sci-fi-sfx/rocket_01.ogg", "atrim=0:1.10,afade=t=out:st=0.90:d=0.20,volume=0.95"),
-        ("25-CC0-bang-sfx/shot_01.ogg", "atrim=0:0.35,volume=0.55"),
-    ], "equalizer=f=160:t=q:w=1.0:g=5")
 
-    # Massive cinematic explosions with layered low-end crack & boom
-    build_layered("SFX_Explosion", [
-        ("SpaceSFX1/SpaceSFX1/explosion5.ogg", "atrim=0:1.55,afade=t=out:st=1.25:d=0.30,volume=0.95"),
-        ("25-CC0-bang-sfx/bang_01.ogg", "atrim=0:1.0,volume=0.65"),
-    ], "equalizer=f=90:t=q:w=0.8:g=7")
+def effect(name, *layers, peak=-2.2):
+    # Short shots are below the 400 ms integration window of a LUFS meter.
+    # Preserve their attack and level-match on active audio, excluding tails.
+    data = mix(*layers)
+    data = np.tanh(.39 * data / loudest_window(data))
+    true_peak = np.max(np.abs(signal.resample_poly(data, 4, 1)))
+    data *= min(gain(peak) / true_peak, gain(-10.5) / loudest_window(data))
+    write(name, data)
 
-    build_layered("SFX_Detonation", [
-        ("sci-fi-sfx/explosion_01.ogg", "atrim=0:1.70,afade=t=out:st=1.35:d=0.35,volume=0.95"),
-        ("SpaceSFX1/SpaceSFX1/explosion1.ogg", "volume=0.65,asetrate=44100*0.80,aresample=44100"),
-        ("25-CC0-bang-sfx/bang_05.ogg", "volume=0.55"),
-    ], "equalizer=f=80:t=q:w=0.8:g=8")
 
-    # Shields, hull crunches, interceptions
-    build_layered("SFX_ShieldHit", [
-        ("space_shield_sounds/space shield sounds - 2.wav", "atrim=0:0.42,afade=t=out:st=0.30:d=0.12,volume=0.95"),
-        ("Digital_SFX_Set/zap1.mp3", "atrim=0:0.22,volume=0.35"),
-    ])
+def bed(source, length, db, rate, **kwargs):
+    # Keep both ends at full amplitude. The wrap is handled in loop().
+    return take(source, length, db, rate, attack=0, release=0, **kwargs)
 
-    build_layered("SFX_HullHit", [
-        ("100-CC0-SFX_0/metal_02.ogg", "volume=0.85,asetrate=44100*0.78,aresample=44100"),
-        ("100-CC0-SFX_0/hit_01.ogg", "volume=0.90"),
-    ], "equalizer=f=180:t=q:w=1.0:g=5")
 
-    build_layered("SFX_Intercept", [
-        ("SpaceSFX1/SpaceSFX1/explosion2.ogg", "atrim=0:0.36,afade=t=out:st=0.24:d=0.12,volume=0.80"),
-        ("Digital_SFX_Set/zap2.mp3", "atrim=0:0.20,volume=0.50"),
-    ])
+def loop(name, *layers, rms=-20):
+    """Crossfade the actual end over the head, keeping full power at the seam."""
+    spread = samples(.113)
+    size = min(len(layer) - i * spread for i, layer in enumerate(layers))
+    overlap = samples(.65)
+    left = np.zeros(size)
+    right = np.zeros(size)
+    for i, layer in enumerate(layers):
+        left += layer[:size]
+        # Center the engine fundamental and spread only the quieter detail.
+        right += layer[spread*i:spread*i + size]
+    data = np.column_stack((left, right))
+    phase = np.linspace(0, np.pi / 2, overlap)[:, None]
+    data[:overlap] = data[-overlap:] * np.cos(phase) + data[:overlap] * np.sin(phase)
+    data = data[:-overlap]
+    data -= data.mean(axis=0)
+    data *= min(gain(rms) / data.std(), .73 / abs(data).max())
+    write(name, data)
 
-    # Warp / hyperspace arrivals
-    build_single("SFX_WarpIn", "sci-fi-sfx/teleport_02.ogg",
-                 filters="equalizer=f=140:t=q:w=1.0:g=4", trim_end=1.45)
 
-    build_layered("SFX_Rift", [
-        ("SpaceSFX1/SpaceSFX1/warpout.ogg", "atrim=0:1.65,afade=t=out:st=1.25:d=0.40,volume=0.90"),
-        ("sci-fi-sfx/teleport_01.ogg", "volume=0.55"),
-    ], "equalizer=f=110:t=q:w=0.9:g=5")
+def build_weapons():
+    # Three individual range reports. The first 100 ms give the coil a physical
+    # attack. Keep the low-mid body clear before the next 140 ms trigger pull.
+    for i, suffix in enumerate(("", "_B", "_C")):
+        effect("Cannon" + suffix,
+               take("field/blaster", .52, 0, 1.34, start=3*i, high=10500, release=.36),
+               take(f"ship/laserLarge_00{i}", .32, -5, 1.13, high=8300),
+               take("field/qubodup", .17, -4, .78, start=.998 + 2*i, low=130, high=5800),
+               take(f"hit/impactMetal_heavy_00{i}", .14, -4, .91, delay=.004, high=2200))
 
-    # Crisp tactical UI, boost, pickup, alert, victory
-    build_single("SFX_TargetLock", "Digital_SFX_Set/phaseJump2.mp3", trim_end=0.28)
-    build_single("SFX_WeaponSwitch", "100-CC0-SFX_0/switch_01.ogg",
-                 filters="asetrate=44100*1.18,aresample=44100", trim_end=0.18)
-    build_single("SFX_Pickup", "Digital_SFX_Set/powerUp8.mp3", trim_end=0.48)
+    for i, suffix in enumerate(("", "_B")):
+        # Light fighter fire, sustained beams, heavy ion bolts and twin salvo
+        # deliberately use different contours even through laptop speakers.
+        effect("Pulse" + suffix,
+               take("field/plasma", .36, 0, 1.36 - .14*i, start=.086),
+               take(f"ship/laserSmall_00{3*i}", .24, -8, 1.08, high=7000),
+               take(f"ship/laserLarge_00{3+i}", .24, -3, 1.6, high=5200))
+        effect("PlasmaFire" + suffix,
+               take("field/megacannon", .58, 0, 1.52 + .08*i, start=4.905, high=11900),
+               take("field/rail", .39, -3, 2.35, start=.055, high=4300),
+               take(f"ship/laserLarge_00{4-i}", .42, -4, 1.38, high=8200),
+               take("field/gear", .32, -8, 1.8, start=.64, low=1100, delay=.014))
+        effect("Ion" + suffix,
+               take("field/rail", .73, 0, 1.68 + .13*i, start=.08),
+               take("field/heavy", .63, -1, .96, start=.146, high=8800),
+               take(f"bang/cannon_0{[1, 4][i]}", .61, -5, .72, start=.014, high=5200),
+               take("field/blaster", .41, -6, .76, start=12+3*i, low=210))
+        effect("SalvoFire" + suffix,
+               take("field/megacannon", 1.15, 0, .87 + .07*i, start=4.9),
+               take("field/heavy", 1.06, -2, .72, start=.145, delay=.012),
+               take("field/blaster", .8, -4, .8, start=21+3*i, delay=.029),
+               take("bang/cannon_02", .68, -3, .67, delay=.032),
+               take("ship/lowFrequency_explosion_001", .68, -4, 1.17, delay=.018),
+               take("field/launch", .5, -12, .83, start=3.1, attack=.055, high=2400))
+        effect("Seeker" + suffix,
+               take("field/blaster", .49, -3, 1.27, start=6-3*i, low=270),
+               take("field/ship_pass", .64, 0, 1.84 + .2*i, start=1.99, attack=.024),
+               take("digital/phaserUp6", .36, -12, .81, start=.018, delay=.015),
+               take("ship/thrusterFire_001", .52, -4, 1.22, start=.85))
+        effect("Rocket" + suffix,
+               take("field/qubodup", .25, -2, .86, start=2.998 + 2*i),
+               take("field/gear", .5, -4, 1.32, start=.72, low=550, high=7600),
+               take("field/launch", .88, -3, 1.44, start=3.2 + 5*i, attack=.012),
+               take(f"ship/thrusterFire_00{i}", .83, -4, 1.14, start=1.03, attack=.012),
+               take("space/rocket_01", .68, -6, 1.2, start=.18, attack=.025))
+    effect("Flyby",
+           take("field/ship_pass", .41, 0, 3.95, start=1.66, attack=.045),
+           take("field/gear", .32, -3, 2.7, start=.33, attack=.035, high=5800))
 
-    build_layered("SFX_Boost", [
-        ("sci-fi-sfx/rocket_01.ogg", "atrim=0:0.65,afade=t=in:st=0:d=0.04,afade=t=out:st=0.42:d=0.23,volume=0.70,asetrate=44100*1.18,aresample=44100"),
-        ("Digital_SFX_Set/phaserUp3.mp3", "atrim=0:0.42,volume=0.55"),
-    ])
 
-    build_single("SFX_WaveAlert", "SpaceSFX1/SpaceSFX1/message1.ogg", trim_end=0.80)
+def build_hits():
+    for i, suffix in enumerate(("", "_B")):
+        effect("Explosion" + suffix,
+               take(f"ship/explosionCrunch_00{i}", .82, 0, 1.16),
+               take(f"bang/bang_0{5+i}", .55, -4, .85),
+               take("field/launch", .84, -8, .83, start=5.1, attack=.045))
+        effect("Detonation" + suffix,
+               take("field/heavy", 1.25, -5, .54, start=.146),
+               take("field/rumble", 2.45, -5, 1.45, start=4.3, attack=.22, release=1.65),
+               take(f"ship/explosionCrunch_00{1+2*i}", 1.6, 0, .84),
+               take("space/explosion_01", 1.85, -3, .89, start=.065),
+               take("ship/lowFrequency_explosion_000", 2.15, -3, .91, low=35),
+               take("field/launch", 1.65, -7, .68, start=9.6 + i, attack=.05),
+               take(f"fx/slam_0{5+i}", .62, -6, .55, delay=.12, low=180),
+               take("fx/glass_04", .94, -12, .57, delay=.24, high=5600))
+        effect("ShieldHit" + suffix,
+               take("field/impact", .46, 0, 1.58+.18*i, start=.15, high=9800),
+               take(f"shield/{1+6*i}", .42, -5, 1.33, start=.05*i),
+               take("field/rail", .39, -4, 2.38, start=.055, low=170),
+               take("fx/glass_01", .27, -10, .72, start=.004, high=8100))
+        effect("HullHit" + suffix,
+               take(f"hit/impactMetal_heavy_00{3+i}", .38, 0, .63),
+               take(f"fx/slam_0{3+i}", .4, -2, .76, start=.008 + i*.012),
+               take(f"ship/impactMetal_00{3+i}", .46, -3, .69, high=7500))
+        effect("Intercept" + suffix,
+               take(f"ship/explosionCrunch_00{2*i}", .22, -2, 1.64),
+               take("fx/glass_02", .23, -8, 1., start=.004, high=7000),
+               take(f"ship/laserSmall_00{i}", .25, -5, 1.18, high=7300))
+    effect("ShieldBreak",
+           take("shield/4", 1., -2, .88, start=.055),
+           take("fx/glass_05", .74, -5, .57, start=.133, high=6800),
+           take("field/impact", .95, -2, .78, start=.15),
+           take("field/rail", 1.12, -3, 1.37, start=.027))
+    effect("Recharge",
+           take("digital/phaserUp1", .42, -4, 1.03, start=.041),
+           take("ship/forceField_000", .66, -5, 1.3, attack=.1),
+           take("digital/tone1", .58, -6, 1.37, delay=.17))
 
-    build_layered("SFX_Victory", [
-        ("Digital_SFX_Set/powerUp3.mp3", "volume=0.85"),
-        ("Digital_SFX_Set/threeTone1.mp3", "volume=0.65"),
-    ])
 
-    # Seamless subtle deep-space ambience bed (gentle low-passed atmospheric hum)
-    out_amb = OUT / "SFX_AmbientSpace.wav"
-    cmd_amb = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-        "-stream_loop", "1", "-i", src("sci-fi-sfx/loop_ambient_01.ogg"),
-        "-af", "atrim=0:12.0,lowpass=f=480,highpass=f=32,afade=t=in:st=0:d=0.6,afade=t=out:st=11.4:d=0.6,loudnorm=I=-26:TP=-4.0:LRA=6",
-        "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le",
-        str(out_amb),
-    ]
-    subprocess.run(cmd_amb, check=True)
-    print(f"Wrote {out_amb.name} ({out_amb.stat().st_size // 1024} KB) [looping bed]")
-    print("All 21 mastered CC0 SFX WAVs ready!")
+def build_flight():
+    effect("WarpIn",
+           take("field/gear", .6, -6, 1.53, start=.16, high=6500),
+           take("ship/laserLarge_000", .92, -4, .62, delay=.15),
+           take("space/teleport_02", 1.26, -2, 1.1, start=.2))
+    effect("Rift",
+           take("field/rumble", 2.44, 0, 1.4, start=3.68, attack=.5, release=1.49),
+           take("space/teleport_02", 1.83, -1, .76, start=.21),
+           take("field/gear", .72, -7, 1.5, start=.55, reverse=True, attack=.21),
+           take("ship/lowFrequency_explosion_001", 1.24, -3, .75, delay=.31),
+           take("field/launch", 1.55, -9, .88, start=1.6, attack=.35, high=2200),
+           take("space/teleport_01", .63, -6, .72, delay=.15, high=5600))
+    effect("Boost",
+           take("field/ship_pass", .82, -4, 1.33, start=1.88, attack=.054),
+           take("field/gear", .65, -3, 1.47, start=.25, high=6400),
+           take("field/launch", 1.06, -2, 1.05, start=2.9, attack=.04),
+           take("ship/thrusterFire_003", .89, -4, 1.25, start=.92),
+           take("digital/phaserUp5", .3, -9, .7, start=.034))
+    # No music or generated oscillators. Each bed crossfades field and engine takes.
+    loop("Engine",
+         bed("ship/spaceEngineLow_004", 5., 0, .92, start=.1, high=740),
+         bed("ship/spaceEngineSmall_003", 5., -6, .91, start=.1, high=1350),
+         bed("field/launch", 5., -13, 1.36, start=6.4, low=220, high=3100), rms=-17)
+    loop("Afterburner",
+         bed("field/launch", 5., 0, 1.25, start=2.6, high=2700),
+         bed("ship/thrusterFire_002", 5., -4, .94, high=3800),
+         bed("field/gear", 5., -9, .56, start=1.1, low=700, high=4700), rms=-17)
+    loop("AmbientSpace",
+         bed("space/loop_ambient_01", 9., 0, .67, high=1300),
+         bed("ship/spaceEngineSmall_002", 9., -9, .54, high=880),
+         bed("field/launch", 9., -17, .58, start=6.1, low=120, high=720), rms=-23)
+
+
+def build_instruments():
+    effect("TargetLock", take("digital/phaseJump2", .24, -5, 1.23, start=.023),
+           take("space/beep_03", .115, -8, .83, start=.009))
+    effect("Incoming", *[take("space/beep_03", .097, -3, .65, start=.009, delay=t)
+                          for t in (0., .142)])
+    effect("WeaponSwitch", take("fx/switch_01", .128, -1, 1.32, start=.024),
+           take("hit/impactMetal_heavy_002", .09, -5, 1.43))
+    effect("Pickup", take("digital/powerUp8", .42, -6, 1.06, start=.09, high=7500),
+           take("digital/phaseJump3", .25, -4, 1.16, start=.017))
+    effect("WaveAlert", take("digital/twoTone1", .81, -2, 1.3, start=.055),
+           take("space/beep_02", .44, -9, .67, start=.01))
+    effect("Victory", take("digital/powerUp3", 1.16, -3, .82, start=.088),
+           take("digital/threeTone1", 1.56, -6, 1.04),
+           take("ship/forceField_002", 1.26, -9, .74, attack=.125))
 
 
 if __name__ == "__main__":
-    main()
+    OUT.mkdir(parents=True, exist_ok=True)
+    build_weapons()
+    build_hits()
+    build_flight()
+    build_instruments()

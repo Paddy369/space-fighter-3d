@@ -1,4 +1,4 @@
-"""Import all mastered CC0 SFX WAVs from build/audio/ into /Game/Audio/."""
+"""Import the mastered samples from build/audio/ into /Game/Audio/."""
 
 from pathlib import Path
 
@@ -9,12 +9,13 @@ SRC_DIR = ROOT / "build" / "audio"
 DEST = "/Game/Audio"
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
+LOOPS = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner"}
 
 
 def main():
-    wavs = sorted(SRC_DIR.glob("*.wav"))
-    if not wavs:
-        raise FileNotFoundError(f"No WAV files found in {SRC_DIR}; run tools/master_audio.py first")
+    wavs = sorted(SRC_DIR.glob("SFX_*.wav"))
+    if len(wavs) != 40:
+        raise RuntimeError(f"Expected 40 WAVs in {SRC_DIR}. Run tools/master_audio.py first.")
 
     tasks = []
     for wav in wavs:
@@ -35,9 +36,13 @@ def main():
         asset = ASSETS.load_asset(asset_path)
         if not isinstance(asset, ue.SoundWave):
             raise RuntimeError(f"Failed to import SoundWave: {asset_path}")
-        if wav.stem == "SFX_AmbientSpace":
-            asset.set_editor_property("looping", True)
-        ASSETS.save_loaded_asset(asset, only_if_is_dirty=False)
+        asset.set_editor_property("looping", wav.stem in LOOPS)
+        # The complete bank fits in 7 MB. Avoid codec padding at the loop
+        # boundary and streaming latency on the first trigger pull.
+        asset.set_sound_asset_compression_type(ue.SoundAssetCompressionType.PCM)
+        asset.set_editor_property("loading_behavior", ue.SoundWaveLoadingBehavior.FORCE_INLINE)
+        if not ASSETS.save_loaded_asset(asset, only_if_is_dirty=False):
+            raise RuntimeError(f"Failed to save {asset_path}")
         imported += 1
 
     ue.log(f"Imported {imported} SpaceFighter audio assets")

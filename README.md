@@ -66,9 +66,8 @@ for the full fleet, rendering, validation and adding ships.
 ## Unreal Engine
 
 The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
-runtime C++ module (`SpaceFighter`), 11 authored space materials under
-`/Game/Materials/`, 8 equirectangular planet/moon textures under
-`/Game/Textures/`, 15 procedural sci-fi WAVs under `/Game/Audio/`, and opens
+runtime C++ module (`SpaceFighter`), space materials and planetary textures,
+and 40 [sample-based effects](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
 directly into `/Game/Maps/MissionOne` — featuring **2.5D plane combat**,
 corner **tactical radar**, overhead 2D-style warp-in cutscenes, carrier
 fighter launches, transport convoy missions, and the **complete 10-mission

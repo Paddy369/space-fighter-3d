@@ -2,6 +2,8 @@
 #include "FlightCombat.h"
 
 #include "AIShip.h"
+#include "BattleAudio.h"
+#include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -31,6 +33,15 @@ AFighterPawn::AFighterPawn()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	RootComponent = SceneRoot;
 
+	EngineAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("EngineAudio"));
+	BurnAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("BurnAudio"));
+	for (UAudioComponent* Audio : {EngineAudio.Get(), BurnAudio.Get()})
+	{
+		Audio->SetupAttachment(SceneRoot);
+		Audio->SetAutoActivate(false);
+		Audio->bAllowSpatialization = false;
+	}
+
 	HullMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HullMesh"));
 	HullMesh->SetupAttachment(SceneRoot);
 	HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
@@ -59,6 +70,13 @@ void AFighterPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyShipByKey(DefaultShipKey);
+	if (GetWorld()->AllowAudioPlayback())
+	{
+		EngineAudio->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Engine.SFX_Engine")));
+		BurnAudio->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Afterburner.SFX_Afterburner")));
+		EngineAudio->SetVolumeMultiplier(DriveGain);
+		EngineAudio->FadeIn(0.65f);
+	}
 	CurrentShield = MaxShield;
 	CurrentHull = MaxHull;
 	CurrentBoost = MaxBoost;
@@ -303,6 +321,32 @@ void AFighterPawn::RebuildSocketAttachments()
 	}
 }
 
+void AFighterPawn::UpdateDriveAudio(float Dt)
+{
+	if (!GetWorld()->AllowAudioPlayback()) return;
+	const bool bActive = !bDestroyed && !bCutsceneControl;
+	const bool bBurn = bActive && bBoosting;
+	if (bBurn != bWasBoosting)
+	{
+		if (bBurn)
+		{
+			UBattleAudio::PlayLocal(GetWorld(), TEXT("Boost"), 0.25f, 0.4f);
+			BurnAudio->FadeIn(0.22f, 0.16f);
+		}
+		else
+		{
+			BurnAudio->FadeOut(0.32f, 0.f);
+		}
+		bWasBoosting = bBurn;
+	}
+	const float Speed = FMath::Clamp(Velocity.Size2D() / FMath::Max(MaxSpeed, 1.f), 0., 1.);
+	const float Power = bActive ? 0.65f * CurrentThrottle + 0.35f * Speed : 0.f;
+	const float Volume = bActive ? 0.036f + 0.12f * Power : 0.001f;
+	DriveGain = FMath::FInterpTo(DriveGain, Volume, Dt, 8.f);
+	EngineAudio->SetVolumeMultiplier(DriveGain);
+	EngineAudio->SetPitchMultiplier(0.79f + 0.42f * Power + (bBurn ? 0.12f : 0.f));
+}
+
 void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive)
 {
 	const float Time = GetWorld()->GetTimeSeconds();
@@ -364,6 +408,10 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	{
 		const float Absorbed = FMath::Min(CurrentShield, Remainder);
 		CurrentShield -= Absorbed;
+		if (CurrentShield <= 0.f)
+		{
+			UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldBreak"), 0.4f, 0.75f);
+		}
 		Remainder -= Absorbed;
 		ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(), FLinearColor(0.24f, 0.92f, 1.0f), 1.5f);
 	}
@@ -371,10 +419,7 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	{
 		CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
 		ASpaceEffectActor::SpawnHitSpark(GetWorld(), GetActorLocation(), FLinearColor(1.0f, 0.46f, 0.20f), 1.6f);
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_HullHit.SFX_HullHit")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.34f, FMath::FRandRange(0.92f, 1.08f));
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("HullHit"), 0.33f, 0.1f);
 	}
 
 	if (CurrentHull <= 0.f)
@@ -534,10 +579,7 @@ void AFighterPawn::SelectWeaponMode(EPilotWeaponMode Mode)
 	if (ActiveWeaponMode != Mode)
 	{
 		ActiveWeaponMode = Mode;
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WeaponSwitch.SFX_WeaponSwitch")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.28f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WeaponSwitch"), 0.22f);
 	}
 }
 
@@ -562,10 +604,7 @@ void AFighterPawn::CycleWeaponMode(int32 Direction)
 			if (ActiveWeaponMode != Cand)
 			{
 				ActiveWeaponMode = Cand;
-				if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WeaponSwitch.SFX_WeaponSwitch")))
-				{
-					UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.28f);
-				}
+				UBattleAudio::PlayLocal(GetWorld(), TEXT("WeaponSwitch"), 0.22f);
 			}
 			return;
 		}
@@ -592,7 +631,7 @@ void AFighterPawn::FirePrimary()
 	float ShotDamage = 26.f;
 	float BoltScale = 1.08f;
 	EFlightRound RoundVisual = EFlightRound::Plasma;
-	const TCHAR* SoundPath = TEXT("/Game/Audio/SFX_Cannon.SFX_Cannon");
+	FName WeaponCue = TEXT("Cannon");
 
 	if (ActiveWeaponMode == EPilotWeaponMode::Beam)
 	{
@@ -600,7 +639,7 @@ void AFighterPawn::FirePrimary()
 		ShotSpeed = ProjectileSpeed * 1.32f;
 		ShotDamage = 42.f;
 		BoltScale = 1.28f;
-		SoundPath = TEXT("/Game/Audio/SFX_PlasmaFire.SFX_PlasmaFire");
+		WeaponCue = TEXT("PlasmaFire");
 		BeamAmmo = FMath::Max(0, BeamAmmo - 1);
 	}
 	else if (ActiveWeaponMode == EPilotWeaponMode::Bolt)
@@ -609,7 +648,7 @@ void AFighterPawn::FirePrimary()
 		ShotSpeed = ProjectileSpeed * 1.32f;
 		ShotDamage = 56.f;
 		BoltScale = 1.48f;
-		SoundPath = TEXT("/Game/Audio/SFX_Ion.SFX_Ion");
+		WeaponCue = TEXT("Ion");
 		BoltAmmo = FMath::Max(0, BoltAmmo - 1);
 	}
 	else if (ActiveWeaponMode == EPilotWeaponMode::Rockets)
@@ -619,7 +658,7 @@ void AFighterPawn::FirePrimary()
 		ShotDamage = 72.f;
 		BoltScale = 1.32f;
 		RoundVisual = EFlightRound::Rocket;
-		SoundPath = TEXT("/Game/Audio/SFX_Rocket.SFX_Rocket");
+		WeaponCue = TEXT("Rocket");
 		RocketAmmo = FMath::Max(0, RocketAmmo - 1);
 	}
 
@@ -677,10 +716,7 @@ void AFighterPawn::FirePrimary()
 		ActiveWeaponMode = EPilotWeaponMode::Pulse;
 	}
 
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, SoundPath))
-	{
-		UGameplayStatics::PlaySound2D(World, Sfx, 0.28f, FMath::FRandRange(0.95f, 1.06f));
-	}
+	UBattleAudio::PlayLocal(World, WeaponCue, 0.38f);
 }
 
 void AFighterPawn::FireSalvo()
@@ -727,10 +763,7 @@ void AFighterPawn::FireSalvo()
 		SpawnHeavy(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.62f), GetActorForwardVector());
 	}
 	AddCameraShake(160.f);
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_SalvoFire.SFX_SalvoFire")))
-	{
-		UGameplayStatics::PlaySound2D(World, Sfx, 0.48f, FMath::FRandRange(0.95f, 1.05f));
-	}
+	UBattleAudio::PlayLocal(GetWorld(), TEXT("SalvoFire"), 0.46f);
 }
 
 void AFighterPawn::Tick(float DeltaTime)
@@ -750,6 +783,7 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	if (bCutsceneControl || bDestroyed)
 	{
+		UpdateDriveAudio(Dt);
 		UpdateExhaustVisuals(0.4f, false);
 		return;
 	}
@@ -769,6 +803,10 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	if (TimeSinceHit >= 3.6f && CurrentShield < MaxShield)
 	{
+		if (TimeSinceHit - Dt < 3.6f && CurrentShield < MaxShield * 0.75f)
+		{
+			UBattleAudio::PlayLocal(GetWorld(), TEXT("Recharge"), 0.14f);
+		}
 		CurrentShield = FMath::Min(MaxShield, CurrentShield + 34.f * Dt);
 	}
 
@@ -795,10 +833,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (PC->WasInputKeyJustPressed(EKeys::T) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))
 	{
 		CycleTargetLock();
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_TargetLock.SFX_TargetLock")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.30f);
-		}
+		if (LockedTarget.IsValid()) UBattleAudio::PlayLocal(GetWorld(), TEXT("TargetLock"), 0.19f);
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) && CameraStyle == ECameraStyle::Tactical25D)
 	{
@@ -879,14 +914,6 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	const bool bWantsBoost = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
 	bBoosting = bWantsBoost && CurrentBoost > 2.f;
-	if (bBoosting && !bWasBoosting)
-	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Boost.SFX_Boost")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.34f);
-		}
-	}
-	bWasBoosting = bBoosting;
 	if (bBoosting)
 	{
 		CurrentBoost = FMath::Max(0.f, CurrentBoost - 30.f * Dt);
@@ -955,6 +982,7 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	const float TargetThrottle = bBoosting ? 1.0f : (bThrust ? 0.85f : (bBrake ? 0.08f : 0.35f));
 	CurrentThrottle = FMath::FInterpTo(CurrentThrottle, TargetThrottle, Dt, 8.f);
+	UpdateDriveAudio(Dt);
 	UpdateExhaustVisuals(CurrentThrottle, bBoosting);
 
 	if ((PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::LeftMouseButton)) && FireTimer <= 0.f)

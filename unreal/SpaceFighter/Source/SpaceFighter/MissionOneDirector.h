@@ -211,6 +211,7 @@ private:
 	void UpdateSelfReviewCampaign(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);
 	void WriteReviewTelemetry();
+	void FinishSelfReview();
 
 	UPROPERTY()
 	TObjectPtr<ACameraActor> CutsceneCamera;
@@ -259,6 +260,7 @@ private:
 
 	// Automated -SelfReview storyboard & telemetry runner.
 	bool bSelfReviewMode = false;
+	bool bRecordingMix = false;
 	FString ReviewOutDir;
 	FString ReviewSuite = TEXT("core");
 	int32 ReviewStep = 0;

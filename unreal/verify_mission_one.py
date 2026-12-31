@@ -1,4 +1,4 @@
-"""Verify /Game/Maps/MissionOne, C++ actors, 11 materials, and all 27 catalog vessels."""
+"""Verify the mission map, actors, materials, audio and all catalog vessels."""
 
 import json
 from pathlib import Path
@@ -54,6 +54,22 @@ def main():
         mat = ASSETS.load_asset(path)
         if not isinstance(mat, ue.Material):
             raise RuntimeError(f"Missing material: {path}")
+
+    loops = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner"}
+    bank = ASSETS.list_assets("/Game/Audio", recursive=False)
+    if len(bank) != 40:
+        raise RuntimeError(f"Expected 40 combat and flight sounds, found {len(bank)}")
+    for path in bank:
+        sound = ASSETS.load_asset(path)
+        if not isinstance(sound, ue.SoundWave):
+            raise RuntimeError(f"Expected SoundWave at {path}")
+        if sound.get_editor_property("looping") != (sound.get_name() in loops):
+            raise RuntimeError(f"Incorrect loop setting at {path}")
+        if sound.get_sound_asset_compression_type() != ue.SoundAssetCompressionType.PCM:
+            raise RuntimeError(f"Expected PCM at {path}")
+        if sound.get_editor_property("loading_behavior") != ue.SoundWaveLoadingBehavior.FORCE_INLINE:
+            raise RuntimeError(f"Expected inline audio at {path}")
+    ue.log(f"Verified {len(bank)} SoundWaves including {len(loops)} loops")
 
     records = sorted((ROOT / "build/published").glob("*/ship.json"))
     if not records:

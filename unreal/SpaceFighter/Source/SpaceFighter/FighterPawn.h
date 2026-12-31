@@ -7,6 +7,7 @@
 #include "FighterPawn.generated.h"
 
 class AAIShip;
+class UAudioComponent;
 class UCameraComponent;
 class UPointLightComponent;
 class USpringArmComponent;
@@ -200,6 +201,7 @@ private:
 	void FirePrimary();
 	void FireSalvo();
 	void CycleTargetLock();
+	void UpdateDriveAudio(float Dt);
 	void UpdateExhaustVisuals(float Throttle, bool bBoostActive);
 	FVector GetAimDirection(FVector* OutConvergencePoint = nullptr) const;
 
@@ -225,6 +227,11 @@ private:
 	float FireTimer = 0.f;
 	float SalvoTimer = 0.f;
 	float CurrentThrottle = 0.3f;
+	float DriveGain = 0.045f;
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> EngineAudio;
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> BurnAudio;
 	float TimeSinceHit = 10.f;
 	float TimeSinceBoost = 10.f;
 	float HitMarkerTimer = 0.f;

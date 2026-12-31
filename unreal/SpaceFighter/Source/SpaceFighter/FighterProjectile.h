@@ -81,6 +81,8 @@ private:
 	float ActiveScale = 1.f;
 	bool bPlayerOwned = false;
 	bool bConsumed = false;
+	bool bPassedPlayer = false;
+	bool bWarnedPlayer = false;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> SphereMesh;

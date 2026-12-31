@@ -1,6 +1,6 @@
 # Third-Party Media Asset Credits
 
-All visual and audio assets downloaded for the SpaceFighter audiovisual overhaul are licensed under **CC0 1.0 (Public Domain)**, **CC BY 4.0**, or **NASA Public Domain**.
+The game ships with edited media in Unreal packages. The original source files are cached under `build/downloads` for offline authoring.
 
 ## Planetary & Skybox Imagery
 - **Solar System Scope** — Equirectangular planetary, cloud, night-light, ring, lunar, and 8K Milky Way starfield textures (sourced via Wikimedia Commons mirror):
@@ -14,12 +14,35 @@ All visual and audio assets downloaded for the SpaceFighter audiovisual overhaul
   - **Source:** https://images.nasa.gov/
   - **Modifications:** Seamlessly feathered, color-graded, and composited into 5 equirectangular sector skyboxes and `T_NebulaWisp`.
 
-## Sound Effects (CC0 1.0 Universal — Public Domain)
-All sound packs were downloaded from OpenGameArt.org under **CC0 1.0**, trimmed, layered, EQ'd, and loudness-normalized via `ffmpeg` (`tools/master_audio.py`):
-- **Space Sound Effects (`SpaceSFX1.zip`)** — lasers, explosions, warpout, message alert — https://opengameart.org/content/space-sound-effects
-- **50 CC0 Sci-Fi SFX (`sci-fi-sfx.zip`)** by *rubberduck* — shoots, rocket, explosions, teleports, ambient loop — https://opengameart.org/content/50-cc0-sci-fi-sfx
-- **60 CC0 Sci-Fi SFX (`60-sci-fi-sfx_0.zip`)** by *rubberduck* — https://opengameart.org/content/60-cc0-sci-fi-sfx
-- **63 Digital Sound Effects (`Digital_SFX_Set.zip`)** by *Kenney* — lasers, phasers, zaps, powerUps, phaseJump, chimes — https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
-- **Space Ship Shield Sounds (`space ship shield sounds.zip`)** — shield impact energy burst — https://opengameart.org/content/space-ship-shield-sounds
-- **25 CC0 Bang / Firework SFX (`25-CC0-bang-sfx.zip`)** by *rubberduck* — heavy cannons, shots, bangs — https://opengameart.org/content/25-cc0-bang-firework-sfx
-- **100 CC0 SFX (`100-CC0-SFX_0.zip`)** by *rubberduck* — metallic impacts, hits, switches — https://opengameart.org/content/100-cc0-sfx
+## Flight and combat audio
+
+[Discovery STS-131 launch and STS-132 landing gear](https://www.nasa.gov/historical-sounds/)
+courtesy of NASA. Short excerpts give the engines, boost, rockets and destruction
+effects their mechanical attack, airflow and low rumble. See [NASA media
+guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No
+endorsement is implied.
+
+### Freesound
+
+The following effects are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The high-quality MP3 previews were cut, pitched, filtered, mixed and mastered
+at 48 kHz. Each take and edit point is specified in `tools/master_audio.py`.
+
+| Source | Contributor | Used for |
+| --- | --- | --- |
+| [BLASTER (multiple)](https://freesound.org/people/C3Sabertooth/sounds/480872/) | C3Sabertooth | Primary cannon, ion, salvo and seeker |
+| [Shotgun Shots](https://freesound.org/people/qubodup/sounds/184418/) | qubodup | Three cannon attacks and rocket launch |
+| [ScifiHeavyBlasterShot](https://freesound.org/people/SuperPhat/sounds/531861/) | SuperPhat | Ion, salvo and detonation |
+| [Railgun X](https://freesound.org/people/steaq/sounds/699655/) | steaq | Beam, ion and shield resonance |
+| [SciFi Gun – Mega Charge Cannon](https://freesound.org/people/dpren/sounds/440147/) | dpren | Beam and twin salvo |
+| [Blaster 01](https://freesound.org/people/NHumphrey/sounds/204433/) | NHumphrey | Light fighter pulse |
+| [Hard Whoosh and Impact Sci fi](https://freesound.org/people/doudar41/sounds/728521/) | doudar41 | Shield impacts and collapse |
+| [Whoosh Passby Spaceship SciFi Long Stereo](https://freesound.org/people/Nox_Sound/sounds/623014/) | Nox_Sound | Rift and explosion tails |
+| [CP Sci-Fi Ship Pass 02](https://freesound.org/people/stewdio2003/sounds/238371/) | stewdio2003 | Seeker, near miss and boost |
+
+### CC0 sound libraries
+
+- Kenney [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) and [Impact Sounds](https://kenney.nl/assets/impact-sounds), via [GeorgeQLe’s mirror with licenses](https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce), provide thrusters, drive loops, lasers, metal, explosions and force fields.
+- Kenney [Digital Sound Effects](https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc) provide chimes, pickups and instrument sounds.
+- rubberduck [50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx), [25 CC0 Bang / Firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) and [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) provide cannon reports, rocket, teleport, beeps, switches, ambient loop, glass, hull strikes and debris.
+- [Space Ship Shield Sounds](https://opengameart.org/content/space-ship-shield-sounds) provide impact resonance.

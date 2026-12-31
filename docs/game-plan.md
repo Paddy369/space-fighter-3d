@@ -37,8 +37,8 @@ jump to any of the 10 missions through **Apocalypse Now**.
     (`T_SiriusPrime_Color`, `T_SiriusPrime_Clouds`, `T_Tarymar_Color`,
     `T_Centauri_Color`, `T_Saturn_Color`, `T_Mars_Color`, `T_Earth_Color`,
     `T_Moon_Color`).
-  - `tools/make_sfx.py` + `unreal/import_audio.py` generate and import 8
-    original sci-fi WAV sound effects under `/Game/Audio/`.
+  - `tools/master_audio.py` and `unreal/import_audio.py` mix and import 40
+    sounds, including three cannon takes, positional shots and stereo drive loops.
   - `unreal/fix_ship_materials.py` disables Nanite on all 27 imported ship
     meshes so Blender PBR materials render cleanly in-game (`0` Nanite usage
     warnings).

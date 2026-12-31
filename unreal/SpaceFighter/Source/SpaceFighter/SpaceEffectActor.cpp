@@ -173,7 +173,7 @@ void ASpaceEffectActor::Tick(float DeltaTime)
 		if (IsHidden())
 		{
 			SetActorHiddenInGame(false);
-			UBattleAudio::Play(GetWorld(), TEXT("Rift"), GetActorLocation(), 0.62f, 0.38f);
+			UBattleAudio::Play(GetWorld(), TEXT("Rift"), GetActorLocation(), 0.32f, 0.38f);
 		}
 		const float Travel = FMath::SmoothStep(0.28f, 0.95f, Elapsed);
 		const float Reveal = FMath::SmoothStep(0.27f, 0.56f, Elapsed);
@@ -301,7 +301,7 @@ void ASpaceEffectActor::WarpIn(AAIShip* Ship, float Delay)
 void ASpaceEffectActor::SpawnWarpFlash(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
 {
 	SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::WarpFlash, Color, Scale, 0.72f);
-	UBattleAudio::Play(World, TEXT("Rift"), Location, 0.55f, 0.35f);
+	UBattleAudio::Play(World, TEXT("WarpIn"), Location, 0.28f, 0.35f);
 }
 
 void ASpaceEffectActor::SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction,
@@ -330,7 +330,7 @@ void ASpaceEffectActor::SpawnHitSpark(UWorld* World, const FVector& Location, co
 void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
 {
 	SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple, Color, Scale, 0.30f);
-	UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.26f);
+	UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
 }
 
 void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, float Scale)
@@ -365,5 +365,6 @@ void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, f
 			P->AddCameraShake(FMath::Clamp(Scale * Proximity * 280.f, 70.f, 560.f));
 		}
 	}
-	UBattleAudio::Play(World, TEXT("Detonation"), Location, FMath::Clamp(Scale * 0.46f, 0.28f, 0.85f), 0.11f);
+	UBattleAudio::Play(World, Scale < 1.4f ? TEXT("Explosion") : TEXT("Detonation"), Location,
+	                   FMath::Clamp(Scale * 0.17f, 0.24f, 0.52f), 0.16f);
 }

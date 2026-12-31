@@ -1,4 +1,4 @@
-"""Generate original procedural sci-fi WAV sound effects (44.1 kHz, 16-bit mono)."""
+"""Render the legacy synth sketches separately from the mastered game audio."""
 
 import math
 from pathlib import Path
@@ -8,7 +8,7 @@ import wave
 
 
 RATE = 44100
-OUT_DIR = Path(__file__).resolve().parents[1] / "build" / "audio"
+OUT_DIR = Path(__file__).resolve().parents[1] / "build" / "synth_sketches"
 
 
 def write_wav(name, samples):

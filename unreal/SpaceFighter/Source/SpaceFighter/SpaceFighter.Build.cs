@@ -11,6 +11,7 @@ public class SpaceFighter : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"AudioMixer",
 			"InputCore",
 			"EnhancedInput"
 		});

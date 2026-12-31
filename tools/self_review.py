@@ -1,7 +1,9 @@
 """Automated visual + telemetry self-review runner for Space Fighter 3D (UE 5.9)."""
 
 import argparse
+from array import array
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +11,7 @@ import struct
 import subprocess
 import sys
 import time
+import wave
 import zlib
 
 
@@ -185,6 +188,20 @@ def measure_png(path: Path):
     return f"{width}x{height}", mean_lum, max_lum
 
 
+def measure_mix(path):
+    with wave.open(str(path), "rb") as stream:
+        if stream.getsampwidth() != 2 or stream.getnchannels() < 2:
+            raise ValueError(f"Expected 16-bit stereo mixer capture at {path}")
+        duration = stream.getnframes() / stream.getframerate()
+        data = array("h", stream.readframes(stream.getnframes()))
+    peak = max(map(abs, data), default=0) / 32768
+    rms = math.sqrt(sum(x * x for x in data) / max(1, len(data))) / 32768
+    clipped = sum(1 for x in data if abs(x) >= 32767)
+    print(f"  Game mix {duration:.2f}s  peak {20*math.log10(max(peak, 1e-8)):.1f} dBFS  "
+          f"RMS {20*math.log10(max(rms, 1e-8)):.1f} dBFS  clipped samples {clipped}")
+    return duration > 1 and rms > .001 and clipped == 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Capture self-review screenshots & telemetry from UE 5.9.")
     parser.add_argument("--tag", default="latest", help="Subdirectory under build/review/")
@@ -192,6 +209,7 @@ def main():
     parser.add_argument("--app", help="Optional packaged macOS .app or Windows executable/folder path")
     parser.add_argument("--res", default="1600x900", help="Viewport resolution WxH (default: 1600x900)")
     parser.add_argument("--timeout", type=int, default=180, help="Timeout in seconds")
+    parser.add_argument("--audio", action="store_true", help="Capture and check the offline game mix")
     args = parser.parse_args()
 
     expected_shots = SUITES[args.suite]
@@ -234,6 +252,10 @@ def main():
             f"-abslog={log_path}",
         ]
 
+    if args.audio:
+        cmd.remove("-NoSound")
+        # UE 5.9's offline device advances 1/30 s per tick on initialization.
+        cmd.extend(["-CaptureMix", "-DeterministicAudio", "-UseFixedTimeStep", "-FPS=30"])
     print(f"Running self-review ({args.tag}): {' '.join(cmd)}")
     proc = subprocess.run(cmd, timeout=args.timeout)
     if proc.returncode != 0:
@@ -283,6 +305,8 @@ def main():
     data = json.loads(telemetry_path.read_text(encoding="utf-8"))
     mats = data.get("materials_loaded", {})
     missing_mats = [k for k, v in mats.items() if not v]
+    if args.audio and (not measure_mix(out_dir / "combat.wav") or "Missing combat audio" in log_text):
+        failed = True
     print("\n--- Telemetry ---")
     print(f"  Viewport: {data.get('viewport_w')}x{data.get('viewport_h')}  Avg: {data.get('avg_fps')} FPS ({data.get('avg_frame_ms')} ms)")
     print(f"  Max Z Drift: {data.get('max_z_drift_cm')} cm  [{'PASS' if data.get('max_z_drift_cm', 99) < 1.0 else 'WARN'}]")

@@ -10,7 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "MissionOneDirector.h"
-#include "Sound/SoundBase.h"
+#include "BattleAudio.h"
 #include "SpaceEffectActor.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -182,10 +182,7 @@ void ASpacePowerup::Tick(float DeltaTime)
 				It->AddPickupScore(500);
 			}
 			ASpaceEffectActor::SpawnHitSpark(GetWorld(), Loc, ColorForType(PowerupType), 2.5f);
-			if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Pickup.SFX_Pickup")))
-			{
-				UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.52f, 1.0f);
-			}
+			UBattleAudio::PlayLocal(GetWorld(), TEXT("Pickup"), 0.26f);
 			Destroy();
 		}
 	}

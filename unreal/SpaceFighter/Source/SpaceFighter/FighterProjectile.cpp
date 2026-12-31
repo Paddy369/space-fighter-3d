@@ -433,6 +433,35 @@ void AFighterProjectile::Tick(float Dt)
 		}
 	}
 
+	// Play one pass at closest approach, independent of the frame rate.
+	if (!bPlayerOwned && !bPassedPlayer && GetWorld()->AllowAudioPlayback())
+	{
+		if (const AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+		{
+			if (SourceFaction != Player->GetFaction() && !Player->bDestroyed && !Player->IsInCutscene())
+			{
+				const FVector Offset = Player->GetActorLocation() - CurLocation;
+				if (Tracks(Player) && !bWarnedPlayer && Offset.SizeSquared2D() < FMath::Square(15000.f))
+				{
+					bWarnedPlayer = true;
+					UBattleAudio::PlayLocal(GetWorld(), TEXT("Incoming"), 0.18f, 1.15f);
+				}
+				const FVector Travel = CurLocation - PrevLocation;
+				if (FVector::DotProduct(Offset, Travel) < 0.f &&
+				    FVector::DotProduct(Offset + Travel, Travel) >= 0.f)
+				{
+					const float Range = FMath::PointDistToSegment(Player->GetActorLocation(), PrevLocation, CurLocation);
+					if (Range < 3800.f)
+					{
+						bPassedPlayer = true;
+						UBattleAudio::Play(GetWorld(), TEXT("Flyby"), CurLocation,
+						                   0.22f * (1.f - Range / 4100.f), 0.26f);
+					}
+				}
+			}
+		}
+	}
+
 	Age += Dt;
 	if (SeekerRing)
 	{

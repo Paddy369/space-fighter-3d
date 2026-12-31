@@ -1,6 +1,8 @@
 #include "MissionOneDirector.h"
 
 #include "AIShip.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "BattleAudio.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
@@ -18,7 +20,6 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "Sound/SoundBase.h"
 #include "SpaceEffectActor.h"
 #include "SpaceEnvironment.h"
 #include "SpacePowerup.h"
@@ -183,10 +184,7 @@ void AMissionOneDirector::EnterTrickleStage(int32 StageIndex, bool bSetPhase)
 	}
 	if (bSetPhase && StageIndex > 0 && !bSelfReviewMode)
 	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WaveAlert.SFX_WaveAlert")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.30f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
 	}
 }
 
@@ -334,6 +332,11 @@ void AMissionOneDirector::BeginPlay()
 		ReviewFrameCount = 0;
 		ReviewMaxZDriftCm = 0.f;
 		ReviewShotJsonEntries.Empty();
+		if (GetWorld()->AllowAudioPlayback() && FParse::Param(FCommandLine::Get(), TEXT("CaptureMix")))
+		{
+			bRecordingMix = true;
+			UAudioMixerBlueprintLibrary::StartRecordingOutput(this, 20.f);
+		}
 	}
 	StartMission(1);
 }
@@ -1483,10 +1486,7 @@ void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 	}
 	if (bSetPhase && !bSelfReviewMode)
 	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WaveAlert.SFX_WaveAlert")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.36f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
 	}
 }
 
@@ -1539,10 +1539,7 @@ void AMissionOneDirector::StartM8Wave(int32 WaveNumber, bool bSetPhase)
 	}
 	if (bSetPhase && !bSelfReviewMode)
 	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WaveAlert.SFX_WaveAlert")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.36f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
 	}
 }
 
@@ -1561,10 +1558,7 @@ void AMissionOneDirector::StartM9Reinforcements()
 	SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(38000.f, 40000.f, 0.f), FRotator(0.f, 225.f, 0.f), false);
 	if (!bSelfReviewMode)
 	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WaveAlert.SFX_WaveAlert")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.36f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
 	}
 }
 
@@ -1582,10 +1576,7 @@ void AMissionOneDirector::StartM10Reinforcements()
 	SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(48000.f, -18000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
 	if (!bSelfReviewMode)
 	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WaveAlert.SFX_WaveAlert")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.36f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
 	}
 }
 
@@ -2320,10 +2311,7 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 	}
 	if (EndPhase == EMissionPhase::Victory && !bSelfReviewMode)
 	{
-		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Victory.SFX_Victory")))
-		{
-			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.55f);
-		}
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("Victory"), 0.36f);
 	}
 }
 
@@ -2536,6 +2524,23 @@ void AMissionOneDirector::WriteReviewTelemetry()
 	UE_LOG(LogTemp, Display, TEXT("SelfReview wrote telemetry to %s"), *OutPath);
 }
 
+void AMissionOneDirector::FinishSelfReview()
+{
+	if (bRecordingMix)
+	{
+		bRecordingMix = false;
+		UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(
+			this, EAudioRecordingExportType::WavFile, TEXT("combat"), ReviewOutDir);
+		// The mixer writes the file asynchronously.
+		ReviewFramesLeft = 30;
+		return;
+	}
+	if (ReviewFramesLeft > 0) { --ReviewFramesLeft; return; }
+	WriteReviewTelemetry();
+	bSelfReviewMode = false;
+	FPlatformMisc::RequestExit(false);
+}
+
 void AMissionOneDirector::UpdateSelfReview(float Dt)
 {
 	if (ReviewSuite == TEXT("campaign"))
@@ -2568,9 +2573,7 @@ void AMissionOneDirector::UpdateSelfReview(float Dt)
 
 	if (ReviewStep >= 7)
 	{
-		WriteReviewTelemetry();
-		bSelfReviewMode = false;
-		FPlatformMisc::RequestExit(false);
+		FinishSelfReview();
 		return;
 	}
 
@@ -2791,9 +2794,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 
 	if (ReviewStep >= 8)
 	{
-		WriteReviewTelemetry();
-		bSelfReviewMode = false;
-		FPlatformMisc::RequestExit(false);
+		FinishSelfReview();
 		return;
 	}
 

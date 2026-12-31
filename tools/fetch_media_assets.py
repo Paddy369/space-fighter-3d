@@ -1,6 +1,7 @@
 """Download real CC0 / CC BY 4.0 / Public Domain space imagery and SFX packs,
 then extract SFX archives into build/downloads/sfx_extracted/ for curation."""
 
+from hashlib import sha256
 from pathlib import Path
 import json
 import sys
@@ -41,15 +42,47 @@ NASA_NEBULA_IDS = {
     "tarantula_search": None,
 }
 
-# Direct OpenGameArt CC0 archive downloads
-OGA_ZIPS = {
-    "SpaceSFX1.zip": "https://opengameart.org/sites/default/files/SpaceSFX1.zip",
-    "sci-fi-sfx.zip": "https://opengameart.org/sites/default/files/sci-fi-sfx.zip",
-    "60-sci-fi-sfx_0.zip": "https://opengameart.org/sites/default/files/60-sci-fi-sfx_0.zip",
-    "Digital_SFX_Set.zip": "https://opengameart.org/sites/default/files/Digital_SFX_Set.zip",
-    "space_shield_sounds.zip": "https://opengameart.org/sites/default/files/space%20shield%20sounds.zip",
-    "25-CC0-bang-sfx.zip": "https://opengameart.org/sites/default/files/25-CC0-bang-sfx.zip",
-    "100-CC0-SFX_0.zip": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+# Pin exactly the takes used by master_audio.py, including the original license files.
+KENNEY_REV = "9662dc1bed3b06ae753045915f9accfac044c7ce"
+OGA = "https://opengameart.org/sites/default/files"
+NASA_RECORDINGS = "https://www.nasa.gov/wp-content/uploads/2015/01"
+SOUND_PACKS = {
+    "kenney_combat.zip": (f"https://codeload.github.com/GeorgeQLe/assets-sfx-combat/zip/{KENNEY_REV}",
+                          "7fd99abc1907915d8b690b952f330562a8f69a9bb19b764637952e71d6d78d4a"),
+    "sci-fi-sfx.zip": (f"{OGA}/sci-fi-sfx.zip",
+                       "7824c08e54b5b68d6c70ced9d8fe9e47f86ce19c1d8d47d093e1dc1b579f78ec"),
+    "Digital_SFX_Set.zip": (f"{OGA}/Digital_SFX_Set.zip",
+                            "022f0f4b73da55989567fe2b373c8af89d74f5d015257e293cab497ca606d063"),
+    "space_shield_sounds.zip": (f"{OGA}/space%20shield%20sounds.zip",
+                                "3d59c0dafd6934486b9d4ce1c9c6d39b96222609adc559a9409376f2d31c1385"),
+    "25-CC0-bang-sfx.zip": (f"{OGA}/25-CC0-bang-sfx.zip",
+                            "c0c9ecc11e2dc0d190f0cced755569858234b8528286bc83becb6314c663407f"),
+    "100-CC0-SFX_0.zip": (f"{OGA}/100-CC0-SFX_0.zip",
+                          "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706"),
+}
+RECORDINGS = {
+    "blaster.mp3": ("https://cdn.freesound.org/previews/480/480872_4559208-hq.mp3",
+                     "610570a5296805cfc7f2c590b8d5c37fb2dd78422bcaf14b8f7d6d539f1057fa"),
+    "heavy.mp3": ("https://cdn.freesound.org/previews/531/531861_7542558-hq.mp3",
+                   "bcd80c8f372c85beee3be43b8409a1f13a2fdcc23b88eed285fc1d2dbb96e786"),
+    "rail.mp3": ("https://cdn.freesound.org/previews/699/699655_1474204-hq.mp3",
+                  "3cee5a1a7971e4948c3367dc27125afe2c577791e6177af67eb18d022db0266b"),
+    "megacannon.mp3": ("https://cdn.freesound.org/previews/440/440147_3667999-hq.mp3",
+                        "8d199d29acc9d3a7ec606563e079ad0b0f7c52de88b017b14040e5ad8fbd3ff3"),
+    "impact.mp3": ("https://cdn.freesound.org/previews/728/728521_2393492-hq.mp3",
+                    "4989e28c71c7655b77eab19f528ecdb306b74f3e5c84ac0e2bde4ac4e97c6f89"),
+    "rumble.mp3": ("https://cdn.freesound.org/previews/623/623014_9250976-hq.mp3",
+                    "e86548b0d234fd5a86553e9ba33e0bf65970b9aca784e07af7fc04c4d91385c9"),
+    "ship_pass.mp3": ("https://cdn.freesound.org/previews/238/238371_2874391-hq.mp3",
+                       "a24cfb8ff1cf303ed00c7292234b07dccf1aa1d5fbd596be6258440b537a04d0"),
+    "plasma.mp3": ("https://cdn.freesound.org/previews/204/204433_3430035-hq.mp3",
+                    "fb8f3e2e16554ce558a4bbc15f69561b78622d6d77de10134fd1dbcf548758c1"),
+    "launch.mp3": (f"{NASA_RECORDINGS}/590189main_ringtone_131_launchNats.mp3",
+                   "a08ebbedfd34d1d97c941831bd461f8790912cd2c33cabdb662a888e914d4ae7"),
+    "gear.mp3": (f"{NASA_RECORDINGS}/590327main_ringtone_landingGearDrop.mp3",
+                 "ffd493f31f859d4e33cf9b481fdeb4dadc08e98631b26841fff5925d663d29d2"),
+    "qubodup.mp3": ("https://cdn.freesound.org/previews/184/184418_71257-hq.mp3",
+                    "e8c6f22efa64fc527c200b9cf08ab127703be29491cce3dd38148bfc4800acb5"),
 }
 
 
@@ -172,25 +205,28 @@ def fetch_nasa_nebulae():
             print(f"  [warn] {fname}: {exc}")
 
 
-def fetch_oga_sfx():
-    print("=== Downloading OpenGameArt CC0 SFX Archives ===")
-    SFX_ZIP_DIR.mkdir(parents=True, exist_ok=True)
-    SFX_EXT_DIR.mkdir(parents=True, exist_ok=True)
-    for name, url in OGA_ZIPS.items():
+def fetch_pinned(dest, url, digest):
+    if dest.is_file() and sha256(dest.read_bytes()).hexdigest() == digest:
+        print(f"  [cached] {dest.name}")
+        return
+    print(f"  [get] {url}")
+    data = http_get_bytes(url, timeout=150)
+    if sha256(data).hexdigest() != digest:
+        raise RuntimeError(f"Unexpected contents for {dest.name} from {url}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+
+
+def fetch_sfx():
+    for name, (url, digest) in RECORDINGS.items():
+        fetch_pinned(SFX_EXT_DIR / "field" / name, url, digest)
+    for name, (url, digest) in SOUND_PACKS.items():
         zpath = SFX_ZIP_DIR / name
-        try:
-            download_file(url, zpath, min_bytes=5000)
-        except Exception as exc:
-            print(f"  [warn] failed {name}: {exc}")
-            continue
-        out_dir = SFX_EXT_DIR / zpath.stem
-        if not out_dir.exists():
-            out_dir.mkdir(parents=True, exist_ok=True)
-            with zipfile.ZipFile(zpath, "r") as zf:
-                zf.extractall(out_dir)
-            print(f"  [ext ] {name} -> {out_dir}")
-        else:
-            print(f"  [skip] already extracted {zpath.stem}")
+        fetch_pinned(zpath, url, digest)
+        with zipfile.ZipFile(zpath) as archive:
+            for entry in archive.infolist():
+                if Path(entry.filename).suffix.lower() in {".mp3", ".ogg", ".wav", ".txt"}:
+                    archive.extract(entry, SFX_EXT_DIR / zpath.stem)
 
 
 def main():
@@ -200,7 +236,7 @@ def main():
     if "nebulae" in modes:
         fetch_nasa_nebulae()
     if "sfx" in modes:
-        fetch_oga_sfx()
+        fetch_sfx()
     print("Done fetching media assets.")
 
 

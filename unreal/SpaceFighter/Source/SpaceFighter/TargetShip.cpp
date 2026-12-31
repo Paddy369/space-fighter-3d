@@ -1,4 +1,5 @@
 #include "TargetShip.h"
+#include "BattleAudio.h"
 #include "FlightCombat.h"
 
 #include "Components/PointLightComponent.h"
@@ -104,6 +105,7 @@ float ATargetShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEven
 	if (bDestroyed || DamageAmount <= 0.f) return 0.f;
 
 	CurrentHealth = FMath::Max(0.f, CurrentHealth - DamageAmount);
+	UBattleAudio::Play(GetWorld(), TEXT("HullHit"), GetActorLocation(), 0.25f, 0.10f);
 	HitFlashTimer = 0.16f;
 	if (HitFlashLight) HitFlashLight->SetIntensity(45000.f);
 
