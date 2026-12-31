@@ -45,6 +45,17 @@ class SpaceMediaTests(unittest.TestCase):
         for texture in set(re.findall(r'"(T_[A-Za-z0-9_]+)"', source)):
             self.assertTrue((CONTENT / "Textures" / f"{texture}.uasset").exists(), texture)
 
+    def test_loaded_material_inventory(self):
+        authored = {item.stem for item in (CONTENT / "Materials").glob("M_*.uasset")}
+        tree = ast.parse((ROOT / "unreal/verify_mission_one.py").read_text())
+        editor = next(ast.literal_eval(node.value) for node in tree.body
+                      if isinstance(node, ast.Assign) and node.targets[0].id == "MATERIALS")
+        director = (CONTENT.parent / "Source/SpaceFighter/MissionOneDirector.cpp").read_text()
+        names = director.split("MatNames = {", 1)[1].split("};", 1)[0]
+        runtime = re.findall(r'TEXT\("(M_\w+)"\)', names)
+        self.assertCountEqual(authored, editor)
+        self.assertCountEqual(editor, runtime)
+
     def test_orbital_maps(self):
         expected = {"T_MilkyWay", "T_Earth_Night", "T_Saturn_Rings", "T_NebulaWisp"}
         expected.update(f"T_{world}_Color" for world in

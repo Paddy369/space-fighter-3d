@@ -38,6 +38,20 @@ SUITES = {
         "07_m10_apocalypse_now.png",
         "08_starbases_closeup.png",
     ),
+    "effects": (
+        "01_cannon.png",
+        "02_beam.png",
+        "03_ion.png",
+        "04_rockets.png",
+        "05_salvo.png",
+        "06_seekers.png",
+        "07_shield.png",
+        "08_detonation.png",
+        "09_debris.png",
+        "10_arrival.png",
+        "11_pickups.png",
+        "12_afterburner.png",
+    ),
 }
 
 
@@ -205,7 +219,7 @@ def measure_mix(path):
 def main():
     parser = argparse.ArgumentParser(description="Capture self-review screenshots & telemetry from UE 5.9.")
     parser.add_argument("--tag", default="latest", help="Subdirectory under build/review/")
-    parser.add_argument("--suite", choices=("core", "campaign"), default="core", help="Screenshot suite to capture")
+    parser.add_argument("--suite", choices=tuple(SUITES), default="core", help="Screenshot suite to capture")
     parser.add_argument("--app", help="Optional packaged macOS .app or Windows executable/folder path")
     parser.add_argument("--res", default="1600x900", help="Viewport resolution WxH (default: 1600x900)")
     parser.add_argument("--timeout", type=int, default=180, help="Timeout in seconds")
@@ -254,8 +268,10 @@ def main():
 
     if args.audio:
         cmd.remove("-NoSound")
+        cmd.extend(["-CaptureMix", "-DeterministicAudio"])
+    if args.audio or args.suite == "effects":
         # UE 5.9's offline device advances 1/30 s per tick on initialization.
-        cmd.extend(["-CaptureMix", "-DeterministicAudio", "-UseFixedTimeStep", "-FPS=30"])
+        cmd.extend(["-UseFixedTimeStep", "-FPS=30"])
     print(f"Running self-review ({args.tag}): {' '.join(cmd)}")
     proc = subprocess.run(cmd, timeout=args.timeout)
     if proc.returncode != 0:

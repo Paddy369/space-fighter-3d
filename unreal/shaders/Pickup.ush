@@ -1,0 +1,68 @@
+// Keep the symbol fixed while two opposing arcs scan around it. Distances
+// are in icon radii, with a one-pixel transition in both flight cameras.
+struct Strokes
+{
+    float lineDist(float2 p, float2 a, float2 b)
+    {
+        float2 t = b-a;
+        return length(p-a-t*saturate(dot(t,p-a)/dot(t,t)));
+    }
+};
+Strokes pen;
+float2 p = 1-Coords*2;
+float2 q = float2(abs(p.x),p.y);
+float r = length(p);
+float px = clamp(fwidth(r)*.65,.003,.075);
+float a = atan2(p.y,p.x);
+float d;
+if (Icon < .5)
+{
+    // Shield with an inset charge cross.
+    d = min(pen.lineDist(q,float2(0,-.415),float2(.33,-.32)),
+            pen.lineDist(q,float2(.33,-.32),float2(.28,.136)));
+    d = min(d, pen.lineDist(q,float2(.28,.136),float2(0,.396))) - .048;
+    d = min(d,min(max(q.x-.15,abs(q.y+.06)-.05),max(q.x-.05,abs(q.y+.06)-.15)));
+}
+else if (Icon < 1.5)
+{
+    // Coherent beam, bracketing streaks and a four-point flash.
+    d = pen.lineDist(p,float2(-.29,.29),float2(.20,-.20))-.067;
+    d = min(d,pen.lineDist(p,float2(-.31,.064),float2(-.035,-.21))-.032);
+    d = min(d,pen.lineDist(p,float2(-.072,.313),float2(.19,.051))-.033);
+    float2 s = abs(p-float2(.225,-.225));
+    d = min(d,min(s.x+s.y*.31,s.y+s.x*.31)-.069);
+}
+else if (Icon < 2.5)
+{
+    // Lightning, formed from two tapered strokes.
+    float lower = max(-p.y-.04, max(p.x+.98*p.y-.235, -.083-.29*p.y-p.x));
+    float upper = max( p.y-.04, max(-p.x-.98*p.y-.235, -.083+.29*p.y+p.x));
+    d = min(lower,upper);
+}
+else if (Icon < 3.5)
+{
+    // Rocket silhouette with two fins and a detached flame.
+    d = max(max(q.x-.129, q.x-.58*(q.y+.415)), q.y-.178);
+    d = min(d,max(max(q.x-.276, .76*q.x-q.y-.018),q.y-.51*q.x-.124));
+    d = min(d,max(q.y-.426,max(.246-q.y,q.x+.45*q.y-.199)));
+}
+else
+{
+    d = min(pen.lineDist(q,float2(0,-.316),float2(.319,-.09)),
+            pen.lineDist(q,float2(0,.043),float2(.319,.269))) - .076;
+}
+
+float symbol = 1-smoothstep(-px,px,d);
+float bezel = 1-smoothstep(.561-px,.561+px,r);
+float arc = smoothstep(-.4,.08,cos(a*3+Clock*2.35));
+float arc2 = smoothstep(-.24,.03,cos(a*4-Clock*2.81));
+float primary = (1-smoothstep(.023-px,.023+px,abs(r-.625)))*(.4+.6*arc);
+float thin = (1-smoothstep(.011-px,.011+px,abs(r-.728)))*arc2;
+float dots = (1-smoothstep(.037-px,.037+px,abs(r-.77)))*smoothstep(.95,.995,cos(4*a+Clock*.7));
+float scan = .84+.16*sin(Clock*5+Icon*1.7);
+float3 color = pow(saturate(Tint),1.52);
+float3 plate = float3(.003,.008,.021) + color*(.026+.036*r);
+float3 light = color * (1.52*primary + .92*thin + 1.84*dots)*scan;
+light += color * (.47*exp2(-abs(r-.63)*18) + .22*exp2(-abs(d)*23));
+light += symbol * (float3(.37,.45,.53) + 1.45*color);
+return float4((bezel*plate+light)*(1-smoothstep(.84,1,r)),bezel*.93);

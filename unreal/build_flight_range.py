@@ -14,15 +14,34 @@ ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
 
 
-def add_range_marker(name, location, radius=250.0):
+def add_range_marker(name, location):
     cube_mesh = ue.load_asset("/Engine/BasicShapes/Cube.Cube")
-    if not cube_mesh:
-        return
+    cylinder = ue.load_asset("/Engine/BasicShapes/Cylinder.Cylinder")
+    beacon = ue.load_asset("/Game/Materials/M_RangeBeacon")
+    if not cube_mesh or not cylinder or not beacon:
+        raise RuntimeError("Missing range buoy mesh or material")
+    # Keep the original 144 x 144 x 504 cm hit box independent of the collars.
     actor = ACTORS.spawn_actor_from_object(cube_mesh, location)
     actor.set_actor_label(name)
     actor.set_folder_path("RangeMarkers")
-    scale = radius / 50.0
-    actor.set_actor_scale3d(ue.Vector(scale * 0.4, scale * 0.4, scale * 1.4))
+    actor.set_actor_scale3d(ue.Vector(1.44, 1.44, 5.04))
+    actor.set_actor_hidden_in_game(True)
+    collision = actor.get_component_by_class(ue.StaticMeshComponent)
+    collision.set_visibility(False)
+    collision.set_cast_shadow(False)
+    for part, z, diameter, height in (
+        ("Mast", 0, 142, 438), ("Crown", 226, 182, 52), ("Keel", -226, 182, 52),
+    ):
+        point = ue.Vector(location.x, location.y, location.z + z)
+        shell = ACTORS.spawn_actor_from_object(cylinder, point)
+        shell.set_actor_label(f"{name}_{part}")
+        shell.set_folder_path("RangeMarkers")
+        shell.set_actor_scale3d(ue.Vector(diameter / 100, diameter / 100, height / 100))
+        comp = shell.get_component_by_class(ue.StaticMeshComponent)
+        # The profile is reapplied on load, so persist it along with the actor flag.
+        comp.set_collision_profile_name("NoCollision")
+        shell.set_actor_enable_collision(False)
+        comp.set_material(0, beacon)
 
 
 def main():
@@ -60,7 +79,7 @@ def main():
         (15000, -4500), (15000, 4500),
         (-4500, -4500), (-4500, 4500),
     )):
-        add_range_marker(f"Marker_{idx:02}", ue.Vector(x, y, 0), 180.0)
+        add_range_marker(f"Marker_{idx:02}", ue.Vector(x, y, 0))
 
     add_space_environment()
 

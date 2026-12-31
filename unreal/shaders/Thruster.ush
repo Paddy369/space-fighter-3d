@@ -1,0 +1,33 @@
+// A nozzle anchored to an engine socket, with turbulent edges, pressure
+// diamonds and a cooler, translucent tip. Shape.x switches on boost.
+float u = Coords.x;
+float y = abs(2.0*Coords.y-1.0);
+float boost = Shape.x;
+float3 noise = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,
+                                   float2(1.45*u - Clock*2.9,Coords.y*.45+Clock*.23),1).rgb;
+if (boost > 1.5)
+{
+    // Age rather than projected length follows the ship through a turn.
+    float falloff = pow(saturate(1-u),1.69)*smoothstep(0,.13,u);
+    float contour = y / (.55+.45*u);
+    float jet = exp2(-contour*contour*5.2)*(.57+.69*noise.r);
+    float spine = exp2(-contour*contour*141)*.73;
+    float3 trail = lerp(Hue, float3(.26,.018,1),u);
+    return float4((trail*jet + float3(.05,.46,1)*spine)*falloff*(1-smoothstep(.72,1.0,y)),1);
+}
+float taper = (1-.76*u) * (.88 + .21*noise.r);
+float width = y / max(.1,taper);
+float diamonds = .5+.5*cos(u*(28+boost*9) - Clock*3.1 + sin(u*13)*.38);
+float spine = exp2(-width*width*(64-36*diamonds));
+float body = exp2(-width*width*12.5);
+float veil = exp2(-y*y*7.5);
+float cells = exp2(-abs(width-.24)*22) * pow(diamonds,2);
+float3 tint = pow(saturate(Hue),1.75);
+float3 edge = tint.b > tint.r ? float3(.027,.065,1) : float3(1,.045,.002);
+float3 fuel = lerp(tint,edge,saturate(.1+u*1.33));
+float3 light = fuel*(body*(1.26+1.15*noise.g) + .19*veil + cells);
+light += (.54+.46*tint) * spine * (.85 + diamonds*1.72);
+light += boost*float3(.025,.64,1.0)*exp2(-abs(width-.33)*36)*1.18;
+float throat = smoothstep(0,.068+y*.23,u);
+float exhaust = throat*pow(1.0-u,1.09)*(1.0-smoothstep(.72,1.0,y));
+return float4(light * Shape.y * exhaust, 1);

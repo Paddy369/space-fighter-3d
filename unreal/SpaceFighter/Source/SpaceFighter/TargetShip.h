@@ -49,7 +49,4 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> HitFlashLight;
-
-	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> ExhaustPlumes;
 };

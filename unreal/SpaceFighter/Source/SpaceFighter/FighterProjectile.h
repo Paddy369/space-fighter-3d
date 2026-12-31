@@ -6,12 +6,12 @@
 #include "FighterProjectile.generated.h"
 
 enum class EFlightRound : uint8 { Plasma, Pulse, Seeker, Rocket };
+// Rendering is separate from the four gameplay and interception categories.
+enum class EShotStyle : uint8 { Cannon, Beam, Ion, Salvo, Pulse, Seeker, Rocket };
 
 class UPointLightComponent;
 class UProjectileMovementComponent;
 class USphereComponent;
-class UStaticMesh;
-class UStaticMeshComponent;
 
 UCLASS()
 class SPACEFIGHTER_API AFighterProjectile : public AActor
@@ -27,6 +27,7 @@ public:
 			&& GuidanceTarget.Get() == Actor;
 	}
 	EFlightRound GetRound() const { return Round; }
+	EShotStyle GetStyle() const { return Style; }
 	bool IsPlayerOwned() const { return bPlayerOwned; }
 	bool IsConsumed() const { return bConsumed; }
 	float GetCollisionRadius() const;
@@ -39,7 +40,8 @@ public:
 	                    const FLinearColor& BoltColor,
 	                    EShipFaction InFaction,
 	                    float InDamage,
-	                    float BoltScale = 1.0f);
+	                    float BoltScale = 1.0f,
+	                    EShotStyle ShotStyle = EShotStyle::Cannon);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	float Damage = 22.f;
@@ -50,12 +52,6 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USphereComponent> Collision;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> BoltMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> AuraMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> BoltLight;
@@ -75,26 +71,13 @@ private:
 	EFlightRound Round = EFlightRound::Plasma;
 	TWeakObjectPtr<AActor> GuidanceTarget;
 	FVector PrevLocation = FVector::ZeroVector;
-	float Age = 0.f;
+	EShotStyle Style = EShotStyle::Cannon;
 	float NominalSpeed = 22000.f;
 	float RocketYawDeg = 0.f;
-	float ActiveScale = 1.f;
 	bool bPlayerOwned = false;
 	bool bConsumed = false;
 	bool bPassedPlayer = false;
 	bool bWarnedPlayer = false;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> SphereMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> ConeMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> SeekerRing;
-
-	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Trail;
 
 	FLinearColor ActiveColor = FLinearColor(0.14f, 0.96f, 1.0f);
 };

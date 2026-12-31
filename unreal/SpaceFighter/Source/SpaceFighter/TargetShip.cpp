@@ -1,13 +1,12 @@
 #include "TargetShip.h"
 #include "BattleAudio.h"
+#include "BattleVFX.h"
 #include "FlightCombat.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "SpaceEffectActor.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -63,38 +62,11 @@ void ATargetShip::Tick(float DeltaTime)
 
 void ATargetShip::AttachEnginePlumes()
 {
-	for (UStaticMeshComponent* Plume : ExhaustPlumes)
-	{
-		if (Plume) Plume->DestroyComponent();
-	}
-	ExhaustPlumes.Empty();
-
 	if (!HullMesh || !HullMesh->GetStaticMesh()) return;
-
-	UStaticMesh* ConeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	UMaterialInterface* PlumeMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnginePlume.M_EnginePlume"));
-	if (!ConeMesh || !PlumeMat) return;
-
-	const float ShipLen = FMath::Max(800.f, static_cast<float>(HullMesh->GetStaticMesh()->GetBoundingBox().GetSize().X));
-	const float RadiusScale = FMath::Clamp(ShipLen / 1600.f, 0.45f, 6.f);
-
-	for (const FName SocketName : HullMesh->GetAllSocketNames())
+	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
 	{
-		if (!SocketName.ToString().StartsWith(TEXT("Engine_"))) continue;
-
-		UStaticMeshComponent* Plume = NewObject<UStaticMeshComponent>(this);
-		Plume->SetStaticMesh(ConeMesh);
-		Plume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Plume->SetCastShadow(false);
-		Plume->SetupAttachment(HullMesh, SocketName);
-		Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Plume->SetRelativeLocation(FVector(215.f * RadiusScale, 0.f, 0.f));
-		Plume->SetRelativeScale3D(FVector(1.3f * RadiusScale, 1.3f * RadiusScale, 4.2f * RadiusScale));
-		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
-		MID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor(0.22f, 0.95f, 0.88f));
-		Plume->SetMaterial(0, MID);
-		Plume->RegisterComponent();
-		ExhaustPlumes.Add(Plume);
+		const float Length = HullMesh->GetStaticMesh()->GetBoundingBox().GetSize().X;
+		FX->AttachEngines(HullMesh, FLinearColor(0.02f, 0.82f, 1.f), FMath::Clamp(Length / 1600.f, 0.45f, 6.f));
 	}
 }
 

@@ -2,6 +2,8 @@
 
 #include "AIShip.h"
 #include "BattleAudio.h"
+#include "BattleVFX.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -58,44 +60,34 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 
 	if (EffectType == ESpaceEffectType::WarpFlash)
 	{
-		PeakIntensity = 240000.f * BaseScale;
-		FlashLight->SetAttenuationRadius(18000.f * BaseScale);
+		PeakIntensity = 150000.f * BaseScale;
+		FlashLight->SetAttenuationRadius(9200.f * BaseScale);
 		CoreMesh->SetVisibility(false);
-		if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
-		{
-			UMaterialInstanceDynamic* Flash = UMaterialInstanceDynamic::Create(Material, CoreMesh);
-			Flash->SetVectorParameterValue(TEXT("BoltColor"), Color);
-			Flash->SetScalarParameterValue(TEXT("Intensity"), 11.0f);
-			CoreMesh->SetMaterial(0, Flash);
-		}
 		RingMesh->SetVisibility(true);
 		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WarpPortal.M_WarpPortal")))
 		{
 			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, RingMesh);
 			MID->SetVectorParameterValue(TEXT("PortalColor"), Color);
-			MID->SetScalarParameterValue(TEXT("RingPos"), 0.25f);
-			MID->SetScalarParameterValue(TEXT("Intensity"), 1.35f);
 			RingMesh->SetMaterial(0, MID);
 		}
 	}
 	else if (EffectType == ESpaceEffectType::ShipExplosion)
 	{
-		PeakIntensity = 340000.f * BaseScale;
-		FlashLight->SetAttenuationRadius(24000.f * BaseScale);
-		CoreMesh->SetVisibility(true);
+		PeakIntensity = 120000.f * BaseScale;
+		FlashLight->SetAttenuationRadius(8500.f * BaseScale);
+		CoreMesh->SetStaticMesh(RingMesh->GetStaticMesh());
+		CoreMesh->SetTranslucentSortPriority(1);
+		CoreMesh->SetRelativeScale3D(FVector(26.f * BaseScale, 26.f * BaseScale, 1.f));
+		BlastRoll = FRandomStream(GetUniqueID()).FRandRange(-PI, PI);
 		RingMesh->SetVisibility(true);
 		if (UMaterialInterface* ExpMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ExplosionCore.M_ExplosionCore")))
 		{
 			UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(ExpMat, CoreMesh);
-			CoreMID->SetScalarParameterValue(TEXT("Intensity"), 1.3f);
 			CoreMesh->SetMaterial(0, CoreMID);
 		}
 		if (UMaterialInterface* RingMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ShockwaveRing.M_ShockwaveRing")))
 		{
 			UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(RingMat, RingMesh);
-			RingMID->SetVectorParameterValue(TEXT("RingColor"), FLinearColor(1.0f, 0.56f, 0.16f));
-			RingMID->SetScalarParameterValue(TEXT("RingPos"), 0.22f);
-			RingMID->SetScalarParameterValue(TEXT("Intensity"), 1.4f);
 			RingMesh->SetMaterial(0, RingMID);
 		}
 	}
@@ -103,60 +95,17 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 	{
 		PeakIntensity = 48000.f * BaseScale;
 		FlashLight->SetAttenuationRadius(4200.f * BaseScale);
-		CoreMesh->SetVisibility(true);
+		CoreMesh->SetRelativeScale3D(FVector(18.f * BaseScale));
 		RingMesh->SetVisibility(false);
 		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ShieldHit.M_ShieldHit")))
 		{
 			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, CoreMesh);
 			MID->SetVectorParameterValue(TEXT("ShieldColor"), Color);
-			MID->SetScalarParameterValue(TEXT("Intensity"), 1.25f);
-			CoreMesh->SetMaterial(0, MID);
-		}
-	}
-	else if (EffectType == ESpaceEffectType::MuzzleFlash)
-	{
-		PeakIntensity = 62000.f * BaseScale;
-		FlashLight->SetAttenuationRadius(4000.f * BaseScale);
-		CoreMesh->SetVisibility(true);
-		RingMesh->SetVisibility(false);
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, CoreMesh);
-			MID->SetVectorParameterValue(TEXT("BoltColor"), Color);
-			MID->SetScalarParameterValue(TEXT("Intensity"), 13.0f);
-			CoreMesh->SetMaterial(0, MID);
-		}
-	}
-	else if (EffectType == ESpaceEffectType::DebrisSpark)
-	{
-		PeakIntensity = 0.f;
-		FlashLight->SetIntensity(0.f);
-		CoreMesh->SetVisibility(true);
-		RingMesh->SetVisibility(false);
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, CoreMesh);
-			MID->SetVectorParameterValue(TEXT("BoltColor"), Color);
-			MID->SetScalarParameterValue(TEXT("Intensity"), 11.5f);
-			CoreMesh->SetMaterial(0, MID);
-		}
-	}
-	else
-	{
-		PeakIntensity = 58000.f * BaseScale;
-		FlashLight->SetAttenuationRadius(4200.f * BaseScale);
-		CoreMesh->SetVisibility(true);
-		RingMesh->SetVisibility(false);
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, CoreMesh);
-			MID->SetVectorParameterValue(TEXT("BoltColor"), Color);
-			MID->SetScalarParameterValue(TEXT("Intensity"), 11.0f);
 			CoreMesh->SetMaterial(0, MID);
 		}
 	}
 
-	FlashLight->SetIntensity(PeakIntensity);
+	UpdateVisuals(0.f);
 	SetLifeSpan(Duration + 0.08f);
 }
 
@@ -193,76 +142,54 @@ void ASpaceEffectActor::Tick(float DeltaTime)
 		}
 	}
 
-	const float T = FMath::Clamp(Elapsed / Duration, 0.f, 1.f);
-	const float Fade = FMath::Pow(1.f - T, 1.6f);
+	UpdateVisuals(FMath::Clamp(Elapsed / Duration, 0.f, 1.f));
+}
 
-	if (PeakIntensity > 0.f)
+void ASpaceEffectActor::UpdateVisuals(float T)
+{
+	if (EffectType == ESpaceEffectType::ShieldRipple)
 	{
-		FlashLight->SetIntensity(PeakIntensity * Fade);
+		if (const AActor* Ship = ProtectedShip.Get()) SetActorLocation(Ship->GetActorLocation());
+		FlashLight->SetIntensity(PeakIntensity * FMath::Square(1.f - T));
+		if (auto* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
+		{
+			MID->SetScalarParameterValue(TEXT("Life"), T);
+		}
+		return;
 	}
 
+	const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const FVector ToEye = Eye ? (Eye->GetCameraLocation() - GetActorLocation()).GetSafeNormal() : FVector::UpVector;
+	auto* Ring = Cast<UMaterialInstanceDynamic>(RingMesh->GetMaterial(0));
 	if (EffectType == ESpaceEffectType::WarpFlash)
 	{
-		const float Aperture = FMath::SmoothStep(0.f, 0.27f, T) * (1.f - FMath::SmoothStep(0.52f, 1.f, T));
-		const float Diameter = (5.f + 30.f * Aperture) * BaseScale;
-		const float Burst = FMath::Max(0.f, 1.f - FMath::Abs(T - 0.26f) * 5.f);
-		CoreMesh->SetVisibility(Burst > 0.f);
-		CoreMesh->SetRelativeScale3D(FVector(4.5f, 30.f, 4.5f) * (0.01f + Burst * BaseScale));
-		RingMesh->SetRelativeScale3D(FVector(Diameter * 0.60f, Diameter, 1.f));
+		// Keep the gate aligned with the ship, with enough tilt to also read from orbit.
+		// Choose a side once. Crossing the gate's tangent should not flip its filaments.
+		const FVector Forward = GetActorForwardVector();
+		if (!GateSide && Elapsed > 0.f) GateSide = FVector::DotProduct(ToEye, Forward) < 0. ? -1 : 1;
+		const FVector Axis = Forward * (.85 * GateSide) + ToEye * .58;
+		RingMesh->SetWorldRotation(FRotationMatrix::MakeFromZ(Axis).ToQuat());
+		const float Aperture = FMath::SmoothStep(0.f, .27f, T) * (1.f - FMath::SmoothStep(.52f, 1.f, T));
+		const float Diameter = (5.f + 37.f * Aperture) * BaseScale;
+		RingMesh->SetRelativeScale3D(FVector(Diameter, Diameter, 1.f));
 		FlashLight->SetIntensity(PeakIntensity * Aperture);
-		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(RingMesh->GetMaterial(0)))
-		{
-			MID->SetScalarParameterValue(TEXT("RingPos"), 0.36f);
-			MID->SetScalarParameterValue(TEXT("Intensity"), Aperture * (2.1f - T));
-		}
-	}
-	else if (EffectType == ESpaceEffectType::ShipExplosion)
-	{
-		const float CoreS = FMath::Lerp(3.8f, 16.5f, FMath::Sqrt(T)) * BaseScale;
-		CoreMesh->SetRelativeScale3D(FVector(CoreS));
-		if (UMaterialInstanceDynamic* CoreMID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
-		{
-			CoreMID->SetScalarParameterValue(TEXT("Intensity"), Fade * 1.9f);
-		}
-		const float RingS = FMath::Lerp(7.f, 42.f, T) * BaseScale;
-		RingMesh->SetRelativeScale3D(FVector(RingS, RingS, 1.f));
-		if (UMaterialInstanceDynamic* RingMID = Cast<UMaterialInstanceDynamic>(RingMesh->GetMaterial(0)))
-		{
-			RingMID->SetScalarParameterValue(TEXT("RingPos"), FMath::Lerp(0.16f, 0.46f, T));
-			RingMID->SetScalarParameterValue(TEXT("Intensity"), Fade * 1.55f);
-		}
-	}
-	else if (EffectType == ESpaceEffectType::ShieldRipple)
-	{
-		const float S = FMath::Lerp(5.8f, 15.5f, T) * BaseScale;
-		CoreMesh->SetRelativeScale3D(FVector(S));
-		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
-		{
-			MID->SetScalarParameterValue(TEXT("Intensity"), Fade * 1.4f);
-		}
-	}
-	else if (EffectType == ESpaceEffectType::MuzzleFlash)
-	{
-		const float Len = FMath::Lerp(4.2f, 1.2f, T) * BaseScale;
-		const float Wid = FMath::Lerp(1.6f, 0.35f, T) * BaseScale;
-		CoreMesh->SetRelativeScale3D(FVector(Len, Wid, Wid));
-	}
-	else if (EffectType == ESpaceEffectType::DebrisSpark)
-	{
-		AddActorWorldOffset(DebrisVelocity * DeltaTime);
-		DebrisVelocity *= FMath::Exp(-1.8f * DeltaTime);
-		const float Stretch = FMath::Lerp(3.2f, 0.55f, T) * BaseScale;
-		const float Thin = FMath::Lerp(0.65f, 0.14f, T) * BaseScale;
-		CoreMesh->SetRelativeScale3D(FVector(Stretch, Thin, Thin));
-		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
-		{
-			MID->SetScalarParameterValue(TEXT("Intensity"), Fade * 12.f);
-		}
+		if (Ring) Ring->SetScalarParameterValue(TEXT("Intensity"), Aperture * (1.75f - T));
 	}
 	else
 	{
-		const float S = FMath::Lerp(1.4f, 4.8f, T) * BaseScale * (1.f - 0.18f * T);
-		CoreMesh->SetRelativeScale3D(FVector(S));
+		// Roll each volume independently, while leaving its pressure front in world space.
+		const FVector Up = Eye ? FRotationMatrix(Eye->GetCameraRotation()).GetUnitAxis(EAxis::Z) : FVector::ForwardVector;
+		const FQuat Facing = FRotationMatrix::MakeFromZY(ToEye, Up).ToQuat();
+		CoreMesh->SetWorldRotation(Facing * FQuat(FVector::UpVector, BlastRoll));
+		if (auto* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
+		{
+			MID->SetScalarParameterValue(TEXT("Life"), T);
+		}
+		const float Diameter = (5.f + 48.f * FMath::Sqrt(FMath::Min(1.f, T / .61f))) * BaseScale;
+		RingMesh->SetRelativeScale3D(FVector(Diameter, Diameter, 1.f));
+		RingMesh->SetVisibility(T < .61f);
+		if (Ring) Ring->SetScalarParameterValue(TEXT("Life"), T);
+		FlashLight->SetIntensity(PeakIntensity * FMath::Square(1.f - FMath::Min(1.f, T * 1.9f)));
 	}
 }
 
@@ -307,29 +234,36 @@ void ASpaceEffectActor::SpawnWarpFlash(UWorld* World, const FVector& Location, c
 void ASpaceEffectActor::SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction,
                                          const FLinearColor& Color, float Scale)
 {
-	SpawnEffectInternal(World, Location, Direction.Rotation(), ESpaceEffectType::MuzzleFlash, Color, Scale, 0.085f);
+	if (World)
+	{
+		if (UBattleVFX* FX = World->GetSubsystem<UBattleVFX>()) FX->Muzzle(Location, Direction, Color, Scale);
+	}
 }
 
 void ASpaceEffectActor::SpawnHitSpark(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
 {
-	SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::HitSpark, Color, Scale, 0.16f);
-	if (!World) return;
-	for (int32 i = 0; i < 3; ++i)
+	if (World)
 	{
-		const float Angle = FMath::FRandRange(0.f, 2.f * PI);
-		const FVector Vel(FMath::Cos(Angle), FMath::Sin(Angle), FMath::FRandRange(-0.2f, 0.25f));
-		if (ASpaceEffectActor* Spark = SpawnEffectInternal(World, Location, Vel.Rotation(),
-			ESpaceEffectType::DebrisSpark, FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.35f),
-			Scale * 0.68f, FMath::FRandRange(0.18f, 0.30f)))
-		{
-			Spark->DebrisVelocity = Vel.GetSafeNormal() * FMath::FRandRange(1800.f, 3800.f) * FMath::Clamp(Scale, 0.7f, 2.2f);
-		}
+		if (UBattleVFX* FX = World->GetSubsystem<UBattleVFX>()) FX->Impact(Location, Color, Scale);
 	}
 }
 
-void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale)
+void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color,
+                                            float Scale, AActor* ShieldOwner, AActor* DamageCauser)
 {
-	SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple, Color, Scale, 0.30f);
+	if (auto* Ripple = SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple,
+	                                      Color, Scale, .44f))
+	{
+		Ripple->ProtectedShip = ShieldOwner;
+		if (ShieldOwner) Ripple->AddTickPrerequisiteActor(ShieldOwner);
+		FVector Axis = DamageCauser ? DamageCauser->GetActorLocation() - Location : FVector(.53, .81, 0);
+		if (Axis.IsNearlyZero() && DamageCauser) Axis = -DamageCauser->GetActorForwardVector();
+		Axis = (Axis.GetSafeNormal2D() + FVector::UpVector * .32).GetSafeNormal();
+		if (auto* MID = Cast<UMaterialInstanceDynamic>(Ripple->CoreMesh->GetMaterial(0)))
+		{
+			MID->SetVectorParameterValue(TEXT("Contact"), FLinearColor(Axis));
+		}
+	}
 	UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
 }
 
@@ -339,21 +273,9 @@ void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, f
 	                    FLinearColor(1.0f, 0.56f, 0.16f), Scale, 1.15f);
 	if (!World) return;
 
-	// 12 flying ballistic glowing debris/spark streaks for explosive punch!
-	const int32 SparkCount = FMath::Clamp(FMath::RoundToInt(9.f + Scale * 2.5f), 10, 16);
-	for (int32 i = 0; i < SparkCount; ++i)
+	if (UBattleVFX* FX = World->GetSubsystem<UBattleVFX>())
 	{
-		const float Angle = (2.f * PI * i) / SparkCount + FMath::FRandRange(-0.22f, 0.22f);
-		const FVector Dir(FMath::Cos(Angle), FMath::Sin(Angle), FMath::FRandRange(-0.18f, 0.30f));
-		const FLinearColor SparkCol = (i % 3 == 0)
-			? FLinearColor(1.0f, 0.92f, 0.42f)
-			: FLinearColor(1.0f, FMath::FRandRange(0.32f, 0.68f), 0.08f);
-		if (ASpaceEffectActor* Spark = SpawnEffectInternal(World, Location, Dir.Rotation(),
-			ESpaceEffectType::DebrisSpark, SparkCol,
-			Scale * FMath::FRandRange(0.65f, 1.25f), FMath::FRandRange(0.38f, 0.82f)))
-		{
-			Spark->DebrisVelocity = Dir.GetSafeNormal() * FMath::FRandRange(2200.f, 6200.f) * FMath::Clamp(Scale, 0.7f, 2.8f);
-		}
+		FX->Impact(Location, FLinearColor(1.f, .21f, .013f), Scale, true);
 	}
 
 	if (AFighterPawn* P = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(World, 0)))

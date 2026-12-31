@@ -1,5 +1,6 @@
 #include "SpacePowerup.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -25,35 +26,14 @@ ASpacePowerup::ASpacePowerup()
 	CoreMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CoreMesh->SetCastShadow(false);
 
-	RingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RingMesh"));
-	RingMesh->SetupAttachment(RootComponent);
-	RingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	RingMesh->SetCastShadow(false);
-
-	OuterRingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OuterRingMesh"));
-	OuterRingMesh->SetupAttachment(RootComponent);
-	OuterRingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	OuterRingMesh->SetCastShadow(false);
-
 	GlowLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GlowLight"));
 	GlowLight->SetupAttachment(RootComponent);
 	GlowLight->SetCastShadows(false);
-	GlowLight->SetIntensity(48000.f);
+	GlowLight->SetIntensity(23000.f);
 	GlowLight->SetAttenuationRadius(4500.f);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereAsset(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereAsset.Succeeded())
-	{
-		SphereMesh = SphereAsset.Object;
-		CoreMesh->SetStaticMesh(SphereAsset.Object);
-	}
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylAsset(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (CylAsset.Succeeded())
-	{
-		CylinderMesh = CylAsset.Object;
-		RingMesh->SetStaticMesh(CylAsset.Object);
-		OuterRingMesh->SetStaticMesh(CylAsset.Object);
-	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (Plane.Succeeded()) CoreMesh->SetStaticMesh(Plane.Object);
 }
 
 FLinearColor ASpacePowerup::ColorForType(EPowerupType Type)
@@ -61,7 +41,7 @@ FLinearColor ASpacePowerup::ColorForType(EPowerupType Type)
 	switch (Type)
 	{
 	case EPowerupType::ShieldBoost: return FLinearColor(0.10f, 1.0f, 0.58f);
-	case EPowerupType::BeamWeapon:  return FLinearColor(0.24f, 0.72f, 1.0f);
+	case EPowerupType::BeamWeapon:  return FLinearColor(0.37f, 0.28f, 1.0f);
 	case EPowerupType::BoltWeapon:  return FLinearColor(1.0f, 0.88f, 0.14f);
 	case EPowerupType::Rockets:     return FLinearColor(1.0f, 0.30f, 0.08f);
 	case EPowerupType::DoubleFire:  return FLinearColor(1.0f, 0.18f, 0.96f);
@@ -111,33 +91,14 @@ void ASpacePowerup::InitPowerup(EPowerupType InType, const FVector& VictimVeloci
 	DriftVelocity = Vel.GetClampedToMaxSize(1100.f);
 
 	const FLinearColor Color = ColorForType(PowerupType);
-	CoreMesh->SetRelativeScale3D(FVector(5.8f));
-	RingMesh->SetRelativeScale3D(FVector(9.6f, 9.6f, 0.45f));
-	OuterRingMesh->SetRelativeScale3D(FVector(12.2f, 12.2f, 0.35f));
-
-	if (UMaterialInterface* OrbMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnergyOrb.M_EnergyOrb")))
+	CoreMesh->SetRelativeScale3D(FVector(15.f, 15.f, 1.f));
+	if (auto* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Pickup.M_Pickup")))
 	{
-		UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(OrbMat, CoreMesh);
-		CoreMID->SetVectorParameterValue(TEXT("OrbColor"), Color);
-		CoreMID->SetScalarParameterValue(TEXT("Intensity"), 11.5f);
-		CoreMesh->SetMaterial(0, CoreMID);
+		auto* MID = CoreMesh->CreateDynamicMaterialInstance(0, Material);
+		MID->SetVectorParameterValue(TEXT("Tint"), Color);
+		MID->SetScalarParameterValue(TEXT("Icon"), static_cast<float>(PowerupType));
 	}
-	if (UMaterialInterface* BoltMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
-	{
-		UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(BoltMat, RingMesh);
-		RingMID->SetVectorParameterValue(TEXT("BoltColor"), FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.40f));
-		RingMID->SetScalarParameterValue(TEXT("Intensity"), 8.5f);
-		RingMesh->SetMaterial(0, RingMID);
-
-		UMaterialInstanceDynamic* OuterMID = UMaterialInstanceDynamic::Create(BoltMat, OuterRingMesh);
-		OuterMID->SetVectorParameterValue(TEXT("BoltColor"), Color);
-		OuterMID->SetScalarParameterValue(TEXT("Intensity"), 6.2f);
-		OuterRingMesh->SetMaterial(0, OuterMID);
-	}
-	if (GlowLight)
-	{
-		GlowLight->SetLightColor(Color);
-	}
+	GlowLight->SetLightColor(Color);
 }
 
 void ASpacePowerup::Tick(float DeltaTime)
@@ -160,16 +121,16 @@ void ASpacePowerup::Tick(float DeltaTime)
 	else if (Loc.Y > Bound) { Loc.Y = Bound; DriftVelocity.Y = -FMath::Abs(DriftVelocity.Y); }
 	SetActorLocation(Loc);
 
-	const float Pulse = 1.0f + 0.18f * FMath::Sin(Age * 7.5f);
 	const bool bVisible = (Age < MaxLifetime - 4.f) || (FMath::Fmod(Age, 0.24f) < 0.14f);
 	CoreMesh->SetVisibility(bVisible);
-	RingMesh->SetVisibility(bVisible);
-	OuterRingMesh->SetVisibility(bVisible);
-	CoreMesh->SetRelativeScale3D(FVector(5.8f * Pulse));
-	RingMesh->SetRelativeScale3D(FVector(9.6f * Pulse, 9.6f * Pulse, 0.45f));
-	OuterRingMesh->SetRelativeScale3D(FVector(12.2f * (1.0f + 0.08f * FMath::Cos(Age * 5.2f)), 12.2f * (1.0f + 0.08f * FMath::Cos(Age * 5.2f)), 0.35f));
-	RingMesh->AddLocalRotation(FRotator(42.f * Dt, 130.f * Dt, 65.f * Dt));
-	OuterRingMesh->AddLocalRotation(FRotator(-55.f * Dt, -90.f * Dt, 85.f * Dt));
+	GlowLight->SetVisibility(bVisible);
+	if (const auto* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		const FRotationMatrix View(Camera->GetCameraRotation());
+		const FVector Normal = -View.GetUnitAxis(EAxis::X);
+		CoreMesh->SetWorldRotation(FRotationMatrix::MakeFromZY(Normal, View.GetUnitAxis(EAxis::Z)).ToQuat());
+		CoreMesh->SetRelativeLocation(FVector(0, 0, 116.f + 56.f * FMath::Sin(Age * 3.8f)));
+	}
 
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{

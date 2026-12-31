@@ -1,0 +1,11 @@
+// Flat facets with a sun key, cold reflection on the dark side, and
+// self-lit identification bands. UV1.x carries the band emission.
+float3 n = normalize(SurfaceNormal);
+float3 v = normalize(ToEye);
+n *= dot(n,v)<0 ? -1 : 1;
+float3 l = normalize(float3(.45,-.58,.72));
+float3 h = normalize(l+v);
+float3 base = Hue * (float3(.12,.19,.33) + float3(1,.95,.85)*saturate(dot(n,l))*1.36);
+base += pow(saturate(dot(h,n)),30)*1.6;
+base += float3(.19,.35,.64)*pow(1-saturate(dot(n,v)),3);
+return float4(base + Hue*Shape.x,1.0);

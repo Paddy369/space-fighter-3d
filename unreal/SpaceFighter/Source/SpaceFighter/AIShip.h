@@ -127,9 +127,6 @@ private:
 	TArray<FName> WeaponSockets;
 	TArray<FName> BaySockets;
 
-	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> ExhaustPlumes;
-
 	FVector Velocity = FVector::ZeroVector;
 	float ShipLengthCm = 1400.f;
 	float VisualBankDeg = 0.f;

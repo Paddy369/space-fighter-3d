@@ -1,0 +1,52 @@
+float2 p = Coords*2.0-1;
+float r2 = dot(p,p);
+float r = sqrt(r2);
+float type = round(Shape.x);
+float gain = Shape.y;
+float3 tint = pow(saturate(Hue),1.42);
+float3 hot = .45 + .55*tint;
+float axis = exp2(-abs(p.y)*75.0 - abs(p.x)*4.3);
+float3 glow = tint * (.37*exp2(-r2*6.5) + 1.65*exp2(-r2*31));
+float3 core = hot * 2.45 * exp2(-r2*148);
+
+if (type < .5)
+{
+    glow += tint*axis*1.14;
+}
+else if (type < 1.5)
+{
+    // Orbiting arcs make guided charges legible head-on.
+    float angle = atan2(p.y,p.x) * 2 - Clock*15;
+    float arc = exp2(-abs(r-.40-.048*cos(angle))*50);
+    glow += tint * (2.1*arc*saturate(.6+sin(angle)) + axis);
+}
+else if (type < 2.5)
+{
+    float sides = exp2(-abs(abs(p.y)-.19)*55 - abs(p.x)*8.5);
+    glow += float3(1,.14,.012) * (sides+axis)*1.12;
+}
+else if (type < 4.5)
+{
+    // Hard star-shaped glint surrounded by a much wider saturated corona.
+    float spoke = exp2(-abs(abs(p.y)-abs(p.x))*49.0-5.0*r);
+    float vertical = exp2(-abs(p.x)*68.0-abs(p.y)*6.0);
+    glow += (1.7*axis + vertical + spoke)*tint;
+    core += hot*(.65*axis + 3.2*exp2(-r2*75));
+}
+else if (type < 5.5)
+{
+    float falloff = exp2(-p.y*p.y*24)*pow(1.0-Coords.x,1.45);
+    return float4((tint*2.85 + hot*exp2(-p.y*p.y*74))*falloff*gain,1);
+}
+else if (type < 6.5)
+{
+    float aperture = exp2(-abs(r-.21)*44.0);
+    glow = tint * (1.25*exp2(-r2*44) + .10*exp2(-r2*8.6) + .79*axis + .38*aperture);
+    core = hot*1.42*exp2(-r2*178.0);
+}
+else
+{
+    glow = tint * (.42*exp2(-r2*4.5) + 4*axis) + hot*.58*exp2(-r2*12);
+    core = 4.6*hot*exp2(-r2*46);
+}
+return float4((core + glow)*gain*(1-smoothstep(.78,1.0,r)), 1);

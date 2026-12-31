@@ -209,6 +209,7 @@ private:
 	int32 ExpectedVeterans = 0;
 #endif
 	void UpdateSelfReviewCampaign(float Dt);
+	void UpdateEffectsReview(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);
 	void WriteReviewTelemetry();
 	void FinishSelfReview();

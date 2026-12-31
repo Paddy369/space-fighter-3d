@@ -177,11 +177,11 @@ try {
         }
     }
 
-    # 4. Verify MissionOne map, 17 materials, and 27-vessel catalog
+    # 4. Verify MissionOne map, 20 materials, and 27-vessel catalog
     Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
         "tools\run_unreal.py", "unreal\verify_mission_one.py",
-        "--expect", "MissionOne map, 17 materials and 27-vessel catalog verified"
-    )) -Label "Verify MissionOne map, 17 materials, and 27-vessel catalog"
+        "--expect", "MissionOne map, 20 materials and 27-vessel catalog verified"
+    )) -Label "Verify MissionOne map, 20 materials, and 27-vessel catalog"
 
     # 5. Optional standalone Win64 Shipping package
     $PackagedExe = $null

@@ -184,14 +184,9 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
-#if WITH_EDITOR
 	friend class AMissionOneDirector;
-#endif
 	struct FEngineAttachment
 	{
-		FName SocketName;
-		TObjectPtr<UStaticMeshComponent> Plume;
-		TObjectPtr<UStaticMeshComponent> CorePlume;
 		TObjectPtr<UPointLightComponent> Light;
 		float BaseScale = 1.f;
 	};
@@ -212,9 +207,6 @@ private:
 	TArray<FName> WeaponSockets;
 	TArray<FName> EngineSockets;
 	TArray<FEngineAttachment> EngineAttachments;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> PlumeConeMesh;
 
 	FVector Velocity = FVector::ZeroVector;
 	FVector WorldAimPoint = FVector(10000.f, 0.f, 0.f);

@@ -2502,6 +2502,9 @@ void AMissionOneDirector::WriteReviewTelemetry()
 		TEXT("M_NebulaCloud"),
 		TEXT("M_StarCorona"),
 		TEXT("M_PlasmaBolt"),
+		TEXT("M_Missile"),
+		TEXT("M_Pickup"),
+		TEXT("M_RangeBeacon"),
 		TEXT("M_EnergyOrb"),
 		TEXT("M_EnginePlume"),
 		TEXT("M_WarpPortal"),
@@ -2549,6 +2552,11 @@ void AMissionOneDirector::FinishSelfReview()
 
 void AMissionOneDirector::UpdateSelfReview(float Dt)
 {
+	if (ReviewSuite == TEXT("effects"))
+	{
+		UpdateEffectsReview(Dt);
+		return;
+	}
 	if (ReviewSuite == TEXT("campaign"))
 	{
 		UpdateSelfReviewCampaign(Dt);

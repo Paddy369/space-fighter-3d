@@ -1,0 +1,24 @@
+// Coordinates are in centimetres relative to the centre of each buoy part.
+float3 n = normalize(SurfaceNormal);
+float3 v = normalize(ToEye);
+float z = abs(LocalPoint.z);
+float r = length(LocalPoint.xy);
+float angle = atan2(LocalPoint.x,LocalPoint.y);
+float rib = smoothstep(.71,.95,cos(12*angle));
+float chase = pow(saturate(cos(2*angle+Clock*3.35)),7);
+float face = step(.9,abs(n.z));
+float pulse = .9+.1*sin(Clock*5);
+float stripes = step(.04,sin(8*angle+LocalPoint.z*.064));
+float3 metal = lerp(float3(.047,.075,.115),float3(.21,.32,.49),rib);
+float3 paint = lerp(float3(.041,.045,.069),float3(1,.38,.032),stripes);
+float3 body = lerp(metal,paint,step(54,z)*step(z,109));
+body = lerp(body,float3(.71,.81,.92),step(134,z)*step(z,178));
+body = lerp(body, metal+float3(.07,.1,.15),face);
+float3 key = normalize(float3(.42,-.57,.73));
+float3 lit = body*(float3(.18,.26,.46)+saturate(dot(n,key)));
+lit += .75 * pow(saturate(dot(n,normalize(v+key))),25);
+float neon = (1-face)*(step(z,20)*(1-.68*rib)+step(181,z));
+neon += face*(step(48,r)*step(r,62) + step(r,28));
+float scanner = (1-face)*step(z,44)*chase;
+scanner += face*step(72,r)*chase;
+return float4(lit+float3(.006,.76,1.0)*neon*pulse*2.35+float3(.22,.56,1)*scanner*3.2,1);

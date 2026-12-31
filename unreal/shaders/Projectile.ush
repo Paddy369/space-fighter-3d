@@ -1,0 +1,100 @@
+// UV0 is distance along the shot and signed distance across it. UV1 carries
+// an EShotStyle and exposure. The same coordinates continue around bends.
+float u = Coords.x;
+float p = Coords.y * 2.0 - 1.0;
+float y = abs(p);
+float style = round(Shape.x);
+float gain = Shape.y;
+float pulse = Clock*14.0 - 22.0*u;
+float3 tint = pow(saturate(Hue), 1.34);
+float3 ionized = (tint + 0.006) * 0.88;
+float3 tail = tint.b > tint.r ? float3(.06,.045,1.0) : float3(1,.018,.002);
+if (tint.g > tint.b && tint.g > tint.r) tail = float3(.005,.62,.48);
+float3 hot = lerp(float3(1,1,1),tint,.56);
+float fade = 1-u;
+float core = 0, field = 0, rails = 0;
+float3 detail = 0;
+float2 noiseUV = float2(2*u-Clock*1.6,p*.18);
+float3 noise = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,noiseUV,1.0).rgb;
+float taper = .33+.67*fade;
+float dist = y/taper;
+
+if (style < 0.5)
+{
+    // Flechette, with two pinched blue return filaments.
+    float split = abs(y - (0.035 + .235*sin(3.14159*u)));
+    core = 2.2 * exp2(-dist*dist*195) * pow(fade,2.1);
+    field = 2.75*exp2(-dist*dist*30)*pow(fade,2.45) + .36*exp2(-y*y*6)*fade*fade;
+    rails = .85*exp2(-split*split*515)*pow(fade,.81);
+    detail = lerp(tint,tail,saturate(u*1.45))*rails;
+}
+else if (style < 1.5)
+{
+    // Narrow, long ultraviolet beam with intermittent branching streamers.
+    float thread = p - sin(47*u-Clock*40)*(.09+u*.14) - (noise.r-.5)*.49;
+    core = 2.5*exp2(-y*y*395)*pow(fade,.7);
+    field = 2.25*exp2(-dist*dist*18)*fade + .34*exp2(-y*y*5)*fade;
+    detail = float3(.035,.48,1.0) * exp2(-thread*thread*490)*fade * (1.3 + noise.g);
+    detail += float3(.46,.018,1.0) * exp2(-abs(y-.40)*44)*fade;
+}
+else if (style < 2.5)
+{
+    // Heavy ion slug. Short, dense body and expanding pressure bands.
+    float spine = y / (.14 + .26*exp2(-u*u*37));
+    core = 2.8*exp2(-spine*spine*7) * exp2(-u*u*14);
+    field = 2.1*exp2(-dist*dist*11)*fade + .55*exp2(-y*y*4)*fade*fade;
+    float wave = abs(frac(u*5.2 + y*y*0.68 - Clock*3.1)-0.5);
+    detail = lerp(tint,tail,.63)*exp2(-wave*wave*210 - y*y*3)*fade*1.7;
+}
+else if (style < 3.5)
+{
+    // Paired helices around the high-energy salvo.
+    float winding = sin(17.5*u - Clock*19) * (0.24 + 0.18*u);
+    float strand = p - winding;
+    float other = p + winding;
+    core = 2.2*exp2(-dist*dist*155)*fade*fade;
+    field = 1.8*exp2(-dist*dist*19)*fade + .44*exp2(-y*y*5)*fade;
+    detail = 1.8*fade*(float3(.12,.07,1.0)*exp2(-strand*strand*310)
+                        + tint * exp2(-other*other*310));
+    tail = float3(.42,.006,1.0);
+}
+else if (style < 4.5)
+{
+    // Snub-nosed light fighter pulse.
+    core = 1.65*exp2(-dist*dist*110 - u*u*26);
+    field = 2.3*exp2(-dist*dist*11 - u*u*7) + .77*exp2(-y*y*24)*fade;
+    detail = tail * exp2(-abs(y-.24)*42)*fade;
+}
+else if (style < 5.5)
+{
+    // Two twisting strands follow the missile's sampled path.
+    float twist = .3*sin(16*u - Clock*9.5) * (.44+.56*fade);
+    core = 1.65*exp2(-dist*dist*184)*pow(fade,3);
+    field = 1.68*exp2(-dist*dist*13)*fade*fade;
+    detail = lerp(tint,tail,.4)*exp2(-pow(abs(y-abs(twist)),2)*325)*fade*1.4;
+}
+else if (style < 6.5)
+{
+    // A compact motor, a hot plume and a ragged, cooling vapour wake.
+    float jet = p + (noise.r-0.5)*(.17 + .53*u);
+    float2 billowUV = float2(2.84*u - Clock*.83 + noise.r*.39, p*.39 + noise.g*.28);
+    float3 billow = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,billowUV,1.4).rgb;
+    float density = .25 + noise.g + (billow.r-.5)*.8;
+    float fog = exp2(-abs(jet)*abs(jet)*6) * pow(abs(billow.r*noise.g),1.4);
+    float plume = smoothstep(.028,.39,u);
+    core = 2.6*exp2(-jet*jet*103 - u*u*28);
+    field = 1.8*density*exp2(-jet*jet*22)*pow(fade,3.8) + .32*exp2(-y*y*7)*fade;
+    detail = float3(.82,.76,.80) * (fog*2.8+.027) * (.28+plume) * fade;
+    detail += tail*.82*exp2(-abs(jet)*15)*fade;
+}
+else
+{
+    // Short, forward-facing muzzle jet with a fluted edge.
+    core = 2.4*exp2(-dist*dist*92)*fade;
+    field = 2.6*exp2(-dist*dist*9)*fade + .6*exp2(-y*y*4)*fade;
+    detail = tint*exp2(-abs(y-.5*fade)*23)*fade;
+}
+
+float3 body = lerp(ionized,tail,saturate(u*1.32)) * field;
+float softEdge = smoothstep(0,.026+.065*y,u)*(1-smoothstep(.79,1.0,y))*(1-smoothstep(.90,1.0,u));
+return float4((body + hot*core + detail) * gain * softEdge, 1);

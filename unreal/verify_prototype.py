@@ -20,14 +20,24 @@ def main():
 
     player_starts = []
     targets = []
+    beacon_parts = 0
     classes = set()
     for actor in ACTORS.get_all_level_actors():
         classes.add(actor.get_class().get_name())
+        if isinstance(actor, ue.StaticMeshActor) and actor.get_actor_label().startswith("Marker_"):
+            comp = actor.get_component_by_class(ue.StaticMeshComponent)
+            mat = comp.get_material(0)
+            if mat and mat.get_name() == "M_RangeBeacon":
+                if comp.get_collision_enabled() != ue.CollisionEnabled.NO_COLLISION:
+                    raise RuntimeError(f"{actor.get_actor_label()} has collision {comp.get_collision_enabled()}")
+                beacon_parts += 1
         if isinstance(actor, ue.PlayerStart):
             player_starts.append(actor)
         elif actor.get_class().get_name() == "TargetShip":
             targets.append(actor)
 
+    if beacon_parts != 24:
+        raise RuntimeError(f"Expected eight three-part range buoys, found {beacon_parts} parts")
     if len(player_starts) < 1:
         raise RuntimeError("FlightRange missing PlayerStart")
     if len(targets) < 1:

@@ -19,18 +19,19 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `citadel`, `starbase`, and `fortress`), exact Interchange mesh paths,
   faction colors, shields, hull, tuned Realspace 2 speeds, turn rates, and
   weapon stats.
-- `ASpaceEnvironment` — `M_SpaceBackdrop` sky dome, 1,660 crisp 3D instanced
-  stars (`StarsWhite`, `StarsBlue`, `StarsGold` using `M_StarPoint`),
-  parameterized planet shader (`M_SiriusPrime` + limb-only
-  `M_PlanetAtmosphere`) dynamically swapping all 6 worlds (`Sirius Prime`,
-  `Tarymar`, `Centauri`, `Saturn`, `Mars`, `Earth`) plus cratered Moon
-  (`M_Moon`), tilted concentric Saturn rings (`M_SaturnRings`), sector lighting
-  for all 10 missions, and color-coded pulsing Jump Point disc
-  (`M_WarpPortal`).
-- `ASpaceEffectActor` — animated warp-in portals (`M_WarpPortal`), shield
-  ripples (`M_ShieldHit`), plasma hit sparks (`M_PlasmaBolt`), and shockwave
-  explosions (`M_ExplosionCore` + `M_WarpPortal` + outward ember sparks), with
-  distance-scaled audio and player camera shake.
+- `ASpaceEnvironment` — a Milky Way panorama, six Webb fields, instanced
+  stars, seven textured worlds, a separate moving cloud deck, night lighting,
+  atmosphere scattering, Saturn ring shadows and a pulsing jump gate.
+- `UBattleVFX` — batches engine exhaust, curved trails, missile bodies,
+  muzzle flares, glints and shrapnel into four mesh sections per world.
+  `EShotStyle` selects the visual treatment independently of damage, guidance
+  and collision. The `ProceduralMeshComponent` plugin must be enabled.
+- `ASpaceEffectActor` — warp apertures, hit-directed hexagonal shields, and
+  explosions with an expanding pressure wave and a 64-frame fire and smoke
+  sequence. `ASpacePowerup` draws five camera-facing acquisition symbols.
+- `UBattleAudio` — a bank of 40 sample-based cues with alternate takes,
+  spatial placement, distance filtering and close-pass flybys. Source credits
+  and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `AFighterPawn` — 2.5D plane (`Z = 0`) fighter with cosmetic 3D turn
   banking, mouse-on-plane aiming or `A`/`D` turn, `W`/`S` thrust/brake,
   `Q`/`E` strafe, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
@@ -85,33 +86,41 @@ shutdown after saving.
 The game media is checked in. Rebuild the sources only when editing them.
 The texture baker uses Swift with AppKit on macOS and FFmpeg. The sound
 mastering step also needs NumPy and SciPy. To rebuild only sky or planet
-maps, append `sky` or `worlds` to the texture baker command.
+maps, append `sky` or `worlds` to the texture baker command. Use `effects`
+for the utility textures. The C++ baker ray-marches fire and smoke once,
+outside the game, and pipes the resulting RGBA atlas to FFmpeg.
 
 ```sh
 python3 tools/fetch_media_assets.py planets nebulae sfx
 swiftc -O tools/build_media_textures.swift -o build/sf_build_textures
 build/sf_build_textures build/downloads build/textures
+c++ -O3 -std=c++17 tools/bake_explosion.cpp -o build/bake_explosion
+build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -frames:v 1 -y build/textures/T_BlastVolume.png
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
 python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 40 SpaceFighter audio assets"
-python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 17 SpaceFighter materials"
+python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 20 SpaceFighter materials"
 python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 27 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
 python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 27 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 17 materials and 27-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 20 materials and 27-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
 
 ## Self-review pipeline
 
-Run automated visual + telemetry captures across **both suites** (`core` = 7
-shots covering Missions 1–3, both cameras & hero close-up; `campaign` = 8 shots
-covering Missions 4–10 & colossal starbases close-up; `1600×900`, saved under
-`build/review/<tag>/`):
+The `core` suite captures missions 1–3, both cameras and the hero ships.
+The `campaign` suite covers missions 4–10 and the starbases. The `effects`
+suite takes twelve shots of the actual weapons, incoming rounds, shield,
+blast, cooling cloud, warp arrival, pickups and afterburners. Outputs default to 1600×900
+under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
+the mix for silence and clipped samples. Audio and effects captures use a
+fixed 30 Hz clock. Use `core` or `campaign` without audio for frame timing.
 
 ```sh
+python3 tools/self_review.py --tag ordnance --suite effects --audio
 python3 tools/self_review.py --tag core_final --suite core
 python3 tools/self_review.py --tag campaign_pass2 --suite campaign
 python3 tools/self_review.py --tag desktop_core_10m --suite core --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
@@ -120,7 +129,7 @@ python3 tools/self_review.py --tag desktop_campaign_10m --suite campaign --app "
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
 and non-black, prints `telemetry.json` (average FPS, frame time, max Z-drift,
-loaded materials `17/17`, entity counts, player pixel size, cutscene phase
+loaded materials `20/20`, entity counts, player pixel size, cutscene phase
 check), and flags any `Failed to compile Material` errors or
 `missing usage flag Nanite` warnings in `unreal.log`.
 

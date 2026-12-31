@@ -5,7 +5,6 @@
 #include "SpacePowerup.generated.h"
 
 class UPointLightComponent;
-class UStaticMesh;
 class UStaticMeshComponent;
 
 UENUM(BlueprintType)
@@ -43,19 +42,7 @@ private:
 	TObjectPtr<UStaticMeshComponent> CoreMesh;
 
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> RingMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> OuterRingMesh;
-
-	UPROPERTY()
 	TObjectPtr<UPointLightComponent> GlowLight;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> SphereMesh;
-
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> CylinderMesh;
 
 	FVector DriftVelocity = FVector::ZeroVector;
 	float Age = 0.f;

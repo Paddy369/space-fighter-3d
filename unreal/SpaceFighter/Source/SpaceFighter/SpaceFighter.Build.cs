@@ -5,6 +5,7 @@ public class SpaceFighter : ModuleRules
 	public SpaceFighter(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PrivateDependencyModuleNames.Add("ProceduralMeshComponent");
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

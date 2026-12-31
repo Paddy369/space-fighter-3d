@@ -1,0 +1,547 @@
+#include "BattleVFX.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "FighterProjectile.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
+
+namespace
+{
+    // One dynamic section per material. Reuse its index buffer as the number
+    // of rounds changes. Unused quads are degenerate and generate no fragments.
+    struct FQuadBatch
+    {
+        TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+        TArray<FVector> Positions;
+        TArray<FVector> Normals;
+        TArray<FVector2D> Coords;
+        TArray<FVector2D> Params;
+        TArray<FColor> Colors;
+        int32 Capacity = 0;
+        int32 Used = 0;
+        int32 Previous = 0;
+
+        void Init(AActor* Owner, const TCHAR* Name, int32 Order)
+        {
+            auto* Component = NewObject<UProceduralMeshComponent>(Owner, Name);
+            Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Component->SetGenerateOverlapEvents(false);
+            Component->SetCastShadow(false);
+            Component->SetCanEverAffectNavigation(false);
+            Component->SetTranslucentSortPriority(Order);
+            Component->SetupAttachment(Owner->GetRootComponent());
+            const FString Path = FString::Printf(TEXT("/Game/Materials/M_%s.M_%s"), Name, Name);
+            UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *Path);
+            if (!ensureMsgf(Material, TEXT("Missing effect material %s"), *Path)) return;
+            Component->SetMaterial(0, Material);
+            Component->RegisterComponent();
+            Mesh = Component;
+        }
+
+        void Quad(FVector A, FVector B, FVector LeftA, FVector LeftB, FLinearColor Color,
+                  float Style, float Gain, float U0 = 0.f, float U1 = 1.f)
+        {
+            const int32 Index = Used;
+            Used += 4;
+            if (Used > Positions.Num())
+            {
+                const int32 Size = FMath::Max(64, 2 * Positions.Num());
+                Positions.SetNumZeroed(Size);
+                Coords.SetNumZeroed(Size);
+                Params.SetNumZeroed(Size);
+                Colors.SetNumZeroed(Size);
+            }
+            Positions[Index] = A - LeftA;
+            Positions[Index+1] = A + LeftA;
+            Positions[Index+2] = B - LeftB;
+            Positions[Index+3] = B + LeftB;
+            Coords[Index] = FVector2D(U0,0);
+            Coords[Index+1] = FVector2D(U0,1);
+            Coords[Index+2] = FVector2D(U1,0);
+            Coords[Index+3] = FVector2D(U1,1);
+            const FColor Packed = Color.ToFColor(false);
+            for (int32 I = Index; I < Used; ++I)
+            {
+                Colors[I] = Packed;
+                Params[I] = FVector2D(Style, Gain);
+            }
+        }
+
+        void Panel(FVector A, FVector B, FVector LeftA, FVector LeftB, FVector Normal,
+                   FLinearColor Color, float Emissive)
+        {
+            Quad(A,B,LeftA,LeftB,Color,Emissive,1.f);
+            if (Normals.Num() < Positions.Num()) Normals.SetNumZeroed(Positions.Num());
+            for (int32 I=Used-4; I<Used; ++I) Normals[I] = Normal;
+        }
+
+        void Flush()
+        {
+            UProceduralMeshComponent* Primitive = Mesh.Get();
+            if (!Primitive || (!Used && !Previous)) { Used = 0; return; }
+            for (int32 I = Used; I < Previous; ++I) Positions[I] = FVector::ZeroVector;
+            if (Capacity != Positions.Num())
+            {
+                Capacity = Positions.Num();
+                TArray<int32> Indices;
+                Indices.Reserve(6*Capacity/4);
+                for (int32 I = 0; I < Capacity; I += 4)
+                {
+                    Indices.Append({I,I+1,I+2, I+2,I+1,I+3});
+                }
+                Primitive->CreateMeshSection(0,Positions,Indices,Normals,Coords,Params,{},{},Colors,{},false);
+            }
+            else
+            {
+                Primitive->UpdateMeshSection(0,Positions,Normals,Coords,Params,{},{},Colors,{});
+            }
+            Previous = Used;
+            Used = 0;
+        }
+    };
+
+    struct FShotTrace
+    {
+        TWeakObjectPtr<AFighterProjectile> Source;
+        TArray<FVector, TInlineAllocator<40>> Path;
+        FVector Head;
+        FVector Forward;
+        EShotStyle Style;
+        FLinearColor Color;
+        float Scale;
+        float Fade = 1.f;
+        float Age = 0.f;
+    };
+
+    struct FDriveSample
+    {
+        FVector Position;
+        FVector Ejection;
+        float Age;
+
+        FVector Drift() const
+        {
+            // Carry gas along the original nozzle direction as the ship turns.
+            return Position + Ejection*(1.f-FMath::Exp(-5.4f*Age));
+        }
+    };
+
+    struct FThrusterSet
+    {
+        TWeakObjectPtr<UStaticMeshComponent> Hull;
+        TArray<FName, TInlineAllocator<6>> Sockets;
+        FLinearColor Color;
+        float Scale;
+        float Throttle = .45f;
+        bool bBoost = false;
+        TArray<TArray<FDriveSample>> Wakes;
+    };
+
+    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast };
+
+    struct FParticle
+    {
+        FVector Origin;
+        FVector Velocity;
+        FLinearColor Color;
+        float Size;
+        float Lifetime;
+        EFlash Type;
+        float Age = 0.f;
+    };
+
+    struct FShotProfile
+    {
+        float Tail;
+        float HalfWidth;
+        float Halo;
+        float Gain;
+    };
+
+    FShotProfile Profile(EShotStyle Style)
+    {
+        switch (Style)
+        {
+            case EShotStyle::Beam:   return {4550, 259, 378, 1.15f};
+            case EShotStyle::Ion:    return {1660, 320, 458, 1.2f};
+            case EShotStyle::Salvo:  return {2460, 284, 422, 1.15f};
+            case EShotStyle::Pulse:  return {980,  300, 555, 1.2f};
+            case EShotStyle::Seeker: return {3370, 394, 640, 1.08f};
+            case EShotStyle::Rocket: return {3980, 362, 425, 1.05f};
+            default:                 return {1990, 252, 357, 1.f};
+        }
+    }
+}
+
+struct FBattleVisuals
+{
+    FQuadBatch Ribbons;
+    FQuadBatch Flares;
+    FQuadBatch Jets;
+    FQuadBatch Missiles;
+    TArray<FShotTrace> Shots;
+    TArray<FThrusterSet> Drives;
+    TArray<FParticle> Particles;
+    FRandomStream Random{19461};
+    FVector Eye, Right, Up;
+    float Focal = 1300.f;
+
+    FVector Side(FVector Position, FVector Direction) const
+    {
+        const FVector Cross = FVector::CrossProduct(Eye-Position, Direction);
+        return Cross.GetSafeNormal(UE_SMALL_NUMBER, Right);
+    }
+
+    void Flare(FVector P, float Radius, FLinearColor Color, EFlash Type, float Gain, float Stretch = 1.f)
+    {
+        const FVector Span = Right * Radius * Stretch;
+        Flares.Quad(P-Span, P+Span, Up*Radius, Up*Radius, Color, float(Type), Gain);
+    }
+
+    // A finned, rolling missile body. Stack short frusta along the flight
+    // direction so all rockets can share one opaque draw in either camera.
+    void DrawRocket(const FShotTrace& Shot)
+    {
+        const FVector Forward = Shot.Forward;
+        const FVector Radial = FVector::CrossProduct(FVector::UpVector,Forward).GetSafeNormal();
+        const FVector Axis = Forward * Shot.Scale;
+        constexpr int32 Faces = 8;
+        const float HalfAngle = PI/Faces;
+        const float Chord = FMath::Sin(HalfAngle);
+        const float Apothem = FMath::Cos(HalfAngle);
+        const FLinearColor Alloy(.64f,.74f,.85f);
+        const FLinearColor Carbon(.058f,.082f,.122f);
+        for (int32 I=0; I<Faces; ++I)
+        {
+            float S, C;
+            FMath::SinCos(&S, &C, I*2.f*HalfAngle + Shot.Age*2.35f);
+            const FVector Normal = Radial*C + FVector::UpVector*S;
+            const FVector Out = Normal*Shot.Scale;
+            const FVector Across = FVector::CrossProduct(Forward,Normal);
+            auto Band = [&](float A, float B, float R0, float R1, FLinearColor Hue, float Glow = 0.f)
+            {
+                const FVector Start = Shot.Head + Axis*A + Out*(Apothem*R0);
+                const FVector End = Shot.Head + Axis*B + Out*(Apothem*R1);
+                const FVector N = (Normal*(B-A) + Forward*((R0-R1)*Apothem)).GetSafeNormal();
+                Missiles.Panel(Start,End,Across*(R0*Shot.Scale*Chord),Across*(R1*Shot.Scale*Chord),N,Hue,Glow);
+            };
+            Band(-255,-213,46,37,Carbon);
+            Band(-213,-179,40,59,Shot.Color,1.9f);
+            Band(-179,-62,59,59,Carbon);
+            Band(-62,54,59,59,Alloy);
+            Band(54,85,59,59,Shot.Color,1.25f);
+            Band(85,148,59,22,Alloy);
+            Band(148,162,22,0,Shot.Color,1.6f);
+            if (I % 2 == 0)
+            {
+                Missiles.Panel(Shot.Head-Axis*86+Out*48,Shot.Head-Axis*175+Out*143,
+                               Axis*71,Axis*39,Across,Alloy,.06f);
+                Missiles.Panel(Shot.Head-Axis*175+Out*143,Shot.Head-Axis*184+Out*158,
+                               Axis*39,Axis*35,Across,Shot.Color,1.4f);
+            }
+        }
+    }
+
+    void DrawShot(FShotTrace& Trace, bool bAlive, float Dt)
+    {
+        const FVector Heading = Trace.Forward;
+        const EShotStyle Style = Trace.Style;
+        FVector Start = Trace.Head;
+        if (Style == EShotStyle::Rocket)
+        {
+            Start -= Heading * (255.f * Trace.Scale);
+            if (Trace.Age == 0.f) Trace.Path[0] -= Heading * (255.f * Trace.Scale);
+            if (bAlive) DrawRocket(Trace);
+        }
+        Trace.Age += Dt;
+        const FShotProfile Base = Profile(Style);
+        const bool bGuided = Style == EShotStyle::Seeker || Style == EShotStyle::Rocket;
+        // The tail is measured along the path, not in frame samples. A rocket
+        // banks through its old exhaust even with an uneven frame rate.
+        const float Length = Base.Tail * FMath::Sqrt(Trace.Scale);
+        const float CmPerPixel = FVector::Distance(Start, Eye)/Focal;
+        const float Width = FMath::Max(Base.HalfWidth * Trace.Scale, 6.4f * CmPerPixel);
+        const float Halo = FMath::Max(Base.Halo * Trace.Scale, 9.5f * CmPerPixel);
+        const float Gain = Base.Gain * Trace.Fade;
+        if (bAlive)
+        {
+            const EFlash Type = Style == EShotStyle::Seeker ? EFlash::Seeker :
+                                Style == EShotStyle::Rocket ? EFlash::Ignition : EFlash::Glint;
+            Flare(Start, Halo, Trace.Color, Type, Gain, Style == EShotStyle::Beam ? 1.8f : 1.f);
+        }
+        FVector A = Start;
+        FVector LeftA = Side(A,Heading)*Width;
+        float Travel = 0;
+        for (int32 I = Trace.Path.Num()-1; I >= 0; --I)
+        {
+            FVector B = Trace.Path[I];
+            const float Span = FVector::Distance(A,B);
+            if (Span < .5f) continue;
+            const float Step = FMath::Min(Length-Travel,Span);
+            if (Span > Step) B = FMath::Lerp(A,B,Step/Span);
+            const FVector Tangent = (I > 0) ? (A-Trace.Path[I-1]).GetSafeNormal() : (A-B).GetSafeNormal();
+            FVector LeftB = Side(B,Tangent)*Width;
+            if (FVector::DotProduct(LeftB,LeftA) < 0) LeftB = -LeftB;
+            Ribbons.Quad(A, B, LeftA, LeftB, Trace.Color, float(Style), Gain, Travel/Length, (Travel+Step)/Length);
+            Travel += Step;
+            if (Travel >= Length - .1f)
+            {
+                if (I > 0) Trace.Path.RemoveAt(0,I,EAllowShrinking::No);
+                break;
+            }
+            A = B;
+            LeftA = LeftB;
+        }
+        if (bAlive && bGuided && FVector::DistSquared(Trace.Path.Last(),Start) > 155.0*155.0)
+        {
+            Trace.Path.Add(Start);
+        }
+        if (!bAlive) Trace.Fade -= Dt * (bGuided ? 5.0f : 19.0f);
+    }
+
+    void DrawWake(TArray<FDriveSample>& Path, bool bBoost, FVector Nozzle, FVector Ejection, float Width, float Dt)
+    {
+        constexpr float Life = .56f;
+        for (FDriveSample& Sample : Path) Sample.Age += Dt;
+        Path.RemoveAll([](const FDriveSample& Sample) { return Sample.Age >= Life; });
+        if (bBoost)
+        {
+            // Discard the path on a camera reset or teleport. Sample by
+            // distance to avoid piling overlapping segments on a slow ship.
+            if (Path.Num() && FVector::DistSquared(Nozzle,Path.Last().Position) > 2500.*2500.) Path.Reset();
+            if (!Path.Num() || FVector::DistSquared(Nozzle,Path.Last().Position) >= 55.*55.)
+            {
+                Path.Add({Nozzle,Ejection,0.f});
+            }
+        }
+        if (Path.Num() < 2) return;
+        FVector A = Path.Last().Drift();
+        FVector B = Path[Path.Num()-2].Drift();
+        FVector LeftA = Side(A,A-B)*Width;
+        for (int32 I=Path.Num()-1; I>0; --I)
+        {
+            const FVector Next = I>1 ? Path[I-2].Drift() : B;
+            FVector LeftB = Side(B,A-Next)*Width;
+            if (FVector::DotProduct(LeftB,LeftA) < 0.f) LeftB *= -1.;
+            Jets.Quad(A,B,LeftA,LeftB,FLinearColor(.033f,.215f,1.f),
+                      2.f,1.f,Path[I].Age/Life,Path[I-1].Age/Life);
+            LeftA = LeftB;
+            A = B;
+            B = Next;
+        }
+    }
+
+    void DrawDrive(FThrusterSet& Drive, const UStaticMeshComponent* Hull, float Dt)
+    {
+        if (!Hull->IsVisible() || !Hull->GetOwner() || Hull->GetOwner()->IsHidden())
+        {
+            Drive.Wakes.Reset();
+            return;
+        }
+        if (Drive.bBoost && !Drive.Wakes.Num()) Drive.Wakes.SetNum(Drive.Sockets.Num());
+        for (int32 I=0; I<Drive.Sockets.Num(); ++I)
+        {
+            const FTransform Socket = Hull->GetSocketTransform(Drive.Sockets[I], RTS_World);
+            const FVector Origin = Socket.GetLocation();
+            const FVector Direction = Socket.GetUnitAxis(EAxis::X);
+            const float Scale = Drive.Scale * Socket.GetScale3D().GetAbsMax();
+            const float Power = Drive.Throttle;
+            const float Length = Scale*(310.f + 564.f*Power)*(Drive.bBoost ? 1.92f : 1.f);
+            const float Diameter = Scale*(152.f + 65.f*Power)*(Drive.bBoost ? 1.16f : 1.f);
+            const FLinearColor Color = Drive.bBoost ? FLinearColor(.095f,.235f,1.f) : Drive.Color;
+            const float CameraScale = FMath::Min(1.0, FVector::Distance(Eye,Origin)/(2200.0*Scale+0.001));
+            const FVector Start = Origin - Direction*Scale*16.f;
+            const FVector Axis = Side(Start,Direction);
+            const FVector End = Origin + Direction*Length*CameraScale;
+            const float PowerGlow = Drive.bBoost ? 1.32f : (.78f + .3f*Power);
+            Jets.Quad(Start,End,Axis*Diameter,Axis*Diameter,Color,Drive.bBoost ? 1.f : 0.f,PowerGlow);
+            Flare(Origin, Diameter*1.58f, Color, EFlash::Engine, PowerGlow, 1.28f);
+            if (Drive.Wakes.Num())
+            {
+                DrawWake(Drive.Wakes[I],Drive.bBoost,Origin + Direction*Scale*360.f,
+                         Direction*Scale*670.f, Scale*186.f, Dt);
+            }
+        }
+    }
+
+    void DrawParticle(const FParticle& Particle)
+    {
+        const float T = Particle.Age/Particle.Lifetime;
+        const float Glow = (1.f-T)*(1.f-T);
+        if (Particle.Type == EFlash::Spark)
+        {
+            // Fragments shed speed in the expanding cloud. Both ends are
+            // points on the same trajectory, so streaks align with motion.
+            const float Front = (1.f-FMath::Exp(-2.2f*Particle.Age))/2.2f;
+            const float Back = (1.f-FMath::Exp(-2.2f*FMath::Max(Particle.Age-.047f,0.f)))/2.2f;
+            const FVector A = Particle.Origin + Particle.Velocity*Front;
+            const FVector B = Particle.Origin + Particle.Velocity*Back;
+            const FVector Axis = Side(A,Particle.Velocity);
+            const float W = FMath::Max(Particle.Size*(1-.55f*T),float(FVector::Distance(A,Eye)/Focal)*2.0f);
+            Flares.Quad(A+Particle.Velocity.GetSafeNormal()*W,B,Axis*W,Axis*W,Particle.Color,float(Particle.Type),1-T);
+        }
+        else
+        {
+            const bool bMuzzle = Particle.Type == EFlash::Muzzle;
+            const float Radius = Particle.Size * (bMuzzle ? 1.f-.35f*T : 0.63f+T);
+            Flare(Particle.Origin, Radius, Particle.Color, Particle.Type, Glow, bMuzzle ? 1.22f : 1.52f);
+            if (bMuzzle)
+            {
+                const FVector Direction = Particle.Velocity;
+                const FVector Half = Side(Particle.Origin,Direction) * Radius * .54f;
+                Ribbons.Quad(Particle.Origin,Particle.Origin+Direction*Radius*1.35f,
+                             Half,Half,Particle.Color,7.f,Glow);
+            }
+        }
+    }
+};
+
+void UBattleVFX::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    if (GetWorld()->IsGameWorld() && FApp::CanEverRender())
+    {
+        State = MakeShared<FBattleVisuals>();
+    }
+}
+
+void UBattleVFX::OnWorldBeginPlay(UWorld& World)
+{
+    Super::OnWorldBeginPlay(World);
+    if (!State) return;
+    FActorSpawnParameters Params;
+    Params.ObjectFlags |= RF_Transient;
+    AActor* Owner = World.SpawnActor<AActor>(Params);
+    if (!Owner) return;
+    auto* Root = NewObject<USceneComponent>(Owner);
+    Owner->SetRootComponent(Root);
+    Root->RegisterComponent();
+    State->Ribbons.Init(Owner, TEXT("PlasmaBolt"), 5);
+    State->Flares.Init(Owner, TEXT("EnergyOrb"), 6);
+    State->Jets.Init(Owner, TEXT("EnginePlume"), 3);
+    State->Missiles.Init(Owner, TEXT("Missile"), 0);
+    DrawHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &UBattleVFX::Render);
+}
+
+void UBattleVFX::Deinitialize()
+{
+    FWorldDelegates::OnWorldPostActorTick.Remove(DrawHandle);
+    State.Reset();
+    Super::Deinitialize();
+}
+
+void UBattleVFX::TraceRound(AFighterProjectile* Shot, FLinearColor Color, float Scale)
+{
+    if (!State || !Shot) return;
+    auto& Trace = State->Shots.Emplace_GetRef();
+    Trace.Source = Shot;
+    Trace.Style = Shot->GetStyle();
+    Trace.Scale = Scale;
+    Trace.Color = Color;
+    Trace.Head = Shot->GetActorLocation();
+    Trace.Forward = Shot->GetActorForwardVector();
+    Trace.Path.Add(Trace.Head - Trace.Forward * 85.0);
+}
+
+void UBattleVFX::AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, float Scale)
+{
+    if (!State || !Hull) return;
+    State->Drives.RemoveAllSwap([Hull](const FThrusterSet& Item) { return Item.Hull == Hull; });
+    if (Scale <= 0.f) return;
+    FThrusterSet Set;
+    Set.Hull = Hull;
+    Set.Color = Color;
+    Set.Scale = Scale;
+    for (FName Name : Hull->GetAllSocketNames())
+    {
+        if (Name.ToString().StartsWith(TEXT("Engine_"))) Set.Sockets.Add(Name);
+    }
+    if (Set.Sockets.Num()) State->Drives.Add(MoveTemp(Set));
+}
+
+void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost)
+{
+    if (!State) return;
+    for (auto& Drive : State->Drives)
+    {
+        if (Drive.Hull == Hull)
+        {
+            Drive.Throttle = FMath::Clamp(Power,0.f,1.f);
+            Drive.bBoost = bBoost;
+            break;
+        }
+    }
+}
+
+void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale)
+{
+    if (!State) return;
+    State->Particles.Add({Origin,Heading.GetSafeNormal(),Color,490.f*Scale,.105f,EFlash::Muzzle});
+}
+
+void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion)
+{
+    if (!State) return;
+    auto& Parts = State->Particles;
+    auto& Rng = State->Random;
+    Parts.Add({Origin,FVector::ZeroVector,Color,(bExplosion ? 1550.f : 710.f)*Scale,
+               bExplosion ? .23f : .19f, bExplosion ? EFlash::Blast : EFlash::Hit});
+    const int32 Count = bExplosion ? FMath::Clamp(FMath::RoundToInt(45.f*Scale),32,115) : 11;
+    for (int32 I=0; I<Count; ++I)
+    {
+        FVector Direction = Rng.VRand();
+        Direction.Z *= .62;
+        const float Speed = Rng.FRandRange(2400.f, bExplosion ? 12600.f : 5900.f);
+        const float Lifetime = Rng.FRandRange(.17f,bExplosion ? 1.46f : .39f);
+        const float Size = Rng.FRandRange(16.f,bExplosion ? 59.f : 39.f);
+        const FLinearColor Tint = bExplosion && I%3 == 0 ? FLinearColor(1.f,.64f,.105f) : Color;
+        Parts.Add({Origin,Direction*Speed*FMath::Min(Scale,2.1f),Tint,Size*Scale,Lifetime,EFlash::Spark});
+    }
+}
+
+void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
+{
+    if (!State || World != GetWorld() || TickType != LEVELTICK_All || World->IsPaused()) return;
+    const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(World,0);
+    if (!Camera) return;
+    const FRotationMatrix Frame(Camera->GetCameraRotation());
+    FBattleVisuals& FX = *State;
+    FX.Eye = Camera->GetCameraLocation();
+    FX.Right = Frame.GetUnitAxis(EAxis::Y);
+    FX.Up = Frame.GetUnitAxis(EAxis::Z);
+    FX.Focal = 800.f / FMath::Max(.15f,FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle()*.5f)));
+
+    for (int32 I = FX.Shots.Num()-1; I >= 0; --I)
+    {
+        FShotTrace& Trace = FX.Shots[I];
+        AFighterProjectile* Source = Trace.Source.Get();
+        if (Source)
+        {
+            Trace.Head = Source->GetActorLocation();
+            Trace.Forward = Source->GetActorForwardVector();
+            Trace.Style = Source->GetStyle();
+        }
+        FX.DrawShot(Trace, Source != nullptr, Dt);
+        if (Trace.Fade <= 0.f) FX.Shots.RemoveAtSwap(I,1,EAllowShrinking::No);
+    }
+    for (int32 I = FX.Particles.Num()-1; I >= 0; --I)
+    {
+        FParticle& Particle = FX.Particles[I];
+        FX.DrawParticle(Particle);
+        Particle.Age += Dt;
+        if (Particle.Age >= Particle.Lifetime) FX.Particles.RemoveAtSwap(I,1,EAllowShrinking::No);
+    }
+    for (int32 I = FX.Drives.Num()-1; I >= 0; --I)
+    {
+        FThrusterSet& Drive = FX.Drives[I];
+        if (const UStaticMeshComponent* Hull = Drive.Hull.Get()) FX.DrawDrive(Drive,Hull,Dt);
+        else FX.Drives.RemoveAtSwap(I,1,EAllowShrinking::No);
+    }
+    FX.Ribbons.Flush();
+    FX.Flares.Flush();
+    FX.Jets.Flush();
+    FX.Missiles.Flush();
+}

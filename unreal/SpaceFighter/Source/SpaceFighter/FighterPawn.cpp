@@ -3,6 +3,7 @@
 
 #include "AIShip.h"
 #include "BattleAudio.h"
+#include "BattleVFX.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -17,14 +18,11 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "MissionOneDirector.h"
 #include "MissionOneGameMode.h"
 #include "Sound/SoundBase.h"
 #include "SpaceEffectActor.h"
 #include "SpaceFighterGameMode.h"
-#include "UObject/ConstructorHelpers.h"
 
 AFighterPawn::AFighterPawn()
 {
@@ -59,12 +57,6 @@ AFighterPawn::AFighterPawn()
 	Camera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	Camera->bUsePawnControlRotation = false;
 	Camera->FieldOfView = 72.f;
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeAsset(TEXT("/Engine/BasicShapes/Cone.Cone"));
-	if (ConeAsset.Succeeded())
-	{
-		PlumeConeMesh = ConeAsset.Object;
-	}
 }
 
 void AFighterPawn::BeginPlay()
@@ -253,8 +245,6 @@ void AFighterPawn::RebuildSocketAttachments()
 {
 	for (FEngineAttachment& Att : EngineAttachments)
 	{
-		if (Att.Plume) Att.Plume->DestroyComponent();
-		if (Att.CorePlume) Att.CorePlume->DestroyComponent();
 		if (Att.Light) Att.Light->DestroyComponent();
 	}
 	EngineAttachments.Empty();
@@ -267,10 +257,10 @@ void AFighterPawn::RebuildSocketAttachments()
 	const float BaseScale = FMath::Clamp(ShipLengthCm / 1500.f, 0.55f, 7.5f);
 	const FLinearColor ExhaustColor = FShipCatalog::FactionAccent(CurrentFaction);
 
-	UStaticMesh* ConeMesh = PlumeConeMesh
-		? PlumeConeMesh.Get()
-		: LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	UMaterialInterface* PlumeMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnginePlume.M_EnginePlume"));
+	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+	{
+		FX->AttachEngines(HullMesh, ExhaustColor, BaseScale);
+	}
 
 	for (const FName SocketName : HullMesh->GetAllSocketNames())
 	{
@@ -282,30 +272,6 @@ void AFighterPawn::RebuildSocketAttachments()
 		else if (Label.StartsWith(TEXT("Engine_")))
 		{
 			EngineSockets.Add(SocketName);
-			if (!ConeMesh || !PlumeMat) continue;
-
-			UStaticMeshComponent* Plume = NewObject<UStaticMeshComponent>(this);
-			Plume->SetStaticMesh(ConeMesh);
-			Plume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Plume->SetCastShadow(false);
-			Plume->SetupAttachment(HullMesh, SocketName);
-			Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
-			MID->SetVectorParameterValue(TEXT("FlameColor"), ExhaustColor);
-			Plume->SetMaterial(0, MID);
-			Plume->RegisterComponent();
-
-			UStaticMeshComponent* CorePlume = NewObject<UStaticMeshComponent>(this);
-			CorePlume->SetStaticMesh(ConeMesh);
-			CorePlume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			CorePlume->SetCastShadow(false);
-			CorePlume->SetupAttachment(HullMesh, SocketName);
-			CorePlume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-			UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(PlumeMat, CorePlume);
-			CoreMID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor::LerpUsingHSV(ExhaustColor, FLinearColor::White, 0.72f));
-			CorePlume->SetMaterial(0, CoreMID);
-			CorePlume->RegisterComponent();
-
 			UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
 			Light->SetLightColor(ExhaustColor);
 			Light->SetIntensity(9500.f * BaseScale);
@@ -316,9 +282,6 @@ void AFighterPawn::RebuildSocketAttachments()
 			Light->RegisterComponent();
 
 			FEngineAttachment Att;
-			Att.SocketName = SocketName;
-			Att.Plume = Plume;
-			Att.CorePlume = CorePlume;
 			Att.Light = Light;
 			Att.BaseScale = BaseScale;
 			EngineAttachments.Add(Att);
@@ -364,26 +327,12 @@ void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive)
 		? FLinearColor(0.55f, 0.90f, 1.0f)
 		: FShipCatalog::FactionAccent(CurrentFaction);
 
+	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+	{
+		FX->Throttle(HullMesh, Throttle, bBoostActive);
+	}
 	for (FEngineAttachment& Att : EngineAttachments)
 	{
-		if (Att.Plume)
-		{
-			const float Len = 3.8f * Att.BaseScale * Factor;
-			const float Width = (bBoostActive ? 1.45f : 1.08f) * Att.BaseScale;
-			Att.Plume->SetRelativeLocation(FVector(55.f * Len, 0.f, 0.f));
-			Att.Plume->SetRelativeScale3D(FVector(Width, Width, Len));
-			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Att.Plume->GetMaterial(0)))
-			{
-				MID->SetVectorParameterValue(TEXT("FlameColor"), BoostTint);
-			}
-		}
-		if (Att.CorePlume)
-		{
-			const float CoreLen = 2.6f * Att.BaseScale * Factor;
-			const float CoreWidth = (bBoostActive ? 0.72f : 0.52f) * Att.BaseScale;
-			Att.CorePlume->SetRelativeLocation(FVector(52.f * CoreLen, 0.f, 0.f));
-			Att.CorePlume->SetRelativeScale3D(FVector(CoreWidth, CoreWidth, CoreLen));
-		}
 		if (Att.Light)
 		{
 			Att.Light->SetLightColor(BoostTint);
@@ -418,7 +367,7 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 			UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldBreak"), 0.4f, 0.75f);
 		}
 		Remainder -= Absorbed;
-		ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(), FLinearColor(0.24f, 0.92f, 1.0f), 1.5f);
+		ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(), FLinearColor(0.24f, 0.92f, 1.0f), 1.5f, this, DamageCauser);
 	}
 	if (Remainder > 0.f)
 	{
@@ -630,17 +579,18 @@ void AFighterPawn::FirePrimary()
 	}
 
 	FLinearColor BoltColor = CurrentFaction == EShipFaction::Katuri
-		? FLinearColor(0.12f, 0.96f, 1.0f)
+		? FLinearColor(0.005f, 0.67f, 1.0f)
 		: FLinearColor(1.0f, 0.42f, 0.14f);
 	float ShotSpeed = ProjectileSpeed;
 	float ShotDamage = 26.f;
 	float BoltScale = 1.08f;
-	EFlightRound RoundVisual = EFlightRound::Plasma;
+	EShotStyle Style = EShotStyle::Cannon;
 	FName WeaponCue = TEXT("Cannon");
 
 	if (ActiveWeaponMode == EPilotWeaponMode::Beam)
 	{
-		BoltColor = FLinearColor(0.42f, 0.58f, 1.0f);
+		Style = EShotStyle::Beam;
+		BoltColor = FLinearColor(0.24f, 0.065f, 1.0f);
 		ShotSpeed = ProjectileSpeed * 1.32f;
 		ShotDamage = 42.f;
 		BoltScale = 1.28f;
@@ -649,7 +599,8 @@ void AFighterPawn::FirePrimary()
 	}
 	else if (ActiveWeaponMode == EPilotWeaponMode::Bolt)
 	{
-		BoltColor = FLinearColor(1.0f, 0.84f, 0.14f);
+		Style = EShotStyle::Ion;
+		BoltColor = FLinearColor(1.0f, 0.55f, 0.008f);
 		ShotSpeed = ProjectileSpeed * 1.32f;
 		ShotDamage = 56.f;
 		BoltScale = 1.48f;
@@ -662,7 +613,7 @@ void AFighterPawn::FirePrimary()
 		ShotSpeed = ProjectileSpeed * 1.15f;
 		ShotDamage = 72.f;
 		BoltScale = 1.32f;
-		RoundVisual = EFlightRound::Rocket;
+		Style = EShotStyle::Rocket;
 		WeaponCue = TEXT("Rocket");
 		RocketAmmo = FMath::Max(0, RocketAmmo - 1);
 	}
@@ -671,7 +622,7 @@ void AFighterPawn::FirePrimary()
 	const FVector AimDir = GetAimDirection(&ConvPoint);
 	const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
 
-	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, RoundVisual, TandemCount](const FVector& Origin, const FVector& FallbackDir)
+	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, Style, TandemCount](const FVector& Origin, const FVector& FallbackDir)
 	{
 		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
 		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
@@ -691,8 +642,8 @@ void AFighterPawn::FirePrimary()
 			if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
 				AFighterProjectile::StaticClass(), SpawnLoc, Dir.Rotation(), Params))
 			{
-				Bolt->InitProjectile(this, Dir * ShotSpeed, BoltColor, CurrentFaction, ShotDamage, BoltScale);
-				if (RoundVisual == EFlightRound::Rocket)
+				Bolt->InitProjectile(this, Dir * ShotSpeed, BoltColor, CurrentFaction, ShotDamage, BoltScale, Style);
+				if (Style == EShotStyle::Rocket)
 				{
 					// RS2 pilot rockets fly straight with smoke trail and impact explosion.
 					Bolt->ConfigureRound(EFlightRound::Rocket, nullptr);
@@ -731,7 +682,7 @@ void AFighterPawn::FireSalvo()
 
 	FVector ConvPoint;
 	const FVector AimDir = GetAimDirection(&ConvPoint);
-	const FLinearColor SalvoColor(1.0f, 0.26f, 0.90f);
+	const FLinearColor SalvoColor(1.0f, 0.015f, 0.57f);
 
 	auto SpawnHeavy = [this, World, ConvPoint, AimDir, SalvoColor](const FVector& Origin, const FVector& FallbackDir)
 	{
@@ -751,7 +702,7 @@ void AFighterPawn::FireSalvo()
 			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 220.f, Dir.Rotation(), Params))
 		{
 			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f),
-			                     SalvoColor, CurrentFaction, 72.f, 1.95f);
+			                     SalvoColor, CurrentFaction, 72.f, 1.95f, EShotStyle::Salvo);
 		}
 	};
 

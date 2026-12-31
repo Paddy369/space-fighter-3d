@@ -53,7 +53,7 @@ def add_space_environment():
 
     # Match the direction of the planets' key. Keep a cooler edge on the
     # opposite side of the hull and leave room for engine and weapon lights.
-    add_light("Key", -24, 118, 4.65, (1.0, 0.88, 0.74), priority=3)
+    add_light("Key", -32, 118, 4.65, (1.0, 0.88, 0.74), priority=3)
     add_light("Rim", -17, -42, 3.2, (0.25, 0.58, 1.0), priority=2)
-    add_light("Chase fill", -16, 180, 0.85, (0.40, 0.62, 1.0), priority=1)
+    add_light("Chase fill", -21, 180, 1.14, (0.40, 0.62, 1.0), priority=1)
     add_light("Keel fill", 48, 35, 0.82, (0.48, 0.38, 0.72), priority=0)

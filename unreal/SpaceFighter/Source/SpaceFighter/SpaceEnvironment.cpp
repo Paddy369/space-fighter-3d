@@ -315,7 +315,8 @@ void ASpaceEnvironment::Tick(float DeltaTime)
     if (JumpPointDisc->IsVisible() && JumpPointMID)
     {
         PulseTime += DeltaTime;
-        JumpPointMID->SetScalarParameterValue(TEXT("RingPos"), 0.34f + 0.06f * FMath::Sin(PulseTime * 2.4f));
+        const float Size = 88.f + 2.6f * FMath::Sin(PulseTime * 2.4f);
+        JumpPointDisc->SetWorldScale3D(FVector(Size, Size, 1.f));
         JumpPointMID->SetScalarParameterValue(TEXT("Intensity"), 0.92f + 0.28f * FMath::Sin(PulseTime * 3.8f));
     }
 }

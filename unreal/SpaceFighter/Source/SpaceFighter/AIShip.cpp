@@ -8,10 +8,9 @@
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "BattleAudio.h"
+#include "BattleVFX.h"
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "MissionOneDirector.h"
 #include "SpaceEffectActor.h"
 
@@ -104,52 +103,11 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 
 void AAIShip::AttachExhaust()
 {
-	for (UStaticMeshComponent* Plume : ExhaustPlumes)
+	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
 	{
-		if (Plume) Plume->DestroyComponent();
-	}
-	ExhaustPlumes.Empty();
-
-	if (Behavior == EAIBehavior::StationaryOutpost) return;
-
-	UStaticMesh* ConeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	UMaterialInterface* PlumeMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnginePlume.M_EnginePlume"));
-	if (!ConeMesh || !PlumeMat || !HullMesh->GetStaticMesh()) return;
-
-	const float Scale = FMath::Clamp(ShipLengthCm / (1600.f * HullMesh->GetRelativeScale3D().X), 0.5f, 5.5f);
-	const FLinearColor Color = FShipCatalog::FactionAccent(Faction);
-
-	for (const FName SocketName : HullMesh->GetAllSocketNames())
-	{
-		if (!SocketName.ToString().StartsWith(TEXT("Engine_"))) continue;
-
-		UStaticMeshComponent* Plume = NewObject<UStaticMeshComponent>(this);
-		Plume->SetStaticMesh(ConeMesh);
-		Plume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Plume->SetCastShadow(false);
-		Plume->SetupAttachment(HullMesh, SocketName);
-		Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Plume->SetRelativeLocation(FVector(195.f * Scale, 0.f, 0.f));
-		Plume->SetRelativeScale3D(FVector(1.18f * Scale, 1.18f * Scale, 4.1f * Scale));
-		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
-		MID->SetVectorParameterValue(TEXT("FlameColor"), Color);
-		Plume->SetMaterial(0, MID);
-		Plume->RegisterComponent();
-		ExhaustPlumes.Add(Plume);
-
-		UStaticMeshComponent* Core = NewObject<UStaticMeshComponent>(this);
-		Core->SetStaticMesh(ConeMesh);
-		Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Core->SetCastShadow(false);
-		Core->SetupAttachment(HullMesh, SocketName);
-		Core->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Core->SetRelativeLocation(FVector(135.f * Scale, 0.f, 0.f));
-		Core->SetRelativeScale3D(FVector(0.55f * Scale, 0.55f * Scale, 2.7f * Scale));
-		UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(PlumeMat, Core);
-		CoreMID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.72f));
-		Core->SetMaterial(0, CoreMID);
-		Core->RegisterComponent();
-		ExhaustPlumes.Add(Core);
+		const float Scale = Behavior == EAIBehavior::StationaryOutpost ? 0.f :
+			FMath::Clamp(ShipLengthCm / (1600.f * HullMesh->GetRelativeScale3D().X), 0.5f, 5.5f);
+		FX->AttachEngines(HullMesh, FShipCatalog::FactionAccent(Faction), Scale);
 	}
 }
 
@@ -209,7 +167,7 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 		Remainder -= Absorbed;
 		ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(),
 		                                     FShipCatalog::FactionAccent(Faction),
-		                                     FMath::Clamp(ShipLengthCm / 1500.f, 0.8f, 5.2f));
+		                                     FMath::Clamp(ShipLengthCm / 1500.f, 0.8f, 5.2f), this, DamageCauser);
 	}
 	if (Remainder > 0.f)
 	{
@@ -427,7 +385,8 @@ void AAIShip::FireAt(AActor* Target)
 		{
 			Bolt->InitProjectile(this, Dir * BoltSpeed, Color, Faction,
 			                     DamagePerShot,
-			                     ShipLengthCm > 4500.f ? 1.45f : 0.88f);
+			                     ShipLengthCm > 4500.f ? 1.45f : 0.88f,
+			                     Cue == TEXT("Ion") ? EShotStyle::Ion : EShotStyle::Cannon);
 			Bolt->ConfigureRound(Round, Target);
 		}
 	};

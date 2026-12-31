@@ -1,0 +1,18 @@
+// The volume baker encodes square roots of linear premultiplied radiance.
+// Interpolate two exposures in linear light. Pad each frame by half a pixel.
+float phase = saturate(Life) * 63.0;
+float f0 = floor(phase);
+float f1 = min(f0+1, 63.0);
+float2 p = Coords*.998 + .001;
+float2 uv0 = (p+float2(fmod(f0,8.0),floor(f0/8)))*.125;
+float2 uv1 = (p+float2(fmod(f1,8.0),floor(f1/8)))*.125;
+float4 a = Texture2DSample(VolumeTex,VolumeTexSampler,uv0);
+float4 b = Texture2DSample(VolumeTex,VolumeTexSampler,uv1);
+float3 light = 5.0*lerp(a.rgb*a.rgb,b.rgb*b.rgb,frac(phase));
+float cover = lerp(a.a,b.a,frac(phase));
+float2 centre = Coords*2.0-1;
+float radial = dot(centre,centre);
+float flare = exp2(-34*radial) * (1-smoothstep(.018,.19,Life));
+float envelope = (1-smoothstep(.81,1.0,radial))*(1-smoothstep(.76,1.0,Life));
+float3 radiance = light*float3(1,.92,.79) + float3(4.0,1.42,.27)*flare;
+return float4(radiance*envelope,cover*envelope);
