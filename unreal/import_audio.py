@@ -1,4 +1,4 @@
-"""Import all procedural SFX WAVs from build/audio/ into /Game/Audio/."""
+"""Import all mastered CC0 SFX WAVs from build/audio/ into /Game/Audio/."""
 
 from pathlib import Path
 
@@ -14,7 +14,7 @@ ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 def main():
     wavs = sorted(SRC_DIR.glob("*.wav"))
     if not wavs:
-        raise FileNotFoundError(f"No WAV files found in {SRC_DIR}; run tools/make_sfx.py first")
+        raise FileNotFoundError(f"No WAV files found in {SRC_DIR}; run tools/master_audio.py first")
 
     tasks = []
     for wav in wavs:
@@ -35,6 +35,8 @@ def main():
         asset = ASSETS.load_asset(asset_path)
         if not isinstance(asset, ue.SoundWave):
             raise RuntimeError(f"Failed to import SoundWave: {asset_path}")
+        if wav.stem == "SFX_AmbientSpace":
+            asset.set_editor_property("looping", True)
         ASSETS.save_loaded_asset(asset, only_if_is_dirty=False)
         imported += 1
 

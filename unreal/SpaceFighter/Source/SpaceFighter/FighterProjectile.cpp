@@ -33,18 +33,28 @@ AFighterProjectile::AFighterProjectile()
 	Collision->OnComponentHit.AddDynamic(this, &AFighterProjectile::HandleHit);
 	RootComponent = Collision;
 
+	// Inner incandescent core
 	BoltMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoltMesh"));
 	BoltMesh->SetupAttachment(Collision);
 	BoltMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BoltMesh->SetCastShadow(false);
 	BoltMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-	BoltMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 7.2f));
+	BoltMesh->SetRelativeScale3D(FVector(0.36f, 0.36f, 9.5f));
+
+	// Outer saturated neon plasma sheath
+	AuraMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AuraMesh"));
+	AuraMesh->SetupAttachment(Collision);
+	AuraMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AuraMesh->SetCastShadow(false);
+	AuraMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+	AuraMesh->SetRelativeScale3D(FVector(0.92f, 0.92f, 12.2f));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderAsset(
 		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	if (CylinderAsset.Succeeded())
 	{
 		BoltMesh->SetStaticMesh(CylinderAsset.Object);
+		AuraMesh->SetStaticMesh(CylinderAsset.Object);
 	}
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereAsset(
@@ -54,10 +64,17 @@ AFighterProjectile::AFighterProjectile()
 		SphereMesh = SphereAsset.Object;
 	}
 
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeAsset(
+		TEXT("/Engine/BasicShapes/Cone.Cone"));
+	if (ConeAsset.Succeeded())
+	{
+		ConeMesh = ConeAsset.Object;
+	}
+
 	BoltLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("BoltLight"));
 	BoltLight->SetupAttachment(Collision);
-	BoltLight->SetIntensity(12000.f);
-	BoltLight->SetAttenuationRadius(1800.f);
+	BoltLight->SetIntensity(24000.f);
+	BoltLight->SetAttenuationRadius(2600.f);
 	BoltLight->SetCastShadows(false);
 	BoltLight->SetLightColor(ActiveColor);
 
@@ -99,8 +116,6 @@ bool AFighterProjectile::CanIntercept(const AFighterProjectile* Other) const
 {
 	if (!Other || Other == this || bConsumed || Other->bConsumed) return false;
 	if (SourceFaction == Other->SourceFaction) return false;
-	// RS2 C1/C2 rule: only player rounds (ZC) intercept hostile rounds (yZ).
-	// Allied AI fire (IC) passes through enemy fire without intercepting.
 	const bool bThisPlayer = bPlayerOwned;
 	const bool bOtherPlayer = Other->bPlayerOwned;
 	return bThisPlayer != bOtherPlayer;
@@ -116,8 +131,8 @@ void AFighterProjectile::ResolveInterception(AFighterProjectile* Other, const FV
 	if (Collision) Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (Other->Collision) Other->Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, FLinearColor(1.0f, 0.94f, 0.58f), 1.45f);
-	UBattleAudio::Play(GetWorld(), TEXT("Pulse"), ImpactLoc, 0.16f);
+	ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, FLinearColor(1.0f, 0.92f, 0.42f), 1.9f);
+	UBattleAudio::Play(GetWorld(), TEXT("Intercept"), ImpactLoc, 0.28f, 0.08f);
 
 	Other->Destroy();
 	Destroy();
@@ -132,6 +147,7 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 {
 	SetOwner(InOwner);
 	ActiveColor = BoltColor;
+	ActiveScale = BoltScale;
 	SourceFaction = InFaction;
 	Damage = InDamage;
 	bPlayerOwned = (Cast<AFighterPawn>(InOwner) != nullptr);
@@ -141,41 +157,48 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
 	if (bPlayerOwned)
 	{
-		// Player rounds (ZC): hit hostile hulls and shoot down hostile rounds; ignore allies & own fire.
 		Collision->SetCollisionObjectType(FlightCombat::PlayerRoundChannel());
 		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 		Collision->SetCollisionResponseToChannel(FlightCombat::HostileRoundChannel(), ECR_Block);
 	}
 	else if (InFaction == EShipFaction::Terran)
 	{
-		// Hostile rounds (yZ): hit allied hulls/player and can be shot down by player rounds; ignore allied AI rounds.
 		Collision->SetCollisionObjectType(FlightCombat::HostileRoundChannel());
 		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 		Collision->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
 	}
 	else
 	{
-		// Allied AI rounds (IC): hit hostile hulls only; pass through all rounds, allies, and player.
 		Collision->SetCollisionObjectType(ECC_WorldDynamic);
 		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 	}
 
 	Collision->SetSphereRadius(95.f * FMath::Clamp(BoltScale, 0.7f, 2.2f));
-	if (BoltMesh)
+	if (UMaterialInterface* BoltMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
 	{
-		BoltMesh->SetRelativeScale3D(FVector(0.32f * BoltScale, 0.32f * BoltScale, 7.2f * BoltScale));
-		if (UMaterialInterface* BoltMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
+		if (BoltMesh)
 		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BoltMat, BoltMesh);
-			MID->SetVectorParameterValue(TEXT("BoltColor"), BoltColor);
-			BoltMesh->SetMaterial(0, MID);
+			BoltMesh->SetRelativeScale3D(FVector(0.38f * BoltScale, 0.38f * BoltScale, 10.5f * BoltScale));
+			UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(BoltMat, BoltMesh);
+			CoreMID->SetVectorParameterValue(TEXT("BoltColor"), FLinearColor::LerpUsingHSV(BoltColor, FLinearColor::White, 0.16f));
+			CoreMID->SetScalarParameterValue(TEXT("Intensity"), 4.2f);
+			BoltMesh->SetMaterial(0, CoreMID);
+		}
+		if (AuraMesh)
+		{
+			AuraMesh->SetVisibility(true);
+			AuraMesh->SetRelativeScale3D(FVector(1.18f * BoltScale, 1.18f * BoltScale, 14.5f * BoltScale));
+			UMaterialInstanceDynamic* AuraMID = UMaterialInstanceDynamic::Create(BoltMat, AuraMesh);
+			AuraMID->SetVectorParameterValue(TEXT("BoltColor"), BoltColor);
+			AuraMID->SetScalarParameterValue(TEXT("Intensity"), 2.4f);
+			AuraMesh->SetMaterial(0, AuraMID);
 		}
 	}
 
 	if (BoltLight)
 	{
 		BoltLight->SetLightColor(BoltColor);
-		BoltLight->SetIntensity(12000.f * BoltScale);
+		BoltLight->SetIntensity(26000.f * BoltScale);
 	}
 
 	FVector FlatVel = InitialVelocity;
@@ -191,7 +214,27 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	}
 	SetActorRotation(FlatVel.Rotation());
 
-	// Enable ticking on player & hostile rounds for swept cross-frame interception tracking.
+	// Crisp glowing slipstream wake behind every fast plasma/beam/bolt shot
+	if (UStaticMesh* Sph = SphereMesh ? SphereMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		if (UMaterialInterface* Glow = AuraMesh ? AuraMesh->GetMaterial(0) : BoltMesh->GetMaterial(0))
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				UStaticMeshComponent* Streak = NewObject<UStaticMeshComponent>(this);
+				Streak->SetStaticMesh(Sph);
+				Streak->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Streak->SetCastShadow(false);
+				Streak->SetupAttachment(Collision);
+				Streak->SetRelativeLocation(FVector(-(460.f + I * 360.f) * BoltScale, 0.f, 0.f));
+				Streak->SetRelativeScale3D(FVector(4.8f - I * 1.1f, 0.72f - I * 0.16f, 0.72f - I * 0.16f) * BoltScale);
+				Streak->SetMaterial(0, Glow);
+				Streak->RegisterComponent();
+				Trail.Add(Streak);
+			}
+		}
+	}
+
 	if (bPlayerOwned || InFaction == EShipFaction::Terran)
 	{
 		SetActorTickEnabled(true);
@@ -203,7 +246,6 @@ void AFighterProjectile::ConfigureRound(EFlightRound InRound, AActor* Target)
 	Round = InRound;
 	if (Round == EFlightRound::Plasma)
 	{
-		// Grade 3 AI turret bolts live 2.2s (RS2 fast turret pulse), player plasma keeps 3.2s.
 		if (!bPlayerOwned)
 		{
 			SetLifeSpan(2.2f);
@@ -211,48 +253,133 @@ void AFighterProjectile::ConfigureRound(EFlightRound InRound, AActor* Target)
 		return;
 	}
 
+	// Remove default slipstream wake when replacing with pulse/seeker/rocket geometry
+	for (UStaticMeshComponent* Old : Trail)
+	{
+		if (Old) Old->DestroyComponent();
+	}
+	Trail.Empty();
+
 	const bool bRocket = Round == EFlightRound::Rocket;
 	const bool bSeeker = Round == EFlightRound::Seeker;
-	// RS2 lifetimes: Grade 1 Pulse = 80 ticks (3.2s), Grade 2 Seeker = 100 ticks (4.0s), Grade 4 Rocket = ~3.5s.
 	SetLifeSpan(bSeeker ? 4.0f : (bRocket ? 3.5f : 3.2f));
-	Collision->SetSphereRadius(bRocket ? 105.f : (bSeeker ? 120.f : 110.f));
+	Collision->SetSphereRadius(bRocket ? 110.f : (bSeeker ? 125.f : 115.f));
 
 	UStaticMesh* Sphere = SphereMesh
 		? SphereMesh.Get()
 		: LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (!bRocket && Sphere)
+	UStaticMesh* Cone = ConeMesh
+		? ConeMesh.Get()
+		: LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+
+	UMaterialInterface* OrbMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnergyOrb.M_EnergyOrb"));
+	UMaterialInterface* BoltMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt"));
+	UMaterialInterface* PlumeMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnginePlume.M_EnginePlume"));
+
+	if (Round == EFlightRound::Pulse)
+	{
+		if (Sphere)
+		{
+			BoltMesh->SetStaticMesh(Sphere);
+			BoltMesh->SetRelativeScale3D(FVector(3.2f * ActiveScale));
+			if (OrbMat)
+			{
+				UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(OrbMat, BoltMesh);
+				CoreMID->SetVectorParameterValue(TEXT("OrbColor"), FLinearColor::LerpUsingHSV(ActiveColor, FLinearColor::White, 0.35f));
+				CoreMID->SetScalarParameterValue(TEXT("Intensity"), 11.0f);
+				BoltMesh->SetMaterial(0, CoreMID);
+			}
+			AuraMesh->SetStaticMesh(Sphere);
+			AuraMesh->SetVisibility(true);
+			AuraMesh->SetRelativeScale3D(FVector(5.4f * ActiveScale));
+			if (BoltMat)
+			{
+				UMaterialInstanceDynamic* AuraMID = UMaterialInstanceDynamic::Create(BoltMat, AuraMesh);
+				AuraMID->SetVectorParameterValue(TEXT("BoltColor"), ActiveColor);
+				AuraMID->SetScalarParameterValue(TEXT("Intensity"), 5.5f);
+				AuraMesh->SetMaterial(0, AuraMID);
+			}
+		}
+		return;
+	}
+
+	if (bSeeker && Sphere)
 	{
 		BoltMesh->SetStaticMesh(Sphere);
-		BoltMesh->SetRelativeScale3D(FVector(bSeeker ? 3.6f : 2.9f));
+		BoltMesh->SetRelativeScale3D(FVector(4.4f));
+		if (OrbMat)
+		{
+			UMaterialInstanceDynamic* OrbMID = UMaterialInstanceDynamic::Create(OrbMat, BoltMesh);
+			OrbMID->SetVectorParameterValue(TEXT("OrbColor"), ActiveColor);
+			OrbMID->SetScalarParameterValue(TEXT("Intensity"), 12.0f);
+			BoltMesh->SetMaterial(0, OrbMID);
+		}
+		// Outer swirling plasma halo ring
+		SeekerRing = NewObject<UStaticMeshComponent>(this);
+		SeekerRing->SetStaticMesh(Sphere);
+		SeekerRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SeekerRing->SetCastShadow(false);
+		SeekerRing->SetupAttachment(Collision);
+		SeekerRing->SetRelativeScale3D(FVector(7.8f, 7.8f, 0.7f));
+		if (BoltMat)
+		{
+			UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(BoltMat, SeekerRing);
+			RingMID->SetVectorParameterValue(TEXT("BoltColor"), FLinearColor::LerpUsingHSV(ActiveColor, FLinearColor::White, 0.25f));
+			RingMID->SetScalarParameterValue(TEXT("Intensity"), 7.0f);
+			SeekerRing->SetMaterial(0, RingMID);
+		}
+		SeekerRing->RegisterComponent();
+		AuraMesh->SetVisibility(false);
 	}
-	if (Round == EFlightRound::Pulse) return;
-
-	// Exhaust samples stay behind in world space as seekers and guided rockets curve.
-	UMaterialInterface* Glow = BoltMesh->GetMaterial(0);
-	if (bRocket)
+	else if (bRocket)
 	{
-		BoltMesh->SetRelativeScale3D(FVector(1.7f, 1.7f, 6.8f));
+		AuraMesh->SetVisibility(false);
+		BoltMesh->SetRelativeScale3D(FVector(1.8f, 1.8f, 7.5f));
 		if (BoltMesh->GetStaticMesh())
 		{
 			BoltMesh->SetMaterial(0, BoltMesh->GetStaticMesh()->GetMaterial(0));
 		}
-		if (Sphere)
+		// Glowing warhead nose cone
+		if (Sphere && BoltMat)
 		{
 			UStaticMeshComponent* Nose = NewObject<UStaticMeshComponent>(this);
 			Nose->SetStaticMesh(Sphere);
 			Nose->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Nose->SetCastShadow(false);
 			Nose->SetupAttachment(Collision);
-			Nose->SetRelativeLocation(FVector(330.f, 0.f, 0.f));
-			Nose->SetRelativeScale3D(FVector(2.5f, 1.9f, 1.9f));
-			Nose->SetMaterial(0, Glow);
+			Nose->SetRelativeLocation(FVector(360.f, 0.f, 0.f));
+			Nose->SetRelativeScale3D(FVector(2.8f, 2.0f, 2.0f));
+			UMaterialInstanceDynamic* NoseMID = UMaterialInstanceDynamic::Create(BoltMat, Nose);
+			NoseMID->SetVectorParameterValue(TEXT("BoltColor"), ActiveColor);
+			NoseMID->SetScalarParameterValue(TEXT("Intensity"), 11.0f);
+			Nose->SetMaterial(0, NoseMID);
 			Nose->RegisterComponent();
 		}
-	}
-	if (Sphere)
-	{
-		for (int32 I = 0; I < 8; ++I)
+		// Blazing orange-white afterburner cone on the rocket tail
+		if (Cone && PlumeMat)
 		{
+			UStaticMeshComponent* Flame = NewObject<UStaticMeshComponent>(this);
+			Flame->SetStaticMesh(Cone);
+			Flame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Flame->SetCastShadow(false);
+			Flame->SetupAttachment(Collision);
+			Flame->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+			Flame->SetRelativeLocation(FVector(-620.f, 0.f, 0.f));
+			Flame->SetRelativeScale3D(FVector(2.4f, 2.4f, 6.2f));
+			UMaterialInstanceDynamic* FlameMID = UMaterialInstanceDynamic::Create(PlumeMat, Flame);
+			FlameMID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor(1.0f, 0.56f, 0.14f));
+			Flame->SetMaterial(0, FlameMID);
+			Flame->RegisterComponent();
+		}
+	}
+
+	// Rich color-gradient comet / rocket exhaust wake staying behind in world space
+	if (Sphere && BoltMat)
+	{
+		const int32 Segs = bRocket ? 12 : 10;
+		for (int32 I = 0; I < Segs; ++I)
+		{
+			const float Frac = float(I) / float(Segs - 1);
 			UStaticMeshComponent* Ember = NewObject<UStaticMeshComponent>(this);
 			Ember->SetStaticMesh(Sphere);
 			Ember->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -260,12 +387,19 @@ void AFighterProjectile::ConfigureRound(EFlightRound InRound, AActor* Target)
 			Ember->SetupAttachment(Collision);
 			Ember->SetAbsolute(true, false, false);
 			Ember->SetWorldLocation(GetActorLocation());
-			Ember->SetRelativeScale3D(FVector(2.5f - I * 0.28f));
-			Ember->SetMaterial(0, Glow);
+			Ember->SetRelativeScale3D(FVector(FMath::Lerp(bRocket ? 3.2f : 3.0f, 0.55f, Frac)));
+			UMaterialInstanceDynamic* TrailMID = UMaterialInstanceDynamic::Create(BoltMat, Ember);
+			const FLinearColor TCol = bRocket
+				? FLinearColor::LerpUsingHSV(FLinearColor(1.0f, 0.85f, 0.25f), FLinearColor(0.95f, 0.22f, 0.04f), Frac)
+				: FLinearColor::LerpUsingHSV(ActiveColor, FLinearColor(0.6f, 0.2f, 1.0f), Frac * 0.45f);
+			TrailMID->SetVectorParameterValue(TEXT("BoltColor"), TCol);
+			TrailMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Lerp(8.5f, 2.2f, Frac));
+			Ember->SetMaterial(0, TrailMID);
 			Ember->RegisterComponent();
 			Trail.Add(Ember);
 		}
 	}
+
 	if (bSeeker || bRocket)
 	{
 		GuidanceTarget = Target;
@@ -280,7 +414,6 @@ void AFighterProjectile::Tick(float Dt)
 
 	const FVector CurLocation(GetActorLocation().X, GetActorLocation().Y, 0.f);
 
-	// Swept relative-motion interception check catches oblique fast crossings at 30/60/120 FPS.
 	if (bPlayerOwned)
 	{
 		const float MyRadius = GetCollisionRadius();
@@ -301,6 +434,11 @@ void AFighterProjectile::Tick(float Dt)
 	}
 
 	Age += Dt;
+	if (SeekerRing)
+	{
+		SeekerRing->AddLocalRotation(FRotator(180.f * Dt, 320.f * Dt, 90.f * Dt));
+	}
+
 	const bool bRocket = Round == EFlightRound::Rocket;
 	const bool bSeeker = Round == EFlightRound::Seeker;
 
@@ -309,12 +447,10 @@ void AFighterProjectile::Tick(float Dt)
 		AActor* Target = GuidanceTarget.Get();
 		if (Target && !IsGuidanceTargetAlive(Target))
 		{
-			// Dead/escaped target clears pursuit permanently; never acquires a replacement.
 			GuidanceTarget.Reset();
 			Target = nullptr;
 		}
 
-		// Frame-rate independent RS2 25 Hz momentum retention: V' = 0.8 * V + 0.2 * TargetVel.
 		const float BlendAlpha = 1.f - FMath::Pow(0.8f, Dt * 25.f);
 		FVector Vel(Movement->Velocity.X, Movement->Velocity.Y, 0.f);
 
@@ -327,7 +463,6 @@ void AFighterProjectile::Tick(float Dt)
 				const FVector DesiredDir = ToTarget.GetSafeNormal2D();
 				if (!DesiredDir.IsNearlyZero())
 				{
-					// Boomerang pursuit: slows on reversal and curls back while target remains alive.
 					Vel = FMath::Lerp(Vel, DesiredDir * NominalSpeed, BlendAlpha);
 					Vel.Z = 0.f;
 					Movement->Velocity = Vel;
@@ -338,7 +473,6 @@ void AFighterProjectile::Tick(float Dt)
 		{
 			if (Target)
 			{
-				// RS2 Grade 4 rocket: turns heading by at most 0.8 of a 32-direction frame per 25 Hz tick (9 deg/tick = 225 deg/s).
 				const FVector ToTarget(Target->GetActorLocation().X - CurLocation.X,
 				                       Target->GetActorLocation().Y - CurLocation.Y, 0.f);
 				if (!ToTarget.IsNearlyZero())
@@ -353,18 +487,18 @@ void AFighterProjectile::Tick(float Dt)
 			Vel.Z = 0.f;
 			Movement->Velocity = Vel;
 		}
-	}
 
-	if (Trail.Num() > 0)
-	{
-		const FVector Heading = Movement->Velocity.GetSafeNormal2D();
-		FVector Previous = CurLocation - Heading * (bRocket ? 380.f : 100.f);
-		for (UStaticMeshComponent* Ember : Trail)
+		if (Trail.Num() > 0)
 		{
-			if (!Ember) continue;
-			const FVector Here = FMath::Lerp(Ember->GetComponentLocation(), Previous, 1.f - FMath::Exp(-Dt * 42.f));
-			Ember->SetWorldLocation(Here);
-			Previous = Here;
+			const FVector Heading = Movement->Velocity.GetSafeNormal2D();
+			FVector Previous = CurLocation - Heading * (bRocket ? 420.f : 110.f);
+			for (UStaticMeshComponent* Ember : Trail)
+			{
+				if (!Ember) continue;
+				const FVector Here = FMath::Lerp(Ember->GetComponentLocation(), Previous, 1.f - FMath::Exp(-Dt * 42.f));
+				Ember->SetWorldLocation(Here);
+				Previous = Here;
+			}
 		}
 	}
 
@@ -424,11 +558,11 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
 
 	if (Round == EFlightRound::Rocket)
 	{
-		ASpaceEffectActor::SpawnExplosion(GetWorld(), ImpactLoc, 0.82f);
+		ASpaceEffectActor::SpawnExplosion(GetWorld(), ImpactLoc, 0.92f);
 	}
 	else
 	{
-		ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, ActiveColor, 1.1f);
+		ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, ActiveColor, 1.35f);
 	}
 	Destroy();
 }

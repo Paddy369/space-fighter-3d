@@ -129,13 +129,27 @@ void AAIShip::AttachExhaust()
 		Plume->SetCastShadow(false);
 		Plume->SetupAttachment(HullMesh, SocketName);
 		Plume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Plume->SetRelativeLocation(FVector(185.f * Scale, 0.f, 0.f));
-		Plume->SetRelativeScale3D(FVector(1.05f * Scale, 1.05f * Scale, 3.6f * Scale));
+		Plume->SetRelativeLocation(FVector(195.f * Scale, 0.f, 0.f));
+		Plume->SetRelativeScale3D(FVector(1.18f * Scale, 1.18f * Scale, 4.1f * Scale));
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(PlumeMat, Plume);
 		MID->SetVectorParameterValue(TEXT("FlameColor"), Color);
 		Plume->SetMaterial(0, MID);
 		Plume->RegisterComponent();
 		ExhaustPlumes.Add(Plume);
+
+		UStaticMeshComponent* Core = NewObject<UStaticMeshComponent>(this);
+		Core->SetStaticMesh(ConeMesh);
+		Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Core->SetCastShadow(false);
+		Core->SetupAttachment(HullMesh, SocketName);
+		Core->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+		Core->SetRelativeLocation(FVector(135.f * Scale, 0.f, 0.f));
+		Core->SetRelativeScale3D(FVector(0.55f * Scale, 0.55f * Scale, 2.7f * Scale));
+		UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(PlumeMat, Core);
+		CoreMID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.72f));
+		Core->SetMaterial(0, CoreMID);
+		Core->RegisterComponent();
+		ExhaustPlumes.Add(Core);
 	}
 }
 
@@ -200,6 +214,7 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	if (Remainder > 0.f)
 	{
 		CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
+		UBattleAudio::Play(GetWorld(), TEXT("HullHit"), GetActorLocation(), 0.22f, 0.12f);
 	}
 	if (CurrentHull <= 0.f)
 	{
@@ -400,6 +415,8 @@ void AAIShip::FireAt(AActor* Target)
 			Dir = GetActorForwardVector().GetSafeNormal2D();
 		}
 
+		ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), FlatOrigin + Dir * 90.f, Dir, Color,
+		                                    ShipLengthCm > 4500.f ? 1.35f : 0.85f);
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

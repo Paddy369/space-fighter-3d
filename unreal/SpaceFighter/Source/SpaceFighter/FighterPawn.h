@@ -190,6 +190,7 @@ private:
 	{
 		FName SocketName;
 		TObjectPtr<UStaticMeshComponent> Plume;
+		TObjectPtr<UStaticMeshComponent> CorePlume;
 		TObjectPtr<UPointLightComponent> Light;
 		float BaseScale = 1.f;
 	};
@@ -239,6 +240,7 @@ private:
 
 	bool bCutsceneControl = false;
 	bool bBoosting = false;
+	bool bWasBoosting = false;
 
 	TWeakObjectPtr<AAIShip> LockedTarget;
 };

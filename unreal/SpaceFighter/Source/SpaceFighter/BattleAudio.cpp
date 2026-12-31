@@ -18,11 +18,10 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
     const FVector Ray = Rotation.Vector();
     const FVector Focus = Ray.Z < -0.5 ? Eye - Ray * (Eye.Z / Ray.Z) : Eye;
     const float Distance = FVector::Dist2D(Focus, Position);
-    const float Volume = Gain * (1.f - FMath::SmoothStep(4000.f, 44500.f, Distance));
+    const float Volume = Gain * (1.f - FMath::SmoothStep(5500.f, 52000.f, Distance));
     if (Volume < 0.012f) return;
 
-    // A formation entering together should produce one arrival, not a sum of
-    // identical waveforms. Limit each sound independently within this world.
+    // Limit each sound cue independently to prevent clipping during dense volleys.
     double& Next = Mix->NextPlay.FindOrAdd(Cue);
     if (World->GetTimeSeconds() < Next) return;
     Next = World->GetTimeSeconds() + Interval;
@@ -32,5 +31,5 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
         const FString Path = FString::Printf(TEXT("/Game/Audio/SFX_%s.SFX_%s"), *Cue.ToString(), *Cue.ToString());
         Sound = LoadObject<USoundBase>(nullptr, *Path);
     }
-    if (Sound) UGameplayStatics::PlaySound2D(World, Sound, Volume, FMath::FRandRange(0.94f, 1.06f));
+    if (Sound) UGameplayStatics::PlaySound2D(World, Sound, Volume, FMath::FRandRange(0.93f, 1.07f));
 }

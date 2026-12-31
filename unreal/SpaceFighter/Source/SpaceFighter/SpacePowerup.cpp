@@ -30,11 +30,16 @@ ASpacePowerup::ASpacePowerup()
 	RingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RingMesh->SetCastShadow(false);
 
+	OuterRingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OuterRingMesh"));
+	OuterRingMesh->SetupAttachment(RootComponent);
+	OuterRingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	OuterRingMesh->SetCastShadow(false);
+
 	GlowLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GlowLight"));
 	GlowLight->SetupAttachment(RootComponent);
 	GlowLight->SetCastShadows(false);
-	GlowLight->SetIntensity(24000.f);
-	GlowLight->SetAttenuationRadius(3400.f);
+	GlowLight->SetIntensity(48000.f);
+	GlowLight->SetAttenuationRadius(4500.f);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereAsset(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereAsset.Succeeded())
@@ -47,6 +52,7 @@ ASpacePowerup::ASpacePowerup()
 	{
 		CylinderMesh = CylAsset.Object;
 		RingMesh->SetStaticMesh(CylAsset.Object);
+		OuterRingMesh->SetStaticMesh(CylAsset.Object);
 	}
 }
 
@@ -54,11 +60,11 @@ FLinearColor ASpacePowerup::ColorForType(EPowerupType Type)
 {
 	switch (Type)
 	{
-	case EPowerupType::ShieldBoost: return FLinearColor(0.14f, 1.0f, 0.56f);
-	case EPowerupType::BeamWeapon:  return FLinearColor(0.24f, 0.78f, 1.0f);
-	case EPowerupType::BoltWeapon:  return FLinearColor(1.0f, 0.86f, 0.18f);
-	case EPowerupType::Rockets:     return FLinearColor(1.0f, 0.34f, 0.10f);
-	case EPowerupType::DoubleFire:  return FLinearColor(1.0f, 0.22f, 0.92f);
+	case EPowerupType::ShieldBoost: return FLinearColor(0.10f, 1.0f, 0.58f);
+	case EPowerupType::BeamWeapon:  return FLinearColor(0.24f, 0.72f, 1.0f);
+	case EPowerupType::BoltWeapon:  return FLinearColor(1.0f, 0.88f, 0.14f);
+	case EPowerupType::Rockets:     return FLinearColor(1.0f, 0.30f, 0.08f);
+	case EPowerupType::DoubleFire:  return FLinearColor(1.0f, 0.18f, 0.96f);
 	default:                        return FLinearColor::White;
 	}
 }
@@ -96,7 +102,6 @@ void ASpacePowerup::InitPowerup(EPowerupType InType, const FVector& VictimVeloci
 	PowerupType = InType;
 	Age = 0.f;
 
-	// RS2 oSpaceship 906: pickup drifts at 30% of destroyed ship's velocity (with gentle fallback drift).
 	FVector Vel(VictimVelocity.X * 0.30f, VictimVelocity.Y * 0.30f, 0.f);
 	if (Vel.Size2D() < 260.f)
 	{
@@ -106,18 +111,28 @@ void ASpacePowerup::InitPowerup(EPowerupType InType, const FVector& VictimVeloci
 	DriftVelocity = Vel.GetClampedToMaxSize(1100.f);
 
 	const FLinearColor Color = ColorForType(PowerupType);
-	CoreMesh->SetRelativeScale3D(FVector(5.2f, 5.2f, 5.2f));
-	RingMesh->SetRelativeScale3D(FVector(8.6f, 8.6f, 0.45f));
+	CoreMesh->SetRelativeScale3D(FVector(5.8f));
+	RingMesh->SetRelativeScale3D(FVector(9.6f, 9.6f, 0.45f));
+	OuterRingMesh->SetRelativeScale3D(FVector(12.2f, 12.2f, 0.35f));
 
-	if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
+	if (UMaterialInterface* OrbMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_EnergyOrb.M_EnergyOrb")))
 	{
-		UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(Mat, CoreMesh);
-		CoreMID->SetVectorParameterValue(TEXT("BoltColor"), Color);
+		UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(OrbMat, CoreMesh);
+		CoreMID->SetVectorParameterValue(TEXT("OrbColor"), Color);
+		CoreMID->SetScalarParameterValue(TEXT("Intensity"), 11.5f);
 		CoreMesh->SetMaterial(0, CoreMID);
-
-		UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(Mat, RingMesh);
-		RingMID->SetVectorParameterValue(TEXT("BoltColor"), FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.45f));
+	}
+	if (UMaterialInterface* BoltMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PlasmaBolt.M_PlasmaBolt")))
+	{
+		UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(BoltMat, RingMesh);
+		RingMID->SetVectorParameterValue(TEXT("BoltColor"), FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.40f));
+		RingMID->SetScalarParameterValue(TEXT("Intensity"), 8.5f);
 		RingMesh->SetMaterial(0, RingMID);
+
+		UMaterialInstanceDynamic* OuterMID = UMaterialInstanceDynamic::Create(BoltMat, OuterRingMesh);
+		OuterMID->SetVectorParameterValue(TEXT("BoltColor"), Color);
+		OuterMID->SetScalarParameterValue(TEXT("Intensity"), 6.2f);
+		OuterRingMesh->SetMaterial(0, OuterMID);
 	}
 	if (GlowLight)
 	{
@@ -136,7 +151,6 @@ void ASpacePowerup::Tick(float DeltaTime)
 		return;
 	}
 
-	// Drift and bounce off sector boundaries (RS2 oPowerup 52-71).
 	FVector Loc = GetActorLocation() + DriftVelocity * Dt;
 	Loc.Z = 0.f;
 	constexpr float Bound = 52000.f;
@@ -146,14 +160,16 @@ void ASpacePowerup::Tick(float DeltaTime)
 	else if (Loc.Y > Bound) { Loc.Y = Bound; DriftVelocity.Y = -FMath::Abs(DriftVelocity.Y); }
 	SetActorLocation(Loc);
 
-	// Pulse and spin for strong 2.5D readability; blink during final 4 seconds before expiry.
-	const float Pulse = 1.0f + 0.16f * FMath::Sin(Age * 7.5f);
+	const float Pulse = 1.0f + 0.18f * FMath::Sin(Age * 7.5f);
 	const bool bVisible = (Age < MaxLifetime - 4.f) || (FMath::Fmod(Age, 0.24f) < 0.14f);
 	CoreMesh->SetVisibility(bVisible);
 	RingMesh->SetVisibility(bVisible);
-	CoreMesh->SetRelativeScale3D(FVector(5.2f * Pulse));
-	RingMesh->SetRelativeScale3D(FVector(8.8f * Pulse, 8.8f * Pulse, 0.45f));
-	RingMesh->AddLocalRotation(FRotator(35.f * Dt, 110.f * Dt, 55.f * Dt));
+	OuterRingMesh->SetVisibility(bVisible);
+	CoreMesh->SetRelativeScale3D(FVector(5.8f * Pulse));
+	RingMesh->SetRelativeScale3D(FVector(9.6f * Pulse, 9.6f * Pulse, 0.45f));
+	OuterRingMesh->SetRelativeScale3D(FVector(12.2f * (1.0f + 0.08f * FMath::Cos(Age * 5.2f)), 12.2f * (1.0f + 0.08f * FMath::Cos(Age * 5.2f)), 0.35f));
+	RingMesh->AddLocalRotation(FRotator(42.f * Dt, 130.f * Dt, 65.f * Dt));
+	OuterRingMesh->AddLocalRotation(FRotator(-55.f * Dt, -90.f * Dt, 85.f * Dt));
 
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
@@ -165,10 +181,10 @@ void ASpacePowerup::Tick(float DeltaTime)
 			{
 				It->AddPickupScore(500);
 			}
-			ASpaceEffectActor::SpawnHitSpark(GetWorld(), Loc, ColorForType(PowerupType), 2.1f);
-			if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_TargetLock.SFX_TargetLock")))
+			ASpaceEffectActor::SpawnHitSpark(GetWorld(), Loc, ColorForType(PowerupType), 2.5f);
+			if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Pickup.SFX_Pickup")))
 			{
-				UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.45f, 1.32f);
+				UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.52f, 1.0f);
 			}
 			Destroy();
 		}

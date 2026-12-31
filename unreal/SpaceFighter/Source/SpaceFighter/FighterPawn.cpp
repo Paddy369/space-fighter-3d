@@ -231,6 +231,7 @@ void AFighterPawn::RebuildSocketAttachments()
 	for (FEngineAttachment& Att : EngineAttachments)
 	{
 		if (Att.Plume) Att.Plume->DestroyComponent();
+		if (Att.CorePlume) Att.CorePlume->DestroyComponent();
 		if (Att.Light) Att.Light->DestroyComponent();
 	}
 	EngineAttachments.Empty();
@@ -271,10 +272,21 @@ void AFighterPawn::RebuildSocketAttachments()
 			Plume->SetMaterial(0, MID);
 			Plume->RegisterComponent();
 
+			UStaticMeshComponent* CorePlume = NewObject<UStaticMeshComponent>(this);
+			CorePlume->SetStaticMesh(ConeMesh);
+			CorePlume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			CorePlume->SetCastShadow(false);
+			CorePlume->SetupAttachment(HullMesh, SocketName);
+			CorePlume->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+			UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(PlumeMat, CorePlume);
+			CoreMID->SetVectorParameterValue(TEXT("FlameColor"), FLinearColor::LerpUsingHSV(ExhaustColor, FLinearColor::White, 0.72f));
+			CorePlume->SetMaterial(0, CoreMID);
+			CorePlume->RegisterComponent();
+
 			UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
 			Light->SetLightColor(ExhaustColor);
-			Light->SetIntensity(5500.f * BaseScale);
-			Light->SetAttenuationRadius(2000.f * BaseScale);
+			Light->SetIntensity(9500.f * BaseScale);
+			Light->SetAttenuationRadius(2600.f * BaseScale);
 			Light->SetCastShadows(false);
 			Light->SetupAttachment(HullMesh, SocketName);
 			Light->SetRelativeLocation(FVector(120.f * BaseScale, 0.f, 0.f));
@@ -283,6 +295,7 @@ void AFighterPawn::RebuildSocketAttachments()
 			FEngineAttachment Att;
 			Att.SocketName = SocketName;
 			Att.Plume = Plume;
+			Att.CorePlume = CorePlume;
 			Att.Light = Light;
 			Att.BaseScale = BaseScale;
 			EngineAttachments.Add(Att);
@@ -298,18 +311,34 @@ void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive)
 	const float BoostFactor = bBoostActive ? 1.8f : 1.0f;
 	const float Factor = BaseFactor * BoostFactor * Pulse;
 
+	const FLinearColor BoostTint = bBoostActive
+		? FLinearColor(0.55f, 0.90f, 1.0f)
+		: FShipCatalog::FactionAccent(CurrentFaction);
+
 	for (FEngineAttachment& Att : EngineAttachments)
 	{
 		if (Att.Plume)
 		{
-			const float Len = 3.2f * Att.BaseScale * Factor;
-			const float Width = (bBoostActive ? 1.25f : 0.95f) * Att.BaseScale;
+			const float Len = 3.8f * Att.BaseScale * Factor;
+			const float Width = (bBoostActive ? 1.45f : 1.08f) * Att.BaseScale;
 			Att.Plume->SetRelativeLocation(FVector(55.f * Len, 0.f, 0.f));
 			Att.Plume->SetRelativeScale3D(FVector(Width, Width, Len));
+			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Att.Plume->GetMaterial(0)))
+			{
+				MID->SetVectorParameterValue(TEXT("FlameColor"), BoostTint);
+			}
+		}
+		if (Att.CorePlume)
+		{
+			const float CoreLen = 2.6f * Att.BaseScale * Factor;
+			const float CoreWidth = (bBoostActive ? 0.72f : 0.52f) * Att.BaseScale;
+			Att.CorePlume->SetRelativeLocation(FVector(52.f * CoreLen, 0.f, 0.f));
+			Att.CorePlume->SetRelativeScale3D(FVector(CoreWidth, CoreWidth, CoreLen));
 		}
 		if (Att.Light)
 		{
-			Att.Light->SetIntensity(5000.f * Att.BaseScale * Factor);
+			Att.Light->SetLightColor(BoostTint);
+			Att.Light->SetIntensity(9500.f * Att.BaseScale * Factor);
 		}
 	}
 }
@@ -342,6 +371,10 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	{
 		CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
 		ASpaceEffectActor::SpawnHitSpark(GetWorld(), GetActorLocation(), FLinearColor(1.0f, 0.46f, 0.20f), 1.6f);
+		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_HullHit.SFX_HullHit")))
+		{
+			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.34f, FMath::FRandRange(0.92f, 1.08f));
+		}
 	}
 
 	if (CurrentHull <= 0.f)
@@ -498,7 +531,14 @@ void AFighterPawn::SelectWeaponMode(EPilotWeaponMode Mode)
 	if (Mode == EPilotWeaponMode::Beam && BeamAmmo <= 0) return;
 	if (Mode == EPilotWeaponMode::Bolt && BoltAmmo <= 0) return;
 	if (Mode == EPilotWeaponMode::Rockets && RocketAmmo <= 0) return;
-	ActiveWeaponMode = Mode;
+	if (ActiveWeaponMode != Mode)
+	{
+		ActiveWeaponMode = Mode;
+		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WeaponSwitch.SFX_WeaponSwitch")))
+		{
+			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.28f);
+		}
+	}
 }
 
 void AFighterPawn::CycleWeaponMode(int32 Direction)
@@ -519,7 +559,14 @@ void AFighterPawn::CycleWeaponMode(int32 Direction)
 		    (Cand == EPilotWeaponMode::Bolt && BoltAmmo > 0) ||
 		    (Cand == EPilotWeaponMode::Rockets && RocketAmmo > 0))
 		{
-			ActiveWeaponMode = Cand;
+			if (ActiveWeaponMode != Cand)
+			{
+				ActiveWeaponMode = Cand;
+				if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_WeaponSwitch.SFX_WeaponSwitch")))
+				{
+					UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.28f);
+				}
+			}
 			return;
 		}
 	}
@@ -538,37 +585,39 @@ void AFighterPawn::FirePrimary()
 		ActiveWeaponMode = EPilotWeaponMode::Pulse;
 	}
 
-	FLinearColor BoltColor = FShipCatalog::FactionBolt(CurrentFaction);
+	FLinearColor BoltColor = CurrentFaction == EShipFaction::Katuri
+		? FLinearColor(0.12f, 0.96f, 1.0f)
+		: FLinearColor(1.0f, 0.42f, 0.14f);
 	float ShotSpeed = ProjectileSpeed;
 	float ShotDamage = 26.f;
-	float BoltScale = 1.0f;
+	float BoltScale = 1.08f;
 	EFlightRound RoundVisual = EFlightRound::Plasma;
 	const TCHAR* SoundPath = TEXT("/Game/Audio/SFX_Cannon.SFX_Cannon");
 
 	if (ActiveWeaponMode == EPilotWeaponMode::Beam)
 	{
-		BoltColor = FLinearColor(0.28f, 0.80f, 1.0f);
+		BoltColor = FLinearColor(0.42f, 0.58f, 1.0f);
 		ShotSpeed = ProjectileSpeed * 1.32f;
 		ShotDamage = 42.f;
-		BoltScale = 1.15f;
+		BoltScale = 1.28f;
 		SoundPath = TEXT("/Game/Audio/SFX_PlasmaFire.SFX_PlasmaFire");
 		BeamAmmo = FMath::Max(0, BeamAmmo - 1);
 	}
 	else if (ActiveWeaponMode == EPilotWeaponMode::Bolt)
 	{
-		BoltColor = FLinearColor(1.0f, 0.86f, 0.22f);
+		BoltColor = FLinearColor(1.0f, 0.84f, 0.14f);
 		ShotSpeed = ProjectileSpeed * 1.32f;
 		ShotDamage = 56.f;
-		BoltScale = 1.38f;
+		BoltScale = 1.48f;
 		SoundPath = TEXT("/Game/Audio/SFX_Ion.SFX_Ion");
 		BoltAmmo = FMath::Max(0, BoltAmmo - 1);
 	}
 	else if (ActiveWeaponMode == EPilotWeaponMode::Rockets)
 	{
-		BoltColor = FLinearColor(1.0f, 0.34f, 0.10f);
+		BoltColor = FLinearColor(1.0f, 0.30f, 0.06f);
 		ShotSpeed = ProjectileSpeed * 1.15f;
 		ShotDamage = 72.f;
-		BoltScale = 1.25f;
+		BoltScale = 1.32f;
 		RoundVisual = EFlightRound::Rocket;
 		SoundPath = TEXT("/Game/Audio/SFX_Rocket.SFX_Rocket");
 		RocketAmmo = FMath::Max(0, RocketAmmo - 1);
@@ -587,6 +636,7 @@ void AFighterPawn::FirePrimary()
 		{
 			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
 		}
+		ASpaceEffectActor::SpawnMuzzleFlash(World, FlatOrigin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale);
 		for (int32 T = 0; T < TandemCount; ++T)
 		{
 			FActorSpawnParameters Params;
@@ -640,7 +690,7 @@ void AFighterPawn::FireSalvo()
 
 	FVector ConvPoint;
 	const FVector AimDir = GetAimDirection(&ConvPoint);
-	const FLinearColor SalvoColor(1.0f, 0.85f, 0.28f);
+	const FLinearColor SalvoColor(1.0f, 0.26f, 0.90f);
 
 	auto SpawnHeavy = [this, World, ConvPoint, AimDir, SalvoColor](const FVector& Origin, const FVector& FallbackDir)
 	{
@@ -651,6 +701,7 @@ void AFighterPawn::FireSalvo()
 		{
 			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
 		}
+		ASpaceEffectActor::SpawnMuzzleFlash(World, FlatOrigin + Dir * 180.f, Dir, SalvoColor, 1.85f);
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.Instigator = this;
@@ -659,7 +710,7 @@ void AFighterPawn::FireSalvo()
 			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 220.f, Dir.Rotation(), Params))
 		{
 			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f),
-			                     SalvoColor, CurrentFaction, 72.f, 1.85f);
+			                     SalvoColor, CurrentFaction, 72.f, 1.95f);
 		}
 	};
 
@@ -676,9 +727,9 @@ void AFighterPawn::FireSalvo()
 		SpawnHeavy(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.62f), GetActorForwardVector());
 	}
 	AddCameraShake(160.f);
-	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Ion.SFX_Ion")))
+	if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_SalvoFire.SFX_SalvoFire")))
 	{
-		UGameplayStatics::PlaySound2D(World, Sfx, 0.45f, FMath::FRandRange(0.96f, 1.04f));
+		UGameplayStatics::PlaySound2D(World, Sfx, 0.48f, FMath::FRandRange(0.95f, 1.05f));
 	}
 }
 
@@ -828,6 +879,14 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	const bool bWantsBoost = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
 	bBoosting = bWantsBoost && CurrentBoost > 2.f;
+	if (bBoosting && !bWasBoosting)
+	{
+		if (USoundBase* Sfx = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_Boost.SFX_Boost")))
+		{
+			UGameplayStatics::PlaySound2D(GetWorld(), Sfx, 0.34f);
+		}
+	}
+	bWasBoosting = bBoosting;
 	if (bBoosting)
 	{
 		CurrentBoost = FMath::Max(0.f, CurrentBoost - 30.f * Dt);

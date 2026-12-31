@@ -55,6 +55,9 @@ protected:
 	TObjectPtr<UStaticMeshComponent> BoltMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> AuraMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> BoltLight;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -75,6 +78,7 @@ private:
 	float Age = 0.f;
 	float NominalSpeed = 22000.f;
 	float RocketYawDeg = 0.f;
+	float ActiveScale = 1.f;
 	bool bPlayerOwned = false;
 	bool bConsumed = false;
 
@@ -82,7 +86,13 @@ private:
 	TObjectPtr<UStaticMesh> SphereMesh;
 
 	UPROPERTY()
+	TObjectPtr<UStaticMesh> ConeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> SeekerRing;
+
+	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Trail;
 
-	FLinearColor ActiveColor = FLinearColor(0.28f, 0.98f, 0.86f);
+	FLinearColor ActiveColor = FLinearColor(0.14f, 0.96f, 1.0f);
 };

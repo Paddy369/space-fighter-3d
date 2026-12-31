@@ -14,15 +14,21 @@ MAP = "/Game/Maps/MissionOne"
 MATERIALS = (
     "M_SpaceBackdrop",
     "M_SiriusPrime",
+    "M_PlanetClouds",
     "M_SaturnRings",
     "M_Moon",
     "M_StarPoint",
     "M_PlanetAtmosphere",
+    "M_NebulaCloud",
+    "M_StarCorona",
     "M_PlasmaBolt",
+    "M_EnergyOrb",
     "M_EnginePlume",
     "M_WarpPortal",
     "M_ExplosionCore",
+    "M_ShockwaveRing",
     "M_ShieldHit",
+    "M_CapitalHull_Master",
 )
 
 

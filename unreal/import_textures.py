@@ -1,4 +1,4 @@
-"""Import equirectangular planet & moon PNG textures from build/textures/ into /Game/Textures/."""
+"""Import real planetary, skybox, normal & VFX PNG textures from build/textures/ into /Game/Textures/."""
 
 from pathlib import Path
 
@@ -14,7 +14,7 @@ ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 def main():
     pngs = sorted(SRC_DIR.glob("T_*.png"))
     if not pngs:
-        raise FileNotFoundError(f"No T_*.png textures found in {SRC_DIR}; run tools/make_planet_textures.py first")
+        raise FileNotFoundError(f"No T_*.png textures found in {SRC_DIR}; run tools/fetch_media_assets.py first")
 
     tasks = []
     for png in pngs:
@@ -31,20 +31,41 @@ def main():
 
     imported = 0
     for png in pngs:
-        asset_path = f"{DEST}/{png.stem}"
+        stem = png.stem
+        asset_path = f"{DEST}/{stem}"
         tex = ASSETS.load_asset(asset_path)
         if not isinstance(tex, ue.Texture2D):
             raise RuntimeError(f"Failed to import Texture2D: {asset_path}")
-        tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
-        if "HullDetail" in png.stem:
+
+        if stem in ("T_PlasmaNoise", "T_HexShield") or "HullDetail" in stem:
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("address_y", ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("srgb", False)
-            if "Normal" in png.stem:
+            if "Normal" in stem:
                 tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_NORMALMAP)
-        else:
+        elif stem.endswith("_Normal"):
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
-            if "Clouds" in png.stem:
+            tex.set_editor_property("srgb", False)
+            tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_NORMALMAP)
+        elif stem.startswith("T_Sky_"):
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
+            tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
+            tex.set_editor_property("srgb", True)
+            tex.set_editor_property("never_stream", True)
+            tex.set_editor_property("mip_gen_settings", ue.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        elif stem in ("T_Saturn_Rings", "T_NebulaWisp"):
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP)
+            tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
+            tex.set_editor_property("srgb", True)
+        else:
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
+            tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
+            if "Clouds" in stem:
                 tex.set_editor_property("srgb", False)
+            else:
+                tex.set_editor_property("srgb", True)
+
         ASSETS.save_loaded_asset(tex, only_if_is_dirty=False)
         imported += 1
 

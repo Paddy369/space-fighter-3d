@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "SpaceEnvironment.generated.h"
 
+class UAudioComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -44,6 +45,9 @@ private:
 	TObjectPtr<UStaticMeshComponent> PlanetMesh;
 
 	UPROPERTY(VisibleAnywhere, Category = "Environment")
+	TObjectPtr<UStaticMeshComponent> CloudMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Environment")
 	TObjectPtr<UStaticMeshComponent> AtmosphereMesh;
 
 	UPROPERTY(VisibleAnywhere, Category = "Environment")
@@ -55,14 +59,32 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Environment")
 	TObjectPtr<UStaticMeshComponent> JumpPointDisc;
 
+	UPROPERTY(VisibleAnywhere, Category = "Environment")
+	TObjectPtr<UStaticMeshComponent> SunCoronaMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Environment")
+	TArray<TObjectPtr<UStaticMeshComponent>> NebulaPlanes;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SkyMID;
+
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> PlanetMID;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> CloudMID;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> AtmosphereMID;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> JumpPointMID;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SunCoronaMID;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> NebulaMIDs;
 
 	UPROPERTY(VisibleAnywhere, Category = "Environment")
 	TObjectPtr<UPointLightComponent> PlanetRimLight;
@@ -76,8 +98,16 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Environment")
 	TObjectPtr<UInstancedStaticMeshComponent> StarsGold;
 
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> AmbientAudio;
+
 	void BuildStarfield();
-	void ApplyPlanetAppearance(const TCHAR* TexturePath, float CloudStrength, const FLinearColor& RimColor, const FLinearColor& AtmoColor);
+	void ApplySectorBackdrop(const TCHAR* SkyTexPath, const FLinearColor& SkyTint, float Brightness,
+	                         const FLinearColor& NebulaA, const FLinearColor& NebulaB,
+	                         const FLinearColor& SunColor);
+	void ApplyPlanetAppearance(const TCHAR* TexturePath, const TCHAR* CloudTexPath,
+	                           float CloudOpacity, float NightStrength, float OceanGloss,
+	                           const FLinearColor& RimColor, const FLinearColor& AtmoColor);
 
 	float PulseTime = 0.f;
 };

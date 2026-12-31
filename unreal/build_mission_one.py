@@ -69,17 +69,20 @@ def main():
     pp.set_editor_property("override_motion_blur_amount", True)
     pp.set_editor_property("motion_blur_amount", 0.0)
     pp.set_editor_property("override_bloom_intensity", True)
-    pp.set_editor_property("bloom_intensity", 0.65)
+    pp.set_editor_property("bloom_intensity", 0.78)
     pp.set_editor_property("override_bloom_threshold", True)
-    pp.set_editor_property("bloom_threshold", 1.25)
+    pp.set_editor_property("bloom_threshold", 1.15)
+    pp.set_editor_property("override_lens_flare_intensity", True)
+    pp.set_editor_property("lens_flare_intensity", 0.25)
     pp.set_editor_property("override_vignette_intensity", True)
-    pp.set_editor_property("vignette_intensity", 0.24)
+    pp.set_editor_property("vignette_intensity", 0.22)
     ppv.set_editor_property("settings", pp)
 
-    # Dramatic orbital 3-point lighting with explicit forward-shading priority.
-    add_light("Key", -38, 132, 5.6, (1.0, 0.93, 0.84), priority=2)
-    add_light("Rim", -18, -42, 2.6, (0.36, 0.84, 1.0), priority=1)
-    add_light("Keel fill", 48, 35, 1.35, (0.52, 0.44, 0.72), priority=0)
+    # Dramatic orbital 4-point lighting so ships shine in both tactical 2.5D and chase cameras.
+    add_light("Key", -38, 132, 6.2, (1.0, 0.94, 0.86), priority=3)
+    add_light("Rim", -18, -42, 3.0, (0.38, 0.86, 1.0), priority=2)
+    add_light("Chase fill", -16, 180, 1.9, (0.58, 0.72, 1.0), priority=1)
+    add_light("Keel fill", 48, 35, 1.45, (0.54, 0.46, 0.78), priority=0)
 
     cam_loc = ue.Vector(-18000, -16000, 38000)
     cam_rot = ue.MathLibrary.find_look_at_rotation(cam_loc, ue.Vector(-16000, -8000, -1200))

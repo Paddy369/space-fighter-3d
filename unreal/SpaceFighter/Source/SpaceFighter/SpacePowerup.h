@@ -46,6 +46,9 @@ private:
 	TObjectPtr<UStaticMeshComponent> RingMesh;
 
 	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> OuterRingMesh;
+
+	UPROPERTY()
 	TObjectPtr<UPointLightComponent> GlowLight;
 
 	UPROPERTY()
@@ -56,5 +59,5 @@ private:
 
 	FVector DriftVelocity = FVector::ZeroVector;
 	float Age = 0.f;
-	float MaxLifetime = 20.f; // RS2: 500 ticks @ 25 Hz = 20.0s
+	float MaxLifetime = 20.f;
 };
