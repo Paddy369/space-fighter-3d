@@ -40,8 +40,6 @@ def _orient_matrix(key: str) -> Matrix:
     rx90 = Matrix.Rotation(radians(90.0), 4, "X")
     ry90 = Matrix.Rotation(radians(90.0), 4, "Y")
     rz180 = Matrix.Rotation(radians(180.0), 4, "Z")
-    if key == "nautilus":
-        return rx90 @ rz90
     if key == "calyx":
         return Matrix.Rotation(radians(-90.0), 4, "X") @ rz90
     if key == "citadel":
@@ -386,7 +384,12 @@ def calibrate_native_pbr(obj, ship_key: str, input_path: Path, tex_dir: Path, te
 
 # Measured rear nozzle positions (+X forward, +Z up, meters) for Rodin Katuri meshes.
 RODIN_ENGINE_SOCKETS = {
-    "nautilus": {"Engine_Wing_L": (-44.1, -16.6, 0.0), "Engine_Wing_R": (-44.1, 16.6, 0.0)},
+    "vesper": {
+        "Engine_Core": (-8.04, 0.0, 0.28),
+        "Engine_Wing_L": (-6.85, -5.79, 0.35),
+        "Engine_Wing_R": (-6.85, 5.79, 0.35),
+    },
+    "nautilus": {"Engine_Wing_L": (-44.1, -16.6, -1.6), "Engine_Wing_R": (-44.1, 16.6, -1.6)},
     "manta": {"Engine_Wing_L": (-40.6, -21.5, 0.0), "Engine_Wing_R": (-40.6, 21.5, 0.0)},
     "calyx": {"Engine_Core_L": (-48.1, -7.2, 0.0), "Engine_Core_R": (-48.1, 7.2, 0.0)},
     "citadel": {"Engine_Core": (-70.1, 0.0, 0.0)},

@@ -59,6 +59,13 @@ def bind_sockets(mesh, specs):
     ASSETS.set_metadata_tag(mesh, "FleetSockets", ",".join(s["name"] for s in specs))
 
 
+def _clear_stale_subfolders(folder: str, name: str):
+    """Remove cached Interchange Materials/Textures/SourceLOD so updated GLBs never bind stale UVs."""
+    for sub in (f"{folder}/{name}/Textures", f"{folder}/{name}/Materials", f"{folder}/SourceLOD"):
+        if ASSETS.does_directory_exist(sub):
+            ASSETS.delete_directory(sub)
+
+
 def import_ship(record):
     info = json.loads(record.read_text(encoding="utf-8"))
     name = info["asset"]
@@ -69,6 +76,8 @@ def import_ship(record):
     lod = record.parent / (name + "_LOD1.glb")
     if not main.is_file() or not lod.is_file():
         raise FileNotFoundError(f"Rebuild {record.parent.name} before importing")
+    if os.getenv("SF_CLEAN_IMPORT", "0") == "1":
+        _clear_stale_subfolders(folder, name)
     mesh = import_mesh(main, folder)
     box = mesh.get_bounding_box()
     sizes = box.max - box.min

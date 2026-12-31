@@ -135,7 +135,7 @@ try {
         # 3. Import all 27 ships into /Game/Generated/Ships and disable Nanite on ship meshes
         $ImportArgs = @("tools\run_unreal.py", "unreal\import_fleet.py")
         if ($UsePublished) {
-            $ImportArgs += @("--env", "SF_IMPORT_PUBLISHED=1")
+            $ImportArgs += @("--env", "SF_IMPORT_PUBLISHED=1", "--env", "SF_CLEAN_IMPORT=1")
         }
         $ImportArgs += @("--expect", "Fleet import complete for 27 ships")
         Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $ImportArgs) -Label "Import 27 vessels into Unreal"

@@ -103,9 +103,8 @@ def _load_source_maps(ship_key: str, hull_mat, out_dir: Path):
     p_nrm = src_dir / "texture_normal.png"
     p_emi = src_dir / "texture_emissive.png"
 
-    # Vesper was re-unwrapped onto a new UV layout in refine_rodin_vesper.py, so always
-    # read its existing packed M_Vesper_PBR_* maps instead of Rodin's incompatible raw UV sheet.
-    use_raw_rodin = (ship_key != "vesper") and bool(bpy.context.scene.get("used_native_fast_path", True))
+    # Only read raw Rodin maps when the blend kept Rodin's native UV layout (used_native_fast_path=True).
+    use_raw_rodin = bool(bpy.context.scene.get("used_native_fast_path", False))
     if use_raw_rodin and p_diff.is_file():
         alb = _load_image_np(p_diff, "sRGB")
         h, w = alb.shape[:2]
@@ -388,8 +387,8 @@ def build_semantic_maps(ship_key: str, raw_alb: np.ndarray, raw_rgh: np.ndarray,
     blue_metal = ((b > r + 0.05) & (sat > 0.14)).astype(np.float32)
     gunmetal = ((sat <= 0.16) & (lum < 0.44)).astype(np.float32)
 
-    if ship_key == "vesper":
-        # Vesper already has separate hand-modeled glass & canopy geometry.
+    if not bool(bpy.context.scene.get("used_native_fast_path", False)):
+        # Legacy re-unwrapped meshes (e.g. hand-modeled Vesper) already have separate glass geometry.
         glass = np.zeros((h, w), dtype=np.float32)
     else:
         glass = ((lum < 0.14) & (sat <= 0.30) & (raw_rgh < 0.42)).astype(np.float32)
