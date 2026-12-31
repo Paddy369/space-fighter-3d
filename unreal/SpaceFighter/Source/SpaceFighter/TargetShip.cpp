@@ -8,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "SpaceEffectActor.h"
+#include "ShipCatalog.h"
 #include "UObject/ConstructorHelpers.h"
 
 ATargetShip::ATargetShip()
@@ -41,6 +42,7 @@ void ATargetShip::BeginPlay()
 {
 	Super::BeginPlay();
 	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
+	FShipCatalog::ApplyFinishes(HullMesh);
 	InitialTransform = GetActorTransform();
 	CurrentHealth = MaxHealth;
 	bDestroyed = false;

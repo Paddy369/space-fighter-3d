@@ -1,6 +1,10 @@
 #include "MissionOneDirector.h"
 
+#include "AIShip.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -213,5 +217,126 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         RecordReviewShotTelemetry(Name,TEXT("Instruments"));
         FScreenshotRequest::RequestScreenshot(ReviewOutDir / Name,false,false);
         if (ReviewStep == UE_ARRAY_COUNT(Captures)) ReviewFramesLeft = 5;
+    }
+}
+
+// Inspection only. Fit nine silhouettes to equal cells, then force both
+// imported LODs. This is separate from the true-scale comparison map.
+void AMissionOneDirector::UpdateFleetReview(float Dt)
+{
+    static const TCHAR* Views[] = { TEXT("overhead"),TEXT("quarter"),TEXT("belly"),TEXT("rear") };
+    static const FRotator Rotations[] = {
+        {0,90,0}, {24,63,-38}, {0,90,180}, {-77,0,0}
+    };
+    struct FPair
+    {
+        const TCHAR* Terran;
+        const TCHAR* Katuri;
+    };
+    static const FPair Pairs[] = {
+        {TEXT("kestrel"),TEXT("vesper")}, {TEXT("bulwark"),TEXT("scarab")},
+        {TEXT("lancer"),TEXT("manta")}, {TEXT("haven"),TEXT("chrysalis")},
+        {TEXT("outpost"),TEXT("starbase")}, {TEXT("fortress"),TEXT("citadel")}
+    };
+    constexpr int32 PageSize = 9;
+    constexpr int32 ViewCount = UE_ARRAY_COUNT(Views);
+    const auto& Catalog = FShipCatalog::GetAll();
+    const int32 Pages = FMath::DivideAndRoundUp(Catalog.Num(),PageSize);
+    const int32 GridCount = Pages*2*ViewCount;
+    if (ReviewStep >= GridCount+2*UE_ARRAY_COUNT(Pairs))
+    {
+        FinishSelfReview();
+        return;
+    }
+    const bool bGrid = ReviewStep < GridCount;
+    const bool bTactical = !bGrid && (ReviewStep-GridCount)%2 == 1;
+    const int32 Page = ReviewStep/(2*ViewCount);
+    const int32 Lod = (ReviewStep/ViewCount)%2;
+    const int32 View = ReviewStep%ViewCount;
+    const int32 Pair = (ReviewStep-GridCount)/2;
+    const TCHAR* Label = bGrid ? Views[View] : (bTactical ? TEXT("tactical") : TEXT("detail"));
+    UWorld* World = GetWorld();
+    APlayerController* PC = World->GetFirstPlayerController();
+    if (!PC || !CutsceneCamera) return;
+    ReviewTimeSum += Dt;
+    ReviewFrameCount++;
+
+    if (ReviewStage == 0)
+    {
+        ClearAllShips();
+        if (AHUD* HUD = PC->GetHUD()) HUD->bShowHUD = false;
+        if (APawn* Player = PC->GetPawn()) Player->SetActorHiddenInGame(true);
+        for (TActorIterator<ASpaceEnvironment> It(World); It; ++It)
+        {
+            It->SetActorHiddenInGame(bGrid);
+            if (ReviewStep == GridCount) It->SetSectorVisuals(3);
+        }
+        PC->SetViewTarget(CutsceneCamera);
+        PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+        if (bGrid)
+        {
+            CutsceneCamera->GetCameraComponent()->SetFieldOfView(15);
+            CutsceneCamera->SetActorLocationAndRotation(FVector(0,0,85000),FRotator(-90,0,0));
+            for (int32 I=0; I<PageSize && Page*PageSize+I<Catalog.Num(); ++I)
+            {
+                const FShipSpec& Spec = Catalog[Page*PageSize+I];
+                const FVector Center((1-I/3)*4150,(I%3-1)*7350+(View == 3 ? 0 : 375),0);
+                auto* Ship = SpawnFleetShip(Spec.Key,Spec.Faction,Center,FRotator::ZeroRotator,true);
+                if (!ensure(Ship && Ship->HullMesh->GetStaticMesh())) continue;
+                Ship->SetActorTickEnabled(false);
+                Ship->SetActorEnableCollision(false);
+                auto* Hull = Ship->HullMesh.Get();
+                UStaticMesh* Mesh = Hull->GetStaticMesh();
+                const FTransform Orientation(Rotations[View]);
+                const FBox Bounds = Mesh->GetBoundingBox().TransformBy(Orientation);
+                const FVector Size = Bounds.GetSize();
+                const double Scale = FMath::Min(2950./Size.X,4060./Size.Y);
+                Hull->SetWorldTransform(FTransform(Rotations[View],Center-Bounds.GetCenter()*Scale,FVector(Scale)));
+                Hull->SetForcedLodModel(Lod+1);
+                Hull->PrestreamTextures(4.f,true);
+                if (!Lod && !View)
+                {
+                    ensureMsgf(Mesh->GetNumLODs() >= 2,TEXT("Missing fleet LOD for %s"),*Spec.Key.ToString());
+                    UE_LOG(LogTemp, Display, TEXT("Inspect hull %s  LODs=%d  finish=%s"),*Spec.Key.ToString(),
+                           Mesh->GetNumLODs(),*GetNameSafe(Hull->GetMaterial(0)));
+                }
+            }
+            ReviewFramesLeft = View ? 5 : 12;
+        }
+        else
+        {
+            // Restore the in-game scale and automatic LOD selection. Compare
+            // the same pair under close inspection and from the pilot's
+            // default tactical camera distance, field of view and pitch.
+            const FPair& Keys = Pairs[Pair];
+            auto* Left = SpawnFleetShip(Keys.Terran,EShipFaction::Terran,FVector::ZeroVector,FRotator(0,55,0),true);
+            auto* Right = SpawnFleetShip(Keys.Katuri,EShipFaction::Katuri,FVector::ZeroVector,FRotator(0,-53,0),true);
+            if (!ensure(Left && Right)) return;
+            const float Span = FMath::Max(Left->GetShipLengthCm(),Right->GetShipLengthCm());
+            const float Separation = bTactical ? FMath::Max(5300.f,Span*.92f) : Span*.70f;
+            for (AAIShip* Ship : {Left,Right})
+            {
+                Ship->SetActorTickEnabled(false);
+                Ship->SetActorEnableCollision(false);
+                Ship->SetActorLocation(FVector(0,Ship == Left ? -Separation : Separation,0));
+                Ship->HullMesh->PrestreamTextures(4.f,true);
+            }
+            const FRotator Angle(bTactical ? -66.f : -34.f,0,0);
+            const float Distance = bTactical ? 40500.f : Span*(Pair < 4 ? 4.12f : 3.65f);
+            CutsceneCamera->GetCameraComponent()->SetFieldOfView(bTactical ? 62 : 46);
+            CutsceneCamera->SetActorLocationAndRotation(-Angle.Vector()*Distance,Angle);
+            ReviewFramesLeft = 14;
+        }
+        ReviewStage = 1;
+    }
+    if (--ReviewFramesLeft <= 0)
+    {
+        const FString Name = bGrid
+            ? FString::Printf(TEXT("fleet_%d_lod%d_%s.png"),Page+1,Lod,Label)
+            : FString::Printf(TEXT("pair_%d_%s.png"),Pair+1,Label);
+        RecordReviewShotTelemetry(Name,Label);
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / Name,false,false);
+        ++ReviewStep;
+        ReviewStage = 0;
     }
 }

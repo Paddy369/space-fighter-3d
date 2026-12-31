@@ -1,0 +1,169 @@
+// Object-space triplanar projection stays fixed through pitch, roll, LOD
+// switches and portal arrivals. The source meshes do not require UV unwraps.
+float3 n = normalize(LocalNormal);
+float3 weights = pow(abs(n),6.0);
+weights /= max(.0001,dot(weights,float3(1,1,1)));
+float HullRadius = length(HalfSize);
+float type = round(PanelType);
+float tile = clamp(HullRadius*.41,375,1980);
+if (type == 1) tile *= .86;
+if (type == 2) tile *= 1.52;
+float3 p = LocalPoint / tile + float3(.184,.371,.156);
+float2 deck = p.xy;
+float2 deckDx = ddx(deck);
+float2 deckDy = ddy(deck);
+float2 radial = float2(0,1);
+float2 tangent = float2(1,0);
+float radius = 0;
+float sector = 0;
+float deckMask = 0;
+
+// Wrap armour around the offset station hubs. Explicit derivatives keep
+// the mip level continuous through the seam at the back of each station.
+if (Station.y > 0 && type < 2)
+{
+    float2 xy = LocalPoint.xy - float2(Station.x,0);
+    float r = max(length(xy),.01);
+    radial = xy / r;
+    tangent = float2(-radial.y,radial.x);
+    float rate = Station.z * .159154943;
+    radius = r / Station.y;
+    sector = atan2(xy.y,xy.x+.001)*rate;
+    deck = float2(sector+.29,r/tile+.47);
+    float2 dx = ddx(LocalPoint.xy);
+    float2 dy = ddy(LocalPoint.xy);
+    deckDx = float2(dot(tangent,dx)*rate/r,dot(radial,dx)/tile);
+    deckDy = float2(dot(tangent,dy)*rate/r,dot(radial,dy)/tile);
+    deckMask = weights.z * smoothstep(.10,.24,radius) * (1-smoothstep(.86,.95,radius));
+}
+float3 x = Texture2DSample(PaintMap,PaintMapSampler,p.yz).rgb;
+float3 y = Texture2DSample(PaintMap,PaintMapSampler,p.xz).rgb;
+float3 z = Texture2DSampleGrad(PaintMap,PaintMapSampler,deck,deckDx,deckDy).rgb;
+float3 plate = x*weights.x + y*weights.y + z*weights.z;
+float intensity = dot(plate,float3(.26,.65,.09));
+
+float2 tiltX = Texture2DSample(DetailMap,DetailMapSampler,p.yz).rg*2-1;
+float2 tiltY = Texture2DSample(DetailMap,DetailMapSampler,p.xz).rg*2-1;
+float2 tiltZ = Texture2DSampleGrad(DetailMap,DetailMapSampler,deck,deckDx,deckDy).rg*2-1;
+tiltZ = tangent*tiltZ.x + radial*tiltZ.y;
+float3 relief = float3(0,tiltX)*weights.x + float3(tiltY.x,0,tiltY.y)*weights.y + float3(tiltZ,0)*weights.z;
+float3 slopes = relief - n*dot(relief,n);
+float3 finish = float3(Texture2DSample(FinishMap,FinishMapSampler,p.yz).r,
+                       Texture2DSample(FinishMap,FinishMapSampler,p.xz).r,
+                       Texture2DSampleGrad(FinishMap,FinishMapSampler,deck,deckDx,deckDy).r);
+float satin = dot(finish,weights);
+
+float3 tint = Paint;
+float3 coat = float3(.006,.019,.034);
+float pulse = .9+.1*sin(Clock*2.7 + LocalPoint.x*.001);
+float3 lights = 0;
+float metal = Finish.x;
+float rough = Finish.y;
+float emission = Finish.z;
+float depth = .79;
+if (type == 0)
+{
+    // Broad silver plates, recessed joints and small warning marks.
+    float cover = smoothstep(.042,.14,intensity);
+    float value = saturate(intensity*1.41);
+    // Retain the joint shadows and narrow grooves without turning
+    // the whole silhouette into alternating black and white tiles.
+    tint *= (.79+.22*value)*(.51+.49*cover);
+    if (Station.y > 0) tint *= 1-.12*deckMask;
+    tint += .025*float3(.28,.64,1)*value;
+    rough += (satin-.34)*.48;
+}
+else if (type <= 2)
+{
+    // A restrained amount of backlighting brings out the vent louvers
+    // and the hexagonal understructure in the Katuri carapace.
+    float3 led = float3(Texture2DSample(LampMap,LampMapSampler,p.yz).g,
+                        Texture2DSample(LampMap,LampMapSampler,p.xz).g,
+                        Texture2DSampleGrad(LampMap,LampMapSampler,deck,deckDx,deckDy).g);
+    float mask = dot(led,weights);
+    float k = saturate(intensity*6);
+    float factor = type == 1 ? .55+.72*k : .40+.70*k;
+    tint *= factor;
+    rough += (satin-.36)*.48;
+    lights = (type == 1 ? float3(.066,.63,1)*1.75 : float3(.02,.25,.38)*.94)*mask*pulse;
+    if (type == 1)
+    {
+        // Leave some vent banks unlit. Adjacent deck levels have
+        // different patterns so the lights do not read as dotted lines.
+        float2 slot = floor(deck*float2(2,3));
+        float bank = frac(dot(slot,float2(.38197,.61803))+.23);
+        lights *= lerp(1, .10+.9*smoothstep(.47,.78,bank), weights.z);
+        tint *= lerp(1, .86+.25*frac(slot.x*.71+slot.y*.43),weights.z);
+        float caution = smoothstep(.16,.42,plate.r-plate.b);
+        tint = lerp(tint,float3(.86,.43,.045),caution);
+    }
+    else
+    {
+        depth = .53;
+        lights += float3(.035,.007,.004)*(1-k);
+    }
+}
+else
+{
+    // Sensor glass and lit ports retain the shape of the original
+    // apertures. Horizontal ribs break up the reflection on the lens.
+    float band = sin(27*p.z+8*p.x);
+    depth = .08;
+    tint *= .82 + .18*band;
+    lights = Paint*emission*(1.85+.22*band)*pulse;
+    lights += float3(.009,.17,.28)*saturate(n.z*.73+.22)*(.47+.53*band);
+}
+
+// Separate the radial plates with recessed service lanes, amber
+// direction markings and paired docking lights. Keep the centre clear.
+if (Station.y > 0 && type < 2)
+{
+    float aa = max(fwidth(radius),.0004);
+    float lane = min(abs(radius-.492),abs(radius-.785));
+    float arc = abs(frac(sector)-.5);
+    float da = max(length(float2(deckDx.x,deckDy.x)),.001);
+    float groove = 1-smoothstep(.016,.020+aa,lane);
+    float spoke = smoothstep(.45-da*.5,.485+da*.5,arc);
+    float stripe = 1-smoothstep(.021,.028+aa,abs(radius-.657));
+    float marks = stripe*(1-smoothstep(.27,.29+da,arc));
+    tint = lerp(tint,float3(.032,.068,.107),deckMask*max(groove,.69*spoke));
+    tint = lerp(tint,float3(.92,.44,.038),deckMask*.89*marks);
+    float led = 1-smoothstep(.004,.006+aa,lane);
+    led *= 1-smoothstep(.30,.37+da,arc);
+    float guide = 1-smoothstep(.022,.035+da,abs(arc-.37));
+    guide *= 1-smoothstep(.041,.045+aa,abs(radius-.642));
+    float fade = 1-smoothstep(.012,.065,aa);
+    lights += deckMask*fade*pulse*(float3(.07,.82,1.4)*led + float3(1,.52,.06)*guide);
+    rough = lerp(rough,.47,groove*deckMask);
+}
+
+// Window banks belong on habitable decks, away from guns, deck markers
+// and antennae. Filter the narrow light slots before they become subpixel.
+if (type <= 2 && HullRadius > 1800)
+{
+    float along = abs(n.y) > abs(n.x) ? LocalPoint.x : LocalPoint.y;
+    float2 cell = float2(along/175,LocalPoint.z/295);
+    float2 f = abs(frac(cell)-.5);
+    float2 aa = max(fwidth(cell),.001);
+    float2 size = float2(.235,.066);
+    float2 pane = 1-smoothstep(size-.5*aa,size+.5*aa,f);
+    float port = frac(sin(dot(floor(cell),float2(31.48,7.36)))*317.31);
+    float row = frac(floor(cell.y)*.382+.07);
+    float bay = abs(frac((cell.x+row*4)/8)-.5);
+    float band = 1-smoothstep(.35,.38,bay);
+    float running = smoothstep(1800,4100,HullRadius)*smoothstep(.42,.88,1-abs(n.z));
+    float height = LocalPoint.z/max(1,HalfSize.z);
+    running *= 1-smoothstep(.25,.42,abs(height+.08));
+    running *= 1-smoothstep(.25,.70,max(aa.x,aa.y));
+    float glass = pane.x*pane.y*band*running*step(.18,port)*step(.28,row);
+    float3 light = lerp(float3(.17,.8,1),float3(1,.54,.19),step(.79,port));
+    if (type == 2) light = float3(.04,.77,.94)*.74;
+    lights += light*glass*1.35;
+    tint *= 1-.34*band*running*(1-smoothstep(.11,.18,f.y));
+}
+
+HullNormal = normalize(n + depth*slopes);
+HullGlow = lights + tint*coat;
+HullMetal = saturate(metal*.82);
+HullRough = clamp(rough,.14,.71);
+return float4(saturate(tint),1);

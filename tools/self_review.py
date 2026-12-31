@@ -38,6 +38,16 @@ SUITES = {
         "07_m10_apocalypse_now.png",
         "08_starbases_closeup.png",
     ),
+    "fleet": tuple(
+        f"fleet_{page}_lod{lod}_{view}.png"
+        for page in range(1, 4)
+        for lod in (0, 1)
+        for view in ("overhead", "quarter", "belly", "rear")
+    ) + tuple(
+        f"pair_{pair}_{view}.png"
+        for pair in range(1, 7)
+        for view in ("detail", "tactical")
+    ),
     "instruments": (
         "01_incoming.png",
         "02_flight_guide.png",
@@ -319,7 +329,7 @@ def main():
     print(f"  Nanite Usage Warnings:   {nanite_warnings}  [{'PASS' if nanite_warnings == 0 else 'WARN'}]")
     if mat_compile_errors > 0 or any(marker in log_text for marker in (
         "Critical error:", "Fatal error:", "Missing instrument font", "Missing effect material",
-        "Ensure condition failed:", "StaticShutdownAfterError",
+        "Ensure condition failed:", "StaticShutdownAfterError", "Missing fleet finish", "Missing fleet LOD",
     )):
         failed = True
 

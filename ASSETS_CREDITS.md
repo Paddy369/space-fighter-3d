@@ -29,6 +29,16 @@ via [ESA/Webb](https://esawebb.org/copyright/).
 
 Source addresses, filenames and exact file checksums are in `tools/fetch_media_assets.py`.
 
+## Ship and station surfaces
+
+The following LivePBR packs include a [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+dedication. The hull material projects their base colour, surface normals and
+roughness onto the original ship geometry. Two packs also supply light masks.
+
+- [Orbital White Cleanroom Bulkhead Panels](https://livepbr.com/textures/orbital-white-cleanroom-bulkhead-panels/) for Terran armour and docking decks.
+- [Gunmetal Cyan Louver Vent Grille](https://livepbr.com/textures/scifi-gunmetal-cyan-louver-vent-grille/) for dark machinery, engine housings and vent lights.
+- [Cyber Graphite Cyan Hex Armor](https://livepbr.com/textures/scifi-cyber-graphite-cyan-hex-armor/) for the Katuri starbase’s layered shell.
+
 ## Flight and combat audio
 
 [Discovery STS-131 launch and STS-132 landing gear](https://www.nasa.gov/historical-sounds/)

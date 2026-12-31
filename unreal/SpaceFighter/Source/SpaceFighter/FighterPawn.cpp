@@ -228,6 +228,7 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 		CurrentFaction = Spec.Faction;
 		FlightCombat::ConfigureHullCollision(HullMesh, CurrentFaction);
 		HullMesh->SetStaticMesh(Mesh);
+		FShipCatalog::ApplyFinishes(HullMesh);
 		RebuildSocketAttachments();
 		ApplyCameraStyle();
 	}

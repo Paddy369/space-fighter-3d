@@ -89,7 +89,7 @@ for the utility textures. The C++ baker ray-marches fire and smoke once,
 outside the game, and pipes the resulting RGBA atlas to FFmpeg.
 
 ```sh
-python3 tools/fetch_media_assets.py planets nebulae sfx
+python3 tools/fetch_media_assets.py planets nebulae sfx hulls
 swiftc -O tools/build_media_textures.swift -o build/sf_build_textures
 build/sf_build_textures build/downloads build/textures
 c++ -O3 -std=c++17 tools/bake_explosion.cpp -o build/bake_explosion
@@ -97,12 +97,12 @@ build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -f
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
 python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 40 SpaceFighter audio assets"
-python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 20 SpaceFighter materials"
+python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 21 SpaceFighter materials"
 python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 27 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
 python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 27 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 20 materials and 27-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 21 materials and 27-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
@@ -114,6 +114,10 @@ The `campaign` suite covers missions 4–10 and the starbases. The `effects`
 suite takes twelve shots of the actual weapons, incoming rounds, shield,
 blast, cooling cloud, warp arrival, pickups and afterburners. The `instruments`
 suite checks the incoming warning, pause guide, victory and defeat screens.
+The `fleet` suite captures 24 sheets of nine ships apiece, with overhead,
+three-quarter, underside and rear views at both detail levels. It also
+captures six Terran and Katuri pairs close up and from tactical camera
+distance. Only the sheets use normalized ship sizes and forced LODs.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio and effects captures use a
@@ -121,6 +125,7 @@ fixed 30 Hz clock. Use `core` or `campaign` without audio for frame timing.
 
 ```sh
 python3 tools/self_review.py --tag flight_guide --suite instruments --res 1440x900
+python3 tools/self_review.py --tag hull_review --suite fleet --res 1920x1080
 python3 tools/self_review.py --tag ordnance --suite effects --audio
 python3 tools/self_review.py --tag core_final --suite core
 python3 tools/self_review.py --tag campaign_pass2 --suite campaign
@@ -130,7 +135,7 @@ python3 tools/self_review.py --tag desktop_campaign_10m --suite campaign --app "
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
 and non-black, prints `telemetry.json` (average FPS, frame time, max Z-drift,
-loaded materials `20/20`, entity counts, player pixel size, cutscene phase
+loaded materials `21/21`, entity counts, player pixel size, cutscene phase
 check), and flags any `Failed to compile Material` errors or
 `missing usage flag Nanite` warnings in `unreal.log`.
 
@@ -147,8 +152,15 @@ folder is ignored by Git.
   materials. `unreal/build_materials.py` embeds the code in `unreal/shaders/`
   directly into the assets. To rebuild an individual material, pass
   `--env SF_MATERIALS=space_backdrop` to the material build command.
+- **`/Game/Materials/Hull/`** contains 16 instances of `M_FleetHull`.
+  Rebuild these with `--env SF_MATERIALS=fleet_hull`. The catalog applies
+  the instances to the standard finish slots defined in `fleet/model.py`.
+  Ships with individual painted materials keep those assignments. The two
+  Terran stations use custom primitive data at indices 0–3 for the local
+  hub centre, radius, sector count and a spare component.
 - **`/Game/Textures/`** contains six Webb observations, a Milky Way panorama,
-  ground and weather maps for six worlds, an LRO moon, and effect masks.
+  ground and weather maps for six worlds, an LRO moon, eleven hull maps
+  and effect masks.
   See [source credits](../ASSETS_CREDITS.md). The importer accepts a comma-
   separated list such as `--env SF_TEXTURES=T_Sky_SolDeep,T_MilkyWay`.
 - **`/Game/Audio/`** contains 40 inline 48 kHz samples. See the [credits](../ASSETS_CREDITS.md)

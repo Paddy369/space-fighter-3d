@@ -1,4 +1,7 @@
 #include "ShipCatalog.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 
 namespace
 {
@@ -116,4 +119,39 @@ FLinearColor FShipCatalog::FactionBolt(EShipFaction Faction)
 	return Faction == EShipFaction::Katuri
 		? FLinearColor(0.28f, 0.98f, 0.88f)
 		: FLinearColor(1.0f, 0.52f, 0.20f);
+}
+
+// The portable recipes name simple finishes M_<Finish>. Override just these
+// on the component so published, individually painted hulls keep their maps.
+// Clear previous assignments when the player cycles hulls on the flight range.
+void FShipCatalog::ApplyFinishes(UStaticMeshComponent* Hull)
+{
+    if (!Hull || !Hull->GetStaticMesh()) return;
+    Hull->EmptyOverrideMaterials();
+    if (!FApp::CanEverRender()) return;
+    // Centre X and radius of Station/Core in local cm, then the number
+    // of deck sectors. Reset these when switching back to a normal ship.
+    const FName MeshName = Hull->GetStaticMesh()->GetFName();
+    FVector4f Station(0,0,0,0);
+    if (MeshName == TEXT("SM_Terran_Outpost")) Station = FVector4f(-989.5f,6630.f,12.f,0.f);
+    if (MeshName == TEXT("SM_Terran_Fortress")) Station = FVector4f(90.3f,9074.f,16.f,0.f);
+    Hull->SetCustomPrimitiveDataVector4f(0,Station);
+
+    static const TSet<FName> FinishNames = {
+        TEXT("Ceramic"), TEXT("Alloy"), TEXT("Graphite"), TEXT("Titanium"),
+        TEXT("Solar"), TEXT("Visor"), TEXT("Ice"), TEXT("Flame"),
+        TEXT("Carapace"), TEXT("Vermilion"), TEXT("Wine"), TEXT("Tendon"),
+        TEXT("Indigo"), TEXT("Gold"), TEXT("Ocellus"), TEXT("Pearl")
+    };
+    const auto& Slots = Hull->GetStaticMesh()->GetStaticMaterials();
+    for (int32 I=0; I<Slots.Num(); ++I)
+    {
+        const UMaterialInterface* Original = Slots[I].MaterialInterface;
+        if (!Original) continue;
+        FString Name = Original->GetName();
+        if (!Name.RemoveFromStart(TEXT("M_")) || !FinishNames.Contains(FName(*Name))) continue;
+        const FString Path = FString::Printf(TEXT("/Game/Materials/Hull/MI_%s.MI_%s"),*Name,*Name);
+        UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr,*Path);
+        if (ensureMsgf(Finish,TEXT("Missing fleet finish %s"),*Path)) Hull->SetMaterial(I,Finish);
+    }
 }

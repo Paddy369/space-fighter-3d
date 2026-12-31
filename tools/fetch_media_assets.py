@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DL_DIR = ROOT / "build" / "downloads"
 PLANET_DIR = DL_DIR / "planets"
 NEBULA_DIR = DL_DIR / "nebulae"
+HULL_DIR = DL_DIR / "hulls"
 SFX_ZIP_DIR = DL_DIR / "sfx_zips"
 SFX_EXT_DIR = DL_DIR / "sfx_extracted"
 
@@ -176,8 +177,42 @@ def fetch_sfx():
                     archive.extract(entry, SFX_EXT_DIR / zpath.stem)
 
 
+HULL_PACKS = {
+    "orbital-white.zip": (
+        "https://cdn.livepbr.com/recipes/orbital-white-cleanroom-bulkhead-panels/orbital-white-cleanroom-bulkhead-panels_2k_pbr.zip",
+        "8249fb42b57e5da9eca7e5a1e4cc46c6a3fee4e06cdd7e9f76fb96fc0f61b874",
+    ),
+    "louver.zip": (
+        "https://cdn.livepbr.com/recipes/scifi-gunmetal-cyan-louver-vent-grille/scifi-gunmetal-cyan-louver-vent-grille_1k_pbr.zip",
+        "a0cf6c5a251cde1bb00ad48307c8502a76a5cd102f2a0df2777648c17c4ecd8d",
+    ),
+    "carbon.zip": (
+        "https://cdn.livepbr.com/recipes/scifi-cyber-graphite-cyan-hex-armor/scifi-cyber-graphite-cyan-hex-armor_1k_pbr.zip",
+        "00cdb28467d7d164c98f707c018ed7b28666fdd684fde2a043bd89079ab5585c",
+    ),
+}
+
+
+def fetch_hulls():
+    dest = ROOT / "build" / "textures"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name, (url, digest) in HULL_PACKS.items():
+        package = HULL_DIR / name
+        fetch_pinned(package, url, digest)
+        family = {"orbital-white.zip": "Panel", "carbon.zip": "Scale", "louver.zip": "Vent"}[name]
+        maps = {"BaseColor": "Color", "NormalGL": "Normal", "Roughness": "Roughness"}
+        if family != "Panel":
+            maps["Emissive"] = "Lights"
+        with zipfile.ZipFile(package) as archive:
+            for source, channel in maps.items():
+                entry, = [f for f in archive.namelist() if f.endswith(f"_{source}.png")]
+                (dest / f"T_Hull_{family}_{channel}.png").write_bytes(archive.read(entry))
+
+
 def main():
-    modes = set(sys.argv[1:]) or {"planets", "nebulae", "sfx"}
+    modes = set(sys.argv[1:]) or {"planets", "nebulae", "sfx", "hulls"}
+    if "hulls" in modes:
+        fetch_hulls()
     if "planets" in modes:
         for name, (url, digest) in PLANETS.items():
             fetch_pinned(PLANET_DIR / name, url, digest)

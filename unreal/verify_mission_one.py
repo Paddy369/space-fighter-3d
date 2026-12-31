@@ -31,6 +31,7 @@ MATERIALS = (
     "M_ExplosionCore",
     "M_ShockwaveRing",
     "M_ShieldHit",
+    "M_FleetHull",
     "M_CapitalHull_Master",
 )
 

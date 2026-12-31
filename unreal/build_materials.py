@@ -1,6 +1,7 @@
-"""Author 20 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
+"""Author 21 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
 
 import os
+import sys
 from pathlib import Path
 
 import unreal as ue
@@ -81,13 +82,7 @@ BLEND = ue.BlendMode.BLEND_TRANSLUCENT
 ADD = ue.BlendMode.BLEND_ADDITIVE
 
 
-def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
-    """Embed the HLSL in a regular material asset. No run-time source file dependency."""
-    mat = make_material(name, blend, two_sided=two_sided)
-    if blend == ADD:
-        mat.set_editor_property("enable_responsive_aa", True)
-    if name == "M_StarPoint":
-        mat.set_editor_property("used_with_instanced_static_meshes", True)
+def custom_expression(mat, name, shader, inputs, extra=None):
     node = expr(mat, ue.MaterialExpressionCustom, -400, 0)
     node.set_editor_property("description", shader)
     code = (SHADERS / f"{shader}.ush").read_text(encoding="utf-8")
@@ -96,6 +91,14 @@ def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
     node.set_editor_property("code", code)
     node.set_editor_property("output_type", ue.CustomMaterialOutputType.CMOT_FLOAT4)
 
+    if extra:
+        outputs = []
+        for output, kind in extra.items():
+            pin = ue.CustomOutput()
+            pin.set_editor_property("output_name", output)
+            pin.set_editor_property("output_type", kind)
+            outputs.append(pin)
+        node.set_editor_property("additional_outputs", outputs)
     custom_inputs = []
     for key in inputs:
         pin = ue.CustomInput()
@@ -107,6 +110,10 @@ def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
         x, y = -900, i*200
         if isinstance(value, tuple):
             source = vec_param(mat, key, *value, x, y)
+            if key == "Station":
+                # Set per component by FShipCatalog::ApplyFinishes.
+                source.set_editor_property("use_custom_primitive_data", True)
+                source.set_editor_property("primitive_data_index", 0)
         elif isinstance(value, (int, float)):
             source = scalar_param(mat, key, value, x, y)
         elif isinstance(value, str):
@@ -115,20 +122,39 @@ def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
             source.set_editor_property("parameter_name", key)
             if value.endswith("_Normal"):
                 sampler = ue.MaterialSamplerType.SAMPLERTYPE_NORMAL
-            elif value.endswith(("_Clouds", "_Night")) or value in ("T_HexShield", "T_PlasmaNoise", "T_BlastVolume"):
+            elif value.endswith(("_Clouds", "_Night", "_Roughness", "_Lights")) or value in ("T_HexShield", "T_PlasmaNoise", "T_BlastVolume"):
                 sampler = ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
             else:
                 sampler = ue.MaterialSamplerType.SAMPLERTYPE_COLOR
             source.set_editor_property("sampler_type", sampler)
         else:
             source = expr(mat, value, x, y)
+            if key == "LocalNormal":
+                # Interpolate the original mesh normal without a dependency
+                # on the graph's own pixel normal output.
+                interp = expr(mat, ue.MaterialExpressionVertexInterpolator, x+210, y)
+                if not MEL.connect_material_expressions(source, "", interp, ""):
+                    raise RuntimeError("Unable to interpolate hull normals")
+                source = interp
             if key == "Shape" and value == ue.MaterialExpressionTextureCoordinate:
                 source.set_editor_property("coordinate_index", 1)
             if value == ue.MaterialExpressionSubtract:
                 connect(expr(mat, ue.MaterialExpressionWorldPosition, x-400, y), "", source, "A")
                 connect(expr(mat, ue.MaterialExpressionObjectPositionWS, x-400, y+150), "", source, "B")
-        if not MEL.connect_material_expressions(source, "", node, key):
+        output = "Half Extents" if key == "HalfSize" else ""
+        if not MEL.connect_material_expressions(source, output, node, key):
             raise RuntimeError(f"Unable to connect {key} in {name}")
+    return node
+
+
+def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
+    """Embed the HLSL in a regular material asset. No run-time source file dependency."""
+    mat = make_material(name, blend, two_sided=two_sided)
+    if blend == ADD:
+        mat.set_editor_property("enable_responsive_aa", True)
+    if name == "M_StarPoint":
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+    node = custom_expression(mat, name, shader, inputs)
     outputs = [(ue.MaterialProperty.MP_EMISSIVE_COLOR, "rgb")]
     if blend != OPAQUE:
         outputs.append((ue.MaterialProperty.MP_OPACITY, "a"))
@@ -327,6 +353,82 @@ def build_shield_hit():
     }, ADD)
 
 
+def build_fleet_hull():
+    """Light UV-free hulls with the same dynamic lights as painted ships."""
+    mat = make_material("M_FleetHull", OPAQUE, ue.MaterialShadingModel.MSM_DEFAULT_LIT)
+    mat.set_editor_property("tangent_space_normal", False)
+    f3 = ue.CustomMaterialOutputType.CMOT_FLOAT3
+    f1 = ue.CustomMaterialOutputType.CMOT_FLOAT1
+    node = custom_expression(mat, "M_FleetHull", "Hull", {
+        "LocalPoint": ue.MaterialExpressionLocalPosition,
+        "LocalNormal": ue.MaterialExpressionPreSkinnedNormal,
+        "HalfSize": ue.MaterialExpressionPreSkinnedLocalBounds,
+        "Clock": ue.MaterialExpressionTime,
+        "Paint": (.69, .74, .82),
+        "Finish": (.34, .34, 0.),
+        "PanelType": 0.0,
+        "Station": (0., 0., 0.),
+        "PaintMap": "T_Hull_Panel_Color",
+        "DetailMap": "T_Hull_Panel_Normal",
+        "FinishMap": "T_Hull_Panel_Roughness",
+        "LampMap": "T_Hull_Vent_Lights",
+    }, {"HullNormal": f3, "HullGlow": f3, "HullMetal": f1, "HullRough": f1})
+    normal = expr(mat, ue.MaterialExpressionTransform, -120, 310)
+    normal.set_editor_property("transform_source_type", ue.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+    normal.set_editor_property("transform_type", ue.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    if not MEL.connect_material_expressions(node, "HullNormal", normal, ""):
+        raise RuntimeError("Failed to connect local hull normals")
+    for result, pin, dest in (
+        (node, "", ue.MaterialProperty.MP_BASE_COLOR),
+        (node, "HullGlow", ue.MaterialProperty.MP_EMISSIVE_COLOR),
+        (node, "HullMetal", ue.MaterialProperty.MP_METALLIC),
+        (node, "HullRough", ue.MaterialProperty.MP_ROUGHNESS),
+        (normal, "", ue.MaterialProperty.MP_NORMAL),
+    ):
+        if not MEL.connect_material_property(result, pin, dest):
+            raise RuntimeError(f"Failed to connect hull output {pin}")
+    finalize(mat)
+    build_fleet_finishes(mat)
+
+
+def build_fleet_finishes(parent):
+    sys.path.insert(0, str(SHADERS.parent.parent))
+    from fleet.model import FINISHES
+
+    dest = f"{DEST}/Hull"
+    ASSETS.make_directory(dest)
+    for name, finish in FINISHES.items():
+        kind = 0
+        if name in ("Graphite", "Titanium"):
+            kind = 1
+        if name in ("Carapace", "Vermilion", "Wine", "Tendon", "Indigo", "Gold"):
+            kind = 2
+        if name in ("Ice", "Flame", "Visor", "Ocellus", "Pearl"):
+            kind = 3
+
+        label = f"MI_{name}"
+        path = f"{dest}/{label}"
+        if ASSETS.does_asset_exist(path):
+            instance = ASSETS.load_asset(path)
+        else:
+            instance = TOOLS.create_asset(label, dest, ue.MaterialInstanceConstant,
+                                          ue.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(instance, parent)
+        MEL.set_material_instance_vector_parameter_value(instance, "Paint", ue.LinearColor(*finish.linear, 1))
+        MEL.set_material_instance_vector_parameter_value(
+            instance, "Finish", ue.LinearColor(finish.metal, finish.rough, finish.glow, 1))
+        MEL.set_material_instance_scalar_parameter_value(instance, "PanelType", float(kind))
+        family = ("Panel", "Vent", "Scale", "Panel")[kind]
+        for param, channel in (("PaintMap", "Color"), ("DetailMap", "Normal"),
+                               ("FinishMap", "Roughness"), ("LampMap", "Lights")):
+            texture = "T_Hull_Vent_Lights" if family == "Panel" and channel == "Lights" else f"T_Hull_{family}_{channel}"
+            MEL.set_material_instance_texture_parameter_value(instance, param, load_tex(texture))
+        MEL.update_material_instance(instance)
+        if not ASSETS.save_loaded_asset(instance, only_if_is_dirty=False):
+            raise RuntimeError(f"Unable to save hull finish {path}")
+    ue.log(f"Saved {len(FINISHES)} fleet finishes")
+
+
 def build_capital_hull_master():
     """Macro PBR + seamless tiled hard-surface detail normal/roughness shader for capitals."""
     mat = make_material("M_CapitalHull_Master", ue.BlendMode.BLEND_OPAQUE, ue.MaterialShadingModel.MSM_DEFAULT_LIT)
@@ -430,6 +532,7 @@ def main():
         build_explosion_core,
         build_shockwave_ring,
         build_shield_hit,
+        build_fleet_hull,
         build_capital_hull_master,
     )
     selected = set(filter(None, os.environ.get("SF_MATERIALS", "").split(",")))

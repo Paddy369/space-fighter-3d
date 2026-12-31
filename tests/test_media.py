@@ -9,6 +9,9 @@ import sys
 import unittest
 import wave
 
+from fleet.catalog import build_pair
+from fleet.geometry import bounds
+from fleet.model import FINISHES
 from tools import fetch_media_assets
 
 
@@ -27,6 +30,34 @@ BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
 
 
 class SpaceMediaTests(unittest.TestCase):
+    def test_fleet_finishes(self):
+        catalog = (CONTENT.parent / "Source/SpaceFighter/ShipCatalog.cpp").read_text()
+        names = catalog.split("FinishNames = {", 1)[1].split("};", 1)[0]
+        self.assertCountEqual(re.findall(r'TEXT\("(\w+)"\)', names), FINISHES.keys())
+        instances = {path.stem for path in (CONTENT / "Materials/Hull").glob("MI_*.uasset")}
+        self.assertEqual(instances, {"MI_" + name for name in FINISHES})
+        self.assertTrue((CONTENT / "Materials/M_FleetHull.uasset").exists())
+        self.assertTrue((ROOT / "unreal/shaders/Hull.ush").is_file())
+        channels = {"Color", "Normal", "Roughness", "Lights"}
+        maps = {f"T_Hull_{family}_{channel}" for family in ("Panel", "Vent", "Scale")
+                for channel in channels if (family, channel) != ("Panel", "Lights")}
+        self.assertEqual(maps, {path.stem for path in (CONTENT / "Textures").glob("T_Hull_*.uasset")})
+
+    def test_station_projection_centres(self):
+        catalog = (CONTENT.parent / "Source/SpaceFighter/ShipCatalog.cpp").read_text()
+        for key in ("outpost", "fortress"):
+            for ship in build_pair(key):
+                with self.subTest(station=key, lod=ship.lod):
+                    core = next(part for part in ship.parts if part.name == "Station/Core")
+                    low, high = bounds(core.mesh.vertices)
+                    line = next(line for line in catalog.splitlines() if f'"{ship.asset}"' in line
+                                and "Station = FVector4f" in line)
+                    params = line.split("FVector4f(", 1)[1].split(")", 1)[0]
+                    center, radius, sectors, _ = [float(v.rstrip("f")) for v in params.split(",")]
+                    self.assertAlmostEqual(center, (low[0] + high[0]) * 50, delta=1)
+                    self.assertAlmostEqual(radius, (high[1] - low[1]) * 50, delta=1)
+                    self.assertTrue(sectors.is_integer() and sectors > 0)
+
     def test_shader_sources_and_assets(self):
         source = (ROOT / "unreal/build_materials.py").read_text()
         tree = ast.parse(source)
@@ -79,6 +110,7 @@ class SpaceMediaTests(unittest.TestCase):
     def test_source_pins(self):
         media = fetch_media_assets
         for directory, manifest in (
+            (media.HULL_DIR, media.HULL_PACKS),
             (media.PLANET_DIR, media.PLANETS), (media.NEBULA_DIR, media.NEBULAE),
             (media.SFX_EXT_DIR / "field", media.RECORDINGS), (media.SFX_ZIP_DIR, media.SOUND_PACKS),
         ):

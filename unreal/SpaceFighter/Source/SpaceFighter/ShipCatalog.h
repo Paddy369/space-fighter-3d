@@ -58,6 +58,8 @@ struct SPACEFIGHTER_API FShipSpec
 	bool bIsRammer = false;
 };
 
+class UStaticMeshComponent;
+
 class SPACEFIGHTER_API FShipCatalog
 {
 public:
@@ -66,4 +68,5 @@ public:
 	static int32 IndexOf(FName Key);
 	static FLinearColor FactionAccent(EShipFaction Faction);
 	static FLinearColor FactionBolt(EShipFaction Faction);
+	static void ApplyFinishes(UStaticMeshComponent* Hull);
 };

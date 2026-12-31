@@ -2511,6 +2511,7 @@ void AMissionOneDirector::WriteReviewTelemetry()
 		TEXT("M_ExplosionCore"),
 		TEXT("M_ShockwaveRing"),
 		TEXT("M_ShieldHit"),
+		TEXT("M_FleetHull"),
 		TEXT("M_CapitalHull_Master"),
 	};
 	TArray<FString> MatEntries;
@@ -2552,6 +2553,11 @@ void AMissionOneDirector::FinishSelfReview()
 
 void AMissionOneDirector::UpdateSelfReview(float Dt)
 {
+	if (ReviewSuite == TEXT("fleet"))
+	{
+		UpdateFleetReview(Dt);
+		return;
+	}
 	if (ReviewSuite == TEXT("instruments"))
 	{
 		UpdateInstrumentReview(Dt);

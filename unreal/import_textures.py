@@ -44,7 +44,16 @@ def main():
         if not isinstance(tex, ue.Texture2D):
             raise RuntimeError(f"Failed to import Texture2D: {asset_path}")
 
-        if stem in ("T_PlasmaNoise", "T_HexShield") or "HullDetail" in stem:
+        if stem.startswith("T_Hull_"):
+            tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
+            tex.set_editor_property("address_y", ue.TextureAddress.TA_WRAP)
+            normal = stem.endswith("_Normal")
+            # The source maps are OpenGL (+Y). Convert normals on import.
+            tex.set_editor_property("srgb", stem.endswith("_Color"))
+            tex.set_editor_property("flip_green_channel", normal)
+            tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_NORMALMAP
+                                    if normal else ue.TextureCompressionSettings.TC_BC7)
+        elif stem in ("T_PlasmaNoise", "T_HexShield") or "HullDetail" in stem:
             tex.set_editor_property("address_x", ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("address_y", ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("srgb", False)

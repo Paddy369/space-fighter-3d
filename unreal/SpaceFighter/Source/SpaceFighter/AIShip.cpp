@@ -61,6 +61,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Spec.MeshPath))
 	{
 		HullMesh->SetStaticMesh(Mesh);
+		FShipCatalog::ApplyFinishes(HullMesh);
 		// Compress capital ship lengths in tactical space, including collision and sockets.
 		const float Length = FMath::Max(900.f, static_cast<float>(Mesh->GetBoundingBox().GetSize().X));
 		ShipLengthCm = FMath::Min(Length, 3000.f + (Length - 3000.f) * 0.48f);
