@@ -97,31 +97,31 @@ done
 python3 -m unittest discover -s tests -v
 ```
 
-### Step 2 — Sync Git commits & `build/published/` packages from macOS to Windows
+### Step 2 — Push/pull Git via `origin` and sync gitignored `build/published/` packages
 
-Because `build/published/` is gitignored (and local commits may be ahead of
-`origin/main`), transfer both commits (via a git bundle) and the updated ship
-packages in one tar archive:
+With Git authentication configured on the Windows host, all code and tracked
+Unreal assets (`Content/Maps/`, `Content/Materials/`, `Content/Textures/`,
+`Content/Audio/`, `Content/Fonts/`) sync directly through `origin` (`git push` /
+`git pull`). Only large gitignored ship packages in `build/published/` (~2.2 GB
+for all 27 ships) need manual transfer over LAN via `tar` + `scp -O`;
+`Content/Generated/` (~1.4 GB) is rebuilt automatically on Windows by
+`import_fleet.py`.
 
 ```sh
-# 1. Inspect the Windows host's current HEAD commit
-WIN_HEAD=$(ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; git rev-parse HEAD" | tr -d '\r')
+# 1. Push commits from macOS and pull on Windows directly from origin
+git push origin main
+ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; git pull --ff-only origin main; git log -n 2 --oneline"
 
-# 2. Bundle local commits since WIN_HEAD (skip if WIN_HEAD == local HEAD)
-git bundle create /tmp/sf_update.bundle "${WIN_HEAD}..main"
-
-# 3. Tar updated ship folders from build/published/ (or pass '.' for all 27)
+# 2. When ships changed, tar and sync only the updated folders from build/published/
+#    (pass '.' instead of ship names on a fresh Windows setup to sync all 27 ships)
 tar -cf /tmp/sf_published.tar -C build/published \
   hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost
-
-# 4. Upload bundle + tar to Windows and apply in-place
-scp -O /tmp/sf_update.bundle /tmp/sf_published.tar "$WIN_HOST:$WIN_REPO/build/"
+scp -O /tmp/sf_published.tar "$WIN_HOST:$WIN_REPO/build/"
 ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; \
-  git pull --ff-only build\sf_update.bundle main; \
+  New-Item -ItemType Directory -Force build\published | Out-Null; \
   tar -xf build\sf_published.tar -C build\published; \
-  Remove-Item build\sf_update.bundle, build\sf_published.tar -Force; \
-  git log -n 2 --oneline"
-rm -f /tmp/sf_update.bundle /tmp/sf_published.tar
+  Remove-Item build\sf_published.tar -Force"
+rm -f /tmp/sf_published.tar
 ```
 
 ### Step 3 — Compile, import, verify & package `SpaceFighter.exe` on Windows
