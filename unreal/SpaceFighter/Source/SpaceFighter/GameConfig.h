@@ -47,14 +47,14 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float PlayerShieldRegenDelay = 3.6f;
 	float PlayerFireCooldown = 0.14f;
 	float PlayerSalvoCooldown = 1.15f;
-	float PlayerProjectileSpeed = 24000.f;
+	float PlayerProjectileSpeed = 30000.0f;
 	float PlayerPrimaryDamage = 26.f;
 	float PlayerBeamDamage = 42.f;
 	float PlayerBoltDamage = 56.f;
 	float PlayerRocketDamage = 72.f;
 	float PlayerSalvoDamage = 72.f;
 	float PlayerDoubleFireDuration = 20.f;
-	float TargetCycleNearbyRange = 38000.f;
+	float TargetCycleNearbyRange = 45600.0f;
 	int32 TargetCycleMinCount = 6;
 	int32 TargetCycleMaxCount = 8;
 
@@ -71,14 +71,15 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	// [Weapons]
 	float TwinLaserDuration = 4.0f;
 	float TwinLaserCooldown = 2.0f;
-	float TwinLaserRange = 38250.f;
+	float TwinLaserRange = 45900.0f;
+	float TwinLaserTrackingDeg = 14.f;
 	float TwinLaserPilotDamage = 42.f;
-	float TerranPulseSpeed = 8050.f;
-	float TerranSeekerSpeed = 6900.f;
-	float KaturiSeekerSpeed = 10350.f;
-	float TerranRocketSpeed = 8050.f;
-	float KaturiRocketSpeed = 9200.f;
-	float CapitalTurretSpeed = 13800.f;
+	float TerranPulseSpeed = 10062.5f;
+	float TerranSeekerSpeed = 8625.0f;
+	float KaturiSeekerSpeed = 12937.5f;
+	float TerranRocketSpeed = 10062.5f;
+	float KaturiRocketSpeed = 11500.0f;
+	float CapitalTurretSpeed = 17250.0f;
 
 	// [Scale]
 	float CapitalCompressStart = 3000.f;

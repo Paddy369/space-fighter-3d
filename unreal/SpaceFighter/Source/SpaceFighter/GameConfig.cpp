@@ -146,6 +146,7 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("TwinLaserDuration"), TwinLaserDuration, 4.f, 4.f)) continue;
 			if (ReadFloat(TEXT("TwinLaserCooldown"), TwinLaserCooldown, 0.6f, 15.f)) continue;
 			if (ReadFloat(TEXT("TwinLaserRange"), TwinLaserRange, 5000.f, 80000.f)) continue;
+			if (ReadFloat(TEXT("TwinLaserTrackingDeg"), TwinLaserTrackingDeg, 0.f, 180.f)) continue;
 			if (ReadFloat(TEXT("TwinLaserPilotDamage"), TwinLaserPilotDamage, 1.f, 500.f)) continue;
 			if (ReadFloat(TEXT("TerranPulseSpeed"), TerranPulseSpeed, 1500.f, 40000.f)) continue;
 			if (ReadFloat(TEXT("TerranSeekerSpeed"), TerranSeekerSpeed, 1500.f, 40000.f)) continue;

@@ -152,6 +152,43 @@ void AMissionOneDirector::CheckFlight(float Dt)
             FVector::DotProduct(Player->Velocity, Player->GetActorForwardVector()) < 1500.)
             return Fail(TEXT("loop reversal did not leave upright on the opposite heading"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, hold, dive, fly-under collision, control hit and loop reversal passed"));
+        ReviewStage = 4;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+        Player->ResetFlightState(FTransform::Identity);
+        if (auto* Gunner = SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(33000, 0, 0), FRotator(0, 180, 0), false))
+            Gunner->SetActorTickEnabled(true);
+        return;
+    }
+
+    // A Twinboom must keep its beams on a pilot who climbs after the shot starts.
+    if (ReviewStage == 4)
+    {
+        APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        auto Climb = [PC](bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+        };
+        // Count contacts instead of distance: a beam that lands stops short of the hull centre.
+        int32 Beams = 0, Hits = 0;
+        for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
+            if (It->GetStyle() == EShotStyle::TwinLaser)
+            {
+                ++Beams;
+                Hits += It->GetBeamVictim() == Player;
+            }
+        if (ReviewFramesLeft == 0)
+        {
+            if (ReviewTimeSum > 12.f) return Fail(TEXT("Twinboom never fired at the pilot"));
+            if (!Beams) return;
+            Climb(true);
+            ReviewTimeSum = 0.f;
+            ++ReviewFramesLeft;
+        }
+        if (ReviewTimeSum < 2.f) return;
+        Climb(false);
+        if (Player->GetActorLocation().Z < 3000. || !Hits) return Fail(TEXT("Twinboom beams lost a climbing pilot"));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck Twinboom tracking passed, %d of %d beams on a climbing pilot"), Hits, Beams);
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);

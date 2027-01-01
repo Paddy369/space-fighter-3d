@@ -26,6 +26,7 @@ public:
 	void SetBeamAudio(UAudioComponent* InAudio);
 	bool bBeamHitting = false;
     FVector GetBeamEnd() const { return BeamEnd; }
+    const AActor* GetBeamVictim() const { return BeamVictim.Get(); }
 	void ConfigureRound(EFlightRound InRound, AActor* Target);
 	bool Tracks(const AActor* Actor) const
 	{

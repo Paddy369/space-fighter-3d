@@ -296,7 +296,7 @@ AActor* AAIShip::AcquireTarget()
 	};
 
 	AActor* Existing = CachedTarget.Get();
-	if (TwinState == ETwinboomState::Charging && IsTargetValid(Existing)) return Existing;
+	if ((TwinState == ETwinboomState::Charging || TwinState == ETwinboomState::Sweeping) && IsTargetValid(Existing)) return Existing;
 	if (RetargetTimer > 0.f && IsTargetValid(Existing))
 	{
 		const float Dist = FVector::Dist2D(GetActorLocation(), Existing->GetActorLocation());
@@ -404,11 +404,11 @@ void AAIShip::FireAt(AActor* Target)
 	if (!Target || !GetWorld() || Spec.WeaponDamage <= 0.f) return;
 
 	const FVector TargetLoc = Target->GetActorLocation();
-	// RS2 speed calibration (1150 cm/s per RS2 unit @ 25 Hz):
-	//   Grade 1 straight pulse:  Terran 7 (8050),  Katuri 10 (11500)
-	//   Grade 2 boomerang seeker: Terran 6 (6900), Katuri 9  (10350)  -- strictly slower than Grade 1
-	//   Grade 3 straight turret: 12 (13800)
-	//   Grade 4 guided rocket:   Terran 7 (8050),  Katuri 8  (9200)
+	// RS2 speed calibration (1437.5 cm/s per RS2 unit @ 25 Hz):
+	//   Grade 1 straight pulse:  Terran 7 (10062),  Katuri 10 (14375)
+	//   Grade 2 boomerang seeker: Terran 6 (8625), Katuri 9  (12937)  -- strictly slower than Grade 1
+	//   Grade 3 straight turret: 12 (17250)
+	//   Grade 4 guided rocket:   Terran 7 (10062),  Katuri 8  (11500)
 	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
 	auto ClassifyMount = [this, &Cfg](int32 SocketIdx, EFlightRound& OutRound, FLinearColor& OutColor,
 	                                  float& OutSpeed, FName& OutCue)

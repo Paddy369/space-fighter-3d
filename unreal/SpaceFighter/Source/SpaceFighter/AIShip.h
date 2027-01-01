@@ -120,6 +120,7 @@ public:
     int32 StationPhase = 0;
 	void ForceExplode(bool bSplashEnemies = false);
 	FVector GetVelocityVector() const { return Velocity; }
+	const AActor* GetCombatTarget() const { return CachedTarget.Get(); }
 	FVector GetHullHalfExtents() const { return HullHalfExtents; }
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	float GetExplosionScale() const { return Spec.ExplosionScale; }

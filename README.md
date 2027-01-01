@@ -5,16 +5,17 @@ Fly the twelve-mission campaign or inspect 28 ships in the offline hangar.
 Hold **E** to climb or **Q** to dive up to 36 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
 `AutoReturnToPlane=1` in `SpaceFighterConfig.ini` for automatic return. True 3D hull collision lets you fly cleanly under or
-over capital ships without phantom snags. Let a Twinboom fire, then change height
-to slip past its lasers. Watch for guided weapons that can follow you. The
+over capital ships without phantom snags. Combine height, boost and a loop
+to shake a Twinboom's tracking lasers. Watch for guided weapons that can follow you. The
 [chase view](docs/renders/vertical-flight.png) shows nearby dust, drifting
 asteroid clusters and the altitude gauge.
 
 The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
 each arm. A trigger pull starts two continuous beams for four seconds,
-followed by two seconds of cooling. AI pilots try to stay 240–335 m away.
-Their arms light up 0.6 seconds before the shot. Change altitude as they
-charge, then close in during their breakaway. The first encounter is in
+followed by two seconds of cooling. AI pilots try to stay 290–400 m away.
+Their arms light up 0.6 seconds before the shot. The beams now bend toward
+a dodging target at 14° per second, so a small climb no longer shakes them.
+Get in close, boost across the nose or loop away, then attack during their breakaway. The first encounter is in
 **System’s Edge**. To fly it yourself, cycle to the Twinboom in FlightRange
 with **[ / ]** and press **Left Click** or **Space**.
 

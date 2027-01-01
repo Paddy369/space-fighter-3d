@@ -86,7 +86,7 @@ public:
 	float SalvoCooldown = 1.15f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	float ProjectileSpeed = 24000.f;
+	float ProjectileSpeed = 30000.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	float MaxShield = 260.f;

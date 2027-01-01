@@ -136,7 +136,7 @@ the previous pause state, and launching restores the selected checkpoint.
 In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
 fires two continuous beams from the arm sockets. Each four-second burn
 sweeps with the ship, followed by two seconds of cooling. Each beam reaches
-382.5 m and stops at the first opposing hull. Contact deals 15 damage per
+459 m and stops at the first opposing hull. Contact deals 15 damage per
 second per arm for AI ships and 42 for the pilot before Double Fire.
 The white core, red corona and ripples are shader style 8 in `Projectile.ush`.
 Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
@@ -145,8 +145,9 @@ importer after preparing the bank.
 
 ### Fleet tactics and weapons
 
-The AI Twinboom seeks a 240–335 m firing band. Its 0.6 s charge locks the
-target's altitude before the four-second sweep. It then peels away for 1.4 s.
+The AI Twinboom seeks a 288–402 m firing band. Its 0.6 s charge locks the
+target's altitude. During the four-second sweep each beam bends toward the same
+target at `TwinLaserTrackingDeg` (14°/s) on top of the hull's turn. It then peels away for 1.4 s.
 The charge and peel share the two-second cooldown. The beam duration stays
 fixed to the shared audio master. A pilot in FlightRange fires immediately.
 

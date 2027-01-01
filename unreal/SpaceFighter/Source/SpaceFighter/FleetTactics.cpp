@@ -181,10 +181,10 @@ void AAIShip::SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed
     {
         if (!Target) { Speed = 0; return; }
         TacticalHeight = Goal.Z + OrbitDir*350;
-        Speed *= Dist > 34500 ? 1.f : Dist > 30000 ? .6f : Dist < 24000 ? -.6f : 0.f;
-        Strafe = OrbitDir*Spec.MaxSpeed*(Dist < 24000 ? .6f : .25f);
-        const float Range = FMath::Min(33500.f, Spec.WeaponRange);
-        if (Dist > Range || Dist < FMath::Min(24000.f, Range*.72f) || FireCooldown > .6f ||
+        Speed *= Dist > 41400 ? 1.f : Dist > 36000 ? .6f : Dist < 28800 ? -.6f : 0.f;
+        Strafe = OrbitDir*Spec.MaxSpeed*(Dist < 28800 ? .6f : .25f);
+        const float Range = FMath::Min(40200.f, Spec.WeaponRange);
+        if (Dist > Range || Dist < FMath::Min(28800.f, Range*.72f) || FireCooldown > .6f ||
             FVector::DotProduct(Heading, GetActorForwardVector()) < .88f) return;
         TwinState = Phase::Charging;
         StateTime = .6f;
@@ -280,14 +280,14 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         }
         break;
     case Role::StrikeFighter:
-        Speed *= FMath::Clamp((Dist-16500.f)/6000.f, -.45f, 1.f);
+        Speed *= FMath::Clamp((Dist-19800.f)/6000.f, -.45f, 1.f);
         Strafe = OrbitDir*Spec.MaxSpeed*.68f;
         break;
     case Role::Bomber:
-        if (Dist > 24000) bBreakaway = false;
-        TacticalHeight = bBreakaway ? 2000.f : Dist > 21000 ? 1800.f : Goal.Z+300.f;
+        if (Dist > 28800) bBreakaway = false;
+        TacticalHeight = bBreakaway ? 2000.f : Dist > 25200 ? 1800.f : Goal.Z+300.f;
         if (bBreakaway) { Heading = Angle(144.f + 14.f*FMath::Sin(FormationTime*4)); return; }
-        if (Dist <= 21000 && bFire && FireCooldown <= 0)
+        if (Dist <= 25200 && bFire && FireCooldown <= 0)
         {
             FireAt(Target);
             FireCooldown = bSecondShot ? 2.2f : .32f;
@@ -307,13 +307,13 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         break;
     case Role::CapitalLine:
         TurnRate = FMath::Clamp(TurnRate,18.f,34.f);
-        Heading = Angle(Dist > 28500 ? 28.f : Dist > 21500 ? 45.f : 110.f);
-        Speed *= Dist > 28500 ? .65f : .35f;
+        Heading = Angle(Dist > 34200 ? 28.f : Dist > 25800 ? 45.f : 110.f);
+        Speed *= Dist > 34200 ? .65f : .35f;
         Strafe = Spec.MaxSpeed*OrbitDir*.35f;
         break;
     case Role::Carrier:
         TurnRate = FMath::Clamp(TurnRate,18.f,24.f);
-        bFire &= Dist < 22000;
+        bFire &= Dist < 26400;
         if (Dist < 20000 || CurrentShield < .3f*MaxShield)
         {
             Heading = Angle(130.f);

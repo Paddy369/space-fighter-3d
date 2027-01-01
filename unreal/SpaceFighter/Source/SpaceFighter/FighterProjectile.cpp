@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "GameConfig.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -216,7 +217,27 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	}
 
 	const FVector Tip = BeamHull->GetSocketLocation(BeamSocket);
-	const FVector Dir = Shooter->GetActorQuat().RotateVector(LocalBeamDir);
+	FVector Dir = Shooter->GetActorQuat().RotateVector(LocalBeamDir);
+	if (const AAIShip* Gunner = Cast<AAIShip>(Shooter))
+	{
+		// Bend each arm toward a dodging target, on top of the hull's own sweep.
+		const AActor* Prey = Gunner->GetCombatTarget();
+		if (Prey && IsGuidanceTargetAlive(Prey))
+		{
+			const FVector Nose = Shooter->GetActorForwardVector();
+			const FVector Arm = Tip - Shooter->GetActorLocation();
+			const FVector Lateral = Arm - Nose * FVector::DotProduct(Arm, Nose);
+			const FVector Wanted = (Prey->GetActorLocation() + Lateral * .28 - Tip).GetSafeNormal();
+			const double Gap = FMath::Acos(FMath::Clamp(FVector::DotProduct(Dir, Wanted), -1., 1.));
+			const double Turn = FMath::DegreesToRadians(FSpaceGameConfig::Get().TwinLaserTrackingDeg) * Dt;
+			// The mounts cannot fire outside a 45 degree forward cone.
+			if (Gap > 1e-4 && Turn > 0. && FVector::DotProduct(Wanted, Nose) > .7)
+			{
+				Dir = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Dir, Wanted), FMath::Min(1., Turn / Gap)).RotateVector(Dir);
+				LocalBeamDir = Shooter->GetActorQuat().UnrotateVector(Dir);
+			}
+		}
+	}
 	SetActorLocationAndRotation(Tip, Dir.Rotation());
 	if (UAudioComponent* Audio = BeamAudio.Get())
 	{
