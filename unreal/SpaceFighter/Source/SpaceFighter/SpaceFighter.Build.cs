@@ -22,9 +22,7 @@ public class SpaceFighter : ModuleRules
 			RuntimeDependencies.Add("$(TargetOutputDir)/ASSETS_CREDITS.md",
 				System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory, "../../../../ASSETS_CREDITS.md")),
 				StagedFileType.NonUFS);
-			RuntimeDependencies.Add("$(ProjectDir)/Config/SpaceFighterConfig.ini",
-				System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory, "../../Config/SpaceFighterConfig.ini")),
-				StagedFileType.NonUFS);
+			RuntimeDependencies.Add("$(ProjectDir)/Config/SpaceFighterConfig.ini", StagedFileType.NonUFS);
 		}
 	}
 }
