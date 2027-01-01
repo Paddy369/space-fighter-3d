@@ -174,6 +174,37 @@ before moving the whole fleet to this route. Clean imports also reject stale
 textures. Do not run `refine_terran_ship.py --ship twinboom`: it would publish
 the old FBX model over this one.
 
+### Workflow for the next ship
+
+1. **Read the brief.** Open the concept at full size, the current QA contact
+   sheet and the ship's sockets in `ship.json`. Note the silhouette, the large
+   calm plates and the dark mechanical bands. Keep socket names and positions.
+2. **Block out.** Write lofted `under` cores first, then `armour()` on every
+   facet. Use `patch`-style quads that follow the same stations as the core.
+   Subdivide twisted cores, or plates sink into them.
+3. **Dress.** Put vents, hatches and ports in `holes` cut from the armour. Keep
+   dense equipment in recessed bands. Lamps need `z` above the plate height.
+4. **Preview** with `--preview` (about 5 s) until the shape is right from
+   quarter, rear, belly and close views. Fix gaps, buried parts and shards here.
+5. **Bake and look.** Run once without `--publish`, then start several `--look`
+   renders in parallel. Use `--repaint` while only `hull_paint.py` changes.
+6. **Check density.** The log prints px/m. Fighters should exceed 120. Raise it
+   by lowering `density` on hidden parts and by reusing identical parts.
+7. **Publish and gate.** Run `blender/verify.py`, `blender/qa_render.py`, the
+   Unreal import and `tests/test_hardsurface.py` together. Fix the named part
+   when a topology gate fails; do not loosen the gate.
+8. **Judge in Unreal.** Run the `fleet` suite and a `flight` run with
+   `-FlightFixtures` at 30 and 60 Hz when collision changed. Blender renders
+   alone hide mip, streaming and rim-light problems.
+9. **Compare** the old and new model from one camera, update the docs and commit
+   one ship or one batch per milestone.
+
+Problems already solved, worth recognising: glow on random plates means a stale
+emissive map or lights packed beside armour. Missing stencils mean streamed
+mips. Camouflage-like wear means the edge mask covers whole box sides. Open or
+degenerate edges usually come from a turned profile that does not start and end
+on the axis.
+
 To add a ship, write `<ship>_design.py` with `build()`, `SOCKETS` and
 `COLLISION`, then register it in `AUTHORED`. Keep muzzles at Y 6.57 m and the
 four drives at Y 5.47 and 7.67 m on the Twinboom, where the game sockets sit.
