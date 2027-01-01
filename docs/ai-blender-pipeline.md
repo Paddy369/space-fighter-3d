@@ -177,6 +177,10 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Hornet | 58,728 | 22,248 | 242 px/m |
 | Dart | 70,752 | 28,164 | 220 px/m |
 | Petrel | 58,904 | 25,476 | 248 px/m |
+| Corsair | 54,676 | 22,136 | 141 px/m |
+| Anvil | 60,624 | 23,544 | 143 px/m |
+| Bulwark | 65,928 | 28,052 | 141 px/m |
+| Atlas | 52,476 | 21,488 | 112 px/m |
 
 QA skips
 the 500-island limit for these hulls, since each panel owns one clean chart.
@@ -215,7 +219,8 @@ The kit does most of this on its own:
 | `slab(plan, z0, z1, cut)` | Flat body from an outline, with chamfered rims |
 | `panel(frame, poly)` | One flat panel |
 | `canopy(nodes, panes, inside)` | Panes in flat frames. `tint` adds edge-lit glass |
-| `band(body, points)` | Slim strip laid over a curve |
+| `band(body, points)`, `strip(frame, points)` | Slim strip laid over a curve or a flat deck |
+| `fluted(exit, r)`, `flood(frame, u, v)` | Petalled drive nozzle; round floodlight |
 
 These calls draw their own seams (`layout`) and service marks (`dress`). Add
 `decals` for details the concept shows: `hatch`, `slots`, `field`, `mark`, `print`,

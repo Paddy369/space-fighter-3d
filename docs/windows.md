@@ -93,10 +93,10 @@ Refine, optimize, bake 4K PBR maps, publish GLBs, and run Stage 4 QA + binary
 glTF verification on macOS:
 
 ```sh
-for ship in twinboom kestrel hornet dart petrel; do
+for ship in twinboom kestrel hornet dart petrel corsair anvil bulwark atlas; do
   blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship "$ship" --publish || break
 done
-for ship in corsair anvil bulwark atlas halberd lancer bastion haven outpost; do
+for ship in halberd lancer bastion haven outpost; do
   blender -b --factory-startup --python-exit-code 1 --python blender/refine_terran_ship.py -- --ship "$ship" &&
   blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py -- \
     --blend "build/ai_ships/$ship/$ship.blend" \

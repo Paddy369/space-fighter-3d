@@ -26,8 +26,8 @@ from fleet.catalog import DESIGNS
 import hardsurface
 import hull_paint
 
-AUTHORED = {"twinboom": "twinboom_design", "kestrel": "kestrel_design", "hornet": "hornet_design", "dart": "dart_design",
-            "petrel": "petrel_design"}
+AUTHORED = {key: f"{key}_design" for key in (
+    "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas")}
 PAD = 3
 
 
