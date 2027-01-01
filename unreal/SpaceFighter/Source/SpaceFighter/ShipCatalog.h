@@ -67,6 +67,7 @@ class SPACEFIGHTER_API FShipCatalog
 {
 public:
 	static const TArray<FShipSpec>& GetAll();
+	static void RefreshFromConfig();
 	static const FShipSpec* Find(FName Key);
 	static int32 IndexOf(FName Key);
 	static FLinearColor FactionAccent(EShipFaction Faction);

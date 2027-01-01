@@ -51,6 +51,8 @@ for both dodges, automatic return, Tab target cycling and the level-flight contr
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m) and `SpaceDebris.cpp` builds
 non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
+`GameConfig.h/.cpp` loads runtime balance overrides from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
+(staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start and arena reset.
 
 ## Documentation
 

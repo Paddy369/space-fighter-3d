@@ -5,6 +5,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FighterProjectile.h"
+#include "GameConfig.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -363,6 +364,7 @@ struct FBattleVisuals
             return;
         }
         if (Drive.bBoost && !Drive.Wakes.Num()) Drive.Wakes.SetNum(Drive.Sockets.Num());
+        const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
         const float StrafeMag = FMath::Abs(Drive.Strafe);
         const float PushDirSign = StrafeMag > 0.05f ? -FMath::Sign(Drive.Strafe) : 0.f;
         const FVector HullRight = Hull->GetRightVector();
@@ -373,9 +375,9 @@ struct FBattleVisuals
             const FVector Origin = Socket.GetLocation();
             const FVector BaseDir = Socket.GetUnitAxis(EAxis::X);
             const float LocalY = static_cast<float>(Hull->GetSocketTransform(Drive.Sockets[I], RTS_Component).GetLocation().Y);
-            const float SideBoost = (PushDirSign != 0.f && LocalY * PushDirSign > 10.f) ? (1.f + 0.35f * StrafeMag) : 1.f;
+            const float SideBoost = (PushDirSign != 0.f && LocalY * PushDirSign > 10.f) ? (1.f + Cfg.StrafeMainSideBoost * StrafeMag) : 1.f;
             const FVector Direction = PushDirSign != 0.f
-                ? (BaseDir + HullRight * (PushDirSign * 0.28f * StrafeMag)).GetSafeNormal()
+                ? (BaseDir + HullRight * (PushDirSign * Cfg.StrafePlumeDeflection * StrafeMag)).GetSafeNormal()
                 : BaseDir;
             const float Scale = Drive.Scale * Socket.GetScale3D().GetAbsMax();
             const float Power = Drive.Throttle;
@@ -397,7 +399,7 @@ struct FBattleVisuals
         }
 
         // Dedicated lateral RCS thruster plumes on the pushing flank during Q/E strafing.
-        if (PushDirSign != 0.f)
+        if (PushDirSign != 0.f && Cfg.StrafeRcsJetScale > 0.01f)
         {
             const FBox Bounds = Hull->GetStaticMesh()
                 ? Hull->GetStaticMesh()->GetBoundingBox()
@@ -405,7 +407,7 @@ struct FBattleVisuals
             const FVector Center = Bounds.GetCenter();
             const FVector Ext = Bounds.GetExtent();
             const FTransform HullWorld = Hull->GetComponentTransform();
-            const float WorldScale = Drive.Scale * static_cast<float>(HullWorld.GetScale3D().GetAbsMax());
+            const float WorldScale = Drive.Scale * static_cast<float>(HullWorld.GetScale3D().GetAbsMax()) * Cfg.StrafeRcsJetScale;
             const FVector LateralDir = (HullRight * PushDirSign).GetSafeNormal();
             const FLinearColor RcsColor = FLinearColor::LerpUsingHSV(Drive.Color, FLinearColor(0.50f, 0.92f, 1.0f), 0.55f);
             for (const float XFrac : { 0.30f, -0.26f })

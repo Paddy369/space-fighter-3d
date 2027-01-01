@@ -1,0 +1,279 @@
+#include "GameConfig.h"
+
+#include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+	FSpaceGameConfig ActiveConfig;
+	TArray<FString> LoadedPaths;
+	bool bConfigLoaded = false;
+
+	bool ParseFloatValue(const FString& Text, float& OutValue)
+	{
+		FString Trimmed = Text.TrimStartAndEnd();
+		// Allow European decimal comma as a convenience when hand-editing configs.
+		Trimmed.ReplaceInline(TEXT(","), TEXT("."));
+		if (Trimmed.IsEmpty()) return false;
+		TCHAR* EndPtr = nullptr;
+		const double Parsed = FCString::Strtod(*Trimmed, &EndPtr);
+		if (EndPtr == *Trimmed || !FMath::IsFinite(Parsed)) return false;
+		OutValue = static_cast<float>(Parsed);
+		return true;
+	}
+
+	bool ParseIntValue(const FString& Text, int32& OutValue)
+	{
+		float AsFloat = 0.f;
+		if (!ParseFloatValue(Text, AsFloat)) return false;
+		OutValue = FMath::RoundToInt(AsFloat);
+		return true;
+	}
+
+	FString StripInlineComment(const FString& Raw)
+	{
+		int32 Semi = INDEX_NONE;
+		int32 Hash = INDEX_NONE;
+		Raw.FindChar(TEXT(';'), Semi);
+		Raw.FindChar(TEXT('#'), Hash);
+		int32 Cut = INDEX_NONE;
+		if (Semi != INDEX_NONE && Hash != INDEX_NONE) Cut = FMath::Min(Semi, Hash);
+		else if (Semi != INDEX_NONE) Cut = Semi;
+		else if (Hash != INDEX_NONE) Cut = Hash;
+		return (Cut != INDEX_NONE ? Raw.Left(Cut) : Raw).TrimStartAndEnd();
+	}
+}
+
+void FSpaceGameConfig::ApplyFile(const FString& Path)
+{
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		return;
+	}
+
+	FString Section;
+	for (const FString& RawLine : Lines)
+	{
+		const FString Line = StripInlineComment(RawLine);
+		if (Line.IsEmpty()) continue;
+
+		if (Line.StartsWith(TEXT("[")) && Line.EndsWith(TEXT("]")))
+		{
+			Section = Line.Mid(1, Line.Len() - 2).TrimStartAndEnd();
+			continue;
+		}
+
+		FString Key, Value;
+		if (!Line.Split(TEXT("="), &Key, &Value)) continue;
+		Key.TrimStartAndEndInline();
+		Value.TrimStartAndEndInline();
+		if (Key.IsEmpty() || Value.IsEmpty()) continue;
+
+		auto ReadFloat = [&](const TCHAR* Name, float& Target, float MinVal, float MaxVal) -> bool
+		{
+			if (!Key.Equals(Name, ESearchCase::IgnoreCase)) return false;
+			float Parsed = 0.f;
+			if (ParseFloatValue(Value, Parsed))
+			{
+				Target = FMath::Clamp(Parsed, MinVal, MaxVal);
+			}
+			return true;
+		};
+		auto ReadInt = [&](const TCHAR* Name, int32& Target, int32 MinVal, int32 MaxVal) -> bool
+		{
+			if (!Key.Equals(Name, ESearchCase::IgnoreCase)) return false;
+			int32 Parsed = 0;
+			if (ParseIntValue(Value, Parsed))
+			{
+				Target = FMath::Clamp(Parsed, MinVal, MaxVal);
+			}
+			return true;
+		};
+
+		if (Section.Equals(TEXT("Player"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("MaxSpeed"), PlayerMaxSpeed, 500.f, 50000.f)) continue;
+			if (ReadFloat(TEXT("ThrustAcceleration"), PlayerThrustAcceleration, 500.f, 120000.f)) continue;
+			if (ReadFloat(TEXT("StrafeAcceleration"), PlayerStrafeAcceleration, 500.f, 120000.f)) continue;
+			if (ReadFloat(TEXT("BoostMultiplier"), PlayerBoostMultiplier, 1.0f, 5.0f)) continue;
+			if (ReadFloat(TEXT("PassiveDrag"), PlayerPassiveDrag, 0.1f, 20.f)) continue;
+			if (ReadFloat(TEXT("BrakeDrag"), PlayerBrakeDrag, 0.5f, 30.f)) continue;
+			if (ReadFloat(TEXT("YawRateDeg"), PlayerYawRateDeg, 20.f, 720.f)) continue;
+			if (ReadFloat(TEXT("BoostDrainPerSec"), PlayerBoostDrainPerSec, 0.f, 200.f)) continue;
+			if (ReadFloat(TEXT("BoostRegenPerSec"), PlayerBoostRegenPerSec, 0.f, 200.f)) continue;
+			if (ReadFloat(TEXT("BoostRegenDelay"), PlayerBoostRegenDelay, 0.f, 15.f)) continue;
+			if (ReadFloat(TEXT("MaxShield"), PlayerMaxShield, 10.f, 10000.f)) continue;
+			if (ReadFloat(TEXT("MaxHull"), PlayerMaxHull, 10.f, 10000.f)) continue;
+			if (ReadFloat(TEXT("ShieldRegenPerSec"), PlayerShieldRegenPerSec, 0.f, 1000.f)) continue;
+			if (ReadFloat(TEXT("ShieldRegenDelay"), PlayerShieldRegenDelay, 0.f, 30.f)) continue;
+			if (ReadFloat(TEXT("FireCooldown"), PlayerFireCooldown, 0.03f, 5.f)) continue;
+			if (ReadFloat(TEXT("SalvoCooldown"), PlayerSalvoCooldown, 0.10f, 15.f)) continue;
+			if (ReadFloat(TEXT("ProjectileSpeed"), PlayerProjectileSpeed, 4000.f, 80000.f)) continue;
+			if (ReadFloat(TEXT("PrimaryDamage"), PlayerPrimaryDamage, 1.f, 1000.f)) continue;
+			if (ReadFloat(TEXT("BeamDamage"), PlayerBeamDamage, 1.f, 1000.f)) continue;
+			if (ReadFloat(TEXT("BoltDamage"), PlayerBoltDamage, 1.f, 1000.f)) continue;
+			if (ReadFloat(TEXT("RocketDamage"), PlayerRocketDamage, 1.f, 1000.f)) continue;
+			if (ReadFloat(TEXT("SalvoDamage"), PlayerSalvoDamage, 1.f, 2000.f)) continue;
+			if (ReadFloat(TEXT("DoubleFireDuration"), PlayerDoubleFireDuration, 1.f, 180.f)) continue;
+			if (ReadFloat(TEXT("TargetCycleNearbyRange"), TargetCycleNearbyRange, 5000.f, 200000.f)) continue;
+			if (ReadInt(TEXT("TargetCycleMinCount"), TargetCycleMinCount, 1, 32)) continue;
+			if (ReadInt(TEXT("TargetCycleMaxCount"), TargetCycleMaxCount, 1, 64)) continue;
+		}
+		else if (Section.Equals(TEXT("Elevation"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("PilotAltitude"), PilotAltitude, 200.f, 15000.f)) continue;
+			if (ReadFloat(TEXT("PilotClimbRate"), PilotClimbRate, 500.f, 30000.f)) continue;
+			if (ReadFloat(TEXT("FormationAltitude"), FormationAltitude, 0.f, 10000.f)) continue;
+			if (ReadFloat(TEXT("FriendlyElevationBias"), FriendlyElevationBias, -0.85f, 0.85f)) continue;
+			if (ReadFloat(TEXT("EnemyElevationBias"), EnemyElevationBias, -0.85f, 0.85f)) continue;
+			if (ReadFloat(TEXT("AIMinElevationSpanRatio"), AIMinElevationSpanRatio, 0.1f, 1.0f)) continue;
+			if (ReadFloat(TEXT("AIVerticalMaxSpeed"), AIVerticalMaxSpeed, 100.f, 6000.f)) continue;
+		}
+		else if (Section.Equals(TEXT("Weapons"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("TwinLaserDuration"), TwinLaserDuration, 0.5f, 15.f)) continue;
+			if (ReadFloat(TEXT("TwinLaserCooldown"), TwinLaserCooldown, 0.2f, 15.f)) continue;
+			if (ReadFloat(TEXT("TwinLaserRange"), TwinLaserRange, 5000.f, 80000.f)) continue;
+			if (ReadFloat(TEXT("TwinLaserPilotDamage"), TwinLaserPilotDamage, 1.f, 500.f)) continue;
+			if (ReadFloat(TEXT("TerranPulseSpeed"), TerranPulseSpeed, 1500.f, 40000.f)) continue;
+			if (ReadFloat(TEXT("TerranSeekerSpeed"), TerranSeekerSpeed, 1500.f, 40000.f)) continue;
+			if (ReadFloat(TEXT("KaturiSeekerSpeed"), KaturiSeekerSpeed, 1500.f, 40000.f)) continue;
+			if (ReadFloat(TEXT("TerranRocketSpeed"), TerranRocketSpeed, 1500.f, 40000.f)) continue;
+			if (ReadFloat(TEXT("KaturiRocketSpeed"), KaturiRocketSpeed, 1500.f, 40000.f)) continue;
+			if (ReadFloat(TEXT("CapitalTurretSpeed"), CapitalTurretSpeed, 2000.f, 50000.f)) continue;
+		}
+		else if (Section.Equals(TEXT("Scale"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("CapitalCompressStart"), CapitalCompressStart, 500.f, 20000.f)) continue;
+			if (ReadFloat(TEXT("CapitalCompressSlope"), CapitalCompressSlope, 0.1f, 2.0f)) continue;
+			if (ReadFloat(TEXT("GlobalShipScale"), GlobalShipScale, 0.2f, 3.0f)) continue;
+		}
+		else if (Section.Equals(TEXT("AI"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("EnemyFireRateMultiplier"), EnemyFireRateMultiplier, 0.1f, 10.f)) continue;
+			if (ReadFloat(TEXT("EnemyDamageMultiplier"), EnemyDamageMultiplier, 0.1f, 10.f)) continue;
+			if (ReadFloat(TEXT("EnemySpeedMultiplier"), EnemySpeedMultiplier, 0.1f, 5.f)) continue;
+			if (ReadFloat(TEXT("AllyFireRateMultiplier"), AllyFireRateMultiplier, 0.1f, 10.f)) continue;
+			if (ReadFloat(TEXT("AllyDamageMultiplier"), AllyDamageMultiplier, 0.1f, 10.f)) continue;
+			if (ReadFloat(TEXT("AllySpeedMultiplier"), AllySpeedMultiplier, 0.1f, 5.f)) continue;
+			if (ReadFloat(TEXT("CarrierLaunchInterval"), CarrierLaunchInterval, 2.f, 60.f)) continue;
+			if (ReadFloat(TEXT("AIShieldRegenPerSec"), AIShieldRegenPerSec, 0.f, 200.f)) continue;
+			if (ReadFloat(TEXT("AIShieldRegenDelay"), AIShieldRegenDelay, 0.f, 30.f)) continue;
+		}
+		else if (Section.Equals(TEXT("Campaign"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("LateMissionSpawnScale"), LateMissionSpawnScale, 0.5f, 2.5f)) continue;
+			if (ReadFloat(TEXT("LateMissionTrickleEdge"), LateMissionTrickleEdge, 34000.f, 150000.f)) continue;
+			if (ReadFloat(TEXT("LateMissionTrickleMinPilotDist"), LateMissionTrickleMinPilotDist, 20000.f, 120000.f)) continue;
+			if (ReadFloat(TEXT("PowerupDropChanceMultiplier"), PowerupDropChanceMultiplier, 0.f, 5.f)) continue;
+		}
+		else if (Section.Equals(TEXT("Thrusters"), ESearchCase::IgnoreCase))
+		{
+			if (ReadFloat(TEXT("StrafeRcsJetScale"), StrafeRcsJetScale, 0.f, 3.0f)) continue;
+			if (ReadFloat(TEXT("StrafePlumeDeflection"), StrafePlumeDeflection, 0.f, 1.0f)) continue;
+			if (ReadFloat(TEXT("StrafeMainSideBoost"), StrafeMainSideBoost, 0.f, 2.0f)) continue;
+			if (ReadFloat(TEXT("StrafeBankDeg"), StrafeBankDeg, 0.f, 45.f)) continue;
+		}
+		else if (Section.StartsWith(TEXT("Ship."), ESearchCase::IgnoreCase))
+		{
+			const FString ShipName = Section.Mid(5).TrimStartAndEnd().ToLower();
+			if (ShipName.IsEmpty()) continue;
+			FShipConfigOverride& Ov = ShipOverrides.FindOrAdd(FName(*ShipName));
+			float Parsed = 0.f;
+			if (!ParseFloatValue(Value, Parsed)) continue;
+
+			if (Key.Equals(TEXT("MaxShield"), ESearchCase::IgnoreCase)) Ov.MaxShield = FMath::Clamp(Parsed, 0.f, 50000.f);
+			else if (Key.Equals(TEXT("MaxHull"), ESearchCase::IgnoreCase)) Ov.MaxHull = FMath::Clamp(Parsed, 1.f, 50000.f);
+			else if (Key.Equals(TEXT("MaxSpeed"), ESearchCase::IgnoreCase)) Ov.MaxSpeed = FMath::Clamp(Parsed, 0.f, 50000.f);
+			else if (Key.Equals(TEXT("TurnRateDeg"), ESearchCase::IgnoreCase)) Ov.TurnRateDeg = FMath::Clamp(Parsed, 0.f, 720.f);
+			else if (Key.Equals(TEXT("FireInterval"), ESearchCase::IgnoreCase)) Ov.FireInterval = FMath::Clamp(Parsed, 0.04f, 30.f);
+			else if (Key.Equals(TEXT("FireRateMultiplier"), ESearchCase::IgnoreCase)) Ov.FireRateMultiplier = FMath::Clamp(Parsed, 0.1f, 20.f);
+			else if (Key.Equals(TEXT("WeaponDamage"), ESearchCase::IgnoreCase)) Ov.WeaponDamage = FMath::Clamp(Parsed, 0.f, 5000.f);
+			else if (Key.Equals(TEXT("WeaponRange"), ESearchCase::IgnoreCase)) Ov.WeaponRange = FMath::Clamp(Parsed, 1000.f, 150000.f);
+			else if (Key.Equals(TEXT("ExplosionScale"), ESearchCase::IgnoreCase)) Ov.ExplosionScale = FMath::Clamp(Parsed, 0.1f, 20.f);
+			else if (Key.Equals(TEXT("ContactDamage"), ESearchCase::IgnoreCase)) Ov.ContactDamage = FMath::Clamp(Parsed, 0.f, 5000.f);
+			else if (Key.Equals(TEXT("ModelScale"), ESearchCase::IgnoreCase)) Ov.ModelScale = FMath::Clamp(Parsed, 0.15f, 4.0f);
+		}
+	}
+
+	if (TargetCycleMaxCount < TargetCycleMinCount)
+	{
+		TargetCycleMaxCount = TargetCycleMinCount;
+	}
+	LoadedPaths.Add(Path);
+}
+
+const FSpaceGameConfig& FSpaceGameConfig::Get()
+{
+	if (!bConfigLoaded)
+	{
+		Reload();
+	}
+	return ActiveConfig;
+}
+
+void FSpaceGameConfig::Reload()
+{
+	ActiveConfig = FSpaceGameConfig();
+	LoadedPaths.Reset();
+	bConfigLoaded = true;
+
+	const bool bSelfReview = FParse::Param(FCommandLine::Get(), TEXT("SelfReview"));
+
+	TArray<FString> Candidates;
+	Candidates.Add(FPaths::ConvertRelativePathToFull(FPaths::ProjectConfigDir() / TEXT("SpaceFighterConfig.ini")));
+	if (!bSelfReview)
+	{
+		Candidates.Add(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Config") / TEXT("SpaceFighterConfig.ini")));
+		Candidates.Add(FPaths::ConvertRelativePathToFull(FPaths::RootDir() / TEXT("SpaceFighterConfig.ini")));
+		Candidates.Add(FPaths::ConvertRelativePathToFull(FPaths::LaunchDir() / TEXT("SpaceFighterConfig.ini")));
+	}
+
+	TSet<FString> Seen;
+	for (FString& Path : Candidates)
+	{
+		FPaths::NormalizeFilename(Path);
+		const FString Key = Path.ToLower();
+		if (Seen.Contains(Key)) continue;
+		Seen.Add(Key);
+		if (IFileManager::Get().FileExists(*Path))
+		{
+			ActiveConfig.ApplyFile(Path);
+		}
+	}
+
+	FShipCatalog::RefreshFromConfig();
+	UE_LOG(LogTemp, Display, TEXT("SpaceFighterConfig loaded (%d file(s), %d ship override section(s))"),
+		LoadedPaths.Num(), ActiveConfig.ShipOverrides.Num());
+}
+
+void FSpaceGameConfig::ApplyShipOverrides(TArray<FShipSpec>& Specs)
+{
+	const FSpaceGameConfig& Cfg = Get();
+	for (FShipSpec& Spec : Specs)
+	{
+		if (const FShipConfigOverride* Ov = Cfg.ShipOverrides.Find(Spec.Key))
+		{
+			if (Ov->MaxShield.IsSet()) Spec.MaxShield = Ov->MaxShield.GetValue();
+			if (Ov->MaxHull.IsSet()) Spec.MaxHull = Ov->MaxHull.GetValue();
+			if (Ov->MaxSpeed.IsSet()) Spec.MaxSpeed = Ov->MaxSpeed.GetValue();
+			if (Ov->TurnRateDeg.IsSet()) Spec.TurnRateDeg = Ov->TurnRateDeg.GetValue();
+			if (Ov->FireInterval.IsSet()) Spec.FireInterval = Ov->FireInterval.GetValue();
+			if (Ov->FireRateMultiplier.IsSet()) Spec.FireInterval = FMath::Max(0.04f, Spec.FireInterval / Ov->FireRateMultiplier.GetValue());
+			if (Ov->WeaponDamage.IsSet()) Spec.WeaponDamage = Ov->WeaponDamage.GetValue();
+			if (Ov->WeaponRange.IsSet()) Spec.WeaponRange = Ov->WeaponRange.GetValue();
+			if (Ov->ExplosionScale.IsSet()) Spec.ExplosionScale = Ov->ExplosionScale.GetValue();
+			if (Ov->ContactDamage.IsSet()) Spec.ContactDamage = Ov->ContactDamage.GetValue();
+			if (Ov->ModelScale.IsSet()) Spec.ModelScale = Ov->ModelScale.GetValue();
+		}
+	}
+}
+
+TArray<FString> FSpaceGameConfig::GetLoadedConfigPaths()
+{
+	if (!bConfigLoaded) Reload();
+	return LoadedPaths;
+}

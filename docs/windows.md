@@ -55,8 +55,14 @@ powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -UeRoot "F:\P
 The standalone Windows executable will be written to:
 ```text
 build\win64-package\SpaceFighter.exe
+build\win64-package\SpaceFighterConfig.ini
 build\win64-package\SpaceFighter\Binaries\Win64\SpaceFighter-Win64-Shipping.exe
 ```
+
+Edit `SpaceFighterConfig.ini` next to `SpaceFighter.exe` (or in
+`SpaceFighter\Saved\Config\SpaceFighterConfig.ini`) and restart a mission to
+tune flight speed, elevation, weapon balance, thruster visuals, late-mission
+spawn spacing, or any ship's `[Ship.<key>]` stats/scale without rebuilding.
 
 When you only changed C++ code later and already imported the 28 ships once,
 add `-SkipImport` to skip regenerating and re-importing ships:

@@ -189,7 +189,9 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	const FVector Tip = BeamHull->GetSocketLocation(BeamSocket);
 	const FVector Dir = Shooter->GetActorQuat().RotateVector(LocalBeamDir);
 	SetActorLocationAndRotation(Tip, Dir.Rotation());
-	BeamEnd = Tip + Dir * FlightCombat::TwinLaserRange;
+	const float BeamRange = FlightCombat::GetTwinLaserRange();
+	const float BeamDuration = FlightCombat::GetTwinLaserDuration();
+	BeamEnd = Tip + Dir * BeamRange;
 	FHitResult Hit;
 	FCollisionObjectQueryParams Objects;
 	Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(EShipFaction::Katuri));
@@ -202,14 +204,14 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 		BeamVictim = Victim;
 		BeamDamageTime = 0.f;
 	}
-	const float Step = FMath::Min(Dt, FlightCombat::TwinLaserDuration - BeamTime);
+	const float Step = FMath::Min(Dt, BeamDuration - BeamTime);
 	BeamTime += Step;
 	if (Victim)
 	{
 		BeamEnd = Hit.Location;
 		BeamDamageTime += Step;
 		// Batch hit feedback so damage and spark counts are independent of frame rate.
-		if (BeamDamageTime >= .1f || BeamTime >= FlightCombat::TwinLaserDuration)
+		if (BeamDamageTime >= .1f || BeamTime >= BeamDuration)
 		{
 			const float Applied = UGameplayStatics::ApplyDamage(Victim, Damage * BeamDamageTime,
 				GetInstigatorController(), this, UDamageType::StaticClass());
@@ -225,7 +227,7 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 			}
 		}
 	}
-	if (BeamTime >= FlightCombat::TwinLaserDuration) Destroy();
+	if (BeamTime >= BeamDuration) Destroy();
 }
 
 void AFighterProjectile::ConfigureRound(EFlightRound InRound, AActor* Target)

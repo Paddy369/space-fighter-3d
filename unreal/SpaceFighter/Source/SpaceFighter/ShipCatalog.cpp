@@ -1,5 +1,6 @@
 #include "ShipCatalog.h"
 #include "FlightCombat.h"
+#include "GameConfig.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -46,11 +47,16 @@ namespace
 	}
 }
 
-const TArray<FShipSpec>& FShipCatalog::GetAll()
+namespace
 {
-	// Fire intervals calibrated to RS2 per-mount cadences (25 Hz ticks -> seconds)
-	// and unarmed utility/transport craft (Nymph, Petrel, Atlas, Wasp) carry no guns.
-	static const TArray<FShipSpec> Specs = {
+	TArray<FShipSpec> ActiveCatalogSpecs;
+	bool bCatalogReady = false;
+
+	const TArray<FShipSpec>& BaseCatalogSpecs()
+	{
+		// Fire intervals calibrated to RS2 per-mount cadences (25 Hz ticks -> seconds)
+		// and unarmed utility/transport craft (Nymph, Petrel, Atlas, Wasp) carry no guns.
+		static const TArray<FShipSpec> Specs = {
 		// Katuri Empire (13 vessels including Citadel & Starbase 69)
 		MakeSpec(TEXT("vesper"),    TEXT("Katuri Vesper"),      TEXT("Katuri_Vesper"),    TEXT("SM_Katuri_Vesper"),    EShipFaction::Katuri, 260.f, 200.f, 7200.f, 140.f, 0.14f, 26.f, 30000.f, 1.4f,  70.f),
 		MakeSpec(TEXT("mite"),      TEXT("Katuri Mite"),        TEXT("Katuri_Mite"),      TEXT("SM_Katuri_Mite"),      EShipFaction::Katuri,  40.f,  50.f, 1950.f,  95.f, 2.40f, 12.f, 18000.f, 0.95f, 30.f),
@@ -82,8 +88,35 @@ const TArray<FShipSpec>& FShipCatalog::GetAll()
 		MakeSpec(TEXT("haven"),     TEXT("Terran Haven"),       TEXT("Terran_Haven"),     TEXT("SM_Terran_Haven"),     EShipFaction::Terran, 560.f, 700.f,  650.f,  18.f, 1.40f, 18.f, 26000.f, 5.2f,  70.f),
 		MakeSpec(TEXT("outpost"),   TEXT("Terran Outpost"),     TEXT("Terran_Outpost"),   TEXT("SM_Terran_Outpost"),   EShipFaction::Terran, 900.f,1400.f,    0.f,   0.f, 0.65f, 22.f, 34000.f, 6.5f, 100.f),
 		MakeSpec(TEXT("fortress"),  TEXT("Terran Earth Starbase"), TEXT("Terran_Fortress"), TEXT("SM_Terran_Fortress"), EShipFaction::Terran, 1800.f, 3000.f, 0.f, 0.f, 0.58f, 26.f, 38000.f, 8.5f, 100.f),
-	};
-	return Specs;
+		};
+		return Specs;
+	}
+}
+
+void FShipCatalog::RefreshFromConfig()
+{
+	ActiveCatalogSpecs = BaseCatalogSpecs();
+	for (FShipSpec& Spec : ActiveCatalogSpecs)
+	{
+		if (Spec.Key == TEXT("twinboom"))
+		{
+			Spec.FireInterval = FlightCombat::GetTwinLaserCycle();
+			Spec.WeaponRange = FlightCombat::GetTwinLaserRange();
+		}
+	}
+	FSpaceGameConfig::ApplyShipOverrides(ActiveCatalogSpecs);
+	bCatalogReady = true;
+}
+
+const TArray<FShipSpec>& FShipCatalog::GetAll()
+{
+	if (!bCatalogReady)
+	{
+		// Triggers lazy load of SpaceFighterConfig.ini and calls RefreshFromConfig().
+		(void)FSpaceGameConfig::Get();
+		if (!bCatalogReady) RefreshFromConfig();
+	}
+	return ActiveCatalogSpecs;
 }
 
 const FShipSpec* FShipCatalog::Find(FName Key)

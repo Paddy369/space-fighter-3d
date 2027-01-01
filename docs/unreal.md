@@ -15,6 +15,13 @@ On macOS:
 
 The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 
+- `FSpaceGameConfig` (`GameConfig.h/.cpp`) — loads editable gameplay and
+  balance parameters from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
+  (plus optional overrides in `Saved/Config/SpaceFighterConfig.ini` and next
+  to `SpaceFighter.exe`) and reloads on mission start / arena reset without
+  recompiling. Supports `[Player]`, `[Elevation]`, `[Weapons]`, `[Scale]`,
+  `[AI]`, `[Campaign]`, `[Thrusters]`, and per-ship `[Ship.<key>]` overrides
+  for all 28 vessels.
 - `FShipCatalog` — all 28 imported vessel specs (including `outpost`,
   `citadel`, `starbase`, and `fortress`), exact Interchange mesh paths,
   faction colors, shields, hull, tuned Realspace 2 speeds, turn rates, and

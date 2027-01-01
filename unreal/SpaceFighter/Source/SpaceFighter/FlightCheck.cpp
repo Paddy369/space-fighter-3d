@@ -53,7 +53,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         {
             PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
         };
-        if (FMath::Abs(Height) > FlightCombat::PilotAltitude + .1f)
+        if (FMath::Abs(Height) > FlightCombat::GetPilotAltitude() + .1f)
             return Fail(TEXT("pilot exceeded altitude limit"));
         if (ReviewFramesLeft == 0)
         {
@@ -402,7 +402,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         if (It->bDestroyed || It->bEscaped || It->bArriving || It->bCutsceneShip) continue;
         const double Height = FMath::Abs(It->GetActorLocation().Z);
-        if (Height > (It->IsStationary() ? .1 : FlightCombat::FormationAltitude + .1))
+        if (Height > (It->IsStationary() ? .1 : FlightCombat::GetFormationAltitude() + .1))
             return Fail(TEXT("ship outside formation altitude bounds"));
         if (Height > 200.) ElevatedFactions |= It->Faction == EShipFaction::Katuri ? 1 : 2;
     }

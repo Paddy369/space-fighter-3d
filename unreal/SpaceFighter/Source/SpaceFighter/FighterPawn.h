@@ -152,6 +152,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void ResetFlightState(const FTransform& ResetTransform);
 
+	void ApplyConfig();
+
 	UFUNCTION(BlueprintCallable, Category = "Fleet")
 	void ApplyShipByKey(FName ShipKey);
 

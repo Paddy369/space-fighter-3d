@@ -237,7 +237,8 @@ namespace FlightDisplay
                 CX,Y-68,16,LiftColor,EAlign::Center);
         D.Box(CX-59,Y-57,118,2,Alpha(Muted,.4f));
         D.Box(CX-1,Y-60,2,7,Muted);
-        D.Box(CX+58*Height/FlightCombat::PilotAltitude-3,Y-59,6,6,LiftColor);
+        const float AltRatio = FMath::Clamp(Height / FMath::Max(1.f, FlightCombat::GetPilotAltitude()), -1.f, 1.f);
+        D.Box(CX+58*AltRatio-3,Y-59,6,6,LiftColor);
 
         const FVector2D Dial(CX,Y+6);
         const float Speed = Pawn.GetCurrentSpeedMs();

@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterProjectile.h"
+#include "GameConfig.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameMenu.h"
@@ -66,6 +67,8 @@ AFighterPawn::AFighterPawn()
 void AFighterPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	FSpaceGameConfig::Reload();
+	ApplyConfig();
 	ApplyShipByKey(DefaultShipKey);
 	if (GetWorld()->AllowAudioPlayback())
 	{
@@ -200,8 +203,26 @@ void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 	}
 }
 
+void AFighterPawn::ApplyConfig()
+{
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	MaxSpeed = Cfg.PlayerMaxSpeed;
+	ThrustAcceleration = Cfg.PlayerThrustAcceleration;
+	StrafeAcceleration = Cfg.PlayerStrafeAcceleration;
+	BoostMultiplier = Cfg.PlayerBoostMultiplier;
+	PassiveDrag = Cfg.PlayerPassiveDrag;
+	BrakeDrag = Cfg.PlayerBrakeDrag;
+	YawRateDeg = Cfg.PlayerYawRateDeg;
+	MaxShield = Cfg.PlayerMaxShield;
+	MaxHull = Cfg.PlayerMaxHull;
+	FireCooldown = Cfg.PlayerFireCooldown;
+	SalvoCooldown = Cfg.PlayerSalvoCooldown;
+	ProjectileSpeed = Cfg.PlayerProjectileSpeed;
+}
+
 void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 {
+	ApplyConfig();
 	FVector Loc = ResetTransform.GetLocation();
 	Loc.Z = 0.f;
 	FRotator Rot = ResetTransform.GetRotation().Rotator();
@@ -237,6 +258,10 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	bHasMouseAim = false;
 	bKeyboardSteering = false;
 	HullMesh->SetVisibility(true, true);
+	if (HullMesh->GetStaticMesh() && FShipCatalog::GetAll().IsValidIndex(CurrentShipIndex))
+	{
+		HullMesh->SetRelativeScale3D(FVector(FShipCatalog::GetAll()[CurrentShipIndex].ModelScale * FSpaceGameConfig::Get().GlobalShipScale));
+	}
 	LockedTarget.Reset();
 	ApplyCameraStyle();
 }
@@ -255,7 +280,7 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 		CurrentFaction = Spec.Faction;
 		FlightCombat::ConfigureHullCollision(HullMesh, CurrentFaction);
 		HullMesh->SetStaticMesh(Mesh);
-		HullMesh->SetRelativeScale3D(FVector(Spec.ModelScale));
+		HullMesh->SetRelativeScale3D(FVector(Spec.ModelScale * FSpaceGameConfig::Get().GlobalShipScale));
 		FShipCatalog::ApplyFinishes(HullMesh);
 		RebuildSocketAttachments();
 		ApplyCameraStyle();
@@ -475,15 +500,16 @@ void AFighterPawn::CycleTargetLock()
 		return FVector::DistSquared(MyLoc, A.GetActorLocation()) < FVector::DistSquared(MyLoc, B.GetActorLocation());
 	});
 
-	// Cycle cleanly through the nearest enemies (all within 380 m, at least 6 nearest, capped at 8).
-	constexpr float NearbyRangeSq = 38000.f * 38000.f;
+	// Cycle cleanly through the nearest enemies (configurable range and count).
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	const float NearbyRangeSq = FMath::Square(Cfg.TargetCycleNearbyRange);
 	int32 NearbyCount = 0;
 	for (const AAIShip* H : Hostiles)
 	{
 		if (FVector::DistSquared(MyLoc, H->GetActorLocation()) <= NearbyRangeSq) ++NearbyCount;
 		else break;
 	}
-	const int32 PoolSize = FMath::Min(Hostiles.Num(), FMath::Clamp(NearbyCount, 6, 8));
+	const int32 PoolSize = FMath::Min(Hostiles.Num(), FMath::Clamp(NearbyCount, Cfg.TargetCycleMinCount, Cfg.TargetCycleMaxCount));
 	const int32 CurIdx = Hostiles.IndexOfByKey(LockedTarget.Get());
 	const int32 NextIdx = (CurIdx == INDEX_NONE || CurIdx >= PoolSize - 1) ? 0 : (CurIdx + 1);
 	LockedTarget = Hostiles[NextIdx];
@@ -572,7 +598,7 @@ void AFighterPawn::ApplyPowerup(EPowerupType Type)
 		if (ActiveWeaponMode == EPilotWeaponMode::Pulse) ActiveWeaponMode = EPilotWeaponMode::Rockets;
 		break;
 	case EPowerupType::DoubleFire:
-		DoubleFireTimer = 20.f; // RS2: 500 ticks @ 25 Hz = 20s
+		DoubleFireTimer = FSpaceGameConfig::Get().PlayerDoubleFireDuration;
 		break;
 	}
 	PickupBannerText = ASpacePowerup::LabelForType(Type);
@@ -633,11 +659,12 @@ void AFighterPawn::FirePrimary()
 		ActiveWeaponMode = EPilotWeaponMode::Pulse;
 	}
 
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
 	FLinearColor BoltColor = CurrentFaction == EShipFaction::Katuri
 		? FLinearColor(0.005f, 0.67f, 1.0f)
 		: FLinearColor(1.0f, 0.42f, 0.14f);
 	float ShotSpeed = ProjectileSpeed;
-	float ShotDamage = 26.f;
+	float ShotDamage = Cfg.PlayerPrimaryDamage;
 	float BoltScale = 1.08f;
 	EShotStyle Style = EShotStyle::Cannon;
 	FName WeaponCue = TEXT("Cannon");
@@ -647,7 +674,7 @@ void AFighterPawn::FirePrimary()
 		Style = EShotStyle::Beam;
 		BoltColor = FLinearColor(0.24f, 0.065f, 1.0f);
 		ShotSpeed = ProjectileSpeed * 1.32f;
-		ShotDamage = 42.f;
+		ShotDamage = Cfg.PlayerBeamDamage;
 		BoltScale = 1.28f;
 		WeaponCue = TEXT("PlasmaFire");
 		BeamAmmo = FMath::Max(0, BeamAmmo - 1);
@@ -657,7 +684,7 @@ void AFighterPawn::FirePrimary()
 		Style = EShotStyle::Ion;
 		BoltColor = FLinearColor(1.0f, 0.55f, 0.008f);
 		ShotSpeed = ProjectileSpeed * 1.32f;
-		ShotDamage = 56.f;
+		ShotDamage = Cfg.PlayerBoltDamage;
 		BoltScale = 1.48f;
 		WeaponCue = TEXT("Ion");
 		BoltAmmo = FMath::Max(0, BoltAmmo - 1);
@@ -666,7 +693,7 @@ void AFighterPawn::FirePrimary()
 	{
 		BoltColor = FLinearColor(1.0f, 0.30f, 0.06f);
 		ShotSpeed = ProjectileSpeed * 1.15f;
-		ShotDamage = 72.f;
+		ShotDamage = Cfg.PlayerRocketDamage;
 		BoltScale = 1.32f;
 		Style = EShotStyle::Rocket;
 		WeaponCue = TEXT("Rocket");
@@ -677,7 +704,8 @@ void AFighterPawn::FirePrimary()
 	const FVector AimDir = GetAimDirection(&ConvPoint);
 	if (HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse)
 	{
-		FlightCombat::FireTwinLaser(*HullMesh, ConvPoint, DoubleFireTimer > 0.f ? 84.f : 42.f, true);
+		const float LaserDmg = Cfg.TwinLaserPilotDamage;
+		FlightCombat::FireTwinLaser(*HullMesh, ConvPoint, DoubleFireTimer > 0.f ? LaserDmg * 2.f : LaserDmg, true);
 		return;
 	}
 	const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
@@ -758,7 +786,7 @@ void AFighterPawn::FireSalvo()
 			AFighterProjectile::StaticClass(), Origin + Dir * 220.f, Dir.Rotation(), Params))
 		{
 			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f),
-			                     SalvoColor, CurrentFaction, 72.f, 1.95f, EShotStyle::Salvo);
+			                     SalvoColor, CurrentFaction, FSpaceGameConfig::Get().PlayerSalvoDamage, 1.95f, EShotStyle::Salvo);
 		}
 	};
 
@@ -813,13 +841,14 @@ void AFighterPawn::Tick(float DeltaTime)
 		}
 	}
 
-	if (TimeSinceHit >= 3.6f && CurrentShield < MaxShield)
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	if (TimeSinceHit >= Cfg.PlayerShieldRegenDelay && CurrentShield < MaxShield)
 	{
-		if (TimeSinceHit - Dt < 3.6f && CurrentShield < MaxShield * 0.75f)
+		if (TimeSinceHit - Dt < Cfg.PlayerShieldRegenDelay && CurrentShield < MaxShield * 0.75f)
 		{
 			UBattleAudio::PlayLocal(GetWorld(), TEXT("Recharge"), 0.14f);
 		}
-		CurrentShield = FMath::Min(MaxShield, CurrentShield + 34.f * Dt);
+		CurrentShield = FMath::Min(MaxShield, CurrentShield + Cfg.PlayerShieldRegenPerSec * Dt);
 	}
 
 	EnsureValidTarget();
@@ -954,7 +983,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	const float NextHeight = FlightCombat::NextAltitude(Height, Lift, Dt);
 	const float Rise = (NextHeight - Height) / FMath::Max(.001f, Dt);
 	VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, Rise * .0024f, Dt, 8.f);
-	const float TargetBank = FMath::Clamp(TurnVisualSign * 28.f + CurrentStrafe * 16.f, -34.f, 34.f);
+	const float TargetBank = FMath::Clamp(TurnVisualSign * 28.f + CurrentStrafe * Cfg.StrafeBankDeg, -34.f, 34.f);
 	VisualBankDeg = FMath::FInterpTo(VisualBankDeg, TargetBank, Dt, 8.f);
 	HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
 
@@ -962,12 +991,12 @@ void AFighterPawn::Tick(float DeltaTime)
 	bBoosting = bWantsBoost && CurrentBoost > 2.f;
 	if (bBoosting)
 	{
-		CurrentBoost = FMath::Max(0.f, CurrentBoost - 30.f * Dt);
+		CurrentBoost = FMath::Max(0.f, CurrentBoost - Cfg.PlayerBoostDrainPerSec * Dt);
 		TimeSinceBoost = 0.f;
 	}
-	else if (TimeSinceBoost >= 0.85f && CurrentBoost < MaxBoost)
+	else if (TimeSinceBoost >= Cfg.PlayerBoostRegenDelay && CurrentBoost < MaxBoost)
 	{
-		CurrentBoost = FMath::Min(MaxBoost, CurrentBoost + 26.f * Dt);
+		CurrentBoost = FMath::Min(MaxBoost, CurrentBoost + Cfg.PlayerBoostRegenPerSec * Dt);
 	}
 
 	const float BoostFactor = bBoosting ? BoostMultiplier : 1.0f;
@@ -1011,7 +1040,7 @@ void AFighterPawn::Tick(float DeltaTime)
 		if (CameraStyle == ECameraStyle::ActionChase)
 		{
 			// Tip the view back toward the fight at either altitude limit.
-			const float Pitch = -19.f - 8.f * GetActorLocation().Z / FlightCombat::PilotAltitude;
+			const float Pitch = -19.f - 8.f * GetActorLocation().Z / FMath::Max(1.f, FlightCombat::GetPilotAltitude());
 			CameraBoom->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
 		}
 		if (CameraShakeStrength > 1.f)
@@ -1036,7 +1065,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (ActionDown(EFlightAction::FirePrimary, EKeys::LeftMouseButton, EKeys::SpaceBar) && FireTimer <= 0.f)
 	{
 		FirePrimary();
-		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? FlightCombat::TwinLaserCycle : FireCooldown;
+		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? FlightCombat::GetTwinLaserCycle() : FireCooldown;
 	}
 	if (ActionDown(EFlightAction::FireSalvo, EKeys::RightMouseButton) && SalvoTimer <= 0.f)
 	{

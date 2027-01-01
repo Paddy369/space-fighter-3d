@@ -1,3 +1,4 @@
+from configparser import ConfigParser
 from math import isclose
 from pathlib import Path
 import re
@@ -55,6 +56,23 @@ class FleetTests(unittest.TestCase):
         for key, _, folder, asset in entries:
             self.assertEqual(folder, f"{DESIGNS[key].faction}_{key.title()}")
             self.assertEqual(asset, f"SM_{folder}")
+
+    def test_runtime_game_config_ini(self):
+        cfg_path = Path(__file__).resolve().parents[1] / "unreal/SpaceFighter/Config/SpaceFighterConfig.ini"
+        self.assertTrue(cfg_path.is_file(), f"Missing {cfg_path}")
+        parser = ConfigParser()
+        parser.read(cfg_path, encoding="utf-8")
+        for section in ("Player", "Elevation", "Weapons", "Scale", "AI", "Campaign", "Thrusters"):
+            self.assertIn(section, parser, f"Missing [{section}] in SpaceFighterConfig.ini")
+            self.assertGreater(len(parser[section]), 0)
+            for key, val in parser[section].items():
+                float(val)
+        for section in parser.sections():
+            if section.startswith("Ship."):
+                ship_key = section.split(".", 1)[1].lower()
+                self.assertIn(ship_key, DESIGNS, f"Unknown ship section [{section}] in SpaceFighterConfig.ini")
+                for key, val in parser[section].items():
+                    float(val)
 
     def test_designs(self):
         for key, design in DESIGNS.items():

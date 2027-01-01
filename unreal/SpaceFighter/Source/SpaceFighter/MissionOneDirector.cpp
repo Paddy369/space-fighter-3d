@@ -1,4 +1,5 @@
 #include "MissionOneDirector.h"
+#include "GameConfig.h"
 #include "GameMenu.h"
 #include "MissionMenu.h"
 #include "FlightCombat.h"
@@ -90,6 +91,7 @@ void AMissionOneDirector::ConfigureMissionDropTable(int32 MissionNumber)
 		MissionDropPool = { { EPowerupType::ShieldBoost, 100 }, { EPowerupType::BeamWeapon, 80 }, { EPowerupType::BoltWeapon, 90 }, { EPowerupType::Rockets, 90 }, { EPowerupType::DoubleFire, 100 } };
 		break;
 	}
+	MissionDropChance = FMath::Clamp(MissionDropChance * FSpaceGameConfig::Get().PowerupDropChanceMultiplier, 0.f, 1.f);
 }
 
 void AMissionOneDirector::TryDropPowerup(const AAIShip* DestroyedEnemy)
@@ -209,10 +211,12 @@ FVector AMissionOneDirector::PickTrickleSpawnPoint(uint8 EdgeMask) const
 
 	const APawn* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
 	const FVector PilotLoc = Pilot ? Pilot->GetActorLocation() : BaseLocation;
-	const float EdgeDist = (CurrentMission >= 6) ? 64000.f : 46000.f;
-	const float LatSpan = (CurrentMission >= 6) ? 44000.f : 36000.f;
-	const float MinPilotDist = (CurrentMission >= 6) ? 48000.f : 34000.f;
-	const float FallbackDist = (CurrentMission >= 6) ? 56000.f : 42000.f;
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	const float LateScale = (CurrentMission >= 6) ? Cfg.LateMissionSpawnScale : 1.f;
+	const float EdgeDist = (CurrentMission >= 6) ? (Cfg.LateMissionTrickleEdge * LateScale) : 46000.f;
+	const float LatSpan = (CurrentMission >= 6) ? (44000.f * LateScale) : 36000.f;
+	const float MinPilotDist = (CurrentMission >= 6) ? (Cfg.LateMissionTrickleMinPilotDist * LateScale) : 34000.f;
+	const float FallbackDist = (CurrentMission >= 6) ? (56000.f * LateScale) : 42000.f;
 
 	for (int32 Attempt = 0; Attempt < 6; ++Attempt)
 	{
@@ -528,6 +532,8 @@ void AMissionOneDirector::SetOverheadCamera(const FVector& Focus, float Height)
 
 void AMissionOneDirector::StartMission(int32 MissionNumber)
 {
+	FSpaceGameConfig::Reload();
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	ClearAllShips();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Count);
 	MissionTitle = MissionMenu::Missions[CurrentMission - 1].Name;
@@ -585,16 +591,16 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		CaptionBody = TEXT("Centauri System  ·  Starbase 69 resupply");
 		break;
 	case 8:
-		BaseLocation = FVector(-34000.f, 0.f, 0.f);
+		BaseLocation = FVector(-34000.f * LateScale, 0.f, 0.f);
 		CaptionBody = TEXT("Saturn Orbit  ·  Assault on the Terran Home System");
 		break;
 	case 9:
-		BaseLocation = FVector(-40000.f, -26000.f, 0.f);
+		BaseLocation = FVector(-40000.f * LateScale, -26000.f * LateScale, 0.f);
 		CaptionBody = TEXT("Mars Orbit  ·  United Fleet orbital fortress ring");
 		break;
 	case 10:
 	default:
-		BaseLocation = FVector(-44000.f, 24000.f, 0.f);
+		BaseLocation = FVector(-44000.f * LateScale, 24000.f * LateScale, 0.f);
 		CaptionBody = TEXT("Earth Orbit  ·  The day of Katuri revenge");
 		break;
 	}
@@ -1074,7 +1080,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	else if (MissionNumber == 9)
 	{
 		StationGroupLabel = TEXT("MARS OUTPOSTS");
-		const FVector TerranOffset(14000.f, 12000.f, 0.f);
+		const FVector TerranOffset = FVector(14000.f, 12000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale;
 		const TArray<FVector> OutpostLocs = {
 			FVector( -2000.f, 24000.f, 0.f) + TerranOffset,
 			FVector( 24000.f,  2000.f, 0.f) + TerranOffset,
@@ -1132,7 +1138,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	else // Mission 10
 	{
 		StationGroupLabel = TEXT("EARTH DEFENSES");
-		const FVector TerranOffset(16000.f, -10000.f, 0.f);
+		const FVector TerranOffset = FVector(16000.f, -10000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale;
 		AAIShip* Fortress = SpawnFleetShip(FName(TEXT("fortress")), EShipFaction::Terran, FVector(26000.f, -8000.f, 0.f) + TerranOffset,
 		                                   FRotator(0.f, 150.f, 0.f), false, false, TEXT("Terran Earth Fortress"));
 		if (Fortress)
@@ -1412,8 +1418,13 @@ void AMissionOneDirector::StartM6Wave(int32 WaveNumber, bool bSetPhase)
 	if (bSetPhase) Phase = EMissionPhase::CombatWave1;
 
 	// Opening siege vanguard advancing from far South & West toward Tarymar (+19200, +19200).
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	const FName Openers[3] = { FName(TEXT("lancer")), FName(TEXT("bulwark")), FName(TEXT("corsair")) };
-	const FVector OpenerLocs[3] = { FVector(-52000.f, -36000.f, 0.f), FVector(-36000.f, -54000.f, 0.f), FVector(-56000.f, -10000.f, 0.f) };
+	const FVector OpenerLocs[3] = {
+		FVector(-52000.f, -36000.f, 0.f) * LateScale,
+		FVector(-36000.f, -54000.f, 0.f) * LateScale,
+		FVector(-56000.f, -10000.f, 0.f) * LateScale
+	};
 	for (int32 I = 0; I < 3; ++I)
 	{
 		SpawnFleetShip(Openers[I], EShipFaction::Terran, OpenerLocs[I],
@@ -1457,12 +1468,14 @@ void AMissionOneDirector::StartM6Wave(int32 WaveNumber, bool bSetPhase)
 void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 {
 	WaveTime = 0.f;
-	auto SpawnRaiders = [this](FName Key, int32 Count, const FVector& Center, float SpreadX)
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
+	auto SpawnRaiders = [this, LateScale](FName Key, int32 Count, const FVector& Center, float SpreadX)
 	{
+		const FVector ScaledCenter(Center.X, Center.Y * LateScale, Center.Z);
 		for (int32 i = 0; i < Count; ++i)
 		{
 			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) * 2.f : 0.f;
-			const FVector Loc = Center + FVector(T * SpreadX, FMath::FRandRange(-2000.f, 2000.f), 0.f);
+			const FVector Loc = ScaledCenter + FVector(T * SpreadX, FMath::FRandRange(-2000.f, 2000.f), 0.f);
 			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (FVector(0.f, 0.f, 0.f) - Loc).Rotation().Yaw, 0.f), false);
 		}
 	};
@@ -1507,13 +1520,15 @@ void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 void AMissionOneDirector::StartM8Wave(int32 WaveNumber, bool bSetPhase)
 {
 	WaveTime = 0.f;
-	auto SpawnEast = [this](FName Key, int32 Count, float Dist, float CenterAngleDeg, float SpreadDeg)
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
+	auto SpawnEast = [this, LateScale](FName Key, int32 Count, float Dist, float CenterAngleDeg, float SpreadDeg)
 	{
+		const float ScaledDist = Dist * LateScale;
 		for (int32 i = 0; i < Count; ++i)
 		{
 			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) : 0.f;
 			const float Angle = FMath::DegreesToRadians(CenterAngleDeg + T * SpreadDeg);
-			const FVector Loc = FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, 0.f);
+			const FVector Loc = FVector(FMath::Cos(Angle) * ScaledDist, FMath::Sin(Angle) * ScaledDist, 0.f);
 			SpawnFleetShip(Key, EShipFaction::Terran, Loc, FRotator(0.f, (BaseLocation - Loc).Rotation().Yaw, 0.f), false);
 		}
 	};
@@ -1564,7 +1579,7 @@ void AMissionOneDirector::StartM9Reinforcements()
 	CaptionTitle = TEXT("MARS GARRISON REINFORCED");
 	CaptionBody = TEXT("Twinboom reserves are closing from the east. Break their crossfire before returning to the outposts.");
 	ObjectiveText = TEXT("Destroy all 3 Mars Outposts & reserves");
-	const FVector TerranOffset(14000.f, 12000.f, 0.f);
+	const FVector TerranOffset = FVector(14000.f, 12000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale;
 	SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(46000.f, 32000.f, 0.f) + TerranOffset, FRotator(0.f, 220.f, 0.f), false);
 	SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(44000.f, 24000.f, 0.f) + TerranOffset, FRotator(0.f, 215.f, 0.f), false);
 	SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(42000.f, 38000.f, 0.f) + TerranOffset, FRotator(0.f, 225.f, 0.f), false);
@@ -1584,7 +1599,7 @@ void AMissionOneDirector::StartM10Reinforcements()
 	CaptionTitle = TEXT("EARTH HOME RESERVE ARRIVING");
 	CaptionBody = TEXT("Final Terran capital reserves breaking over Earth's horizon!");
 	ObjectiveText = TEXT("Finish Earth Fortress & Home Fleet");
-	const FVector TerranOffset(16000.f, -10000.f, 0.f);
+	const FVector TerranOffset = FVector(16000.f, -10000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale;
 	SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(46000.f, -24000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
 	SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(44000.f, -12000.f, 0.f) + TerranOffset, FRotator(0.f, 160.f, 0.f), false);
 	SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(42000.f, -30000.f, 0.f) + TerranOffset, FRotator(0.f, 150.f, 0.f), false);
@@ -2471,11 +2486,12 @@ void AMissionOneDirector::RecordReviewShotTelemetry(const FString& Filename, con
 	{
 		ProjCount++;
 	}
+	const float FormLimit = FlightCombat::GetFormationAltitude();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
 		if (!It->bDestroyed && !It->bEscaped)
 		{
-			ReviewAltitudeExcessCm = FMath::Max(ReviewAltitudeExcessCm, FMath::Abs(static_cast<float>(It->GetActorLocation().Z)) - FlightCombat::FormationAltitude);
+			ReviewAltitudeExcessCm = FMath::Max(ReviewAltitudeExcessCm, FMath::Abs(static_cast<float>(It->GetActorLocation().Z)) - FormLimit);
 		}
 	}
 
@@ -2484,7 +2500,7 @@ void AMissionOneDirector::RecordReviewShotTelemetry(const FString& Filename, con
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
 		PilotAltitudeCm = Player->GetActorLocation().Z;
-		ReviewAltitudeExcessCm = FMath::Max(ReviewAltitudeExcessCm, FMath::Abs(PilotAltitudeCm) - FlightCombat::PilotAltitude);
+		ReviewAltitudeExcessCm = FMath::Max(ReviewAltitudeExcessCm, FMath::Abs(PilotAltitudeCm) - FlightCombat::GetPilotAltitude());
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{
 			const FVector Center = Player->GetActorLocation();

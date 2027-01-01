@@ -4,6 +4,14 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "FighterProjectile.h"
+#include "GameConfig.h"
+
+float FlightCombat::GetPilotAltitude() { return FSpaceGameConfig::Get().PilotAltitude; }
+float FlightCombat::GetPilotClimbRate() { return FSpaceGameConfig::Get().PilotClimbRate; }
+float FlightCombat::GetFormationAltitude() { return FSpaceGameConfig::Get().FormationAltitude; }
+float FlightCombat::GetTwinLaserDuration() { return FSpaceGameConfig::Get().TwinLaserDuration; }
+float FlightCombat::GetTwinLaserCycle() { return FSpaceGameConfig::Get().TwinLaserDuration + FSpaceGameConfig::Get().TwinLaserCooldown; }
+float FlightCombat::GetTwinLaserRange() { return FSpaceGameConfig::Get().TwinLaserRange; }
 
 void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float Damage, bool bPilot)
 {

@@ -1,5 +1,6 @@
 #include "AIShip.h"
 #include "FlightCombat.h"
+#include "GameConfig.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -41,6 +42,16 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 		Spec = FShipCatalog::GetAll()[0];
 	}
 
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	const bool bHostileSide = (Faction == EShipFaction::Terran);
+	Spec.MaxSpeed *= bHostileSide ? Cfg.EnemySpeedMultiplier : Cfg.AllySpeedMultiplier;
+	Spec.WeaponDamage *= bHostileSide ? Cfg.EnemyDamageMultiplier : Cfg.AllyDamageMultiplier;
+	const float RateMult = FMath::Max(0.1f, bHostileSide ? Cfg.EnemyFireRateMultiplier : Cfg.AllyFireRateMultiplier);
+	if (ShipKey != TEXT("twinboom"))
+	{
+		Spec.FireInterval = FMath::Max(0.04f, Spec.FireInterval / RateMult);
+	}
+
 	DisplayName = Callsign.IsEmpty() ? Spec.DisplayName : Callsign;
 	MaxShield = Spec.MaxShield;
 	MaxHull = Spec.MaxHull;
@@ -64,7 +75,8 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 		FShipCatalog::ApplyFinishes(HullMesh);
 		// Compress capital ship lengths in tactical space, including collision and sockets.
 		const float Length = FMath::Max(900.f, static_cast<float>(Mesh->GetBoundingBox().GetSize().X));
-		ShipLengthCm = FMath::Min(Length, 3000.f + (Length - 3000.f) * 0.48f) * Spec.ModelScale;
+		const float Compressed = FMath::Min(Length, Cfg.CapitalCompressStart + (Length - Cfg.CapitalCompressStart) * Cfg.CapitalCompressSlope);
+		ShipLengthCm = Compressed * Spec.ModelScale * Cfg.GlobalShipScale;
 		HullMesh->SetRelativeScale3D(FVector(ShipLengthCm / Length));
 	}
 
@@ -97,7 +109,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 
 	FVector Loc = GetActorLocation();
 	FormationPhase = FMath::Fmod(Loc.X * .00073 + Loc.Y * .00113 + PatrolAngle, 2.0 * PI);
-	Loc.Z = IsStationary() ? 0.f : FMath::Clamp(Loc.Z, -double(FlightCombat::FormationAltitude), double(FlightCombat::FormationAltitude));
+	Loc.Z = IsStationary() ? 0.f : FMath::Clamp(Loc.Z, -double(FlightCombat::GetFormationAltitude()), double(FlightCombat::GetFormationAltitude()));
 	SetActorLocation(Loc);
 
 	AttachExhaust();
@@ -246,47 +258,48 @@ void AAIShip::FireAt(AActor* Target)
 	//   Grade 2 boomerang seeker: Terran 6 (6900), Katuri 9  (10350)  -- strictly slower than Grade 1
 	//   Grade 3 straight turret: 12 (13800)
 	//   Grade 4 guided rocket:   Terran 7 (8050),  Katuri 8  (9200)
-	auto ClassifyMount = [this](int32 SocketIdx, EFlightRound& OutRound, FLinearColor& OutColor,
-	                            float& OutSpeed, FName& OutCue)
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	auto ClassifyMount = [this, &Cfg](int32 SocketIdx, EFlightRound& OutRound, FLinearColor& OutColor,
+	                                  float& OutSpeed, FName& OutCue)
 	{
 		OutRound = EFlightRound::Plasma;
 		OutColor = FShipCatalog::FactionBolt(Faction);
-		OutSpeed = 13800.f;
+		OutSpeed = Cfg.CapitalTurretSpeed;
 		OutCue = TEXT("Cannon");
 
 		if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
 		{
 			OutRound = EFlightRound::Pulse;
 			OutColor = FLinearColor(0.012f, 0.84f, 0.035f);
-			OutSpeed = 8050.f;
+			OutSpeed = Cfg.TerranPulseSpeed;
 			OutCue = TEXT("Pulse");
 		}
 		else if (ShipKey == TEXT("anvil"))
 		{
 			OutRound = EFlightRound::Pulse;
 			OutColor = FLinearColor(1.0f, 0.14f, 0.08f);
-			OutSpeed = 8050.f;
+			OutSpeed = Cfg.TerranPulseSpeed;
 			OutCue = TEXT("Pulse");
 		}
 		else if (ShipKey == TEXT("hornet"))
 		{
 			OutRound = EFlightRound::Seeker;
 			OutColor = FLinearColor(0.95f, 0.008f, 0.27f);
-			OutSpeed = 6900.f;
+			OutSpeed = Cfg.TerranSeekerSpeed;
 			OutCue = TEXT("Seeker");
 		}
 		else if (ShipKey == TEXT("corsair"))
 		{
 			OutRound = EFlightRound::Seeker;
 			OutColor = FLinearColor(0.06f, 0.90f, 0.18f);
-			OutSpeed = 6900.f;
+			OutSpeed = Cfg.TerranSeekerSpeed;
 			OutCue = TEXT("Seeker");
 		}
 		else if (ShipKey == TEXT("mite") || ShipKey == TEXT("sickle"))
 		{
 			OutRound = EFlightRound::Seeker;
 			OutColor = FLinearColor(1.0f, 0.26f, 0.12f);
-			OutSpeed = 10350.f;
+			OutSpeed = Cfg.KaturiSeekerSpeed;
 			OutCue = TEXT("Seeker");
 		}
 		else if (ShipKey == TEXT("bulwark") || ShipKey == TEXT("halberd") || ShipKey == TEXT("fortress") ||
@@ -294,7 +307,7 @@ void AAIShip::FireAt(AActor* Target)
 		{
 			OutRound = EFlightRound::Rocket;
 			OutColor = FLinearColor(1.0f, 0.14f, 0.02f);
-			OutSpeed = 8050.f;
+			OutSpeed = Cfg.TerranRocketSpeed;
 			OutCue = TEXT("Rocket");
 		}
 		else if (ShipKey == TEXT("scarab") || ShipKey == TEXT("talon") ||
@@ -302,7 +315,7 @@ void AAIShip::FireAt(AActor* Target)
 		{
 			OutRound = EFlightRound::Rocket;
 			OutColor = FLinearColor(0.20f, 0.86f, 1.0f);
-			OutSpeed = 9200.f;
+			OutSpeed = Cfg.KaturiRocketSpeed;
 			OutCue = TEXT("Rocket");
 		}
 		else if (ShipLengthCm > 3500.f || ShipKey == TEXT("outpost") || ShipKey == TEXT("citadel"))
@@ -311,7 +324,7 @@ void AAIShip::FireAt(AActor* Target)
 			OutColor = Faction == EShipFaction::Katuri
 				? FLinearColor(0.06f, 0.28f, 1.0f)
 				: FLinearColor(1.0f, 0.08f, 0.02f);
-			OutSpeed = 13800.f;
+			OutSpeed = Cfg.CapitalTurretSpeed;
 			OutCue = TEXT("Ion");
 		}
 	};
@@ -482,9 +495,10 @@ void AAIShip::Tick(float DeltaTime)
 		}
 	}
 
-	if (!bCutsceneShip && TimeSinceHit >= 5.5f && CurrentShield < MaxShield)
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	if (!bCutsceneShip && TimeSinceHit >= Cfg.AIShieldRegenDelay && CurrentShield < MaxShield)
 	{
-		CurrentShield = FMath::Min(MaxShield, CurrentShield + 10.f * Dt);
+		CurrentShield = FMath::Min(MaxShield, CurrentShield + Cfg.AIShieldRegenPerSec * Dt);
 	}
 
 	// Active carriers periodically launch interceptors from Bay_* sockets.
@@ -493,7 +507,7 @@ void AAIShip::Tick(float DeltaTime)
 		CarrierLaunchTimer -= Dt;
 		if (CarrierLaunchTimer <= 0.f)
 		{
-			CarrierLaunchTimer = 11.5f;
+			CarrierLaunchTimer = Cfg.CarrierLaunchInterval;
 			int32 FactionAlive = 0;
 			for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 			{
@@ -789,11 +803,12 @@ void AAIShip::Tick(float DeltaTime)
 	// Keep navigation in XY. Space friendly and hostile formations across natural
 	// altitude bands while preserving organic per-ship vertical drift.
 	FormationTime += Dt;
-	const float Span = FlightCombat::FormationAltitude * FMath::Clamp(3200.f / ShipLengthCm, 0.50f, 1.0f);
-	const float FactionBias = (Faction == EShipFaction::Katuri) ? -0.30f : 0.30f;
+	const float Span = Cfg.FormationAltitude * FMath::Clamp(3200.f / ShipLengthCm, Cfg.AIMinElevationSpanRatio, 1.0f);
+	const float FactionBias = (Faction == EShipFaction::Katuri) ? Cfg.FriendlyElevationBias : Cfg.EnemyElevationBias;
 	const float Wave = 0.52f * FMath::Sin(FormationPhase)
 		+ 0.18f * FMath::Sin(FormationPhase * 3.f + FormationTime * 0.43f);
 	const float Height = bCutsceneShip ? 0.f : FMath::Clamp(Span * (FactionBias + Wave), -Span, Span);
-	Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 1.8, -1100., 1100.);
+	const double MaxVertSpeed = static_cast<double>(Cfg.AIVerticalMaxSpeed);
+	Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 1.8, -MaxVertSpeed, MaxVertSpeed);
 	AddActorWorldOffset(Velocity * Dt, false);
 }

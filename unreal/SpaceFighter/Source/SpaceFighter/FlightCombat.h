@@ -10,14 +10,22 @@ namespace FlightCombat
     constexpr float PilotAltitude = 3600.f;
     constexpr float FormationAltitude = 2400.f;
 
+    float GetPilotAltitude();
+    float GetPilotClimbRate();
+    float GetFormationAltitude();
+    float GetTwinLaserDuration();
+    float GetTwinLaserCycle();
+    float GetTwinLaserRange();
+
     // Limit climb speed even on a full reversal. Let go to settle more slowly.
     inline float NextAltitude(float Height, int32 Direction, float Dt)
     {
-        const float Error = PilotAltitude * Direction - Height;
+        const float Limit = GetPilotAltitude();
+        const float Error = Limit * Direction - Height;
         const float Blend = 1.f - FMath::Exp(-(Direction ? 6.f : 2.15f) * Dt);
-        const float Step = 6600.f * Dt;
+        const float Step = GetPilotClimbRate() * Dt;
         const float Next = Height + FMath::Clamp(Error * Blend, -Step, Step);
-        return FMath::Abs(Next - PilotAltitude * Direction) < 10.f ? PilotAltitude * Direction : Next;
+        return FMath::Abs(Next - Limit * Direction) < 10.f ? Limit * Direction : Next;
     }
 
     constexpr float TwinLaserDuration = 4.f;

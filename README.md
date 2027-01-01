@@ -119,7 +119,12 @@ roster. Launching from the chooser starts a fresh score and uses the
 selected mission’s checkpoint if available. Otherwise you start with local forces.
 
 See the [Unreal guide](docs/unreal.md) to compile, import, verify
-`FleetReview` and rebuild `MissionOne`. See the [Windows 11 guide](docs/windows.md)
+`FleetReview` and rebuild `MissionOne`. Edit
+[SpaceFighterConfig.ini](unreal/SpaceFighter/Config/SpaceFighterConfig.ini)
+(or the copy placed next to `SpaceFighter.exe`) to tune player speed,
+weapons, elevation, AI multipliers, mission spawn spacing, thruster cues, and
+per-ship stats/scales without recompiling—restart the mission to reload.
+See the [Windows 11 guide](docs/windows.md)
 for syncing and building `SpaceFighter.exe` with `tools/build_windows.ps1`.
 See the [Blender pipeline](docs/pipeline.md),
 [AI + Blender 4K PBR pipeline](docs/ai-blender-pipeline.md),

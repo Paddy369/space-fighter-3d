@@ -212,6 +212,12 @@ try {
             }
         }
         if ($PackagedExe) {
+            $ConfigSrc = Join-Path $RepoRoot "unreal\SpaceFighter\Config\SpaceFighterConfig.ini"
+            $ConfigDst = Join-Path (Split-Path -Parent $PackagedExe) "SpaceFighterConfig.ini"
+            if (Test-Path $ConfigSrc) {
+                Copy-Item -Path $ConfigSrc -Destination $ConfigDst -Force
+                Write-Host "Copied editable config next to exe: $ConfigDst" -ForegroundColor Green
+            }
             Write-Host "`nPackaged Windows executable: $PackagedExe" -ForegroundColor Green
         } else {
             Write-Warning "BuildCookRun succeeded, check $ArchiveDir for SpaceFighter.exe."

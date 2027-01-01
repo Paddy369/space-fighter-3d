@@ -2,6 +2,7 @@
 
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "GameConfig.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "MissionOneDirector.h"
@@ -65,6 +66,7 @@ void ASpaceFighterGameMode::ResetArena()
 	{
 		if (AFighterPawn* Pawn = Cast<AFighterPawn>(PC->GetPawn()))
 		{
+			FSpaceGameConfig::Reload();
 			Pawn->ResetFlightState(SpawnXform);
 		}
 	}
