@@ -236,7 +236,7 @@ try {
 
         Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $CommonReviewArgs + @(
             "--suite", "campaign", "--tag", "win64_campaign"
-        )) -Label "Self-review suite: campaign (Missions 4-10)"
+        )) -Label "Self-review suite: campaign (Missions 4-17)"
     }
 
     Write-Host "`nWindows build complete." -ForegroundColor Green

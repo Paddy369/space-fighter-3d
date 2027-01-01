@@ -107,7 +107,7 @@ void AAIShip::TickHangar(float Dt)
 
 void AAIShip::CheckStationPhase()
 {
-    if (!IsStationary() || bCutsceneShip || CurrentHull <= 0) return;
+    if (Spec.Role != EAITacticalRole::Station || bCutsceneShip || CurrentHull <= 0) return;
     const float Integrity = (CurrentHull + CurrentShield)/FMath::Max(1.f, MaxHull+MaxShield);
     while (StationPhase < 2 && Integrity <= (StationPhase ? .33f : .66f))
     {

@@ -74,6 +74,14 @@ namespace FlightDisplay
                 D.Arc(P,7,0,360,Hue,2);
                 D.Arc(P,10+FMath::Sin(Time*4),0,360,Alpha(Hue,.45f));
             }
+            for (const FWarpBeacon& Beacon : M->GetBeacons())
+                D.Arc(Plot(Beacon.Where),8,0,360,Beacon.bOurs ? Mint : Amber,2);
+            for (const FMissionGoal& Goal : M->GetGoals())
+            {
+                if (!Goal.bMark || Goal.State != EGoalState::Active) continue;
+                const FVector2D P = Plot(Goal.Ship.IsValid() ? Goal.Ship->GetActorLocation() : Goal.Where);
+                D.Diamond(P,11+FMath::Sin(Time*4),Amber,1.6f);
+            }
         }
         else
         {

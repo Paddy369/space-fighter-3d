@@ -215,7 +215,8 @@ namespace FlightDisplay
             const float X = D.W*.5f;
             const auto Hue = Boss->PhasePulse > 0 ? Amber : Ice;
             D.Box(X-182,9,364,42,Alpha(Ink,.81f));
-            D.Title(Boss->DisplayName.ToUpper(),X,23,16,Hue,EAlign::Center,340);
+            const bool Shielded = Boss->IncomingDamageMultiplier < .4f;
+            D.Title(Boss->DisplayName.ToUpper() + (Shielded ? TEXT("   /   SHIELDED") : TEXT("")),X,23,16,Shielded ? Amber : Hue,EAlign::Center,340);
             D.Meter(X-170,36,170,6,10,Boss->CurrentShield/FMath::Max(1.f,Boss->MaxShield),Cyan);
             D.Meter(X+2,36,170,6,10,Boss->CurrentHull/FMath::Max(1.f,Boss->MaxHull),
                     Boss->PhasePulse > 0 ? Amber : Boss->Faction == EShipFaction::Katuri ? Mint : Coral);
@@ -265,6 +266,7 @@ namespace FlightDisplay
                 break;
             default:
                 Fleet = FString::Printf(TEXT("FLEET   %02d / %02d"),M.GetAliveAlliesCount(),M.InitialAllies);
+                if (M.GetReserveCount()) Fleet += FString::Printf(TEXT("       RESERVE   %02d"),M.GetReserveCount());
                 break;
         }
         D.Diamond({51,118+Shift},5.5f,Cyan,2);
@@ -274,11 +276,43 @@ namespace FlightDisplay
                 FLinearColor(1.f,.31f,.18f));
         if (StationActive)
         {
-            const FLinearColor Accent = M.CurrentMission == 6 || M.CurrentMission == 7 ? Mint : Amber;
+            const FLinearColor Accent = M.CurrentMission == 6 || M.CurrentMission == 7 || M.CurrentMission == 13 || M.CurrentMission == 16 ? Mint : Amber;
             if (Total > 1) Station += FString::Printf(TEXT("   %d / %d"),Alive,Total);
             D.Label(Station.ToUpper(),45,148+Shift,15,Accent,EAlign::Left,155);
             D.Meter(213,145+Shift,176,7,16,Integrity,Accent);
             D.Label(FString::Printf(TEXT("%.0f%%"),100*Integrity),436,148+Shift,16,Ice,EAlign::Right);
+        }
+
+        // Objective list for the scripted missions.
+        float GoalY = 24+Height+20;
+        for (const FMissionGoal& Goal : M.GetGoals())
+        {
+            const bool Active = Goal.State == EGoalState::Active;
+            const FLinearColor Hue = !Active ? (Goal.State == EGoalState::Done ? Mint : Coral) : Goal.bBonus ? Cyan : Amber;
+            D.Fade(26,GoalY-13,Width,26,Alpha(Panel,Active ? .88f : .62f),Alpha(Panel,Active ? .55f : .28f));
+            D.Box(26,GoalY-13,3,26,Hue);
+            if (Active) D.Diamond({51,GoalY},5,Hue,2);
+            else if (Goal.State == EGoalState::Done)
+            {
+                D.Line({45,GoalY},{49,GoalY+5},Hue,2.4f);
+                D.Line({49,GoalY+5},{57,GoalY-5},Hue,2.4f);
+            }
+            else
+            {
+                D.Line({46,GoalY-5},{56,GoalY+5},Hue,2.4f);
+                D.Line({46,GoalY+5},{56,GoalY-5},Hue,2.4f);
+            }
+            D.Label((Goal.bBonus ? TEXT("Bonus: ") : TEXT("")) + Goal.Text,66,GoalY,16,Active ? Ice : Hue,EAlign::Left,290);
+            FString Status;
+            if (Goal.Needed) Status = FString::Printf(TEXT("%d / %d"),Goal.Count,Goal.Needed);
+            if (Active && Goal.TimeLeft >= 0)
+            {
+                const int32 Left = FMath::CeilToInt(Goal.TimeLeft);
+                Status = FString::Printf(TEXT("%d:%02d"),Left/60,Left%60);
+            }
+            if (Active && Goal.Progress > 0) D.Meter(366,GoalY-3.5f,76,7,8,Goal.Progress,Hue);
+            else D.Title(Status,442,GoalY,15,Active && Goal.TimeLeft >= 0 && Goal.TimeLeft < 20 ? Coral : Hue,EAlign::Right);
+            GoalY += 29;
         }
 
         // Separate tactical transmissions from the target and lead reticles.
@@ -381,10 +415,11 @@ namespace FlightDisplay
                 TEXT("OPTIONS"),
                 TEXT("QUIT TO DESKTOP"),
             };
+            const FString MissionHint = M ? FString::Printf(TEXT("%d MISSIONS"), MissionMenu::Count) : TEXT("[  ]");
             const TCHAR* Hints[MainItemCount] = {
                 TEXT("ESC"),
                 TEXT("RESET"),
-                M ? TEXT("12 MISSIONS") : TEXT("[  ]"),
+                *MissionHint,
                 TEXT("REBIND"),
                 TEXT("AUDIO / CAM"),
                 TEXT("EXIT"),
@@ -604,6 +639,7 @@ void ASpaceFighterHUD::DrawHUD()
             }
             PreviousTarget = Pawn->GetLockedTarget();
             FlightDisplay::DrawContacts(Display,*Pawn,*PC);
+            if (Mission) FlightDisplay::DrawGoalMarkers(Display,*Pawn,*PC,*Mission);
             Display.Flush();
         }
         if (Mission)

@@ -49,12 +49,27 @@ namespace MissionMenu
          TEXT("Fifty warships and five carriers clash across the rift. Burn down Havens and Bastions early.")},
         {TEXT("APOCALYPSE OUTPOST"), TEXT("OUTER RIM"), TEXT("TOTAL WAR"),
          TEXT("Destroy both Apocalypse Fortresses, three outposts and the reserve armadas."),
-         TEXT("Our nemesis awaits with twin starbases and heavy reserves. Focus fire with the grand armada.")}
+         TEXT("Our nemesis awaits with twin starbases and heavy reserves. Focus fire with the grand armada.")},
+        {TEXT("NO ONE LEFT BEHIND"), TEXT("KUIPER GRAVEYARD"), TEXT("RESCUE"),
+         TEXT("Clear the hunters around three stranded warships. Save at least one, then destroy the hunter carrier."),
+         TEXT("A ship restarts its drives after seven quiet seconds and joins you. Sink the Haven quickly to cancel its escort.")},
+        {TEXT("THREE KEYS"), TEXT("ORION GATES"), TEXT("CAPTURE"),
+         TEXT("Capture three warp beacons in any order, then hold the network against a carrier group."),
+         TEXT("Stay inside a ring to take it. Terran beacons keep calling patrols. Captured ones bring you reinforcements.")},
+        {TEXT("HUNT THE SOVEREIGN"), TEXT("VEGA SHALLOWS"), TEXT("HUNT"),
+         TEXT("Destroy the Terran flagship. It jumps away twice, so follow it and finish it before it escapes."),
+         TEXT("Two shield tenders make it almost invulnerable. Kill them first. A friendly wolfpack waits at the last stop.")},
+        {TEXT("LAST LIGHT"), TEXT("TARYMAR DEEP"), TEXT("LAST STAND"),
+         TEXT("Keep Lantern Station alive for two minutes until the relief fleet arrives, then counterattack."),
+         TEXT("Attacks come from every side. Breacher tugs do the most damage, so destroy them before they dock.")},
+        {TEXT("CROWN OF ASHES"), TEXT("THE CROWN"), TEXT("FINALE"),
+         TEXT("Break three shield pylons, destroy the Crown Fortress and defeat the last Terran armada."),
+         TEXT("Each pylon brings fresh ships on both sides. Stop the reactor tugs or they will repair the fortress.")}
     };
     inline constexpr int32 Count = UE_ARRAY_COUNT(Missions);
 
     // All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
-    inline constexpr float RowHeight = 45.f;
+    inline constexpr float RowHeight = 544.f / Count;
     inline FBox2D Row(int32 Number)
     {
         const float Top = -234.f + (Number-1)*RowHeight;

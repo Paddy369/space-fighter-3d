@@ -21,6 +21,32 @@ enum class EMissionPhase : uint8
 	Defeat
 };
 
+enum class EGoalState : uint8 { Active, Done, Failed };
+
+// One line of the objective list. Bonus goals never fail the mission.
+struct FMissionGoal
+{
+	FName Id;
+	FString Text;
+	EGoalState State = EGoalState::Active;
+	bool bBonus = false;
+	bool bMark = false;      // Show a marker on the HUD and radar.
+	int32 Count = 0, Needed = 0;
+	float TimeLeft = -1.f;   // Seconds, or negative without a limit.
+	float Progress = -1.f;   // 0-1, or negative without a bar.
+	TWeakObjectPtr<AAIShip> Ship;
+	FVector Where = FVector::ZeroVector;
+};
+
+struct FWarpBeacon
+{
+	FString Name;
+	FVector Where = FVector::ZeroVector;
+	float Hold = 0.f;
+	bool bOurs = false;
+	bool bContested = false;
+};
+
 UCLASS()
 class SPACEFIGHTER_API AMissionOneDirector : public AActor
 {
@@ -123,6 +149,9 @@ public:
 	bool HasMissionSave(int32 Number) const { return SavedMissions.Contains(Number); }
 	FString GetMissionRosterSummary(int32 Number) const;
 	int32 GetReturningCount() const { return ReturningHulls.Num(); }
+	int32 GetReserveCount() const { return Reserve.Num(); }
+	const TArray<FMissionGoal>& GetGoals() const { return Goals; }
+	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
 	int32 GetAliveEnemyTransportsCount() const;
@@ -233,6 +262,43 @@ private:
 	void UpdateM11Intro(float Dt);
 	void UpdateM12Intro(float Dt);
 	void UpdateM10Finale(float Dt);
+
+	// Missions 13-17 (LateMissions.cpp)
+	struct FTimedEvent { float At; TFunction<void()> Run; };
+	static FVector GetLateMissionBase(int32 Mission);
+	static const TCHAR* GetLateMissionArrival(int32 Mission);
+	void ResetScript();
+	FMissionGoal& AddGoal(FName Id, const FString& Text, bool bBonus, int32 Needed = 0, float Seconds = -1.f);
+	FMissionGoal* FindGoal(FName Id);
+	void ResolveGoal(FName Id, bool bDone);
+	void Announce(const FString& Title, const FString& Body, const FString& Objective = FString());
+	void After(float Seconds, TFunction<void()> Event);
+	TArray<AAIShip*> WarpGroup(EShipFaction Side, std::initializer_list<const TCHAR*> Keys, const FVector& Centre, const FVector& Toward);
+	int32 CallReserve(int32 Number, const FVector& Where, const FVector& Toward);
+	int32 CountFleet() const;
+	AAIShip* SpawnStranded(const TCHAR* Key, const TCHAR* Name, const FVector& Where);
+	void SpawnTenders(const FVector& Where);
+	void SpawnTugs(int32 Number, const TCHAR* Name, const FVector& From, const FVector& Station);
+	void OnTransportDocked(AAIShip* Tug);
+	void SetupLateMission(bool bStartCombatPhase);
+	void UpdateLateIntro(float Dt);
+	void UpdateLateMission(float Dt);
+	void TickBeacons(float Dt);
+	void OnBeaconTaken(int32 Index);
+	void UpdateRescue(float Dt);
+	void UpdateBeacons(float Dt);
+	void UpdateHunt(float Dt, bool bEscaped);
+	void UpdateLastStand(float Dt, bool bReliefDue);
+	void UpdateCrown(float Dt);
+	void WinLateMission(const FString& Title);
+	float GoalGrade() const;
+	TArray<FMissionGoal> Goals;
+	TArray<FWarpBeacon> Beacons;
+	TArray<FTimedEvent> Timeline;
+	TArray<FName> Reserve; // Veterans waiting for a call. They survive a victory.
+	TArray<TWeakObjectPtr<AAIShip>> Marks;
+	int32 Act = 0, RaidCount = 0;
+	float ActTime = 0.f, RaidTimer = 0.f, ReserveDelay = 0.f;
 	void UpdateCombat(float Dt);
 	void UpdateEndOrbit(float Dt);
 	void SetOverheadCamera(const FVector& Focus, float Height);

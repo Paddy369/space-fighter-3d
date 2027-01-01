@@ -79,6 +79,8 @@ AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttack
         float Score = FVector::Dist2D(Here, Ship->GetActorLocation()) + 6000.f;
         Score *= bLarge ? (bBombers ? .7f : 1.2f) : 1.f;
         if (Ship->CurrentShield <= 0) Score *= .8f;
+        if (Ship->IncomingDamageMultiplier < .4f) Score *= 3.f;
+        if (Ship->bIsTransport) Score *= .7f;
         if (Ship->CurrentHull < Ship->MaxHull*.5f) Score *= .8f;
         if (const auto* Victim = Cast<AAIShip>(Ship->GetCombatTarget()))
             if (Victim->bIsCarrier || Victim->bIsAlliedObjective || Victim->bIsTransport || Victim->GetShipLengthCm() > 4000) Score *= .75f;

@@ -1,6 +1,6 @@
 # Space Fighter 3D
 
-Fly the twelve-mission campaign or inspect 28 ships in the offline hangar.
+Fly the seventeen-mission campaign or inspect 28 ships in the offline hangar.
 
 Hold **E** to climb or **Q** to dive up to 36 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
@@ -89,7 +89,12 @@ into the [mission chooser](docs/renders/mission-selection.png) in
 row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
 press **Enter** to start its briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
-The [campaign guide](docs/game-plan.md) lists the twelve operations.
+The [campaign guide](docs/game-plan.md) lists the seventeen operations.
+
+Missions 13–17 add a live objective list with bonus goals, timers and markers
+on the screen and radar. Eight returning ships open each of these battles. The
+rest wait in reserve and warp in as you reach key points. The Terrans call
+reinforcements too, and bring more ships against a large veteran fleet.
 
 Watch the glowing bays on Calyx, Chrysalis, Haven and Fortress. One
 fighter defends its parent while the rest strike. Light craft gather into wings
@@ -131,7 +136,7 @@ in a straight line after launch. Destroying hostiles drops shield boosts,
 Double Fire, and Beam/Bolt/Rocket ammunition pickups.
 
 Winning a mission saves the surviving fleet for the next mission across
-Missions 1–12 (`FleetForMission2` through `FleetForMission12`). In The
+Missions 1–17 (`FleetForMission2` through `FleetForMission17`). In The
 Gathering, only ships that reach the gate carry forward. Returning ships
 are repaired and join the new reinforcements. Restarting restores that
 mission's starting fleet. Replaying and winning replaces the next mission's

@@ -61,12 +61,19 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   multi-socket firing), `Combat`, `Rammer` (`Wasp`), and `Retreat` behaviors,
   plus coordinated escort and strike launches. See `FleetTactics.cpp` for
   formation steering, targeting support, hangar timing and capital wrecks.
-- `AMissionOneDirector` — orchestrates the **12-mission campaign**
+- `AMissionOneDirector` — orchestrates the **17-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
-  *Crimson Armada* and M12 *Apocalypse Outpost*) with overhead 2D-style
+  *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M17
+  in `LateMissions.cpp`) with overhead 2D-style
   warp-in cutscenes, skip/advance (`Space`/`Enter`), mission selection (`M`),
   multi-station objective tracking, transport convoy victory/defeat rules
   (M4 & M7), and the **M10 Apocalypse Now orbital bombardment cutscene**.
+- `LateMissions.cpp` — the M13–M17 part of `AMissionOneDirector`. `AddGoal` and
+  `ResolveGoal` drive the HUD objective list, `After` queues timed events,
+  `WarpGroup` brings in either side and `CallReserve` deploys waiting veterans.
+  `WarpGroup` adds Terran ships in proportion to the returning fleet.
+  `ASpaceEnvironment::SetBeacon` draws the capture rings. AI pilots avoid
+  targets whose `IncomingDamageMultiplier` is below 0.4.
 - `ATargetShip` — destructible/respawnable target used in `FlightRange` with
   `M_EnginePlume` exhausts and shockwave explosions.
 - `ASpaceFighterHUD` — native-resolution type, mission and station status,
@@ -130,7 +137,7 @@ python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log 
 ### Twinboom and mission selection
 
 The chooser opens at startup with the furthest saved mission selected.
-The twelve briefs and shared click regions live in `MissionMenu.h`.
+The seventeen briefs and shared click regions live in `MissionMenu.h`.
 Opening it during combat freezes the battle. Back restores
 the previous pause state, and launching restores the selected checkpoint.
 In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
@@ -236,7 +243,7 @@ altitude. `FlightCombat.h` defines the limits and 3D intercept calculations.
 ## Self-review pipeline
 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
-The ten `campaign` frames cover missions 4–12 and the starbases. M11 and M12
+The fifteen `campaign` frames cover missions 4–17 and the starbases. M11 to M17
 each start with a synthetic 40-ship veteran fleet. The runner reports the
 first nine seconds of frame times separately for each battle. Use real-time
 runs for timings and fixed-step audio runs for the mix. The `effects`
@@ -245,7 +252,7 @@ blast, cooling cloud, warp arrival, pickups, afterburners and the paired Twinboo
 suite checks the incoming warning, pause guide, victory, defeat and mission
 selection screens, a tactical climb, a chase dive, release at the configured
 hold or return setting and the top of a loop reversal. The headless `flight` check also exercises a mid-climb
-release and late-battle E/Q dodges and the loop reversal. Its M12 watchdog allows 360 s and checks
+release and late-battle E/Q dodges and the loop reversal. Its watchdog from M12 on allows 360 s and checks
 for 60 s without a kill. These limits apply only to the automated pilot.
 The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
@@ -315,7 +322,7 @@ folder is ignored by Git.
 - **`/Game/Maps/MissionOne`** — default startup map (`MissionOneGameMode`).
   Stages `ASpaceEnvironment`, `AMissionOneDirector`, unbound
   `PostProcessVolume` (locked exposure + bloom + subtle vignette), orbital
-  four light sources, and `PlayerStart` for all 12 campaign missions.
+  four light sources, and `PlayerStart` for all 17 campaign missions.
 - **`/Game/Maps/FlightRange`** — quick target-practice range
   (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
   destructible `Katuri Vesper` at `(10000, 0, 0)`.

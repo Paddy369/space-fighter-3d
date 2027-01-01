@@ -52,7 +52,7 @@ scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
-Review `core`, `fleet` and the ten `campaign` captures through M12. Run
+Review `core`, `fleet` and the fifteen `campaign` captures through M17. Run
 `python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 57 PCM sounds including
 six loops. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
@@ -66,7 +66,9 @@ for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clea
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
 batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
-`MissionMenu.h` and `MissionOneDirector.cpp` drive all 12 campaign missions (including M11–M12 large-scale fleet battles).
+`MissionMenu.h` and `MissionOneDirector.cpp` drive all 17 campaign missions (including M11–M12 large-scale fleet battles).
+`LateMissions.cpp` holds the scripts for M13–M17: goals, timed events, warp beacons and the veteran reserve. Sample one
+mission with `-FlightOnly=N`, set its returning fleet with `-FlightVeterans=N` and check both 0 and a full roster.
 `GameConfig.h/.cpp` loads runtime balance overrides from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
 (staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start, arena reset, and Options reload.
 

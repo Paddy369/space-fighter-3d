@@ -30,6 +30,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Environment")
     void SetJumpPoint(bool bVisible, const FVector& Location, FLinearColor Color = FLinearColor(1.0f, 0.82f, 0.28f));
 
+    // Capture rings for Mission 14. They share the jump point's portal material.
+    static constexpr int32 BeaconCount = 3;
+    void SetBeacon(int32 Index, bool bVisible, const FVector& Location, float Radius, FLinearColor Color);
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaTime) override;
@@ -61,6 +65,12 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category = "Environment")
     TObjectPtr<UStaticMeshComponent> JumpPointDisc;
+
+    UPROPERTY(VisibleAnywhere, Category = "Environment")
+    TArray<TObjectPtr<UStaticMeshComponent>> BeaconDiscs;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> BeaconMIDs;
 
     UPROPERTY(VisibleAnywhere, Category = "Environment")
     TObjectPtr<UStaticMeshComponent> SunCoronaMesh;

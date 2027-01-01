@@ -6,6 +6,7 @@
 #include "SpacePowerup.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
+#include "MissionOneDirector.h"
 
 namespace FlightDisplay
 {
@@ -352,5 +353,43 @@ namespace FlightDisplay
         }
         Incoming(D,Pawn,PC,View);
         Reticle(D,Pawn,PC);
+    }
+
+    // Point at each marked goal, on screen or along the edge of it.
+    void DrawGoalMarkers(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const AMissionOneDirector& Mission)
+    {
+        FVector Camera;
+        FRotator View;
+        PC.GetPlayerViewPoint(Camera,View);
+        const FVector2D Center(D.W*.5f,D.H*.5f);
+        const FVector2D Reach(Center.X-64,Center.Y-150); // Clear of the panels along the bottom.
+        for (const FMissionGoal& Goal : Mission.GetGoals())
+        {
+            if (!Goal.bMark || Goal.State != EGoalState::Active) continue;
+            const AAIShip* Ship = Goal.Ship.Get();
+            if (Ship && (Ship->bDestroyed || Ship->bArriving)) continue;
+            const FVector World = Ship ? Ship->GetActorLocation() : Goal.Where;
+            const FLinearColor Hue = Goal.bBonus ? Cyan : Amber;
+            const FString Range = FString::Printf(TEXT("%.0f m"),FVector::Dist(Pawn.GetActorLocation(),World)*.01f);
+            FVector2D P;
+            const bool Ahead = FVector::DotProduct(World-Camera,View.Vector()) > 0;
+            if (Ahead && Project(D,PC,World,P) && FMath::Abs(P.X-Center.X) < Reach.X && FMath::Abs(P.Y-Center.Y) < Reach.Y)
+            {
+                if (Ship && Ship == Pawn.GetLockedTarget()) continue; // The lock already frames it.
+                D.Diamond(P,15,Alpha(Ink,.8f),4.5f);
+                D.Diamond(P,15,Hue,2.f);
+                D.Label(Range,P.X+23,P.Y,15,Hue);
+                continue;
+            }
+            const FVector Local = View.UnrotateVector(World-Camera);
+            FVector2D Dir(Local.Y,-Local.Z);
+            if (!Dir.Normalize()) Dir = FVector2D(0,1);
+            const double T = FMath::Min(Reach.X/FMath::Max(.001,FMath::Abs(Dir.X)),Reach.Y/FMath::Max(.001,FMath::Abs(Dir.Y)));
+            P = Center+Dir*T;
+            if (P.X < 500 && P.Y < 330) P = P.Y > 190 && Dir.X < -.9 ? FVector2D(P.X,350) : FVector2D(500,P.Y); // Beside the objective list.
+            D.Diamond(P,11,Hue,2.f);
+            Chevron(D,P+Dir*25,Dir,11.f,Hue);
+            D.Label(Range,P.X,P.Y+(Dir.Y > .5 ? -24 : 24),15,Hue,EAlign::Center);
+        }
     }
 }

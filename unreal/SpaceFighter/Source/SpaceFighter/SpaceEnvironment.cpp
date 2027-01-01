@@ -47,6 +47,11 @@ namespace
         {TEXT("Sky_SolDeep"), TEXT("Sky_SaturnGold"), {.27f,.52f,.66f}, 16, 1.21f, {.70f,.94f,1.56f}, .46f},
         {TEXT("Sky_CrimsonRift"), TEXT("Sky_SaturnGold"), {.58f,.44f,.62f}, -18, 1.62f, {1.18f,.58f,.62f}, .36f},
         {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SolDeep"), {.42f,.56f,.65f}, 64, 1.18f, {.38f,1.12f,1.26f}, .42f},
+        {TEXT("Sky_SolDeep"), TEXT("NebulaWisp"), {.52f,.36f,.60f}, -72, 1.30f, {.62f,.80f,1.18f}, .34f},
+        {TEXT("Sky_SaturnGold"), TEXT("Sky_SiriusNebula"), {.38f,.48f,.62f}, 118, 1.34f, {1.16f,.92f,.66f}, .31f},
+        {TEXT("Sky_SiriusNebula"), TEXT("Sky_CrimsonRift"), {.58f,.52f,.60f}, 96, 1.73f, {1.06f,.66f,1.30f}, .30f},
+        {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SaturnGold"), {.55f,.62f,.62f}, 148, 1.10f, {.50f,1.04f,1.10f}, .36f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SolDeep"), {.42f,.34f,.58f}, 74, 1.50f, {1.28f,.70f,.52f}, .40f},
     };
 
     struct FWorldAppearance
@@ -154,6 +159,11 @@ ASpaceEnvironment::ASpaceEnvironment()
     SaturnRingsMesh->SetVisibility(false);
     JumpPointDisc = Shape(TEXT("JumpPointDisc"), Plane.Object, Root, -5);
     JumpPointDisc->SetVisibility(false);
+    for (const TCHAR* Name : {TEXT("BeaconAlpha"), TEXT("BeaconBeta"), TEXT("BeaconGamma")})
+    {
+        BeaconDiscs.Add(Shape(Name, Plane.Object, Root, -6));
+        BeaconDiscs.Last()->SetVisibility(false);
+    }
 }
 
 void ASpaceEnvironment::BuildStarfield()
@@ -194,6 +204,7 @@ void ASpaceEnvironment::BeginPlay()
     RingsMID = SetMaterial(SaturnRingsMesh, TEXT("SaturnRings"));
     AtmosphereMID = SetMaterial(AtmosphereMesh, TEXT("PlanetAtmosphere"));
     JumpPointMID = SetMaterial(JumpPointDisc, TEXT("WarpPortal"));
+    for (auto& Disc : BeaconDiscs) BeaconMIDs.Add(SetMaterial(Disc, TEXT("WarpPortal")));
     SunCoronaMID = SetMaterial(SunCoronaMesh, TEXT("StarCorona"));
     DustMID = SetMaterial(FarDust, TEXT("NebulaCloud"));
     SetMaterial(MoonMesh, TEXT("Moon"));
@@ -250,7 +261,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         {{1,.72f,.58f},{.96f,.24f,.28f},FVector4(1.06,.95,.96,1),.80f},
         {{.86f,.96f,1},{.16f,.90f,.84f},FVector4(.95,1.02,1.06,1),.82f}
     };
-    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7};
+    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7,1,4,5,3,6};
     const auto& Grade = Grades[GradeIndex[Sector-1]];
     if (auto* MPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_SectorAtmosphere.MPC_SectorAtmosphere")))
         UKismetMaterialLibrary::SetVectorParameterValue(this,MPC,TEXT("RimTint"),Grade.Rim);
@@ -346,16 +357,47 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
                 {.06f,.85f,.92f}, 0, 0, 0, .24f, {-34000,28000,-6000}};
     }
 
+    else if (Sector == 13)
+    {
+        // Kuiper Graveyard: a small frozen moon far from the sun.
+        Body = {TEXT("Centauri"), TEXT("Moon"), {70000,-64000,-50000}, .58f, {-.60,.62,.50}, .70f,
+                {.16f,.42f,.80f}, .40f, 0, 0, .16f, {-22000,26000,4000}};
+    }
+    else if (Sector == 14)
+    {
+        // Orion Gates: an amber giant behind the beacon network.
+        Body = {TEXT("Saturn"), nullptr, {64000,58000,-62000}, 1.20f, {-.93,-.24,.28}, .12f,
+                {.70f,.40f,.14f}, 0, 0, 0, .18f, {-46000,-30000,2000}};
+    }
+    else if (Sector == 15)
+    {
+        // Vega Shallows: a clouded ocean world under a violet sky.
+        Body = {TEXT("SiriusPrime"), TEXT("Mars"), {30000,-70000,-52000}, .90f, {-.70,-.48,.53}, .55f,
+                {.34f,.24f,.95f}, .72f, .9f, .63f, 0, {}};
+    }
+    else if (Sector == 16)
+    {
+        // Tarymar Deep: the station hangs over the night side.
+        Body = {TEXT("Tarymar"), TEXT("Moon"), {-16000,20000,-36000}, 1.10f, {-.80,.42,.43}, .92f,
+                {.039f,.55f,.62f}, .56f, .66f, .58f, .18f, {38000,-26000,-4000}};
+    }
+    else if (Sector == 17)
+    {
+        // The Crown: a scorched ringed world, the last Terran shipyard.
+        Body = {TEXT("Mars"), TEXT("Mars"), {58000,22000,-46000}, 1.16f, {-.88,.38,.28}, .34f,
+                {.92f,.30f,.08f}, 1.15f, 0, 0, .22f, {-40000,34000,-3000}};
+    }
+
     const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
-    const bool bHasRings = (Sector == 8 || Sector == 11);
+    const bool bHasRings = (Sector == 8 || Sector == 11 || Sector == 14 || Sector == 17);
     PlanetMesh->SetWorldLocation(Body.Centre);
     PlanetMesh->SetWorldScale3D(FVector(Scale));
     Texture(PlanetMID, TEXT("AlbedoTex"), FString(Body.Surface) + TEXT("_Color"));
     if (Body.Relief) Texture(PlanetMID, TEXT("TerrainTex"), FString(Body.Relief) + TEXT("_Normal"));
     PlanetMID->SetScalarParameterValue(TEXT("HeightScale"), Body.HeightScale);
-    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : Sector <= 2 || Sector == 6 ? .85f : 0.f);
+    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : Sector <= 2 || Sector == 6 || Sector == 16 ? .85f : 0.f);
     PlanetMID->SetVectorParameterValue(TEXT("NightColor"), Sector == 10 ? FLinearColor(2.5f,1.31f,.46f) :
-        Sector == 6 ? FLinearColor(.45f,2.15f,1.25f) : FLinearColor(.28f,1.85f,2.25f));
+        Sector == 6 || Sector == 16 ? FLinearColor(.45f,2.15f,1.25f) : FLinearColor(.28f,1.85f,2.25f));
     PlanetMID->SetScalarParameterValue(TEXT("OceanGloss"), Body.Ocean);
     PlanetMID->SetScalarParameterValue(TEXT("RingStrength"), bHasRings ? 1.f : 0.f);
     CloudMesh->SetVisibility(Body.Clouds > 0);
@@ -398,6 +440,21 @@ void ASpaceEnvironment::SetJumpPoint(bool bVisible, const FVector& Location, FLi
     JumpPointDisc->SetWorldLocation(FVector(Location.X, Location.Y, -25.f));
     JumpPointDisc->SetWorldScale3D(FVector(88.f, 88.f, 1.f));
     if (JumpPointMID) JumpPointMID->SetVectorParameterValue(TEXT("PortalColor"), Color);
+}
+
+void ASpaceEnvironment::SetBeacon(int32 Index, bool bVisible, const FVector& Location, float Radius, FLinearColor Color)
+{
+    if (!BeaconDiscs.IsValidIndex(Index)) return;
+    auto* Disc = BeaconDiscs[Index].Get();
+    Disc->SetVisibility(bVisible);
+    if (!bVisible) return;
+    Disc->SetWorldLocation(FVector(Location.X, Location.Y, -1200.f));
+    Disc->SetWorldScale3D(FVector(Radius/50.f, Radius/50.f, 1.f));
+    if (BeaconMIDs.IsValidIndex(Index) && BeaconMIDs[Index])
+    {
+        BeaconMIDs[Index]->SetVectorParameterValue(TEXT("PortalColor"), Color);
+        BeaconMIDs[Index]->SetScalarParameterValue(TEXT("Intensity"), .42f + .08f*FMath::Sin(GetWorld()->GetTimeSeconds()*2.2f + Index));
+    }
 }
 
 void ASpaceEnvironment::Tick(float DeltaTime)

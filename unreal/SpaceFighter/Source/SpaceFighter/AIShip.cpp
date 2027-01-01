@@ -367,6 +367,7 @@ AActor* AAIShip::AcquireTarget()
             if (bInRange) Dist *= .5f;
             if (Cand == Existing) Dist *= .82f;
         }
+        if (Cand->IncomingDamageMultiplier < .4f) Dist *= 3.f; // Shielded from outside: shoot the source instead.
         if (Dist < BestScore)
 		{
 			BestScore = Dist;

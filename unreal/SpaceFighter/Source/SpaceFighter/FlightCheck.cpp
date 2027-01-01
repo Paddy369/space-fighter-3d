@@ -27,7 +27,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     ReviewTimeSum += Dt;
     if (FParse::Param(FCommandLine::Get(), TEXT("FlightShots")) && ReviewStage == 0)
     {
-        const TArray<float> Times = CurrentMission == 1 ? TArray<float>{5.65f, 8.f, 15.f, 21.f, 27.f, 30.f, 33.65f, 36.f, 42.f, 46.f, 51.f, 64.f, 68.f, 84.f}
+        const TArray<float> Times = CurrentMission >= 13 ? TArray<float>{2.f, 7.5f, 12.5f, 22.f, 30.f, 40.f, 52.f, 66.f, 80.f, 95.f, 110.f} : CurrentMission == 1 ? TArray<float>{5.65f, 8.f, 15.f, 21.f, 27.f, 30.f, 33.65f, 36.f, 42.f, 46.f, 51.f, 64.f, 68.f, 84.f}
             : CurrentMission == 2 ? TArray<float>{2.f, 3.8f, 5.f, 11.f, 28.f, 32.f, 45.f, 52.f} : TArray<float>{3.f, 6.25f, 7.f, 11.1f, 12.f, 21.f};
         for (const float Time : Times)
         {
@@ -38,14 +38,14 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
         }
     }
-    // M12 adds two Fortress reserves and multiple Haven waves. Allow the extra
+    // M12 to M17 run through several phases. Allow the extra
     // combat time only while the pilot and fleet are still making progress.
     if (Phase == EMissionPhase::IntroCutscene || Kills != LastReviewKills)
     {
         LastReviewKillTime = ReviewTimeSum;
         LastReviewKills = Kills;
     }
-    const bool bArmada = CurrentMission == 12 && ReviewStage == 0;
+    const bool bArmada = CurrentMission >= 12 && ReviewStage == 0;
     if (!Player || ReviewTimeSum > (bArmada ? 360.f : 240.f) ||
         (bArmada && ReviewTimeSum-LastReviewKillTime > 60.f))
         return Fail(TEXT("missing player or stalled mission"));
@@ -66,7 +66,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
         static const FName Mix[] = {"mite", "scarab", "talon", "mite", "sickle", "manta", "scarab", "nautilus"};
         TArray<FName>& Roster = Checkpoints.FindOrAdd(OnlyMission);
         Roster.Reset();
-        for (int32 I = 0; I < (OnlyMission - 1)*4; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
+        int32 Veterans = (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
+        FParse::Value(FCommandLine::Get(), TEXT("FlightVeterans="), Veterans);
+        for (int32 I = 0; I < Veterans; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
         ExpectedVeterans = Roster.Num();
         ReviewTimeSum = 0.f;
         StartMission(OnlyMission);
@@ -511,19 +513,22 @@ void AMissionOneDirector::CheckFlight(float Dt)
         case 9: UpdateM9Intro(Dt); break;
         case 10: UpdateM10Intro(Dt); break;
         case 11: UpdateM11Intro(Dt); break;
-        default: UpdateM12Intro(Dt); break;
+        case 12: UpdateM12Intro(Dt); break;
+        default: UpdateLateIntro(Dt); break;
         }
         if (Phase == EMissionPhase::CombatWave1)
         {
-            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26};
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 19};
             // M7 counts the first two supply ships separately from the defending wing.
-            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16};
+            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16, 8, 7, 8, 8, 12};
             static_assert(UE_ARRAY_COUNT(ExpectedOpeners) == MissionMenu::Count);
             static_assert(UE_ARRAY_COUNT(ExpectedNewAllies) == MissionMenu::Count);
-            if (GetAliveHostilesCount() != ExpectedOpeners[CurrentMission - 1] ||
+            // Late missions add Terran ships to match the returning fleet.
+            const int32 Openers = GetAliveHostilesCount(), Planned = ExpectedOpeners[CurrentMission - 1];
+            if ((CurrentMission >= 13 && ExpectedVeterans ? Openers < Planned : Openers != Planned) ||
                 GetAliveAlliesCount() != InitialAllies + (CurrentMission == 7 ? 2 : 0) || Player->IsInCutscene())
                 return Fail(TEXT("incorrect handoff"));
-            if (InitialAllies != ExpectedVeterans + ExpectedNewAllies[CurrentMission - 1] ||
+            if (InitialAllies + Reserve.Num() != ExpectedVeterans + ExpectedNewAllies[CurrentMission - 1] ||
                 ReturningHulls.Num() != ExpectedVeterans)
                 return Fail(TEXT("fleet not carried forward"));
             for (const auto& Entry : AlliedShips)
@@ -591,7 +596,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (const AAIShip* S = Ptr.Get(); S && !S->bDestroyed && !S->bEscaped && !S->IsStationary() && !S->bIsCarrierCraft)
                 MobileSurvivors++;
         }
-        ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors;
+        ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors + Reserve.Num();
         if (OnlyMission)
         {
             UE_LOG(LogTemp, Display, TEXT("FlightCheck mean pressure on the pilot %.1f"), Pressure/FMath::Max(1, PressureFrames));
@@ -763,7 +768,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
             const float Range = FVector::Dist2D(Ship->GetActorLocation(),Player->GetActorLocation());
             const float Priority = Range < 18500.f ? .45f : Ship->bIsCarrier ? .72f :
                 Ship->IsStationary() ? .84f : Ship->bIsCarrierCraft ? 1.08f : 1.f;
-            const float Cost = (Range+9000.f)*Priority*(Ship == Player->GetLockedTarget() ? .90f : 1.f);
+            // Shielded ships can wait. Tugs on their way to a station cannot.
+            const float Urgency = Ship->IncomingDamageMultiplier < .4f ? 3.f : CurrentMission >= 13 && Ship->bIsTransport ? .5f : 1.f;
+            const float Cost = (Range+9000.f)*Priority*Urgency*(Ship == Player->GetLockedTarget() ? .90f : 1.f);
             if (Cost < Best) { Target = Ship; Best = Cost; }
         }
         Player->LockedTarget = Target;
@@ -775,6 +782,17 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Target = Player->GetLockedTarget();
     }
     if (!Target) return;
+    // Sit inside the nearest open warp ring once nothing is left to shoot around it.
+    const FWarpBeacon* Ring = nullptr;
+    for (const FWarpBeacon& Beacon : Beacons)
+        if (!Beacon.bOurs && (!Ring || FVector::Dist2D(Beacon.Where, Player->GetActorLocation()) < FVector::Dist2D(Ring->Where, Player->GetActorLocation()))) Ring = &Beacon;
+    if (Ring && FVector::Dist2D(Target->GetActorLocation(), Ring->Where) > 24000.)
+    {
+        const FVector To = (Ring->Where - Player->GetActorLocation())*FVector(1,1,0);
+        Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), FRotator(0, To.Rotation().Yaw, 0), Dt, Player->YawRateDeg));
+        if (To.Size() > 5000.) Player->Velocity += To.GetSafeNormal() * (Player->ThrustAcceleration * Dt);
+        return;
+    }
     const FVector Lead = Player->ComputeLeadPoint(Target);
     const FVector Delta = Lead - Player->GetActorLocation();
     Player->bHasMouseAim = true;

@@ -388,6 +388,7 @@ void AMissionOneDirector::SaveFleet()
 			Roster.Add(Ship->ShipKey);
 		}
 	}
+	Roster.Append(Reserve);
 	if (bSelfReviewMode && ReviewSuite != TEXT("flight")) return;
 	UFleetCheckpoint* Save = CastChecked<UFleetCheckpoint>(UGameplayStatics::CreateSaveGameObject(UFleetCheckpoint::StaticClass()));
 	Save->Hulls = Roster;
@@ -430,10 +431,13 @@ void AMissionOneDirector::DeployVeterans()
 	const float SideStep = CurrentMission >= 11 ? 5600.f : 7300.f;
 	const float RankStep = CurrentMission >= 11 ? 4800.f : 7600.f;
 	const float Rear = CurrentMission >= 11 ? -10500.f : (CurrentMission >= 7 ? -15500.f : -7200.f);
-	for (int32 I = 0; I < ReturningHulls.Num(); ++I)
+	// Missions 13-17 open with a small first line and call the others in as the battle turns.
+	const int32 Line = CurrentMission >= 13 ? FMath::Min(8, ReturningHulls.Num()) : ReturningHulls.Num();
+	for (int32 I = Line; I < ReturningHulls.Num(); ++I) Reserve.Add(ReturningHulls[I]);
+	for (int32 I = 0; I < Line; ++I)
 	{
 		const int32 Rank = I / PerRank;
-		const int32 Count = FMath::Min(PerRank, ReturningHulls.Num() - Rank * PerRank);
+		const int32 Count = FMath::Min(PerRank, Line - Rank * PerRank);
 		const float Side = (I % PerRank - (Count - 1) * 0.5f) * SideStep;
 		const FRotator Facing(0.f, CurrentMission == 3 ? (M3Picket - BaseLocation).Rotation().Yaw : 0.f, 0.f);
 		const FVector Position = BaseLocation + Facing.RotateVector(FVector(Rear - Rank * RankStep, Side, 0.f));
@@ -571,6 +575,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	FSpaceGameConfig::Reload();
 	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	ClearAllShips();
+	ResetScript();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Count);
 	MissionTitle = MissionMenu::Missions[CurrentMission - 1].Name;
 	RestoreFleet();
@@ -647,9 +652,12 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		CaptionBody = TEXT("Proxima Rift  ·  Two grand armadas collide in deep space");
 		break;
 	case 12:
-	default:
 		BaseLocation = FVector(-62000.f * LateScale, -18000.f * LateScale, 0.f);
 		CaptionBody = TEXT("Outer Rim  ·  Apocalypse Outpost total war");
+		break;
+	default:
+		BaseLocation = GetLateMissionBase(CurrentMission);
+		CaptionBody = GetLateMissionArrival(CurrentMission);
 		break;
 	}
 	CaptionTitle = MissionTitle;
@@ -1294,6 +1302,10 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 			Player->HullMesh->SetVisibility(true, true);
 		}
 		StartM11Wave(1, bStartCombatPhase);
+	}
+	else if (MissionNumber >= 13)
+	{
+		SetupLateMission(bStartCombatPhase);
 	}
 	else // Mission 12: Apocalypse Outpost — colossal twin-fortress total war (16 local allies + veterans vs 58+ hostiles).
 	{
@@ -2465,6 +2477,8 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 		UpdateTrickleSpawner(Dt);
 	}
 
+	if (CurrentMission >= 13) return UpdateLateMission(Dt);
+
 	const int32 AliveAllies = GetAliveAlliesCount();
 	const int32 Hostiles = GetAliveHostilesCount();
 	const int32 PendingHostiles = PendingArrivals.Num();
@@ -2674,7 +2688,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 		if (Hostiles <= 0 && AliveSt == 0)
 		{
 			EnterEndPhase(EMissionPhase::Victory, TEXT("ALL CLEAR  —  MARS HAS FALLEN"),
-			              TEXT("Press SPACE for Final Mission: Apocalypse Now (or R to Replay)."));
+			              TEXT("Press SPACE for Mission 10: Apocalypse Now (or R to Replay)."));
 		}
 		return;
 	}
@@ -2708,7 +2722,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 		else if (Phase == EMissionPhase::CombatWave3 && Hostiles <= 0)
 		{
 			EnterEndPhase(EMissionPhase::Victory, TEXT("ALL CLEAR  —  CRIMSON ARMADA SHATTERED"),
-			              TEXT("Press SPACE for Final Mission 12: Apocalypse Outpost (or R to Replay)."));
+			              TEXT("Press SPACE for Mission 12: Apocalypse Outpost (or R to Replay)."));
 		}
 		return;
 	}
@@ -2732,7 +2746,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 		if (Phase == EMissionPhase::CombatWave3 && Hostiles <= 0 && AliveSt == 0)
 		{
 			EnterEndPhase(EMissionPhase::Victory, TEXT("APOCALYPSE OUTPOST DESTROYED  —  VICTORY"),
-			              TEXT("The Terran Empire's last bastion has fallen! Press R to Replay or M for Missions."));
+			              TEXT("Distress calls are coming in from the survivors. Press SPACE for Mission 13: No One Left Behind."));
 		}
 		return;
 	}
@@ -2778,6 +2792,8 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
             ++Saved;
         }
     }
+    for (FName Key : Reserve) Roster.FindOrAdd(Key)++;
+    Saved += Reserve.Num();
     TArray<FString> Parts;
     for (const auto& Entry : Roster)
     {
@@ -2788,6 +2804,7 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
     const float Survival = FMath::Clamp(float(GetAliveAlliesCount()+EscapedAllies)/FMath::Max(1,InitialAllies),0.f,1.f);
     float Objective = ProtectedMax > 0 ? ProtectedHP/ProtectedMax : 1.f;
     if (CurrentMission == 7) Objective *= 1.f-float(SuppliesLost)/FMath::Max(1,SuppliesTotal);
+    if (CurrentMission >= 13) Objective = GoalGrade();
     if (CurrentMission == 4) Objective = float(TransportsDestroyed)/FMath::Max(1,TransportsDestroyed+TransportsEscaped);
     const float Pace = FMath::Clamp(1.f-MissionElapsedSec/(CurrentMission >= 11 ? 300.f : 180.f),0.f,1.f);
     const float Grade = .45f*Survival+.35f*Objective+.20f*Pace;
@@ -2855,6 +2872,7 @@ void AMissionOneDirector::NotifyEnemyTransportEscaped(AAIShip* Ship)
 {
 	if (!Ship || Ship->bCutsceneShip) return;
 	TransportsEscaped++;
+	if (CurrentMission >= 13) OnTransportDocked(Ship);
 }
 
 void AMissionOneDirector::NotifySupplyDelivered(AAIShip* Ship)
@@ -3313,6 +3331,11 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		TEXT("08_starbases_closeup.png"),
         TEXT("09_m11_armada.png"),
         TEXT("10_m12_fortresses.png"),
+        TEXT("11_m13_rescue.png"),
+        TEXT("12_m14_beacons.png"),
+        TEXT("13_m15_sovereign.png"),
+        TEXT("14_m16_last_light.png"),
+        TEXT("15_m17_crown.png"),
 	};
 	static const TCHAR* ShotCameras[] = {
 		TEXT("Tactical25D"),
@@ -3324,6 +3347,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		TEXT("Tactical25D"),
 		TEXT("HeroCloseup"),
         TEXT("Tactical25D"), TEXT("Tactical25D"),
+        TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"),
     };
     static_assert(UE_ARRAY_COUNT(ShotNames) == UE_ARRAY_COUNT(ShotCameras));
 
@@ -3623,7 +3647,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		else
         {
             // Reproduce a late campaign's veteran fleet without reading the user's saves.
-            const int32 Mission = ReviewStep == 8 ? 11 : 12;
+            const int32 Mission = ReviewStep + 3;
             auto& Fleet = Checkpoints.FindOrAdd(Mission);
             Fleet.Reset();
             for (int32 Rank = 0; Rank < 5; ++Rank)
@@ -3637,6 +3661,9 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
             {
                 Player->SetCameraStyle(ECameraStyle::Tactical25D);
                 Player->SetTacticalZoomScale(2.f);
+                // Show what each late mission is about: a stranded ship, a ring, the flagship, a pylon.
+                const TMap<int32, FVector> Spots = {{13, {2000,-38000,0}}, {14, {-22000,-38000,0}}, {15, {-4000,2000,0}}, {17, {-12000,-36000,0}}};
+                if (const FVector* Spot = Spots.Find(Mission)) Player->ResetFlightState(FTransform(FRotator::ZeroRotator, *Spot));
                 if (PC) PC->SetViewTargetWithBlend(Player,0.f);
             }
             ArmadaReviewFrames = 0;
@@ -3650,6 +3677,8 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 	{
         if (ReviewStep >= 8)
         {
+            // Nobody flies the ship in this capture, so keep it alive.
+            if (auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0))) Pilot->CurrentHull = Pilot->MaxHull;
             UpdateCombat(Dt);
             ++ArmadaReviewFrames;
             // Allow time for the first bay launches at any rendering frame rate.
@@ -3778,7 +3807,8 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		case 9:  UpdateM9Intro(Dt); break;
 		case 10: UpdateM10Intro(Dt); break;
 		case 11: UpdateM11Intro(Dt); break;
-		default: UpdateM12Intro(Dt); break;
+		case 12: UpdateM12Intro(Dt); break;
+		default: UpdateLateIntro(Dt); break;
 		}
 		break;
 	case EMissionPhase::CombatWave1:

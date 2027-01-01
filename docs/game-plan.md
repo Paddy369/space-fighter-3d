@@ -68,15 +68,15 @@ keeping navigation and objectives easy to follow in both cameras.
   - Implemented incoming-fire interception, collision exclusions, pink boomerang
     seekers, straight-shot lead vs pursuit separation, guided AI rockets,
     4 pilot weapon modes (`Pulse`, `Beam`, `Bolt`, `Rockets` + Double Fire),
-    5 drifting/bouncing powerups, hull contact damage, and Missions 1–12 fleet
-    carry-over (`FleetForMission2`–`FleetForMission12`).
-  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 12 and tests both dodge directions, altitude hold, 3D fly-under collision clearance, Tab target cycling, altitude separation and paused menu input.
+    5 drifting/bouncing powerups, hull contact damage, and Missions 1–17 fleet
+    carry-over (`FleetForMission2`–`FleetForMission17`).
+  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 17 and tests both dodge directions, altitude hold, 3D fly-under collision clearance, Tab target cycling, altitude separation and paused menu input.
 - **Mission grades.** The debrief weights friendly survival at 45%, objective
   integrity at 35% and pace at 20%. The time bonus falls to zero after 180 s
-  (300 s for M11–M12). Victory earns S at 86%, A at 72%, B at 55%, otherwise C.
+  (300 s from M11). In M13–M17 bonus goals count toward the objective share. Victory earns S at 86%, A at 72%, B at 55%, otherwise C.
   A defeat receives C. The grade does not affect the saved fleet.
 - **Visual review and packaging.** The five review suites capture 7 core,
-  10 campaign, 13 effects, 9 instrument and 44 fleet views. Earlier macOS
+  15 campaign, 13 effects, 9 instrument and 44 fleet views. Earlier macOS
   and Windows Shipping builds predate these changes. Rebuild them with the
   updated 28-ship import before standalone testing.
 - **Crisp 2.5D flight, carrier launches & station clearance.** `AFighterPawn`
@@ -85,7 +85,7 @@ keeping navigation and objectives easy to follow in both cameras.
   docking for Katuri supply transports (`9,200 cm`), and staggered
   fighter launches from `Chrysalis`, `Calyx`, `Haven` and `Fortress`. Mobile
   carriers stay behind the line while escorts intercept threats and strike
-  wings flank priority ships. M8–M12 reinforcements warp in by size. Toggle
+  wings flank priority ships. M8–M17 reinforcements warp in by size. Toggle
   between `Tactical 2.5D` (`-66°`, `40,500 cm` arm, scroll zoom `0.65×–2.20×`)
   and `Action Chase` (`-15°` at level flight, flattening by up to 5°) with `C`.
 
@@ -105,8 +105,15 @@ keeping navigation and objectives easy to follow in both cameras.
 | 10 Apocalypse Now | Break through the Twinboom pickets. Destroy the fortress, the outpost and the home fleet including its reserves. |
 | 11 Crimson Armada | Deep-space fleet battle across the Proxima Rift: 14 local Katuri warships + veterans against three massive Terran armadas (50+ vessels). |
 | 12 Apocalypse Outpost | Total war against twin Apocalypse Fortresses, three orbital outposts, and three waves of heavy Terran battlefleets (58+ targets). |
+| 13 No One Left Behind | Save at least one of three stranded warships. Each restarts after seven quiet seconds and joins you. Then destroy the hunter carrier. Bonus: sink it before its escort arrives. |
+| 14 Three Keys | Capture three warp beacons in any order by holding their rings. Open beacons call Terran patrols. Captured ones bring your reserves. Then beat the counterattack. Bonus: take all three within 110 s. |
+| 15 Hunt the Sovereign | Cut the shield tenders and chase a flagship that jumps away at two-thirds and one-third health. A wolfpack joins at the last stop, where you have 100 s. Bonus: destroy every tender. |
+| 16 Last Light | Hold Lantern Station for two minutes against attacks from every side. Militia and a relief fleet arrive, then you destroy the command carrier. Bonus: stop the breacher tugs. |
+| 17 Crown of Ashes | Break three pylons to open the Crown Fortress shield, then defeat the last armada. Both sides receive fresh fleets. Bonus: stop the reactor tugs. |
 
-Returning mobile allies join the local force through Mission 12. Missions with
+Returning mobile allies join the local force through Mission 17. From Mission 13 eight open the
+battle and the rest arrive from reserve. Ships still in reserve survive a victory.
+Missions with
 fleet survival objectives require at least one ally at the end. On victory,
 advance with Space or Enter. **R** retries and **M** opens mission selection.
 
@@ -130,7 +137,7 @@ advance with Space or Enter. **R** retries and **M** opens mission selection.
    (`C11`), destructible planets (`M1`), meteor hazards (`M2`), Missions 7–10
    waypoint scripting (`M3`), difficulty tiers (`M4`), high scores (`M5`), and
    optional debug commands (`M6`).
-2. **Interactive playtest & balance pass.** Play Missions 1–12 end-to-end on
+2. **Interactive playtest & balance pass.** Play Missions 1–17 end-to-end on
    both macOS and Windows `SpaceFighter.exe` and tune wave pacing, transport
    speed/HP in M4/M7, and colossal starbase shield pools.
 3. **Presentation polish & fleet sheet refresh.** Review the adaptive score
