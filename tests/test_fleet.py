@@ -1,4 +1,6 @@
 from math import isclose
+from pathlib import Path
+import re
 import unittest
 
 from fleet.catalog import DESIGNS, build_pair
@@ -44,6 +46,16 @@ def isolated_parts(parts):
 
 
 class FleetTests(unittest.TestCase):
+    def test_unreal_catalog_matches_portable_fleet(self):
+        source = Path(__file__).resolve().parents[1] / "unreal/SpaceFighter/Source/SpaceFighter"
+        catalog = (source / "ShipCatalog.cpp").read_text()
+        entries = [re.findall(r'TEXT\("([^"]+)"\)', line) for line in catalog.splitlines()
+                   if 'MakeSpec(TEXT(' in line]
+        self.assertCountEqual([row[0] for row in entries], DESIGNS)
+        for key, _, folder, asset in entries:
+            self.assertEqual(folder, f"{DESIGNS[key].faction}_{key.title()}")
+            self.assertEqual(asset, f"SM_{folder}")
+
     def test_designs(self):
         for key, design in DESIGNS.items():
             near, far = build_pair(key)

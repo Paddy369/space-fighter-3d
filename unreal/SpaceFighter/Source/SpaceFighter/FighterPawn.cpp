@@ -621,6 +621,11 @@ void AFighterPawn::FirePrimary()
 
 	FVector ConvPoint;
 	const FVector AimDir = GetAimDirection(&ConvPoint);
+	if (HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse)
+	{
+		FlightCombat::FireTwinLaser(*HullMesh, ConvPoint, DoubleFireTimer > 0.f ? 84.f : 42.f, true);
+		return;
+	}
 	const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
 
 	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, Style, TandemCount](const FVector& Origin, const FVector& FallbackDir)
@@ -945,7 +950,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if ((PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::LeftMouseButton)) && FireTimer <= 0.f)
 	{
 		FirePrimary();
-		FireTimer = FireCooldown;
+		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? .38f : FireCooldown;
 	}
 	if ((PC->IsInputKeyDown(EKeys::RightMouseButton) || PC->IsInputKeyDown(EKeys::F)) && SalvoTimer <= 0.f)
 	{

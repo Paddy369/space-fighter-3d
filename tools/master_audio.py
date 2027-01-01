@@ -8,6 +8,7 @@ the final mix. Times are seconds, gains are dB relative to the loudest 30 ms.
 from functools import lru_cache
 from pathlib import Path
 import subprocess
+from shutil import copyfile
 import wave
 
 import numpy as np
@@ -268,6 +269,7 @@ def build_instruments():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    copyfile(ROOT / "art/audio/SFX_TwinLaser.wav", OUT / "SFX_TwinLaser.wav")
     build_weapons()
     build_hits()
     build_flight()

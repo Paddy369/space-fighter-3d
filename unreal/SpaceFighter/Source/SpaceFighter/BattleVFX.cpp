@@ -165,6 +165,7 @@ namespace
     {
         switch (Style)
         {
+            case EShotStyle::TwinLaser: return {6900, 245, 410, 1.42f};
             case EShotStyle::Beam:   return {4550, 259, 378, 1.15f};
             case EShotStyle::Ion:    return {1660, 320, 458, 1.2f};
             case EShotStyle::Salvo:  return {2460, 284, 422, 1.15f};
@@ -266,11 +267,16 @@ struct FBattleVisuals
         const float Width = FMath::Max(Base.HalfWidth * Trace.Scale, 6.4f * CmPerPixel);
         const float Halo = FMath::Max(Base.Halo * Trace.Scale, 9.5f * CmPerPixel);
         const float Gain = Base.Gain * Trace.Fade;
+        if (Style == EShotStyle::TwinLaser && Trace.Age < .31f)
+        {
+            const float Heat = 1.f - FMath::SmoothStep(.09f, .31f, Trace.Age);
+            Flare(Trace.Path[0] + Heading*85.f, Halo*1.14f, Trace.Color, EFlash::Muzzle, Heat*Gain, 1.55f);
+        }
         if (bAlive)
         {
             const EFlash Type = Style == EShotStyle::Seeker ? EFlash::Seeker :
                                 Style == EShotStyle::Rocket ? EFlash::Ignition : EFlash::Glint;
-            Flare(Start, Halo, Trace.Color, Type, Gain, Style == EShotStyle::Beam ? 1.8f : 1.f);
+            Flare(Start, Halo, Trace.Color, Type, Gain, Style == EShotStyle::TwinLaser ? 2.4f : Style == EShotStyle::Beam ? 1.8f : 1.f);
         }
         FVector A = Start;
         FVector LeftA = Side(A,Heading)*Width;
@@ -284,6 +290,8 @@ struct FBattleVisuals
             if (Span > Step) B = FMath::Lerp(A,B,Step/Span);
             const FVector Tangent = (I > 0) ? (A-Trace.Path[I-1]).GetSafeNormal() : (A-B).GetSafeNormal();
             FVector LeftB = Side(B,Tangent)*Width;
+            if (Style == EShotStyle::TwinLaser && I == 0 && Travel+Step < Length)
+                LeftB *= .55f;
             if (FVector::DotProduct(LeftB,LeftA) < 0) LeftB = -LeftB;
             Ribbons.Quad(A, B, LeftA, LeftB, Trace.Color, float(Style), Gain, Travel/Length, (Travel+Step)/Length);
             Travel += Step;

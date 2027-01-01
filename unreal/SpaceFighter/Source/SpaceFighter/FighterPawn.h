@@ -162,6 +162,7 @@ public:
 
 	float GetCurrentSpeedMs() const { return Velocity.Size() * 0.01f; }
 	FVector GetVelocityVector() const { return Velocity; }
+	bool HasTwinLaser() const { return FShipCatalog::GetAll()[CurrentShipIndex].Key == TEXT("twinboom"); }
 	FString GetCurrentShipName() const { return CurrentShipName; }
 	EShipFaction GetFaction() const { return CurrentFaction; }
 	ECameraStyle GetCameraStyle() const { return CameraStyle; }

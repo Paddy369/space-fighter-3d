@@ -319,6 +319,13 @@ void AAIShip::FireAt(AActor* Target)
 	if (const AAIShip* Ship = Cast<AAIShip>(Target)) TargetVelocity = Ship->GetVelocityVector();
 	if (const AFighterPawn* Player = Cast<AFighterPawn>(Target)) TargetVelocity = Player->GetVelocityVector();
 
+	if (ShipKey == TEXT("twinboom"))
+	{
+		const FVector Aim = FlightCombat::InterceptStraightRS2(GetActorLocation(), TargetLoc, TargetVelocity, FlightCombat::TwinLaserSpeed);
+		FlightCombat::FireTwinLaser(*HullMesh, Aim, Spec.WeaponDamage, false);
+		return;
+	}
+
 	// Fire one mount per cycle (alternating barrels/turrets) at RS2 per-mount cadence.
 	const float DamagePerShot = Spec.WeaponDamage;
 	bool bPlayedAudio = false;

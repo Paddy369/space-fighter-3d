@@ -7,7 +7,9 @@ in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `fleet/geometry.py` and finishes in `fleet/model.py`. Blender scripts live in
 `blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
 `blender/refine_terran_ship.py`, and `blender/qa_render.py`). The Unreal
-project and editor importer live in `unreal/`. Cross-platform build, review,
+project and editor importer live in `unreal/`. Keep the mission chooser in
+`MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
+the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Cross-platform build, review,
 and sync tools live in `tools/`. See `docs/art-direction.md` before designing
 a new silhouette, `docs/ai-blender-pipeline.md` for refined 4K PBR ships, and
 `docs/windows.md` for remote Windows builds.
@@ -40,6 +42,8 @@ Run `python3 -m unittest discover -s tests -v`. Put regression cases in
 `tests/test_*.py` using `unittest`. Every catalogue entry must pass mesh,
 scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
+Use the Unreal `flight` check for campaign changes. Run the `instruments`
+and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
 
 ## Documentation
 

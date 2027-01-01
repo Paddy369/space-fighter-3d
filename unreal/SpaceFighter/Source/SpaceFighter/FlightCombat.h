@@ -3,8 +3,13 @@
 #include "Components/PrimitiveComponent.h"
 #include "ShipCatalog.h"
 
+class UStaticMeshComponent;
+
 namespace FlightCombat
 {
+    constexpr float TwinLaserSpeed = 24000.f;
+    void FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float Damage, bool bPilot);
+
     // Object channels registered in DefaultEngine.ini. Filter before projectile movement stops.
     inline ECollisionChannel HullChannel(EShipFaction Faction)
     {

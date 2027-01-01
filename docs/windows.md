@@ -1,7 +1,7 @@
 # Building & Testing on Windows 11
 
-All 27 vessels, all 10 campaign missions, 21 authored materials (plus 16 hull
-finish instances), 6 Webb sky fields, 7 textured worlds, 40 PCM SFX assets,
+All 28 vessels, all 10 campaign missions, 21 authored materials (plus 16 hull
+finish instances), 6 Webb sky fields, 7 textured worlds, 41 PCM SFX assets,
 both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
 natively on Windows 11.
@@ -14,7 +14,7 @@ materials, textures, audio, and maps are already tracked in Git.
 ## 1. Before Cloning (on macOS)
 
 Commit and push your working branch so the remote repository contains:
-- All 27 vessel definitions (`fleet/`) and Blender masters (`art/ships/`)
+- All 28 vessel definitions (`fleet/`) and Blender masters (`art/ships/`)
 - Complete UE 5.9 C++ module (Missions 1–10 + M10 Grand Finale)
 - Tracked Unreal assets (`Content/Maps/`, `Content/Materials/`, `Content/Textures/`, `Content/Audio/`)
 - Both app icons (`Build/Mac/Application.icns` and `Build/Windows/Application.ico`)
@@ -58,7 +58,7 @@ build\win64-package\SpaceFighter.exe
 build\win64-package\SpaceFighter\Binaries\Win64\SpaceFighter-Win64-Shipping.exe
 ```
 
-When you only changed C++ code later and already imported the 27 ships once,
+When you only changed C++ code later and already imported the 28 ships once,
 add `-SkipImport` to skip regenerating and re-importing ships:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -SkipImport -Package
@@ -103,7 +103,7 @@ With Git authentication configured on the Windows host, all code and tracked
 Unreal assets (`Content/Maps/`, `Content/Materials/`, `Content/Textures/`,
 `Content/Audio/`, `Content/Fonts/`) sync directly through `origin` (`git push` /
 `git pull`). Only large gitignored ship packages in `build/published/` (~2.2 GB
-for all 27 ships) need manual transfer over LAN via `tar` + `scp -O`;
+for all 28 ships) need manual transfer over LAN via `tar` + `scp -O`;
 `Content/Generated/` (~1.4 GB) is rebuilt automatically on Windows by
 `import_fleet.py`.
 
@@ -113,7 +113,7 @@ git push origin main
 ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; git pull --ff-only origin main; git log -n 2 --oneline"
 
 # 2. When ships changed, tar and sync only the updated folders from build/published/
-#    (pass '.' instead of ship names on a fresh Windows setup to sync all 27 ships)
+#    (pass '.' instead of ship names on a fresh Windows setup to sync all 28 ships)
 tar -cf /tmp/sf_published.tar -C build/published \
   hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost
 scp -O /tmp/sf_published.tar "$WIN_HOST:$WIN_REPO/build/"
@@ -140,11 +140,11 @@ What `-Published -Package` runs automatically on the Windows host:
 1. Compiles `SpaceFighterEditor` (Win64 Development) via Visual Studio 2022.
 2. Clears cached `Textures`, `Materials`, and `SourceLOD` folders under
    `Content\Generated\Ships\{Katuri_*,Terran_*}` and runs `import_fleet.py`
-   (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all 27 vessels.
-3. Disables Nanite on all 27 ship meshes (`fix_ship_materials.py`).
+   (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all 28 vessels.
+3. Disables Nanite on all 28 ship meshes (`fix_ship_materials.py`).
 4. Applies `M_CapitalHull_Master` detail instances to all 10 capital ships
    (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
-5. Verifies `MissionOne`, 21 parent materials, 40 PCM sounds, and all 27 vessels
+5. Verifies `MissionOne`, 21 parent materials, 41 PCM sounds, and all 28 vessels
    (`verify_mission_one.py`).
 6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
    `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.
@@ -166,23 +166,23 @@ If you prefer running each step individually:
 $env:UE_ROOT = "C:\Program Files\Epic Games\UE_5.9"
 $env:UE_EDITOR = "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 
-# 1. Build all 27 portable GLB ship packages (stdlib-only)
+# 1. Build all 28 portable GLB ship packages (stdlib-only)
 python -m fleet
 
-# 2. Run unit tests (expect 25/25 OK)
+# 2. Run unit tests (expect 27/27 OK)
 python -m unittest discover -s tests -v
 
 # 3. Compile SpaceFighterEditor (Win64 Development)
 & "$env:UE_ROOT\Engine\Build\BatchFiles\Build.bat" SpaceFighterEditor Win64 Development `
     "-Project=$PWD\unreal\SpaceFighter\SpaceFighter.uproject" -WaitMutex -FromMsBuild
 
-# 4. Import all 27 ships into /Game/Generated/Ships and disable Nanite
-python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete for 27 ships"
-python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 27 ship meshes"
+# 4. Import all 28 ships into /Game/Generated/Ships and disable Nanite
+python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete for 28 ships"
+python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
 
-# 5. Verify MissionOne map, 21 materials, and 27-vessel catalog
+# 5. Verify MissionOne map, 21 materials, and 28-vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
-    --expect "MissionOne map, 21 materials and 27-vessel catalog verified"
+    --expect "MissionOne map, 21 materials and 28-vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `
@@ -219,14 +219,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_flight.ps1 -Fps 
 
 The check runs the MissionOne map headlessly. It watches each intro, checks
 the handoff, flies an automated pilot using the ship's weapons and cooldowns,
-and requires enemy fire (except unarmed M4 transports), a successful escort
-and victory across Missions 1–6. After each of Missions 1–3 it restarts, skips
+and requires enemy fire (except M4 where escorts may die before firing), a successful escort
+and victory across Missions 1–10. After each of Missions 1–3 it restarts, skips
 the briefing and destroys the allied fleet to verify defeat. Finally two
 coincident bolts must cross an ally and both hit the target. The check also
 validates the first wave's distance, arrival collision state, pulse speed,
 seeker steering, rocket acceleration, interception, weapon modes and powerups.
-It saves and reloads fleet rosters under temporary slot names and removes
-those slots on success. Player slots are named `FleetForMission2` through
+It checks paused menu navigation, cancellation and launch.
+Test rosters use unique slot names under `build/flight-user-<FPS>/`. Player slots are named `FleetForMission2` through
 `FleetForMission10` in the game's Saved/SaveGames folder. Logs are written to
 `build/flight-<fps>.log`.
 

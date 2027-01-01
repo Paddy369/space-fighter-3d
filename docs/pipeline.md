@@ -1,7 +1,7 @@
 # Ship modelling pipeline
 
 Start with [the fleet sheet](fleet.jpg) and [the reference map](art-direction.md).
-All 27 [Blender masters](../art/ships/) are ready to edit. For the current
+All 28 [Blender masters](../art/ships/) are ready to edit. For the current
 checkpoint and remaining work, see [next steps](game-plan.md). For converting
 2D concept renders or Terran FBX models into refined 4K PBR hero ships
 (Stage 1–4 AI + Blender modelling, `blender/refine_terran_ship.py`, PBR baking

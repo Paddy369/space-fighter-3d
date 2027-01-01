@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
+#include "MissionMenu.h"
 #include "TargetShip.h"
 
 namespace FlightDisplay
@@ -30,14 +31,6 @@ namespace FlightDisplay
         return Face;
     }
 
-    static FString MissionName(const AMissionOneDirector& Mission)
-    {
-        FString Name = Mission.MissionTitle;
-        const int32 Split = Name.Find(TEXT("—"));
-        if (Split != INDEX_NONE) Name.RightChopInline(Split+1);
-        return Name.TrimStartAndEnd();
-    }
-
     // Twin swept wings and a central ship, repeated in the cockpit and briefings.
     static void Emblem(FDisplay& D, FVector2D Center, float Size, FLinearColor Color)
     {
@@ -48,6 +41,89 @@ namespace FlightDisplay
             D.Tri(Center+FVector2D(.17*S,.52)*Size,Center+FVector2D(0,-.96)*Size,
                   Center+FVector2D(0,.29)*Size,Ice);
         }
+    }
+
+    static void MissionChooser(FDisplay& D, const AMissionOneDirector& M)
+    {
+        using namespace MissionMenu;
+        const float X = D.W*.5f, Y = D.H*.5f;
+        const FVector2D Center(X,Y);
+        const FVector2D Mouse = M.GetMenuCursor();
+        const int32 Selected = M.GetMissionSelection();
+        const FBrief& Brief = Missions[Selected-1];
+
+        D.Box(0,0,D.W,D.H,Alpha(Ink,.54f));
+        D.Fade(X-644,Y-374,1288,748,Alpha(Panel,.99f),Alpha(Ink,.92f));
+        D.Fade(X-644,Y-374,1288,2,Cyan,Alpha(Cyan,.12f));
+        Emblem(D,{X-565,Y-301},31,Cyan);
+        D.Label(TEXT("KATURI EMPIRE    /    KFS VENGEANCE"),X-505,Y-328,16,Cyan);
+        D.Title(TEXT("SELECT MISSION"),X-507,Y-292,35,Ice);
+        D.Box(X-600,Y-250,1200,1,Alpha(Muted,.38f));
+        if (M.IsOpeningMenu())
+            D.Title(TEXT("CAMPAIGN    /    10 MISSIONS"),X+600,Y-306,19,Muted,EAlign::Right);
+        else D.Title(TEXT("M    BACK"),X+573,Y-306,19,Back.IsInside(Mouse) ? Cyan : Ice,EAlign::Right);
+
+        for (int32 I=1; I<=Count; ++I)
+        {
+            const FBox2D Bounds = Row(I);
+            const float CY = Y+Bounds.GetCenter().Y;
+            const bool Active = Selected == I;
+            const bool Hover = Bounds.IsInside(Mouse);
+            const FLinearColor Hue = Active ? Cyan : Hover ? Ice : Muted;
+            D.Fade(X-600,CY-25,520,50,Alpha(Active ? Cyan : Track,Active ? .24f : Hover ? .90f : .45f),
+                   Alpha(Cyan,Active ? .08f : .012f));
+            if (Active)
+            {
+                D.Box(X-600,CY-25,4,50,Cyan);
+                D.Tri({X-80,CY-8},{X-72,CY},{X-80,CY+8},Cyan);
+            }
+            D.Title(FString::Printf(TEXT("%02d"),I),X-578,CY,19,Hue);
+            D.Title(Missions[I-1].Name,X-518,CY,20,Active ? Ice : Hue,EAlign::Left,271);
+            D.Label(Missions[I-1].Task,X-111,CY,15,Hue,EAlign::Right,131);
+            if (M.HasMissionSave(I)) D.Diamond({X-541,CY},4,Mint);
+        }
+
+        // Plot each operation along the campaign route. The selected node
+        // changes independently of the sector currently loaded in the world.
+        const float L = X-16;
+        for (int32 I=1; I<=Count; ++I)
+        {
+            const FVector2D Node(L+24+(I-1)*60,Y-196);
+            if (I<Count) D.Line(Node+FVector2D(10,0),Node+FVector2D(50,0),Alpha(Muted,.45f));
+            if (I == Selected)
+            {
+                D.Disc(Node,33,Alpha(Cyan,.4f),Alpha(Cyan,0));
+                D.Arc(Node,13,0,360,Cyan,2);
+            }
+            D.Disc(Node,I == Selected ? 6 : 4,I == Selected ? Ice : Muted,I == Selected ? Cyan : Muted);
+        }
+        D.Label(FString::Printf(TEXT("OPERATION   %02d    /    %s"),Selected,Brief.Sector),L,Y-135,19,Cyan);
+        D.Title(Brief.Name,L-2,Y-84,39,Ice,EAlign::Left,615);
+        auto Paragraph = [&](const TCHAR* Text, float Top)
+        {
+            TArray<FString> Lines;
+            D.Wrap(Text,21,609,Lines);
+            for (int32 I=0; I<Lines.Num(); ++I)
+                D.Label(Lines[I],L,Top+I*28,21,Ice,EAlign::Left,609);
+        };
+        Paragraph(Brief.Orders,Y-28);
+        D.Label(TEXT("TACTICAL BRIEF"),L,Y+70,17,Amber);
+        Paragraph(Brief.Intel,Y+105);
+        const bool Hot = Launch.IsInside(Mouse);
+        D.Box(X+Launch.Min.X,Y+Launch.Min.Y,Launch.GetSize().X,Launch.GetSize().Y,Alpha(Cyan,Hot ? .32f : .16f));
+        D.Box(X+Launch.Min.X,Y+Launch.Min.Y,4,Launch.GetSize().Y,Cyan);
+        D.Title(TEXT("ENTER    /    LAUNCH MISSION"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
+                22,Hot ? Ice : Cyan,EAlign::Center);
+        D.Label(TEXT("UP / DOWN    Browse            CLICK    Select"),X-600,Y+335,17,Muted);
+        D.Diamond({X-230,Y+335},4,Mint);
+        D.Label(TEXT("Fleet save"),X-215,Y+335,17,Muted);
+        D.Label(M.HasMissionSave(Selected) ? TEXT("Saved fleet available") : TEXT("Local forces only"),
+                X+592,Y+335,17,M.HasMissionSave(Selected) ? Mint : Muted,EAlign::Right);
+
+        // The game hides the system cursor for mouse steering.
+        const FVector2D P = Center+Mouse;
+        D.Tri(P,P+FVector2D(0,24),P+FVector2D(18,16),Ink);
+        D.Tri(P,P+FVector2D(2,20),P+FVector2D(15,14),Ice);
     }
 
     static void Briefing(FDisplay& D, const AMissionOneDirector& M)
@@ -66,7 +142,7 @@ namespace FlightDisplay
         }
         Emblem(D,{54,Bar*.5f},24.f,Hue);
         D.Label(FString::Printf(TEXT("MISSION   %02d   /   10"),M.CurrentMission),94,Bar*.5f-12,16,Hue);
-        D.Title(MissionName(M),94,Bar*.5f+11,19,Ice,EAlign::Left,294);
+        D.Title(M.MissionTitle,94,Bar*.5f+11,19,Ice,EAlign::Left,294);
         const FString Headline = M.CaptionTitle == M.MissionTitle ?
             TEXT("MISSION BRIEFING") : M.CaptionTitle;
         if (!Headline.IsEmpty())
@@ -76,7 +152,7 @@ namespace FlightDisplay
         }
         if (Intro)
         {
-            D.Label(TEXT("SPACE  /  ENTER"),D.W-118,Bar*.5f,16,Muted,EAlign::Right);
+            D.Label(TEXT("M    MISSIONS         SPACE  /  ENTER"),D.W-118,Bar*.5f,16,Muted,EAlign::Right);
             D.Box(D.W-101,Bar*.5f-12,1,24,Alpha(Cyan,.48f));
             D.Title(TEXT("SKIP"),D.W-33,Bar*.5f,17,Hue,EAlign::Right);
         }
@@ -97,8 +173,8 @@ namespace FlightDisplay
         }
         if (!Intro)
         {
-            D.Label(Won && M.CurrentMission < 10 ? TEXT("SPACE   NEXT MISSION          R   REPLAY") :
-                    TEXT("R   RETRY          1–9, 0   SELECT MISSION"),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
+            D.Label(Won && M.CurrentMission < 10 ? TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS") :
+                    TEXT("R   RETRY          M   MISSIONS"),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
         }
     }
 
@@ -123,7 +199,8 @@ namespace FlightDisplay
         Emblem(D,{58,50},19,Cyan);
         D.Label(FString::Printf(TEXT("M%02d"),M.CurrentMission),90,49,17,Cyan);
         D.Box(129,39,1,21,Alpha(Muted,.6f));
-        D.Title(MissionName(M),144,49,21,Ice,EAlign::Left,Width-138);
+        D.Title(M.MissionTitle,144,49,21,Ice,EAlign::Left,202);
+        D.Label(TEXT("M   MISSIONS"),436,49,15,Muted,EAlign::Right,82);
         for (int32 I=0; I<Goals.Num(); ++I)
         {
             D.Label(Goals[I],45,80+I*21,18,Ice,EAlign::Left,Width-39);
@@ -219,7 +296,7 @@ namespace FlightDisplay
         D.Box(L,CY-287,93,3,Cyan);
         Emblem(D,{L+62,CY-224},29,Cyan);
         D.Title(TEXT("FLIGHT PAUSED"),L+110,CY-235,32,Ice);
-        D.Label(FString::Printf(TEXT("MISSION %02d    /    %s"),M.CurrentMission,*MissionName(M)),
+        D.Label(FString::Printf(TEXT("MISSION %02d    /    %s"),M.CurrentMission,*M.MissionTitle),
                 L+111,CY-201,17,Cyan);
         D.Box(R-169,CY-246,129,43,Alpha(Cyan,.12f));
         D.Title(TEXT("P   RESUME"),R-104,CY-225,17,Cyan,EAlign::Center);
@@ -258,7 +335,7 @@ namespace FlightDisplay
             }
         }
         D.Box(L+40,CY+104,830,1,Alpha(Muted,.3f));
-        D.Label(TEXT("1–9, 0   Select mission                  PAGE UP / DOWN   Next or previous mission"),
+        D.Label(TEXT("M    SELECT MISSION              UP / DOWN    Browse              ENTER    Launch"),
                 CX,CY+135,18,Ice,EAlign::Center);
         D.Box(L+40,CY+165,830,1,Alpha(Muted,.3f));
         D.Label(TEXT("Webb imagery   /   NASA, ESA, CSA, STScI and collaborators     ·     Planetary maps   /   NASA, Solar System Scope"),
@@ -279,7 +356,11 @@ void ASpaceFighterHUD::DrawHUD()
     AMissionOneDirector* Mission = nullptr;
     if (TActorIterator<AMissionOneDirector> It(GetWorld()); It) Mission = *It;
 
-    if (Mission && Mission->IsCutsceneActive())
+    if (Mission && Mission->GetMissionSelection())
+    {
+        FlightDisplay::MissionChooser(Display,*Mission);
+    }
+    else if (Mission && Mission->IsCutsceneActive())
     {
         FlightDisplay::Briefing(Display,*Mission);
         LastWaveTitle.Empty();

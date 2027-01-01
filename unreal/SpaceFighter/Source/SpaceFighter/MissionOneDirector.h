@@ -8,6 +8,7 @@
 
 class AAIShip;
 class ACameraActor;
+class APlayerController;
 
 UENUM(BlueprintType)
 enum class EMissionPhase : uint8
@@ -109,6 +110,10 @@ public:
 	void AddPickupScore(int32 Points) { Score += Points; }
 
 	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
+	bool IsOpeningMenu() const { return bOpeningMenu; }
+	int32 GetMissionSelection() const { return MissionSelection; }
+	FVector2D GetMenuCursor() const { return MenuCursor; }
+	bool HasMissionSave(int32 Number) const { return SavedMissions.Contains(Number); }
 	int32 GetReturningCount() const { return ReturningHulls.Num(); }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
@@ -121,6 +126,15 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	void OpenMissionMenu();
+	void CloseMissionMenu(bool bLaunch);
+	void UpdateMissionMenu(APlayerController& PC);
+	int32 MissionSelection = 0;
+	bool bReturnToPause = false;
+	bool bOpeningMenu = false;
+	FVector2D MenuCursor = FVector2D(-2000, -2000);
+	TSet<int32> SavedMissions;
+
 	struct FTricklePoolEntry
 	{
 		FName Key;
@@ -205,6 +219,7 @@ private:
 #if WITH_EDITOR
 	void CheckFlight(float Dt);
 	bool bSawEnemyFire = false;
+	bool bSawTwinLaser = false;
 	uint8 RoundMask = 0;
 	int32 ExpectedVeterans = 0;
 #endif

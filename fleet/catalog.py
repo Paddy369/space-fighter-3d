@@ -14,7 +14,7 @@ class Design(NamedTuple):
 
 
 DESIGNS = {
-    # Terran United Fleet (12 ships)
+    # Terran United Fleet (15 vessels)
     "hornet": Design("Terran", "Assault fighter", 12, terran.hornet),
     "petrel": Design("Terran", "Shuttle", 13, terran.petrel),
     "kestrel": Design("Terran", "Interceptor", 14, terran.kestrel),
@@ -22,6 +22,7 @@ DESIGNS = {
     "corsair": Design("Terran", "Strike fighter", 20, terran.corsair),
     "anvil": Design("Terran", "Heavy bomber", 22, terran.anvil),
     "bulwark": Design("Terran", "Heavy fighter", 23, terran.bulwark),
+    "twinboom": Design("Terran", "Heavy laser interceptor", 24, terran.twinboom),
     "atlas": Design("Terran", "Transport", 28, terran.atlas),
     "halberd": Design("Terran", "Frigate", 58, terran.halberd),
     "lancer": Design("Terran", "Destroyer", 74, terran.lancer),

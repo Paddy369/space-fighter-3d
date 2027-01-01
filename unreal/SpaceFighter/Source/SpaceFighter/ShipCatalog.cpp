@@ -63,7 +63,7 @@ const TArray<FShipSpec>& FShipCatalog::GetAll()
 		MakeSpec(TEXT("chrysalis"), TEXT("Katuri Chrysalis"),   TEXT("Katuri_Chrysalis"), TEXT("SM_Katuri_Chrysalis"), EShipFaction::Katuri, 680.f, 820.f,  680.f,  18.f, 1.45f, 18.f, 25000.f, 5.4f,  70.f),
 		MakeSpec(TEXT("starbase"),  TEXT("Katuri Starbase 69"), TEXT("Katuri_Starbase"),  TEXT("SM_Katuri_Starbase"),  EShipFaction::Katuri, 1400.f, 2200.f,    0.f,   0.f, 0.75f, 22.f, 36000.f, 7.5f, 100.f),
 
-		// Terran United Fleet (14 vessels including Outpost & Earth Starbase)
+		// Terran United Fleet (15 vessels including Outpost & Earth Starbase)
 		MakeSpec(TEXT("hornet"),    TEXT("Terran Hornet"),      TEXT("Terran_Hornet"),    TEXT("SM_Terran_Hornet"),    EShipFaction::Terran,  55.f,  75.f, 1650.f,  82.f, 2.10f, 14.f, 20000.f, 1.05f, 25.f),
 		MakeSpec(TEXT("petrel"),    TEXT("Terran Petrel"),      TEXT("Terran_Petrel"),    TEXT("SM_Terran_Petrel"),    EShipFaction::Terran,  35.f,  45.f, 1550.f,  72.f, 2.00f,  0.f, 16000.f, 0.9f,  30.f),
 		MakeSpec(TEXT("kestrel"),   TEXT("Terran Kestrel"),     TEXT("Terran_Kestrel"),   TEXT("SM_Terran_Kestrel"),   EShipFaction::Terran,  45.f,  60.f, 1850.f,  92.f, 2.10f, 12.f, 20000.f, 1.05f, 20.f),
@@ -71,6 +71,7 @@ const TArray<FShipSpec>& FShipCatalog::GetAll()
 		MakeSpec(TEXT("corsair"),   TEXT("Terran Corsair"),     TEXT("Terran_Corsair"),   TEXT("SM_Terran_Corsair"),   EShipFaction::Terran,  75.f,  95.f, 1520.f,  76.f, 1.95f, 16.f, 22000.f, 1.3f,  40.f),
 		MakeSpec(TEXT("anvil"),     TEXT("Terran Anvil"),       TEXT("Terran_Anvil"),     TEXT("SM_Terran_Anvil"),     EShipFaction::Terran, 105.f, 135.f, 1280.f,  58.f, 1.45f, 17.f, 23000.f, 1.5f,  40.f),
 		MakeSpec(TEXT("bulwark"),   TEXT("Terran Bulwark"),     TEXT("Terran_Bulwark"),   TEXT("SM_Terran_Bulwark"),   EShipFaction::Terran, 130.f, 155.f, 1320.f,  62.f, 1.25f, 18.f, 22000.f, 1.6f,  50.f),
+		MakeSpec(TEXT("twinboom"),  TEXT("Terran Twinboom"),    TEXT("Terran_Twinboom"),  TEXT("SM_Terran_Twinboom"),  EShipFaction::Terran, 105.f, 130.f, 1720.f,  65.f, 1.90f, 15.f, 25500.f, 1.5f,  45.f),
 		MakeSpec(TEXT("atlas"),     TEXT("Terran Atlas"),       TEXT("Terran_Atlas"),     TEXT("SM_Terran_Atlas"),     EShipFaction::Terran,  85.f, 120.f, 1150.f,  44.f, 2.00f,  0.f, 18000.f, 1.65f, 50.f),
 		MakeSpec(TEXT("halberd"),   TEXT("Terran Halberd"),     TEXT("Terran_Halberd"),   TEXT("SM_Terran_Halberd"),   EShipFaction::Terran, 240.f, 290.f,  980.f,  36.f, 0.95f, 20.f, 26000.f, 2.9f,  60.f),
 		MakeSpec(TEXT("lancer"),    TEXT("Terran Lancer"),      TEXT("Terran_Lancer"),    TEXT("SM_Terran_Lancer"),    EShipFaction::Terran, 310.f, 380.f,  880.f,  32.f, 0.88f, 24.f, 28000.f, 3.5f,  70.f),

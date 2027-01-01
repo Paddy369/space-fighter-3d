@@ -6,11 +6,13 @@
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "FlightCombat.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
 
-// Run the real timelines and weapon sweeps across Missions 1-6 plus C1-C10 unit/physics fixtures.
+// Run the real timelines and weapon sweeps across Missions 1-10 plus C1-C10 unit/physics fixtures.
 void AMissionOneDirector::CheckFlight(float Dt)
 {
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
@@ -36,11 +38,49 @@ void AMissionOneDirector::CheckFlight(float Dt)
     }
     if (!Player || ReviewTimeSum > 185.f) return Fail(TEXT("missing player or stalled mission"));
 
+    // Drive the same key edges as a pilot while the simulation is paused.
+    if (ReviewStage == 2)
+    {
+        APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        const int32 Frame = ReviewFramesLeft++;
+        if (MissionSelection) UpdateMissionMenu(*PC);
+        auto Tap = [PC](FKey Key)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+        };
+        if (Frame == 0) Tap(EKeys::Down);
+        if (Frame == 3)
+        {
+            if (MissionSelection != 1 || CurrentMission != 10 || !UGameplayStatics::IsGamePaused(this))
+                return Fail(TEXT("mission browsing advanced combat or did not wrap"));
+            Tap(EKeys::M);
+        }
+        if (Frame == 6)
+        {
+            if (MissionSelection || CurrentMission != 10 || !UGameplayStatics::IsGamePaused(this))
+                return Fail(TEXT("mission cancel did not restore pause"));
+            OpenMissionMenu();
+            Tap(EKeys::Up);
+        }
+        if (Frame == 9) Tap(EKeys::Enter);
+        if (Frame == 12)
+        {
+            if (MissionSelection || CurrentMission != 9 || UGameplayStatics::IsGamePaused(this) ||
+                Phase != EMissionPhase::IntroCutscene)
+                return Fail(TEXT("mission launch failed"));
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+
     // Stage 1: verify C1-C6, C9, C10 physics, interception, exclusions, boomerang reversal, guided rockets & powerups.
     if (ReviewStage == 1)
     {
         if (ReviewTimeSum < 1.25f) return;
         UE_LOG(LogTemp, Display, TEXT("FlightCheck round mask %d"), int32(RoundMask));
+        if (!bSawTwinLaser) return Fail(TEXT("no hostile Twinboom laser fire"));
         if (RoundMask != 15) return Fail(TEXT("missing weapon type"));
 
         // C2: Overlapping player shots cross allied hull and both hit enemy.
@@ -107,10 +147,10 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (!bRocketCurved) return Fail(TEXT("guided rocket failed to curve toward off-axis target"));
         if (!bPulseStraight) return Fail(TEXT("straight pulse deviated or wrong speed"));
 
-        for (int32 Mission = 2; Mission <= 7; ++Mission)
-            UGameplayStatics::DeleteGameInSlot(FleetSlotPrefix + FString::FromInt(Mission), 0);
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
-        FPlatformMisc::RequestExit(false);
+        ReviewStage = 2;
+        ReviewFramesLeft = 0;
+        UGameplayStatics::SetGamePaused(this, true);
+        OpenMissionMenu();
         return;
     }
     if (Phase == EMissionPhase::IntroCutscene)
@@ -127,15 +167,19 @@ void AMissionOneDirector::CheckFlight(float Dt)
         case 3: UpdateM3Intro(Dt); break;
         case 4: UpdateM4Intro(Dt); break;
         case 5: UpdateM5Intro(Dt); break;
-        default: UpdateM6Intro(Dt); break;
+        case 6: UpdateM6Intro(Dt); break;
+        case 7: UpdateM7Intro(Dt); break;
+        case 8: UpdateM8Intro(Dt); break;
+        case 9: UpdateM9Intro(Dt); break;
+        default: UpdateM10Intro(Dt); break;
         }
         if (Phase == EMissionPhase::CombatWave1)
         {
-            // Opening enemy counts at combat handoff: M1=2 trickle openers, M2=2 openers, M3=19 (Outpost+4+5+4+5), M4=2 Atlas, M5=3, M6=3.
-            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3};
-            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7}; // M6 adds 5 ships + 2 Citadels
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15};
+            // M7 counts the first two supply ships separately from the defending wing.
+            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8};
             if (GetAliveHostilesCount() != ExpectedOpeners[CurrentMission - 1] ||
-                GetAliveAlliesCount() != InitialAllies || Player->IsInCutscene())
+                GetAliveAlliesCount() != InitialAllies + (CurrentMission == 7 ? 2 : 0) || Player->IsInCutscene())
                 return Fail(TEXT("incorrect handoff"));
             if (InitialAllies != ExpectedVeterans + ExpectedNewAllies[CurrentMission - 1] ||
                 ReturningHulls.Num() != ExpectedVeterans)
@@ -165,7 +209,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     if (Phase == EMissionPhase::Defeat) return Fail(TEXT("pilot or objective lost"));
     if (Phase == EMissionPhase::Victory)
     {
-        const bool bExpectEnemyFire = (CurrentMission != 4); // M4 Atlas transports are unarmed in RS2
+        const bool bExpectEnemyFire = CurrentMission != 4; // Escorts can die before firing in the Atlas convoy.
         if ((bExpectEnemyFire && !bSawEnemyFire) || GetAliveHostilesCount() || (CurrentMission == 2 && !EscapedAllies))
             return Fail(TEXT("missing fire or premature victory"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f allies=%d jumped=%d kills=%d"),
@@ -179,6 +223,8 @@ void AMissionOneDirector::CheckFlight(float Dt)
         }
         ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors;
 
+        if (CurrentMission == 7 && (SuppliesDelivered < 6 || SuppliesDelivered + SuppliesLost != SuppliesTotal))
+            return Fail(TEXT("incomplete resupply"));
         if (CurrentMission <= 3)
         {
             const int32 AtStart = InitialAllies;
@@ -193,7 +239,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (Phase != EMissionPhase::Defeat) return Fail(TEXT("lost fleet did not fail"));
         }
 
-        if (CurrentMission < 6)
+        if (CurrentMission < 10)
         {
             ReviewTimeSum = 0.f;
             bSawEnemyFire = false;
@@ -287,6 +333,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (It->SourceFaction == EShipFaction::Terran)
         {
             bSawEnemyFire = true;
+            if (It->GetStyle() == EShotStyle::TwinLaser) bSawTwinLaser = true;
             RoundMask |= 1 << static_cast<uint8>(It->GetRound());
         }
         if (FMath::Abs(It->GetActorLocation().Z) > 0.1) return Fail(TEXT("bolt left plane"));
@@ -299,7 +346,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         float BestDist = TNumericLimits<float>::Max();
         for (const auto& Ptr : HostileShips)
         {
-            if (AAIShip* H = Ptr.Get(); H && !H->bDestroyed && !H->bEscaped && !H->bArriving)
+            if (AAIShip* H = Ptr.Get(); H && H->bIsTransport && !H->bDestroyed && !H->bEscaped && !H->bArriving)
             {
                 const float D = FVector::Dist2D(H->GetActorLocation(), JumpPointLocation);
                 if (D < BestDist) { BestDist = D; Target = H; }
@@ -319,11 +366,21 @@ void AMissionOneDirector::CheckFlight(float Dt)
     Player->WorldAimPoint = Lead;
     Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), Delta.Rotation(), Dt, Player->YawRateDeg));
     const float Dist2D = Delta.Size2D();
-    if (Dist2D > 12500.f)
+    // Orbit outside capital hulls in the late battles. Standing still in
+    // front of a carrier draws the whole fighter screen onto the pilot.
+    if (CurrentMission >= 7)
+    {
+        const float Standoff = Target->IsStationary() ? 32000.f : 23000.f;
+        const float Closing = FMath::Clamp((Dist2D-Standoff)/4500.f, -.65f, 1.f);
+        Player->Velocity += Player->GetActorForwardVector() * (Closing * Player->ThrustAcceleration * Dt);
+        if (Dist2D < Standoff + 5000.f)
+            Player->Velocity += Player->GetActorRightVector() * (Player->StrafeAcceleration * Dt);
+    }
+    else if (Dist2D > 12500.f)
         Player->Velocity += Player->GetActorForwardVector() * (Player->ThrustAcceleration * Dt);
     else if (Dist2D < 8500.f)
         Player->Velocity += (Player->GetActorRightVector() * 0.7f - Player->GetActorForwardVector() * 0.6f) * (Player->StrafeAcceleration * Dt);
-    if (Dist2D > 20500.f) return;
+    if (Dist2D > (CurrentMission >= 7 ? 38000.f : 20500.f)) return;
     if (Player->FireTimer <= 0.f)
     {
         Player->FirePrimary();

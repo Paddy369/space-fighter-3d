@@ -87,6 +87,20 @@ else if (style < 6.5)
     detail = float3(.82,.76,.80) * (fog*2.8+.027) * (.28+plume) * fade;
     detail += tail*.82*exp2(-abs(jet)*15)*fade;
 }
+else if (style > 7.5)
+{
+    // Twinboom. Keep the white filament readable at tactical zoom while
+    // the red corona cools into two thin, rippling shock fronts.
+    float beam = 1.0 - smoothstep(.56, 1.0, u);
+    float radius = .072 + .022 * cos(Clock*38 - 26*u);
+    float ridge = y - (.24 + .11*sin(23*u + Clock*24)) * taper;
+    float packet = exp2(-180*pow(abs(frac(u*3.0+Clock*2.7)-.5),2));
+    hot = float3(1,.94,.83);
+    tail = float3(1,.002,.095);
+    core = exp2(-y*y/(radius*radius)) * (3.4+packet) * beam;
+    field = (2.1*exp2(-dist*dist*20)+.58*exp2(-y*y*5))*beam;
+    detail = float3(1,.13,.025)*exp2(-ridge*ridge*440)*beam*(.35+packet);
+}
 else
 {
     // Short, forward-facing muzzle jet with a fluted edge.

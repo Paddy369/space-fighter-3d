@@ -1,16 +1,16 @@
 # Space Fighter 3D
 
-All 27 vessels from Realspace 2 — 14 Terran United Fleet (including the
-orbital Outpost and Earth Starbase) and 13 Katuri Empire (including the
-Citadel defender and Starbase 69) — built from original geometry with two
-visual traditions. Open the **[Blender masters](art/ships/)** to edit a hull,
-refine 4K PBR ships via the **[AI + Blender pipeline](docs/ai-blender-pipeline.md)**,
-build the offline 3D hangar, or launch the playable UE 5.9 **full 10-mission
-Realspace 2 campaign** with 2.5D combat, 6 Webb skies, 7 textured worlds,
-Saturn's rings, carrier launches, 40 spatialized audio cues, and live overhead
-cutscenes.
+Fly the ten-mission campaign or inspect 28 ships in the offline hangar.
+The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
+each arm. Its first encounter is in
+**System’s Edge**. To fly it yourself, cycle to the Twinboom in FlightRange
+with **[ / ]** and press **Left Click** or **Space**.
 
-[![Thirteen silver Terran vessels above twelve red Katuri vessels, with roles and lengths](docs/fleet.jpg)](docs/fleet.jpg)
+[![Terran Twinboom firing its paired lasers in Unreal](docs/renders/twinboom.png)](art/ships/twinboom.blend)
+
+The fleet includes 15 Terran and 13 Katuri vessels. Open the
+[Blender masters](art/ships/) or use the [4K PBR pipeline](docs/ai-blender-pipeline.md).
+The [original fleet sheet](docs/fleet.jpg) shows 25 of the designs.
 
 ## Inspect the fleet
 
@@ -33,7 +33,7 @@ The tracked Blender 5.2 scenes contain distinct parts, materials, both
 detail levels, attachment points, collision proxies, lights and three cameras.
 Each ship points along +X. Lengths are design choices in metres.
 
-| Terran United Fleet (14) | Length | Katuri Empire (13) | Length |
+| Terran United Fleet (15) | Length | Katuri Empire (13) | Length |
 | --- | ---: | --- | ---: |
 | [Hornet](art/ships/hornet.blend) · assault fighter | 12 | [Mite](art/ships/mite.blend) · scout interceptor | 12 |
 | [Petrel](art/ships/petrel.blend) · shuttle | 13 | [Nymph](art/ships/nymph.blend) · courier | 13 |
@@ -42,12 +42,13 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Corsair](art/ships/corsair.blend) · strike fighter | 20 | [Scarab](art/ships/scarab.blend) · light fighter | 17 |
 | [Anvil](art/ships/anvil.blend) · heavy bomber | 22 | [Talon](art/ships/talon.blend) · heavy striker | 24 |
 | [Bulwark](art/ships/bulwark.blend) · heavy fighter | 23 | [Sickle](art/ships/sickle.blend) · heavy fighter | 25 |
-| [Atlas](art/ships/atlas.blend) · transport | 28 | [Manta](art/ships/manta.blend) · battleship | 81 |
-| [Halberd](art/ships/halberd.blend) · frigate | 58 | [Nautilus](art/ships/nautilus.blend) · cruiser | 88 |
-| [Lancer](art/ships/lancer.blend) · destroyer | 74 | [Calyx](art/ships/calyx.blend) · escort carrier | 96 |
-| [Bastion](art/ships/bastion.blend) · capital ship | 128 | [Citadel](art/ships/citadel.blend) · orbital defender | 140 |
-| [Haven](art/ships/haven.blend) · fleet carrier | 136 | [Chrysalis](art/ships/chrysalis.blend) · carrier | 146 |
-| [Outpost](art/ships/outpost.blend) · orbital outpost | 155 | [Starbase](art/ships/starbase.blend) · Starbase 69 | 195 |
+| [Twinboom](art/ships/twinboom.blend) · heavy laser interceptor | 24 | [Manta](art/ships/manta.blend) · battleship | 81 |
+| [Atlas](art/ships/atlas.blend) · transport | 28 | [Nautilus](art/ships/nautilus.blend) · cruiser | 88 |
+| [Halberd](art/ships/halberd.blend) · frigate | 58 | [Calyx](art/ships/calyx.blend) · escort carrier | 96 |
+| [Lancer](art/ships/lancer.blend) · destroyer | 74 | [Citadel](art/ships/citadel.blend) · orbital defender | 140 |
+| [Bastion](art/ships/bastion.blend) · capital ship | 128 | [Chrysalis](art/ships/chrysalis.blend) · carrier | 146 |
+| [Haven](art/ships/haven.blend) · fleet carrier | 136 | [Starbase](art/ships/starbase.blend) · Starbase 69 | 195 |
+| [Outpost](art/ships/outpost.blend) · orbital outpost | 155 | | |
 | [Fortress](art/ships/fortress.blend) · Earth Starbase | 210 | | |
 
 ## Publish a change
@@ -69,15 +70,13 @@ for the full fleet, rendering, validation and adding ships.
 
 The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
 runtime C++ module (`SpaceFighter`), space materials and planetary textures,
-and 40 [sample-based effects](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
-directly into `/Game/Maps/MissionOne` — featuring **2.5D plane combat**,
-corner **tactical radar**, overhead 2D-style warp-in cutscenes, carrier
-fighter launches, transport convoy missions, and the **complete 10-mission
-Realspace 2 campaign**: **Defilers** (1), **The Gathering** (2),
-**System's Edge** (3), **Transport Alley** (4), **Siege Lines** (5),
-**Desperate Times** (6), **Starbase 69** (7), **Carrier Battle** (8),
-**God of War** (9), and **Apocalypse Now** (0) with its grand finale cutscene.
-`/Game/Maps/FlightRange` remains available as a quick target-practice range.
+and 41 [sample-based effects](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
+into the [mission chooser](docs/renders/mission-selection.png) in
+`/Game/Maps/MissionOne` with the furthest saved mission highlighted. Click a
+row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
+press **Enter** to start its briefing. Use **M** during play to browse without
+losing the current battle. Green diamonds mark missions with a fleet save.
+The [campaign guide](docs/game-plan.md) lists the ten operations.
 
 - **Mouse / A / D** aim on the 2.5D flight plane or turn with visual bank
 - **W / S** thrust & retro-brake, **Q / E** lateral strafe
@@ -88,8 +87,9 @@ Realspace 2 campaign**: **Defilers** (1), **The Gathering** (2),
 - **Right Click / F** overcharged twin salvo
 - **F1–F4 / Tab / Z / X** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **T / Middle Click** lock / cycle hostile target
-- **[ / ]** cycle all 27 hulls in FlightRange
-- **1–9, 0 / PageUp / PageDown** jump to Missions 1–10 anytime
+- **[ / ]** cycle all 28 hulls in FlightRange
+- **M** open or close mission selection, including from pause and results
+- **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Enter** to launch
 - **P** pause and view controls & credits
 - **Space / Enter** skip intro cutscene or advance on victory, **R** restart
 
@@ -106,8 +106,8 @@ Missions 1–10 (`FleetForMission2` through `FleetForMission10`). In The
 Gathering, only ships that reach the gate carry forward. Returning ships
 are repaired and join the new reinforcements. Restarting restores that
 mission's starting fleet. Replaying and winning replaces the next mission's
-roster. A direct jump without a checkpoint gives you only the local
-reinforcements.
+roster. Launching from the chooser starts a fresh score and uses the
+selected mission’s checkpoint if available. Otherwise you start with local forces.
 
 See the [Unreal guide](docs/unreal.md) to compile, import, verify
 `FleetReview` and rebuild `MissionOne`. See the [Windows 11 guide](docs/windows.md)

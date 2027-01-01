@@ -121,8 +121,8 @@ try {
     }
 
     if (-not $SkipImport -and -not $UsePublished) {
-        # 1. Build all 27 portable GLB ship packages (stdlib-only, no Blender required)
-        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @("-m", "fleet")) -Label "Build 27 portable ship packages"
+        # 1. Build all 28 portable GLB ship packages (stdlib-only, no Blender required)
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @("-m", "fleet")) -Label "Build 28 portable ship packages"
     }
 
     # 2. Compile SpaceFighterEditor Win64 Development
@@ -132,7 +132,7 @@ try {
     ) -Label "Compile SpaceFighterEditor (Win64 Development)"
 
     if (-not $SkipImport) {
-        # 3. Import all 27 ships into /Game/Generated/Ships and disable Nanite on ship meshes
+        # 3. Import all 28 ships into /Game/Generated/Ships and disable Nanite on ship meshes
         $ImportArgs = @("tools\run_unreal.py", "unreal\import_fleet.py")
         if ($UsePublished) {
             $ShipsRoot = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Generated\Ships"
@@ -149,13 +149,13 @@ try {
             }
             $ImportArgs += @("--env", "SF_IMPORT_PUBLISHED=1", "--env", "SF_CLEAN_IMPORT=1")
         }
-        $ImportArgs += @("--expect", "Fleet import complete for 27 ships")
-        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $ImportArgs) -Label "Import 27 vessels into Unreal"
+        $ImportArgs += @("--expect", "Fleet import complete for 28 ships")
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $ImportArgs) -Label "Import 28 vessels into Unreal"
 
         Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
             "tools\run_unreal.py", "unreal\fix_ship_materials.py",
-            "--expect", "Disabled Nanite on 27 ship meshes"
-        )) -Label "Disable Nanite on 27 ship meshes"
+            "--expect", "Disabled Nanite on 28 ship meshes"
+        )) -Label "Disable Nanite on 28 ship meshes"
 
         if ($UsePublished) {
             $MasterMat = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Materials\M_CapitalHull_Master.uasset"
@@ -179,11 +179,11 @@ try {
         }
     }
 
-    # 4. Verify MissionOne map, 21 materials, and 27-vessel catalog
+    # 4. Verify MissionOne map, 21 materials, and 28-vessel catalog
     Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
         "tools\run_unreal.py", "unreal\verify_mission_one.py",
-        "--expect", "MissionOne map, 21 materials and 27-vessel catalog verified"
-    )) -Label "Verify MissionOne map, 21 materials, and 27-vessel catalog"
+        "--expect", "MissionOne map, 21 materials and 28-vessel catalog verified"
+    )) -Label "Verify MissionOne map, 21 materials, and 28-vessel catalog"
 
     # 5. Optional standalone Win64 Shipping package
     $PackagedExe = $null

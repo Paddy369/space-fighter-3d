@@ -55,7 +55,7 @@ FBX_FILES = {
     "atlas": "agentic_0004_pack_fbx_model_atlas.fbx",
     "dart": "agentic_0004_pack_fbx_model_dart.fbx",
     "kestrel": "agentic_0004_pack_fbx_model_kestrel.fbx",
-    "terran_twinboom": "agentic_0003_pack_fbx_model_twinboom.fbx",
+    "twinboom": "agentic_0003_pack_fbx_model_twinboom.fbx",
 }
 
 # Ships whose raw FBX is asymmetrical; keep the better -Y starboard side (raw -X) and mirror to +Y.
@@ -63,6 +63,14 @@ SYMMETRIZE_NEG_Y = {"bulwark", "haven"}
 
 # Measured socket position overrides (+X forward, +Y port, +Z up, metres) matching actual FBX nozzles/guns.
 TERRAN_SOCKET_OVERRIDES = {
+    "twinboom": {
+        "Weapon_Arm_L": (12.06, 6.57, -0.43),
+        "Weapon_Arm_R": (12.06, -6.57, -0.43),
+        "Engine_Outer_L": (-12.08, 7.67, -0.27),
+        "Engine_Outer_R": (-12.08, -7.67, -0.27),
+        "Engine_Main_L": (-12.08, 5.47, -0.27),
+        "Engine_Main_R": (-12.08, -5.47, -0.27),
+    },
     "hornet": {
         "Weapon_Spinal": (6.10, 0.0, -0.25),
         "Engine_Main_L": (-6.08, 1.40, 0.09),
@@ -961,24 +969,7 @@ def _bake_unified_pbr(lod0_objs: list, ship_key: str, tex_dir: Path, tex_size: i
     return final_mat
 
 
-def _build_terran_sockets(sockets_group, key: str, mn: Vector, mx: Vector):
-    if key not in DESIGNS:
-        # Unmapped craft (e.g. terran_twinboom): place clean default Engine & Weapon sockets.
-        for sname, pos, yaw in (
-            ("Engine_Main_L", (mn.x - 0.10, mx.y * 0.45, 0.0), 180.0),
-            ("Engine_Main_R", (mn.x - 0.10, mn.y * 0.45, 0.0), 180.0),
-            ("Weapon_Wing_L", (mx.x + 0.10, mx.y * 0.55, 0.0), 0.0),
-            ("Weapon_Wing_R", (mx.x + 0.10, mn.y * 0.55, 0.0), 0.0),
-        ):
-            obj = shipyard.link(sockets_group, sname, None)
-            obj.location = Vector(pos)
-            obj.rotation_euler.z = radians(yaw)
-            obj.empty_display_type = "ARROWS"
-            obj.empty_display_size = 0.8
-            obj.show_name = True
-            obj.show_in_front = True
-        return
-
+def _build_terran_sockets(sockets_group, key: str):
     near, _ = build_pair(key)
     overrides = TERRAN_SOCKET_OVERRIDES.get(key, {})
     skipped = TERRAN_SKIP_SOCKETS.get(key, set())
@@ -1007,9 +998,8 @@ def _build_terran_sockets(sockets_group, key: str, mn: Vector, mx: Vector):
 def refine_ship(key: str, input_override: Path | None = None, tex_size: int | None = None, target_tris: int | None = None, lod1_ratio: float = 0.30, crease_deg: float = 38.0):
     t_all = time.monotonic()
     info = _load_manifest_entry(key)
-    in_catalog = key in DESIGNS
-    length_m = float(DESIGNS[key].length_m if in_catalog else info.get("length_m", 24.0))
-    faction = DESIGNS[key].faction if in_catalog else "Terran"
+    length_m = float(DESIGNS[key].length_m)
+    faction = DESIGNS[key].faction
     asset = f"SM_{faction}_{key.title()}"
     t_tris = int(target_tris or info.get("lod0_target_tris", 30000))
     t_res = int(tex_size or info.get("tex_size", 4096))
@@ -1187,7 +1177,7 @@ def refine_ship(key: str, input_override: Path | None = None, tex_size: int | No
     # Final exact length normalization, sockets, and 3 convex UCX collision hulls.
     pai.normalize_lod_length(lod0_group, lod1_group, sockets_group, length_m)
     mn, mx = pai.group_world_bbox(lod0_group)
-    _build_terran_sockets(sockets_group, key, mn, mx)
+    _build_terran_sockets(sockets_group, key)
 
     # Build UCX collision from combined LOD0 vertices.
     bpy.ops.object.select_all(action="DESELECT")
@@ -1240,12 +1230,9 @@ def refine_ship(key: str, input_override: Path | None = None, tex_size: int | No
         f"tex={t_res}px ({time.monotonic()-t_all:.1f}s)"
     )
 
-    if in_catalog:
-        pub_dir = ROOT / "build" / "published" / key
-        shipyard.publish(key, pub_dir)
-        print(f"Published game-ready GLBs: {pub_dir}")
-    else:
-        print(f"Saved unmapped ship master (not published to catalog): {final_blend}")
+    pub_dir = ROOT / "build" / "published" / key
+    shipyard.publish(key, pub_dir)
+    print(f"Published game-ready GLBs: {pub_dir}")
 
 
 def main():

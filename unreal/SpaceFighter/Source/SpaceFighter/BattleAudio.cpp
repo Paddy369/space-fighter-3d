@@ -47,7 +47,7 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
     }
     for (const TCHAR* Name : {TEXT("Boost"), TEXT("Flyby"), TEXT("TargetLock"), TEXT("Incoming"),
                              TEXT("ShieldBreak"), TEXT("Recharge"), TEXT("WeaponSwitch"), TEXT("Pickup"),
-                             TEXT("Rift"), TEXT("WarpIn"), TEXT("WaveAlert"), TEXT("Victory")})
+                             TEXT("Rift"), TEXT("WarpIn"), TEXT("WaveAlert"), TEXT("Victory"), TEXT("TwinLaser")})
     {
         Cache(Name);
     }

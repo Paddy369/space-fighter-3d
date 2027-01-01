@@ -131,7 +131,7 @@ namespace FlightDisplay
         const FLinearColor Violet(.57f,.30f,1.f);
         struct FSlot { EPilotWeaponMode Mode; const TCHAR* Name; int32 Ammo; FLinearColor Hue; };
         const FSlot Slots[] = {
-            {EPilotWeaponMode::Pulse, TEXT("PULSE"), -1, Cyan},
+            {EPilotWeaponMode::Pulse, Pawn.HasTwinLaser() ? TEXT("LASERS") : TEXT("PULSE"), -1, Pawn.HasTwinLaser() ? Coral : Cyan},
             {EPilotWeaponMode::Beam, TEXT("BEAM"), Pawn.BeamAmmo, Violet},
             {EPilotWeaponMode::Bolt, TEXT("ION BOLT"), Pawn.BoltAmmo, Amber},
             {EPilotWeaponMode::Rockets, TEXT("ROCKETS"), Pawn.RocketAmmo, FLinearColor(1.f,.23f,.049f)}
@@ -200,7 +200,7 @@ namespace FlightDisplay
         else D.Title(Class.ToUpper(),CX-282,Y-31,15,Ice,EAlign::Left,195);
         const bool Tactical = Pawn.GetCameraStyle() == ECameraStyle::Tactical25D;
         D.Label(Tactical ? TEXT("C  /  TACTICAL") : TEXT("C  /  CHASE"),CX+88,Y-31,15,Muted);
-        D.Label(bCampaign ? TEXT("P  /  CONTROLS") : TEXT("R  /  RESET"),CX+282,Y-31,15,Muted,EAlign::Right);
+        D.Label(bCampaign ? TEXT("P   PAUSE") : TEXT("R  /  RESET"),CX+282,Y-31,15,Muted,EAlign::Right);
 
         struct FGauge { const TCHAR* Name; float Amount; float Ratio; FLinearColor Hue; };
         const FGauge Gauges[] = {

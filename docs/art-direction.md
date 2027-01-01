@@ -27,6 +27,7 @@ are local to this project.
 | Terran Corsair | Strike fighter | 212 / q | 47, 148 | Square-shouldered flank rail-pods and four drives |
 | Terran Anvil | Heavy bomber | 211 / p | 47, 96 | Wide slab hull with curved bow dome and triple drives |
 | Terran Bulwark | Heavy fighter | 213 / r | 95, 8 | Circular armour with two exposed drives |
+| Terran Twinboom | Heavy laser interceptor | Original | Terran concept manifest | Two broad rectangular arms, recessed cockpit, four stern drives and a forward laser on each arm |
 | Terran Atlas | Transport | 210 / o | 44, 55 | Rounded boxy cargo hull with twin stern drives |
 | Terran Halberd | Frigate | 221 / u | 150, 125 | Tapered prow, swept aft wings and shoulder gun pods |
 | Terran Lancer | Destroyer | 220 / t | 152, 10 | Long tapered bow and wide midship collar |

@@ -7,7 +7,7 @@
 
 enum class EFlightRound : uint8 { Plasma, Pulse, Seeker, Rocket };
 // Rendering is separate from the four gameplay and interception categories.
-enum class EShotStyle : uint8 { Cannon, Beam, Ion, Salvo, Pulse, Seeker, Rocket };
+enum class EShotStyle : uint8 { Cannon, Beam, Ion, Salvo, Pulse, Seeker, Rocket, TwinLaser = 8 }; // Shader slot 7 draws muzzle jets.
 
 class UPointLightComponent;
 class UProjectileMovementComponent;

@@ -85,7 +85,7 @@ git rev-parse HEAD | tee "$logs/revision.txt"
 
 Use a fresh `run` for each pass. Save its value with the results. Separate shell calls may need the variables set again. **Reusing a tag deletes its previous capture directory.** The two Python launchers select different Unreal executables from `UE_ROOT`. An existing `UE_EDITOR` override would force both to use the same one.
 
-The local imports live in `unreal/SpaceFighter/Content/Generated/Ships/` and their 27 manifests in `build/published/<ship>/ship.json`. Both directories are ignored by Git. If they are absent, follow [Import and verify maps](unreal.md#import--verify-maps) using the matching published sources. The mission verifier uses `build/ships/` only if no published records exist. A partial published set or a replacement set of plain hulls will invalidate the comparison. Preserve the painted Katuri imports and any hand-edited masters. The maps, sound bank, fonts, textures and material assets are already tracked.
+The local imports live in `unreal/SpaceFighter/Content/Generated/Ships/` and their 28 manifests in `build/published/<ship>/ship.json`. Both directories are ignored by Git. If they are absent, follow [Import and verify maps](unreal.md#import--verify-maps) using the matching published sources. The mission verifier uses `build/ships/` only if no published records exist. A partial published set or a replacement set of plain hulls will invalidate the comparison. Preserve the painted Katuri imports and any hand-edited masters. The maps, sound bank, fonts, textures and material assets are already tracked.
 
 ### 3.2 Build and verify the assets
 
@@ -97,16 +97,16 @@ python3 -m unittest discover -s tests -v 2>&1 | tee "$logs/tests.log"
 
 python3 tools/run_unreal.py unreal/verify_mission_one.py \
     --log "$logs/mission.log" \
-    --expect "Verified 40 SoundWaves including 3 loops" \
-    --expect "MissionOne map, 21 materials and 27-vessel catalog verified"
+    --expect "Verified 41 SoundWaves including 3 loops" \
+    --expect "MissionOne map, 21 materials and 28-vessel catalog verified"
 python3 tools/run_unreal.py unreal/verify_prototype.py \
     --log "$logs/range.log" --expect "FlightRange prototype verified"
 python3 tools/run_unreal.py unreal/verify_fleet.py \
-    --log "$logs/fleet.log" --expect "Fleet verification passed for 27 ships"
+    --log "$logs/fleet.log" --expect "Fleet verification passed for 28 ships"
 ```
 
 - Report all test failures and skips. The WAV boundary test requires the local masters under `build/audio/`. The prior 22-test count predates the new hull tests.
-- MissionOne must load the correct game mode, mission director, lighting, 27 meshes with sockets and collision, **21** parent materials including `M_FleetHull`, and 40 inline PCM sounds. The looping sounds are engine, afterburner and space ambience. The 16 hull instances are separate from the 21 materials.
+- MissionOne must load the correct game mode, mission director, lighting, 28 meshes with sockets and collision, **21** parent materials including `M_FleetHull`, and 41 inline PCM sounds. The looping sounds are engine, afterburner and space ambience. The 16 hull instances are separate from the 21 materials.
 - FlightRange must have a clear Kestrel firing line to the Vesper and 24 non-colliding decorative parts across eight buoys. The fleet verifier also checks both LODs, bounds, sockets, collision and the generated comparison map. It defaults to `build/published/`. Pass `--env "SF_IMPORT_SOURCE=$PWD/build/ships"` only when those manifests match the actual import.
 - These editor scripts normally run without rendering. A loaded material still needs the rendered checks below. The launcher can recover from a Python shutdown stall after logging all expected markers. Read the log for earlier exceptions.
 
@@ -119,14 +119,14 @@ for hz in 30 60
 do
     "${editor}-Cmd" "$project" /Game/Maps/MissionOne -game -unattended \
         -nullrhi -nosound -nosplash -NoLiveCoding -UseFixedTimeStep "-FPS=$hz" \
-        -SelfReview -SelfReviewSuite=flight "-SelfReviewOut=$logs/flight_$hz" \
+        "-UserDir=$logs/flight-user-$hz" -SelfReview -SelfReviewSuite=flight "-SelfReviewOut=$logs/flight_$hz" \
         "-abslog=$logs/flight_$hz.log" > "$logs/flight_${hz}_console.log" 2>&1
     echo "Unreal exit code $?"
-    grep -E 'FlightCheck (M[1-6] won|round mask|PASS|FAIL)' "$logs/flight_$hz.log"
+    grep -E 'FlightCheck (M[0-9]+ won|round mask|PASS|FAIL)' "$logs/flight_$hz.log"
 done
 ```
 
-Require six mission wins, `FlightCheck round mask 15`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays missions 1–6. Missions 7–10 receive visual coverage in the campaign suite. State that distinction in the result.
+Require ten mission wins, `FlightCheck round mask 15`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all ten missions and exercises paused selection, cancellation and launch.
 
 ### 3.4 Capture the game with the new finishes
 
@@ -148,15 +148,15 @@ capture_step3_review instruments  --suite instruments --res 1440x900 --audio
 capture_step3_review fleet        --suite fleet       --res 1920x1080
 ```
 
-Each `build/review/<run>_<label>/` should have PNGs, `telemetry.json` and `unreal.log`. Each audio run should also have `combat.wav`. The seven runs produce 82 images including repeated views, plus four mixes. A slow cold shader compile may need `--timeout 360`. Check the first failure in `unreal.log` before retrying with a fresh label.
+Each `build/review/<run>_<label>/` should have PNGs, `telemetry.json` and `unreal.log`. Each audio run should also have `combat.wav`. The seven runs produce 92 images including repeated views, plus four mixes. A slow cold shader compile may need `--timeout 360`. Check the first failure in `unreal.log` before retrying with a fresh label.
 
 | Suite | Images per run | Review at full resolution |
 | --- | ---: | --- |
 | `core` | 7 | Missions 1–3, opening arrival and clash, tactical and chase cameras, hero close-up. Look for misplaced engine jets, clipped wings and HUD elements covering the aim point. |
 | `campaign` | 8 | Missions 4–10 and both stations. Check convoy markers, jump gate, Citadels, Starbase 69, Saturn’s rings and shadows, Mars, Earth, Moon and Fortress. Look for sky seams, flat fallback textures, blown highlights and lost ship silhouettes. |
-| `effects` | 12 | Compare cannon, beam, ion, rockets, salvo and inbound rounds. Check shield placement, blast and cooling debris, warp arrival, five distinct pickups and the curved afterburner trail. Look for floating flashes, detached trails or rectangular sprite edges. |
-| `instruments` | 4 | Incoming threat, paused guide, victory and defeat. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
-| `fleet` | 36 | Confirm 27 distinct hulls with two LODs, all four views and six pairs at two distances. Compare with `fleet04` for unwanted finish overrides, checkerboard decking, repeated vent lights or window shimmer. |
+| `effects` | 13 | Compare paired Twinboom lasers, cannon, beam, ion, rockets, salvo and inbound rounds. Check shield placement, blast and cooling debris, warp arrival, five distinct pickups and the curved afterburner trail. Look for floating flashes, detached trails or rectangular sprite edges. |
+| `instruments` | 5 | Incoming threat, paused guide, victory, defeat and chooser. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
+| `fleet` | 44 | Confirm 28 distinct hulls with two LODs, all four views and six pairs at two distances. Compare with `fleet04` for unwanted finish overrides, checkerboard decking, repeated vent lights or window shimmer. |
 
 Inspect the images and listen to all four WAVs. The runner checks for missing or black frames. Compare composition, timing and sound quality with the earlier examples in `build/review/`.
 
@@ -178,8 +178,8 @@ All five screenshot suites launch MissionOne. The range verifier checks scene da
 ```
 
 1. **FlightRange.** Start in the Terran Kestrel. Fire at the Vesper with left click and use right click for the salvo. Watch muzzle alignment, hit flashes, the explosion and the disappearance of exhaust on destruction. Press `R` to restore the target and fire again. Cycle hulls with `[` and `]` through a station, a painted Katuri craft and back to a Terran fighter. Check for stale textures, lights, sockets or exhaust. Approach the illuminated buoys and check their visibility and physical clearance.
-2. **MissionOne.** Watch a briefing through the handoff, then skip one with Enter. Check the first combat frames for sudden exposure changes, late textures and input lock. Toggle `C`, use the mouse wheel in tactical view, boost with `W` and Shift, cycle targets with `T` and pause and resume with `P`. Check engine transitions, target cues, aim markers, zoom and alarm audibility under sustained fire. Try `F1`–`F4` or Tab after collecting ammo. Empty modes are intentionally unavailable.
-3. **Busy and late missions.** Use `1`–`9` and `0` for direct selection. Sample missions 7–10 in motion, especially carrier launches at Saturn and the Earth station under fire. Check ring shadows as the camera moves, cloud edges, trail continuity during camera changes, shield impact direction, station lighting and readable mission text. Look for hitches and listen for audio dropouts. Use `stat unit` and `stat gpu` where available to separate CPU and GPU cost if pacing drops.
+2. **MissionOne.** Launch from the chooser. Watch a briefing through the handoff, then skip one with Enter. Check the first combat frames for sudden exposure changes, late textures and input lock. Toggle `C`, use the mouse wheel in tactical view, boost with `W` and Shift, cycle targets with `T` and pause and resume with `P`. Check engine transitions, target cues, aim markers, zoom and alarm audibility under sustained fire. Try `F1`–`F4` or Tab after collecting ammo. Empty modes are intentionally unavailable.
+3. **Busy and late missions.** Open the chooser with `M`, browse and press Enter to launch. Sample missions 7–10 in motion, especially carrier launches at Saturn and the Earth station under fire. Check ring shadows as the camera moves, cloud edges, trail continuity during camera changes, shield impact direction, station lighting and readable mission text. Look for hitches and listen for audio dropouts. Use `stat unit` and `stat gpu` where available to separate CPU and GPU cost if pacing drops.
 
 If interactive controls or audio monitoring are unavailable, use an equivalent in-engine capture where feasible. Record exactly what was observed and leave any untested item open.
 

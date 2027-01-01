@@ -136,9 +136,14 @@ Key behaviour:
 - **Orientation & scale:** Rotates source FBXs to `+X` forward / `+Z` up and scales to exact `fleet/catalog.py` length.
 - **Symmetry mirroring (`--mirror-side`):** Asymmetric source meshes (`bulwark`, `haven`) are bisected cleanly at `Y = 0` keeping the cleaner starboard (`-Y`) side and mirrored across `Y` before UV unwrap and baking.
 - **4K PBR baking & LODs:** Cleans non-manifold geometry, generates `LOD0` + `LOD1` (`ratio <= 0.45`), chart-clusters UVs (`coverage >= 55%`, `islands <= 500`), bakes 4K `BaseColor`, `ORM`, and `Normal` maps with explicit `UVMap` links and glTF `occlusionTexture`, transfers catalog sockets and convex `UCX_*` hulls, and writes `build/published/<key>/`.
-- **Automated regression gate:** `tests/test_ai_pipeline_gates.py` (`test_built_terran_ships_pass_qa_and_glb_gates`) validates all 13 catalog Terran FBX ships (`hornet` through `outpost`).
+- **Automated regression gate:** `tests/test_ai_pipeline_gates.py` (`test_built_terran_ships_pass_qa_and_glb_gates`) validates all 14 catalog Terran FBX ships (`hornet` through `outpost`).
 
 ---
+
+The former `terran_twinboom` concept is registered as `twinboom`.
+Publish `art/ships/twinboom.blend` with `--from-blend` for the packed 4K
+version. Both builds use `Weapon_Arm_L` and `Weapon_Arm_R`. The refined
+model places the tips 6.57 m either side of centre and has four drive sockets.
 
 ## Capital-Ship Material Layering (58–155 m) in UE 5.9
 
@@ -150,4 +155,4 @@ After importing capital ships, `unreal/apply_capital_detail.py` (invoked automat
 
 ## Vertical Slice Rule
 
-Always complete and visually approve one representative hero ship end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch refinement on a new faction set. Both the 12 Katuri non-starbase ships and the 13 Terran FBX ships have completed this pipeline and are published under `build/published/`.
+Always complete and visually approve one representative hero ship end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch refinement on a new faction set. Both the 12 Katuri non-starbase ships and the 14 Terran FBX ships have completed this pipeline and are published under `build/published/`.

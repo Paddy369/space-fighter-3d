@@ -143,7 +143,7 @@ class AiPipelineGateTests(unittest.TestCase):
     def test_built_terran_ships_pass_qa_and_glb_gates(self):
         ships = (
             "hornet", "petrel", "kestrel", "dart", "corsair",
-            "anvil", "bulwark", "atlas", "halberd", "lancer",
+            "anvil", "bulwark", "twinboom", "atlas", "halberd", "lancer",
             "bastion", "haven", "outpost",
         )
         checked = 0

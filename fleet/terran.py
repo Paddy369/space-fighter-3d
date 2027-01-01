@@ -871,3 +871,33 @@ def fortress(s):
         s.hulls.append(block((-2.75, 2.85, .02), (2.65, 2.65, 1.38), .12, .2))
 
 
+
+
+def twinboom(s):
+    """Short armoured bridge suspended between two full-length laser pods."""
+    panelled(s, "Bridge", [(-9, 2, 1), (-7, 3.4, 1.4), (-3, 3.8, 1.55),
+                           (0, 3.2, 1.3), (3, 1.5, .82), (4.2, .8, .45)],
+             ["Titanium", "Ceramic", "Alloy", "Ceramic", "Titanium"])
+    cockpit(s, .55, 1.06, 1.95)
+    s.put("Keel/Spar", "Graphite", block((-3, 0, -.18), (6.2, 13, 1.38), .28, .64))
+    s.put("Keel/Belly", "Alloy", block((-3, 0, -1.32), (7.4, 3.4, .91), .22, .55))
+    s.hulls.append(block((-2.5, 0, 0), (13, 10, 3.1), .4, 1.2))
+    with s.pair():
+        engine(s, "Main", -12, 5.48, -.25, 1.04)
+        engine(s, "Outer", -12, 7.66, -.25, 1.04)
+        s.put("Drive/Shroud", "Titanium", band(-10.96, -6.6, 2.13, 1.22, 6.57, -.22, power=.56))
+        s.put("Plating/Arm", "Ceramic", loft([
+            (-9.3, 5.85, 0, 1.64, 1.22), (-6.5, 6.4, 0, 2.32, 1.47),
+            (-1, 6.57, 0, 2.15, 1.3), (4, 6.57, -.14, 1.94, 1.14),
+            (9.5, 6.57, -.28, 1.71, .91)], n=20 if s.fine else 8, power=.49))
+        s.put("Guns/Collar", "Alloy", band(8.7, 11.32, 1.74, .89, 6.57, -.36, power=.45))
+        s.put("Guns/Aperture", "Graphite", band(11, 11.8, 1.6, .69, 6.57, -.39, power=.45))
+        gun(s, "Arm", 12, 6.57, -.39, .51, 2.5)
+        s.put("Plating/Stripe", "Solar", band(9.32, 9.71, 1.79, .93, 6.57, -.36, power=.45))
+        s.put("Plating/Brace", "Alloy", block((-3.4, 4, .58), (4.6, 3.4, .83), .18, .5))
+        vents(s, "Radiator", (-4.2, 6.5, 1.43), (3.4, 1.9), 9)
+        if s.fine:
+            for i in range(5):
+                s.put(f"Guns/Inductor_{i}", "Titanium",
+                      band(4+i*.79, 4.33+i*.79, 1.97, 1.14, 6.57, -.2, power=.45))
+        s.hulls.append(block((0, 6.24, -.22), (24, 4.24, 2.5), .32, .85))

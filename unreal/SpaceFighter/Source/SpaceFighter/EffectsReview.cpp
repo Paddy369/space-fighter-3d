@@ -27,7 +27,7 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
         TEXT("01_cannon.png"), TEXT("02_beam.png"), TEXT("03_ion.png"), TEXT("04_rockets.png"),
         TEXT("05_salvo.png"), TEXT("06_seekers.png"), TEXT("07_shield.png"),
         TEXT("08_detonation.png"), TEXT("09_debris.png"), TEXT("10_arrival.png"), TEXT("11_pickups.png"),
-        TEXT("12_afterburner.png")
+        TEXT("12_afterburner.png"), TEXT("13_twinlaser.png")
     };
     if (ReviewStep >= UE_ARRAY_COUNT(Captures))
     {
@@ -47,7 +47,14 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
         if (AHUD* HUD = PC->GetHUD()) HUD->bShowHUD = false;
         Player->ResetFlightState(FTransform(FRotator(0,54,0), FVector(-1280,-2250,0)));
         Player->SetCutsceneControl(true);
-        const bool bPilot = ReviewStep <= 5 || ReviewStep == 11;
+        const bool bPilot = ReviewStep <= 5 || ReviewStep >= 11;
+        if (ReviewStep == 12)
+        {
+            Player->ApplyShipByKey(TEXT("twinboom"));
+            Player->ActiveWeaponMode = EPilotWeaponMode::Pulse;
+            Player->bBoosting = false;
+            Player->HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
+        }
         Player->HullMesh->SetVisibility(bPilot, true);
         Player->SetActorHiddenInGame(!bPilot);
         if (ReviewStep == 11)
@@ -90,7 +97,8 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
         }
         else if (Frame == 11)
         {
-            if (ReviewStep < 4)
+            if (ReviewStep == 12) Player->FirePrimary();
+            else if (ReviewStep < 4)
             {
                 Player->ActiveWeaponMode = EPilotWeaponMode(ReviewStep);
                 Player->BeamAmmo = Player->BoltAmmo = Player->RocketAmmo = 20;
@@ -136,7 +144,7 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
                 }
             }
         }
-        static const int32 Delays[] = {5,4,4,5,5,14,3,6,19,18,8,24};
+        static const int32 Delays[] = {5,4,4,5,5,14,3,6,19,18,8,24,5};
         static_assert(UE_ARRAY_COUNT(Delays) == UE_ARRAY_COUNT(Captures));
         if (Frame == 11 + Delays[ReviewStep])
         {
@@ -160,7 +168,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
 {
     static const TCHAR* Captures[] = {
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
-        TEXT("03_victory.png"), TEXT("04_defeat.png")
+        TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -208,8 +216,9 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         EnterEndPhase(EMissionPhase::Defeat,TEXT("OBJECTIVES FAILED"),TEXT("All allied ships were lost."));
     }
-    if (Frame >= 41) UpdateEndOrbit(Dt);
-    static const int32 Frames[] = {27,36,71,87};
+    if (Frame == 92) OpenMissionMenu();
+    if (Frame >= 41 && !MissionSelection) UpdateEndOrbit(Dt);
+    static const int32 Frames[] = {27,36,71,87,97};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

@@ -24,7 +24,7 @@ VARIANTS = {
     "ShieldHit", "HullHit", "Explosion", "Detonation", "Intercept",
 }
 BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
-    "Cannon_C", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
+    "TwinLaser", "Cannon_C", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
     "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory",
 }
 

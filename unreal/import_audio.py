@@ -1,5 +1,6 @@
 """Import the mastered samples from build/audio/ into /Game/Audio/."""
 
+import os
 from pathlib import Path
 
 import unreal as ue
@@ -14,8 +15,13 @@ LOOPS = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner"}
 
 def main():
     wavs = sorted(SRC_DIR.glob("SFX_*.wav"))
-    if len(wavs) != 40:
-        raise RuntimeError(f"Expected 40 WAVs in {SRC_DIR}. Run tools/master_audio.py first.")
+    if len(wavs) != 41:
+        raise RuntimeError(f"Expected 41 WAVs in {SRC_DIR}. Run tools/master_audio.py first.")
+
+    if cue := os.getenv("SF_AUDIO"):
+        wavs = [wav for wav in wavs if wav.stem == cue]
+        if not wavs:
+            raise ValueError(f"Unknown audio cue {cue}")
 
     tasks = []
     for wav in wavs:

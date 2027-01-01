@@ -1,7 +1,7 @@
 {
   "faction": "Terran",
   "source_dir": "images/terrans_renders",
-  "notes": "1-to-1 mapping of Gemini-generated Terran concept renders to fleet/catalog.py keys (plus terran_twinboom pending confirmation/rename). Stage 1 produces clean, delighted 5-view packs (3/4, top, bottom, side, front) on flat #EAEAEA background.",
+  "notes": "1-to-1 mapping of Gemini-generated Terran concept renders to fleet/catalog.py keys. Stage 1 produces clean, delighted 5-view packs (3/4, top, bottom, side, front) on flat #EAEAEA background.",
   "ships": {
     "dart": {
       "image": "Gemini_Generated_Image_08ee11e589975aea.jpeg",
@@ -185,9 +185,9 @@
       "pilot": false,
       "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
-    "terran_twinboom": {
+    "twinboom": {
       "image": "Gemini_Generated_Image_9ca7dd660f22016d.jpeg",
-      "role": "Twin-boom heavy craft (unmapped — not circular fortress)",
+      "role": "Heavy laser interceptor",
       "length_m": 24,
       "lod0_target_tris": 32000,
       "lod1_target_tris": 6500,

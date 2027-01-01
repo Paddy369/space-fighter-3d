@@ -69,6 +69,29 @@ class ExportTests(unittest.TestCase):
     def test_rebuild_is_repeatable(self):
         self.assertEqual(encode(build_pair("vesper")[0]), encode(build_pair("vesper")[0]))
 
+    def test_twinboom_arm_alignment(self):
+        with TemporaryDirectory() as work:
+            portable = write_pair(Path(work), *build_pair("twinboom"))
+        packages = [portable]
+        published = Path(__file__).resolve().parents[1] / "build/published/twinboom/ship.json"
+        if published.exists():
+            packages.append(json.loads(published.read_text()))
+        for info in packages:
+            self.assertEqual(info["asset"], "SM_Terran_Twinboom")
+            self.assertEqual(info["size_cm"][0], 2400)
+            mounts = {s["name"]: s for s in info["sockets"]}
+            self.assertEqual(len(mounts), 6)
+            for side, sign in (("L", -1), ("R", 1)):
+                arm = mounts["Weapon_Arm_" + side]
+                x, y, z = arm["position_cm"]
+                self.assertEqual(arm["yaw_degrees"], 0)
+                self.assertGreater(x, 1200)
+                self.assertAlmostEqual(y, sign * 657, delta=5)
+                for drive in ("Main", "Outer"):
+                    engine = mounts[f"Engine_{drive}_{side}"]
+                    self.assertLess(engine["position_cm"][0], -1200)
+                    self.assertEqual(abs(engine["yaw_degrees"]), 180)
+
     def test_carrier_launch_vectors(self):
         with TemporaryDirectory() as work:
             info = write_pair(Path(work), *build_pair("chrysalis"))

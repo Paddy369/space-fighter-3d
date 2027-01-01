@@ -15,7 +15,7 @@ On macOS:
 
 The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 
-- `FShipCatalog` — all 27 imported vessel specs (including `outpost`,
+- `FShipCatalog` — all 28 imported vessel specs (including `outpost`,
   `citadel`, `starbase`, and `fortress`), exact Interchange mesh paths,
   faction colors, shields, hull, tuned Realspace 2 speeds, turn rates, and
   weapon stats.
@@ -29,7 +29,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceEffectActor` — warp apertures, hit-directed hexagonal shields, and
   explosions with an expanding pressure wave and a 64-frame fire and smoke
   sequence. `ASpacePowerup` draws five camera-facing acquisition symbols.
-- `UBattleAudio` — a bank of 40 sample-based cues with alternate takes,
+- `UBattleAudio` — a bank of 41 sample-based cues with alternate takes,
   spatial placement, distance filtering and close-pass flybys. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `AFighterPawn` — 2.5D plane (`Z = 0`) fighter with cosmetic 3D turn
@@ -37,7 +37,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `Q`/`E` strafe, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
   camera toggle (`C`), scroll-wheel tactical zoom (`0.65×–2.20×`), decaying
   camera shake, dual-cannon convergence, Overcharged Twin Salvo, target lock
-  cycling, `M_EnginePlume` exhausts, SFX playback, and 27-vessel hull cycling.
+  cycling, `M_EnginePlume` exhausts, SFX playback, and 28-vessel hull cycling.
 - `AFighterProjectile` — flat `Z = 0` faction-safe bolts using
   `M_PlasmaBolt` with configurable scale, damage, and hit confirmation.
 - `AAIShip` — 2.5D AI vessels with cosmetic banking, station-clearance
@@ -48,7 +48,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `Haven`).
 - `AMissionOneDirector` — orchestrates the **complete 10-mission Realspace 2
   campaign** with overhead 2D-style warp-in cutscenes, skip/advance
-  (`Space`/`Enter`), hotkeys (`1–9, 0` and `PageUp`/`PageDown`), multi-station
+  (`Space`/`Enter`), mission selection (`M`), multi-station
   objective tracking, transport convoy victory/defeat rules (M4 & M7), and the
   **M10 Apocalypse Now Grand Finale Cutscene** (orbital bombardment, fleet
   warp-out, and *Realspace 3* epilogue).
@@ -96,25 +96,39 @@ c++ -O3 -std=c++17 tools/bake_explosion.cpp -o build/bake_explosion
 build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -frames:v 1 -y build/textures/T_BlastVolume.png
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
-python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 40 SpaceFighter audio assets"
+python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 41 SpaceFighter audio assets"
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 21 SpaceFighter materials"
-python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 27 ship meshes"
+python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 28 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
-python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 27 ships"
+python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 28 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 21 materials and 27-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 21 materials and 28-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
+
+### Twinboom and mission selection
+
+The chooser opens at startup with the furthest saved mission selected.
+The ten briefs and shared click regions live in `MissionMenu.h`.
+Opening it during combat freezes the battle. Back restores
+the previous pause state, and launching restores the selected checkpoint.
+In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
+fires two converging plasma projectiles at 240 m/s, one per arm. The same
+weapon on AI hulls deals 15 damage per beam with a nominal 1.9 s cycle.
+The white core, red corona and ripples are shader style 8 in `Projectile.ush`.
+Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
+the new 48 kHz master use `--env SF_AUDIO=SFX_TwinLaser` with the audio
+importer after preparing the bank.
 
 ## Self-review pipeline
 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
 The `campaign` suite covers missions 4–10 and the starbases. The `effects`
-suite takes twelve shots of the actual weapons, incoming rounds, shield,
-blast, cooling cloud, warp arrival, pickups and afterburners. The `instruments`
-suite checks the incoming warning, pause guide, victory and defeat screens.
-The `fleet` suite captures 24 sheets of nine ships apiece, with overhead,
+suite takes thirteen shots of the actual weapons, incoming rounds, shield,
+blast, cooling cloud, warp arrival, pickups, afterburners and the paired Twinboom lasers. The `instruments`
+suite checks the incoming warning, pause guide, victory, defeat and mission selection screens.
+The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
@@ -166,7 +180,7 @@ folder is ignored by Git.
   and effect masks.
   See [source credits](../ASSETS_CREDITS.md). The importer accepts a comma-
   separated list such as `--env SF_TEXTURES=T_Sky_SolDeep,T_MilkyWay`.
-- **`/Game/Audio/`** contains 40 inline 48 kHz samples. See the [credits](../ASSETS_CREDITS.md)
+- **`/Game/Audio/`** contains 41 inline 48 kHz samples. See the [credits](../ASSETS_CREDITS.md)
   for field recordings and CC0 libraries. Rebuilding the masters needs FFmpeg,
   NumPy and SciPy. Run `python3 tools/self_review.py --suite campaign --audio --tag mix`
   to capture the stereo output in `build/review/mix/combat.wav` and check for
@@ -179,7 +193,7 @@ folder is ignored by Git.
 - **`/Game/Maps/FlightRange`** — quick target-practice range
   (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
   destructible `Katuri Vesper` at `(10000, 0, 0)`.
-- **`/Game/Generated/FleetReview`** — true-scale showroom with all 27 vessels in
+- **`/Game/Generated/FleetReview`** — true-scale showroom with all 28 vessels in
   two faction rows, three lights, and a `PlayerStart`. Re-running
   `review_fleet.py` without `SF_REBUILD_REVIEW=1` preserves existing actor
   placements.
@@ -206,8 +220,11 @@ folder is ignored by Git.
 | `Right Click` / `F` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Tab` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
 | `T` / `Middle Click` | Lock / cycle nearest hostile target |
-| `[` / `]` | Cycle player hull across all 27 imported vessels |
-| `1–9, 0` / `PageUp` / `PageDown` | Jump to Missions 1–10 anytime |
+| `[` / `]` | Cycle all 28 hulls in FlightRange |
+| `M` | Open the chooser or return to the previous screen |
+| Up / Down, Page Up / Page Down, wheel, row click | Browse missions while the world is paused |
+| Enter / Launch Mission | Start the selected mission with a fresh score |
+| Escape / right click | Back out of the chooser |
 | `P` | Pause and view controls & credits |
 | `Space` / `Enter` | Skip opening cutscene or advance on victory |
 | `R` | Restart current mission / reset arena |

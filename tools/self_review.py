@@ -40,7 +40,7 @@ SUITES = {
     ),
     "fleet": tuple(
         f"fleet_{page}_lod{lod}_{view}.png"
-        for page in range(1, 4)
+        for page in range(1, 5)
         for lod in (0, 1)
         for view in ("overhead", "quarter", "belly", "rear")
     ) + tuple(
@@ -53,6 +53,7 @@ SUITES = {
         "02_flight_guide.png",
         "03_victory.png",
         "04_defeat.png",
+        "05_missions.png",
     ),
     "effects": (
         "01_cannon.png",
@@ -67,6 +68,7 @@ SUITES = {
         "10_arrival.png",
         "11_pickups.png",
         "12_afterburner.png",
+        "13_twinlaser.png",
     ),
 }
 
@@ -349,6 +351,11 @@ def main():
     missing_mats = [k for k, v in mats.items() if not v]
     if not mats or missing_mats or "Missing orbital" in log_text or "Missing combat audio" in log_text:
         failed = True
+    if args.suite == "effects":
+        laser = next((shot for shot in data.get("shots", []) if shot["file"] == "13_twinlaser.png"), None)
+        if not laser or laser["projectiles"] != 2:
+            print("FAIL: expected one projectile from each Twinboom arm", file=sys.stderr)
+            failed = True
     if args.audio and not measure_mix(out_dir / "combat.wav"):
         failed = True
     print("\n--- Telemetry ---")
