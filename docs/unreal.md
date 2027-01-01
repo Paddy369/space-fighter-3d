@@ -60,8 +60,12 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceFighterHUD` — native-resolution type, mission and station status,
   timed warnings, segmented gauges and a tactical radar with faction,
   transport, pickup and jump point markers. The target lock follows projected
-  ship size. Press `P` in combat to pause and see controls and credits.
-  `Content/Fonts` is staged as UFS with the typeface licenses.
+  ship size. Press `Esc` (or `P`) in `MissionOne` or `FlightRange` to pause
+  and open the interactive menu (Resume, Restart/Reset, Mission Select,
+  rebindable Key Bindings, Audio/Camera/Display Options, and Quit).
+  `USpaceMenuSubsystem` (`GameMenu.h/.cpp`) persists bindings and options to
+  `SpaceFighterUserSettings`. `Content/Fonts` is staged as UFS with the
+  typeface licenses.
 - `ASpaceFighterGameMode` / `AMissionOneGameMode` — map-appropriate ship
   spawning (`KFS Vengeance` in `MissionOne`, `Terran Kestrel` in `FlightRange`)
   and `ResetArena()`.
@@ -126,7 +130,7 @@ importer after preparing the bank.
 
 ### Vertical evasion
 
-Hold **V** to climb or **B** to dive. The pilot moves at up to 66 m/s
+Hold **R** to climb or **F** to dive (rebindable in the Key Bindings menu). The pilot moves at up to 66 m/s
 vertically, easing into a limit of ±36 m. Releasing both keys or pressing
 both together returns the ship to 0 m in about three seconds from full
 height. The speed dial reports horizontal speed. Cyan and amber show
@@ -231,23 +235,23 @@ folder is ignored by Git.
 | Input | Action |
 | --- | --- |
 | `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
-| `V` / `B` | Hold to climb / dive, release to return to level flight |
+| `R` / `F` | Hold to climb / dive, release to return to level flight |
 | `W` / `S` | Forward thrust / retro-brake |
-| `Q` / `E` | Lateral strafe left / right |
+| `Q` / `E` | High-thrust lateral strafe left / right (`10800 cm/s²`) |
 | `Shift` | Afterburner boost (FOV kick & plasma plumes) |
 | `Scroll` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) |
 | `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
-| `Right Click` / `F` | Fire overcharged twin salvo |
+| `Right Click` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Tab` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
 | `T` / `Middle Click` | Lock / cycle nearest hostile target |
 | `[` / `]` | Cycle all 28 hulls in FlightRange |
 | `M` | Open the chooser or return to the previous screen |
 | Up / Down, Page Up / Page Down, wheel, row click | Browse missions while the world is paused |
 | Enter / Launch Mission | Start the selected mission with a fresh score |
-| Escape / right click | Back out of the chooser |
-| `P` | Pause and view controls & credits |
+| Escape / right click | Back out of the chooser or pause sub-menus |
+| `Esc` / `P` | Pause and open the in-game menu (Resume, Restart/Reset, Bindings, Options, Quit) |
 | `Space` / `Enter` | Skip opening cutscene or advance on victory |
-| `R` | Restart current mission / reset arena |
+| `R` (on results screen) | Retry mission after Victory/Defeat (in-flight reset via `Esc` menu) |
 
 See [next steps](game-plan.md) for the playtest checklist and follow-on milestones.

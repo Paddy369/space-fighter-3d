@@ -16,8 +16,10 @@
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "GameMenu.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
 #include "MissionOneDirector.h"
 #include "MissionOneGameMode.h"
 #include "Sound/SoundBase.h"
@@ -87,6 +89,14 @@ void AFighterPawn::BeginPlay()
 		Mode.SetHideCursorDuringCapture(false);
 		PC->SetInputMode(Mode);
 	}
+	if (USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld()))
+	{
+		if (!FParse::Param(FCommandLine::Get(), TEXT("SelfReview")))
+		{
+			CameraStyle = Menu->GetPreferredCameraStyle();
+			TacticalZoomScale = Menu->GetTacticalZoomScale();
+		}
+	}
 	ApplyCameraStyle();
 }
 
@@ -142,6 +152,12 @@ void AFighterPawn::SetCameraStyle(ECameraStyle Style)
 	ApplyCameraStyle();
 }
 
+void AFighterPawn::SetTacticalZoomScale(float NewScale)
+{
+	TacticalZoomScale = FMath::Clamp(NewScale, 0.65f, 2.20f);
+	ApplyCameraStyle();
+}
+
 void AFighterPawn::TriggerReviewSalvo()
 {
 	FirePrimary();
@@ -158,7 +174,9 @@ void AFighterPawn::LockNearestHostile()
 
 void AFighterPawn::AddCameraShake(float Amount)
 {
-	CameraShakeStrength = FMath::Clamp(CameraShakeStrength + Amount, 0.f, 650.f);
+	const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
+	const float Scale = Menu ? Menu->GetCameraShakeScale() : 1.f;
+	CameraShakeStrength = FMath::Clamp(CameraShakeStrength + Amount * Scale, 0.f, 650.f);
 }
 
 float AFighterPawn::GetSalvoReadyFraction() const
@@ -300,6 +318,7 @@ void AFighterPawn::RebuildSocketAttachments()
 void AFighterPawn::UpdateDriveAudio(float Dt)
 {
 	if (!GetWorld()->AllowAudioPlayback()) return;
+	const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(GetWorld());
 	const bool bActive = !bDestroyed && !bCutsceneControl;
 	const bool bBurn = bActive && bBoosting;
 	if (bBurn != bWasBoosting)
@@ -307,7 +326,7 @@ void AFighterPawn::UpdateDriveAudio(float Dt)
 		if (bBurn)
 		{
 			UBattleAudio::PlayLocal(GetWorld(), TEXT("Boost"), 0.25f, 0.4f);
-			BurnAudio->FadeIn(0.22f, 0.16f);
+			BurnAudio->FadeIn(0.22f, 0.16f * Master);
 		}
 		else
 		{
@@ -315,9 +334,13 @@ void AFighterPawn::UpdateDriveAudio(float Dt)
 		}
 		bWasBoosting = bBurn;
 	}
+	if (bBurn)
+	{
+		BurnAudio->SetVolumeMultiplier(0.16f * Master);
+	}
 	const float Speed = FMath::Clamp(Velocity.Size2D() / FMath::Max(MaxSpeed, 1.f), 0., 1.);
 	const float Power = bActive ? 0.65f * CurrentThrottle + 0.35f * Speed : 0.f;
-	const float Volume = bActive ? 0.036f + 0.12f * Power : 0.001f;
+	const float Volume = bActive ? (0.036f + 0.12f * Power) * Master : 0.001f * Master;
 	DriveGain = FMath::FInterpTo(DriveGain, Volume, Dt, 8.f);
 	EngineAudio->SetVolumeMultiplier(DriveGain);
 	EngineAudio->SetPitchMultiplier(0.79f + 0.42f * Power + (bBurn ? 0.12f : 0.f));
@@ -784,22 +807,26 @@ void AFighterPawn::Tick(float DeltaTime)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) return;
 
-	if (PC->WasInputKeyJustPressed(EKeys::R))
+	USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
+	auto ActionDown = [PC, Menu](EFlightAction Action, FKey FallbackA, FKey FallbackB = EKeys::Invalid) -> bool
 	{
-		if (ASpaceFighterGameMode* GM = GetWorld()->GetAuthGameMode<ASpaceFighterGameMode>())
-		{
-			GM->ResetArena();
-		}
-		return;
-	}
-	if (PC->WasInputKeyJustPressed(EKeys::C)) ToggleCameraStyle();
+		if (Menu) return Menu->IsActionDown(*PC, Action);
+		return PC->IsInputKeyDown(FallbackA) || (FallbackB.IsValid() && PC->IsInputKeyDown(FallbackB));
+	};
+	auto ActionPressed = [PC, Menu](EFlightAction Action, FKey FallbackA, FKey FallbackB = EKeys::Invalid) -> bool
+	{
+		if (Menu) return Menu->WasActionPressed(*PC, Action);
+		return PC->WasInputKeyJustPressed(FallbackA) || (FallbackB.IsValid() && PC->WasInputKeyJustPressed(FallbackB));
+	};
+
+	if (ActionPressed(EFlightAction::ToggleCamera, EKeys::C)) ToggleCameraStyle();
 	if (PC->WasInputKeyJustPressed(EKeys::F1)) SelectWeaponMode(EPilotWeaponMode::Pulse);
 	if (PC->WasInputKeyJustPressed(EKeys::F2)) SelectWeaponMode(EPilotWeaponMode::Beam);
 	if (PC->WasInputKeyJustPressed(EKeys::F3)) SelectWeaponMode(EPilotWeaponMode::Bolt);
 	if (PC->WasInputKeyJustPressed(EKeys::F4)) SelectWeaponMode(EPilotWeaponMode::Rockets);
-	if (PC->WasInputKeyJustPressed(EKeys::Tab) || PC->WasInputKeyJustPressed(EKeys::X)) CycleWeaponMode(1);
-	if (PC->WasInputKeyJustPressed(EKeys::Z)) CycleWeaponMode(-1);
-	if (PC->WasInputKeyJustPressed(EKeys::T) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))
+	if (ActionPressed(EFlightAction::CycleWeaponNext, EKeys::Tab, EKeys::X)) CycleWeaponMode(1);
+	if (ActionPressed(EFlightAction::CycleWeaponPrev, EKeys::Z)) CycleWeaponMode(-1);
+	if (ActionPressed(EFlightAction::TargetLock, EKeys::T, EKeys::MiddleMouseButton))
 	{
 		CycleTargetLock();
 		if (LockedTarget.IsValid()) UBattleAudio::PlayLocal(GetWorld(), TEXT("TargetLock"), 0.19f);
@@ -807,12 +834,14 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) && CameraStyle == ECameraStyle::Tactical25D)
 	{
 		TacticalZoomScale = FMath::Clamp(TacticalZoomScale - 0.10f, 0.65f, 2.20f);
-		ApplyCameraStyle();
+		if (Menu) Menu->SetTacticalZoomScale(TacticalZoomScale, false);
+		else ApplyCameraStyle();
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) && CameraStyle == ECameraStyle::Tactical25D)
 	{
 		TacticalZoomScale = FMath::Clamp(TacticalZoomScale + 0.10f, 0.65f, 2.20f);
-		ApplyCameraStyle();
+		if (Menu) Menu->SetTacticalZoomScale(TacticalZoomScale, false);
+		else ApplyCameraStyle();
 	}
 	if (!GetWorld()->GetAuthGameMode<AMissionOneGameMode>())
 	{
@@ -822,12 +851,13 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	// 2.5D turning: crisp keyboard yaw OR smooth mouse-on-plane cursor aiming.
 	float KeyYaw = 0.f;
-	if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right)) KeyYaw += 1.f;
-	if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left)) KeyYaw -= 1.f;
+	if (ActionDown(EFlightAction::TurnRight, EKeys::D, EKeys::Right)) KeyYaw += 1.f;
+	if (ActionDown(EFlightAction::TurnLeft, EKeys::A, EKeys::Left)) KeyYaw -= 1.f;
 
 	float MouseX = 0.f, MouseY = 0.f;
 	bHasMouseAim = false;
-	if (CameraStyle == ECameraStyle::Tactical25D && PC->GetMousePosition(MouseX, MouseY))
+	const bool bAllowMouseAim = !Menu || Menu->IsMouseAimEnabled();
+	if (bAllowMouseAim && CameraStyle == ECameraStyle::Tactical25D && PC->GetMousePosition(MouseX, MouseY))
 	{
 		const FVector2D Cursor(MouseX, MouseY);
 		if (!FMath::IsNearlyZero(KeyYaw)) bKeyboardSteering = true;
@@ -888,7 +918,8 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 
 	// Tilt the mesh, keeping thrust and steering horizontal.
-	const int32 Lift = int32(PC->IsInputKeyDown(EKeys::V)) - int32(PC->IsInputKeyDown(EKeys::B));
+	int32 Lift = int32(ActionDown(EFlightAction::Climb, EKeys::R)) - int32(ActionDown(EFlightAction::Dive, EKeys::F));
+	if (Menu && Menu->IsElevationInverted()) Lift = -Lift;
 	const float Height = GetActorLocation().Z;
 	const float NextHeight = FlightCombat::NextAltitude(Height, Lift, Dt);
 	const float Rise = (NextHeight - Height) / FMath::Max(.001f, Dt);
@@ -898,13 +929,13 @@ void AFighterPawn::Tick(float DeltaTime)
 	HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
 
 	// Independent horizontal speed budget.
-	const bool bThrust = PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up);
-	const bool bBrake = PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down);
+	const bool bThrust = ActionDown(EFlightAction::Thrust, EKeys::W, EKeys::Up);
+	const bool bBrake = ActionDown(EFlightAction::Brake, EKeys::S, EKeys::Down);
 	float Strafe = 0.f;
-	if (PC->IsInputKeyDown(EKeys::E)) Strafe += 1.f;
-	if (PC->IsInputKeyDown(EKeys::Q)) Strafe -= 1.f;
+	if (ActionDown(EFlightAction::StrafeRight, EKeys::E)) Strafe += 1.f;
+	if (ActionDown(EFlightAction::StrafeLeft, EKeys::Q)) Strafe -= 1.f;
 
-	const bool bWantsBoost = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	const bool bWantsBoost = ActionDown(EFlightAction::Boost, EKeys::LeftShift, EKeys::RightShift);
 	bBoosting = bWantsBoost && CurrentBoost > 2.f;
 	if (bBoosting)
 	{
@@ -978,12 +1009,12 @@ void AFighterPawn::Tick(float DeltaTime)
 	UpdateDriveAudio(Dt);
 	UpdateExhaustVisuals(CurrentThrottle, bBoosting);
 
-	if ((PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::LeftMouseButton)) && FireTimer <= 0.f)
+	if (ActionDown(EFlightAction::FirePrimary, EKeys::LeftMouseButton, EKeys::SpaceBar) && FireTimer <= 0.f)
 	{
 		FirePrimary();
 		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? .38f : FireCooldown;
 	}
-	if ((PC->IsInputKeyDown(EKeys::RightMouseButton) || PC->IsInputKeyDown(EKeys::F)) && SalvoTimer <= 0.f)
+	if (ActionDown(EFlightAction::FireSalvo, EKeys::RightMouseButton) && SalvoTimer <= 0.f)
 	{
 		FireSalvo();
 		SalvoTimer = SalvoCooldown;

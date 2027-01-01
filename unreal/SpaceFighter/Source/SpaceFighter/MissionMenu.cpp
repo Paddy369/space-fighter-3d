@@ -1,6 +1,7 @@
 #include "MissionMenu.h"
 
 #include "GameFramework/PlayerController.h"
+#include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
 
@@ -26,6 +27,10 @@ void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
     MissionSelection = 0;
     bOpeningMenu = false;
     UGameplayStatics::SetGamePaused(this, !bLaunch && bReturnToPause);
+    if (USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld()))
+    {
+        Menu->SuppressToggleThisFrame();
+    }
     if (bLaunch)
     {
         Score = Kills = 0;
@@ -45,8 +50,10 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
         MenuCursor = FVector2D(X - Width*.5f, Y - Height*.5f) / Scale;
 
     auto Pressed = [&PC](FKey Key) { return PC.WasInputKeyJustPressed(Key); };
+    USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
+    const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);
-    if (Pressed(EKeys::M) || Pressed(EKeys::Escape) || Pressed(EKeys::RightMouseButton) ||
+    if (bMissionKey || Pressed(EKeys::Escape) || Pressed(EKeys::RightMouseButton) ||
         (Click && Back.IsInside(MenuCursor)))
     {
         if (!bOpeningMenu) CloseMissionMenu(false);

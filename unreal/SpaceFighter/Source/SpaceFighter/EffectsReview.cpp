@@ -229,18 +229,18 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         CloseMissionMenu(true);
         SkipIntro();
-        Fly(EKeys::V,true);
+        Fly(EKeys::R,true);
         Fly(EKeys::W,true);
     }
     if (Frame == 135)
     {
-        Fly(EKeys::V,false);
-        Fly(EKeys::B,true);
+        Fly(EKeys::R,false);
+        Fly(EKeys::F,true);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
     }
     if (Frame == 179)
     {
-        Fly(EKeys::B,false);
+        Fly(EKeys::F,false);
         Fly(EKeys::W,false);
         Fly(EKeys::SpaceBar,true);
     }

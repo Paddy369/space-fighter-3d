@@ -1,4 +1,5 @@
 #include "MissionOneDirector.h"
+#include "GameMenu.h"
 #include "MissionMenu.h"
 #include "FlightCombat.h"
 
@@ -3186,24 +3187,27 @@ void AMissionOneDirector::Tick(float DeltaTime)
 
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
+		USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
 		if (MissionSelection)
 		{
 			UpdateMissionMenu(*PC);
-			return;
-		}
-		if (PC->WasInputKeyJustPressed(EKeys::M))
-		{
-			OpenMissionMenu();
-			return;
-		}
-		if (PC->WasInputKeyJustPressed(EKeys::P) && !IsCutsceneActive())
-		{
-			const bool bNowPaused = !UGameplayStatics::IsGamePaused(GetWorld());
-			UGameplayStatics::SetGamePaused(GetWorld(), bNowPaused);
+			if (Menu) Menu->SuppressToggleThisFrame();
 			return;
 		}
 		if (UGameplayStatics::IsGamePaused(GetWorld()))
 		{
+			if ((!Menu || Menu->GetActiveTab() == EPauseMenuTab::Main) &&
+			    (Menu ? Menu->WasActionPressed(*PC, EFlightAction::MissionMenu) : PC->WasInputKeyJustPressed(EKeys::M)))
+			{
+				OpenMissionMenu();
+				if (Menu) Menu->SuppressToggleThisFrame();
+			}
+			return;
+		}
+		if (Menu ? Menu->WasActionPressed(*PC, EFlightAction::MissionMenu) : PC->WasInputKeyJustPressed(EKeys::M))
+		{
+			OpenMissionMenu();
+			if (Menu) Menu->SuppressToggleThisFrame();
 			return;
 		}
 		if (Phase == EMissionPhase::IntroCutscene &&

@@ -7,6 +7,7 @@
 #include "FighterPawn.h"
 #include "FlightDisplay.h"
 #include "GameFramework/PlayerController.h"
+#include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
 #include "MissionMenu.h"
@@ -200,7 +201,9 @@ namespace FlightDisplay
         D.Label(FString::Printf(TEXT("M%02d"),M.CurrentMission),90,49,17,Cyan);
         D.Box(129,39,1,21,Alpha(Muted,.6f));
         D.Title(M.MissionTitle,144,49,21,Ice,EAlign::Left,202);
-        D.Label(TEXT("M   MISSIONS"),436,49,15,Muted,EAlign::Right,82);
+        const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(M.GetWorld());
+        const FString MissionKey = Menu ? Menu->GetKeyLabel(EFlightAction::MissionMenu) : TEXT("M");
+        D.Label(FString::Printf(TEXT("%s   MISSIONS"), *MissionKey),436,49,15,Muted,EAlign::Right,82);
         for (int32 I=0; I<Goals.Num(); ++I)
         {
             D.Label(Goals[I],45,80+I*21,18,Ice,EAlign::Left,Width-39);
@@ -280,68 +283,230 @@ namespace FlightDisplay
         D.Box(26,24,3,117,Cyan);
         D.Title(TEXT("FLIGHT RANGE"),46,51,22,Cyan);
         D.Label(TEXT("[   ]    CYCLE SHIP"),396,51,16,Muted,EAlign::Right);
-        D.Label(Target->bDestroyed ? TEXT("Destroyed    /    R to respawn") : Target->DisplayName,
+        D.Label(Target->bDestroyed ? TEXT("Destroyed    /    Reset via ESC Menu") : Target->DisplayName,
                 46,87,20,Ice);
         D.Title(FString::Printf(TEXT("%.0f m"),Nearest*.01f),396,87,17,Amber,EAlign::Right);
         D.Meter(46,114,351,7,18,Target->CurrentHealth/FMath::Max(1.f,Target->MaxHealth),Amber);
     }
 
-    static void PauseGuide(FDisplay& D, const AMissionOneDirector& M)
+    static void DrawMenuCursor(FDisplay& D, FVector2D Center, FVector2D Mouse)
     {
-        const float CX = D.W*.5f, CY = D.H*.5f;
-        const float L = CX-455, R = CX+455;
-        D.Box(0,0,D.W,D.H,Alpha(Ink,.70f));
-        D.Box(L,CY-287,910,574,Alpha(Panel,.95f));
-        D.Box(L,CY-287,910,2,Alpha(Cyan,.46f));
-        D.Box(L,CY-287,93,3,Cyan);
-        Emblem(D,{L+62,CY-224},29,Cyan);
-        D.Title(TEXT("FLIGHT PAUSED"),L+110,CY-235,32,Ice);
-        D.Label(FString::Printf(TEXT("MISSION %02d    /    %s"),M.CurrentMission,*M.MissionTitle),
-                L+111,CY-201,17,Cyan);
-        D.Box(R-169,CY-246,129,43,Alpha(Cyan,.12f));
-        D.Title(TEXT("P   RESUME"),R-104,CY-225,17,Cyan,EAlign::Center);
-        D.Box(L+40,CY-170,830,1,Alpha(Muted,.3f));
-        struct FHelp
+        if (Mouse.X < -1500.0) return;
+        const FVector2D P = Center + Mouse;
+        D.Tri(P, P + FVector2D(0, 24), P + FVector2D(18, 16), Ink);
+        D.Tri(P, P + FVector2D(2, 20), P + FVector2D(15, 14), Ice);
+    }
+
+    static void PauseMenu(FDisplay& D, const AMissionOneDirector* M, const USpaceMenuSubsystem* Menu)
+    {
+        using namespace PauseMenuLayout;
+        const float X = D.W * .5f, Y = D.H * .5f;
+        const FVector2D Center(X, Y);
+        const FVector2D Mouse = Menu ? Menu->GetMenuCursor() : FVector2D(-2000.0, -2000.0);
+        const EPauseMenuTab Tab = Menu ? Menu->GetActiveTab() : EPauseMenuTab::Main;
+        const int32 Selected = Menu ? Menu->GetSelectedIndex() : 0;
+        const int32 Listening = Menu ? Menu->GetListeningAction() : -1;
+
+        D.Box(0, 0, D.W, D.H, Alpha(Ink, .68f));
+        D.Fade(X - 644, Y - 374, 1288, 748, Alpha(Panel, .98f), Alpha(Ink, .93f));
+        D.Fade(X - 644, Y - 374, 1288, 2, Cyan, Alpha(Cyan, .14f));
+        D.Box(X - 644, Y - 374, 110, 3, Cyan);
+        Emblem(D, {X - 565, Y - 301}, 30, Cyan);
+
+        const FString Subtitle = M
+            ? FString::Printf(TEXT("MISSION %02d    /    %s"), M->CurrentMission, *M->MissionTitle)
+            : TEXT("FLIGHT RANGE    /    FREE FLIGHT");
+        const TCHAR* HeaderTitle = Tab == EPauseMenuTab::Bindings ? TEXT("KEY BINDINGS")
+            : Tab == EPauseMenuTab::Options ? TEXT("OPTIONS")
+            : TEXT("FLIGHT PAUSED");
+        D.Label(Subtitle, X - 505, Y - 328, 16, Cyan);
+        D.Title(HeaderTitle, X - 507, Y - 292, 35, Ice);
+        D.Box(X - 600, Y - 250, 1200, 1, Alpha(Muted, .38f));
+
+        const bool HeaderHot = HeaderBack.IsInside(Mouse);
+        const TCHAR* BackLabel = Tab == EPauseMenuTab::Main ? TEXT("ESC    RESUME") : TEXT("ESC    BACK");
+        D.Box(X + HeaderBack.Min.X, Y + HeaderBack.Min.Y, HeaderBack.GetSize().X, HeaderBack.GetSize().Y,
+              Alpha(Cyan, HeaderHot ? .26f : .12f));
+        D.Title(BackLabel, X + HeaderBack.GetCenter().X, Y + HeaderBack.GetCenter().Y,
+                18, HeaderHot ? Ice : Cyan, EAlign::Center);
+
+        if (Tab == EPauseMenuTab::Main)
         {
-            const TCHAR* Key;
-            const TCHAR* Action;
-        };
-        static const FHelp Flight[] = {
-            {TEXT("MOUSE  /  A D"),TEXT("Steer")},
-            {TEXT("W  /  S"),TEXT("Thrust  /  Brake")},
-            {TEXT("Q  /  E"),TEXT("Strafe")},
-            {TEXT("SHIFT"),TEXT("Afterburner")},
-            {TEXT("V  /  B"),TEXT("Climb  /  Dive to dodge")},
-            {TEXT("C  /  WHEEL"),TEXT("Camera  /  Zoom")},
-        };
-        static const FHelp Combat[] = {
-            {TEXT("LMB  /  SPACE"),TEXT("Fire weapon")},
-            {TEXT("RMB  /  F"),TEXT("Twin salvo")},
-            {TEXT("T  /  MMB"),TEXT("Cycle target lock")},
-            {TEXT("F1 – F4"),TEXT("Select weapon")},
-            {TEXT("TAB  /  Z X"),TEXT("Cycle weapon")},
-            {TEXT("R"),TEXT("Restart mission")},
-        };
-        for (int32 Column=0; Column<2; ++Column)
-        {
-            const float X = L+43+Column*434;
-            D.Title(Column ? TEXT("WEAPONS") : TEXT("FLIGHT"),X,CY-140,17,Cyan);
-            for (int32 I=0; I<UE_ARRAY_COUNT(Flight); ++I)
+            const TCHAR* Labels[MainItemCount] = {
+                TEXT("RESUME FLIGHT"),
+                M ? TEXT("RESTART MISSION") : TEXT("RESET ARENA"),
+                M ? TEXT("SELECT MISSION") : TEXT("CYCLE SHIP"),
+                TEXT("KEY BINDINGS"),
+                TEXT("OPTIONS"),
+                TEXT("QUIT TO DESKTOP"),
+            };
+            const TCHAR* Hints[MainItemCount] = {
+                TEXT("ESC"),
+                TEXT("RESET"),
+                M ? TEXT("10 MISSIONS") : TEXT("[  ]"),
+                TEXT("REBIND"),
+                TEXT("AUDIO / CAM"),
+                TEXT("EXIT"),
+            };
+            for (int32 I = 0; I < MainItemCount; ++I)
             {
-                const FHelp& Row = Column ? Combat[I] : Flight[I];
-                const float Y = CY-103+I*35;
-                D.Label(Row.Key,X,Y,17,Muted);
-                D.Label(Row.Action,X+160,Y,19,Ice);
+                const FBox2D B = MainButton(I);
+                const bool Hot = B.IsInside(Mouse);
+                const bool Active = Selected == I || Hot;
+                const FLinearColor Accent = I == 5 ? Coral : Cyan;
+                D.Fade(X + B.Min.X, Y + B.Min.Y, B.GetSize().X, B.GetSize().Y,
+                       Alpha(Active ? Accent : Track, Active ? .25f : .48f),
+                       Alpha(Accent, Active ? .08f : .015f));
+                if (Active)
+                {
+                    D.Box(X + B.Min.X, Y + B.Min.Y, 4, B.GetSize().Y, Accent);
+                    D.Tri({X + B.Max.X, Y + B.GetCenter().Y - 7},
+                          {X + B.Max.X + 8, Y + B.GetCenter().Y},
+                          {X + B.Max.X, Y + B.GetCenter().Y + 7}, Accent);
+                }
+                D.Title(Labels[I], X + B.Min.X + 24, Y + B.GetCenter().Y, 21, Active ? Ice : Muted);
+                D.Label(Hints[I], X + B.Max.X - 18, Y + B.GetCenter().Y, 15, Active ? Accent : Muted, EAlign::Right);
             }
+
+            // Right side: live active controls summary reflecting current bindings.
+            const float RX = X - 36;
+            D.Box(RX - 32, Y - 210, 1, 452, Alpha(Muted, .28f));
+            D.Title(TEXT("ACTIVE CONTROLS"), RX, Y - 196, 19, Cyan);
+            auto KeyOf = [Menu](EFlightAction A, bool bSec = false, const TCHAR* Fallback = TEXT("?")) -> FString
+            {
+                return Menu ? Menu->GetKeyLabel(A, bSec) : FString(Fallback);
+            };
+            const TPair<FString, FString> Summary[] = {
+                { KeyOf(EFlightAction::Thrust) + TEXT(" / ") + KeyOf(EFlightAction::Brake), TEXT("Thrust / Brake") },
+                { TEXT("MOUSE / ") + KeyOf(EFlightAction::TurnLeft) + TEXT(" ") + KeyOf(EFlightAction::TurnRight), TEXT("Steer") },
+                { KeyOf(EFlightAction::StrafeLeft) + TEXT(" / ") + KeyOf(EFlightAction::StrafeRight), TEXT("Strafe (2x lateral thrust)") },
+                { KeyOf(EFlightAction::Climb) + TEXT(" / ") + KeyOf(EFlightAction::Dive), TEXT("Climb / Dive to dodge") },
+                { KeyOf(EFlightAction::Boost), TEXT("Afterburner boost") },
+                { KeyOf(EFlightAction::ToggleCamera) + TEXT(" / WHEEL"), TEXT("Camera mode / Zoom") },
+                { KeyOf(EFlightAction::FirePrimary, true), TEXT("Fire primary weapon") },
+                { KeyOf(EFlightAction::FireSalvo, true), TEXT("Fire twin salvo") },
+                { KeyOf(EFlightAction::TargetLock, true), TEXT("Cycle target lock") },
+                { TEXT("F1–F4 / ") + KeyOf(EFlightAction::CycleWeaponNext), TEXT("Select / Cycle weapon") },
+                { KeyOf(EFlightAction::MissionMenu), TEXT("Select mission") },
+            };
+            for (int32 I = 0; I < UE_ARRAY_COUNT(Summary); ++I)
+            {
+                const float RowY = Y - 154 + I * 36.f;
+                D.Label(Summary[I].Key, RX, RowY, 16, Amber, EAlign::Left, 210);
+                D.Label(Summary[I].Value, RX + 224, RowY, 18, Ice, EAlign::Left, 405);
+            }
+
+            D.Box(X - 600, Y + 258, 1200, 1, Alpha(Muted, .30f));
+            D.Label(TEXT("UP / DOWN   Navigate       CLICK / ENTER   Select       ESC   Resume"),
+                    X, Y + 286, 17, Ice, EAlign::Center);
+            D.Label(TEXT("Webb imagery / NASA, ESA, CSA, STScI  ·  Planetary maps / NASA, Solar System Scope  ·  Full credits in ASSETS_CREDITS.md"),
+                    X, Y + 324, 15, Muted, EAlign::Center, 1180);
         }
-        D.Box(L+40,CY+104,830,1,Alpha(Muted,.3f));
-        D.Label(TEXT("M    SELECT MISSION              UP / DOWN    Browse              ENTER    Launch"),
-                CX,CY+135,18,Ice,EAlign::Center);
-        D.Box(L+40,CY+165,830,1,Alpha(Muted,.3f));
-        D.Label(TEXT("Webb imagery   /   NASA, ESA, CSA, STScI and collaborators     ·     Planetary maps   /   NASA, Solar System Scope"),
-                CX,CY+196,16,Muted,EAlign::Center,816);
-        D.Label(TEXT("Adapted under CC BY 4.0 where indicated. Full image and sound credits in ASSETS_CREDITS.md"),
-                CX,CY+225,16,Muted,EAlign::Center,816);
+        else if (Tab == EPauseMenuTab::Bindings)
+        {
+            for (int32 I = 0; I < BindingCount; ++I)
+            {
+                const FBox2D B = BindingRow(I);
+                const bool Hot = B.IsInside(Mouse);
+                const bool Active = Selected == I || Hot;
+                const bool bListen = Listening == I;
+                const FLinearColor Accent = bListen ? Amber : Cyan;
+                D.Fade(X + B.Min.X, Y + B.Min.Y, B.GetSize().X, B.GetSize().Y,
+                       Alpha(Active || bListen ? Accent : Track, bListen ? .30f : Active ? .20f : .44f),
+                       Alpha(Accent, bListen ? .10f : .02f));
+                if (Active || bListen)
+                {
+                    D.Box(X + B.Min.X, Y + B.Min.Y, 4, B.GetSize().Y, Accent);
+                }
+                const EFlightAction Action = static_cast<EFlightAction>(I);
+                D.Label(USpaceMenuSubsystem::GetActionTitle(Action),
+                        X + B.Min.X + 20, Y + B.GetCenter().Y, 19, bListen ? Amber : (Active ? Ice : Muted));
+
+                const FString KeyText = bListen
+                    ? TEXT("PRESS KEY...")
+                    : (Menu ? Menu->GetKeyLabel(Action, true) : TEXT("—"));
+                const float PillW = 196.f;
+                const float PillX = X + B.Max.X - PillW - 12.f;
+                D.Box(PillX, Y + B.Min.Y + 6.f, PillW, B.GetSize().Y - 12.f,
+                      Alpha(bListen ? Amber : Ink, bListen ? .28f : .72f));
+                D.Title(KeyText, PillX + PillW * 0.5f, Y + B.GetCenter().Y,
+                        16, bListen ? Amber : (Active ? Ice : Cyan), EAlign::Center, PillW - 16.f);
+            }
+
+            D.Box(X - 600, Y + 252, 1200, 1, Alpha(Muted, .30f));
+            const bool ResetHot = FooterReset.IsInside(Mouse);
+            D.Box(X + FooterReset.Min.X, Y + FooterReset.Min.Y, FooterReset.GetSize().X, FooterReset.GetSize().Y,
+                  Alpha(Amber, ResetHot ? .28f : .14f));
+            D.Box(X + FooterReset.Min.X, Y + FooterReset.Min.Y, 4, FooterReset.GetSize().Y, Amber);
+            D.Title(TEXT("RESET DEFAULTS"), X + FooterReset.GetCenter().X, Y + FooterReset.GetCenter().Y,
+                    18, ResetHot ? Ice : Amber, EAlign::Center);
+
+            const TCHAR* Prompt = Listening >= 0
+                ? TEXT("PRESS ANY KEY OR MOUSE BUTTON TO BIND   ·   ESC TO CANCEL")
+                : TEXT("CLICK AN ACTION OR PRESS ENTER TO REBIND   ·   CHANGES SAVE AUTOMATICALLY");
+            D.Label(Prompt, X + 24, Y + 299, 16, Listening >= 0 ? Amber : Muted, EAlign::Center, 650);
+
+            const bool BackHot = FooterBack.IsInside(Mouse);
+            D.Box(X + FooterBack.Min.X, Y + FooterBack.Min.Y, FooterBack.GetSize().X, FooterBack.GetSize().Y,
+                  Alpha(Cyan, BackHot ? .28f : .14f));
+            D.Box(X + FooterBack.Min.X, Y + FooterBack.Min.Y, 4, FooterBack.GetSize().Y, Cyan);
+            D.Title(TEXT("BACK"), X + FooterBack.GetCenter().X, Y + FooterBack.GetCenter().Y,
+                    18, BackHot ? Ice : Cyan, EAlign::Center);
+        }
+        else // EPauseMenuTab::Options
+        {
+            for (int32 I = 0; I < OptionCount; ++I)
+            {
+                const FBox2D B = OptionRow(I);
+                const bool Hot = B.IsInside(Mouse);
+                const bool Active = Selected == I || Hot;
+                D.Fade(X + B.Min.X, Y + B.Min.Y, B.GetSize().X, B.GetSize().Y,
+                       Alpha(Active ? Cyan : Track, Active ? .20f : .44f),
+                       Alpha(Cyan, Active ? .06f : .015f));
+                if (Active) D.Box(X + B.Min.X, Y + B.Min.Y, 4, B.GetSize().Y, Cyan);
+                D.Title(USpaceMenuSubsystem::GetOptionTitle(I),
+                        X + B.Min.X + 22, Y + B.GetCenter().Y, 18, Active ? Ice : Muted);
+
+                const FBox2D Minus = OptionMinus(I);
+                const FBox2D Val = OptionValue(I);
+                const FBox2D Plus = OptionPlus(I);
+                const bool MHot = Minus.IsInside(Mouse);
+                const bool PHot = Plus.IsInside(Mouse);
+
+                D.Box(X + Minus.Min.X, Y + Minus.Min.Y, Minus.GetSize().X, Minus.GetSize().Y,
+                      Alpha(Cyan, MHot ? .30f : .14f));
+                D.Title(TEXT("<"), X + Minus.GetCenter().X, Y + Minus.GetCenter().Y, 19, MHot ? Ice : Cyan, EAlign::Center);
+
+                D.Box(X + Val.Min.X, Y + Val.Min.Y, Val.GetSize().X, Val.GetSize().Y, Alpha(Ink, .74f));
+                D.Title(Menu ? Menu->GetOptionValueText(I) : TEXT("—"),
+                        X + Val.GetCenter().X, Y + Val.GetCenter().Y, 17, Active ? Ice : Cyan, EAlign::Center, Val.GetSize().X - 12.f);
+
+                D.Box(X + Plus.Min.X, Y + Plus.Min.Y, Plus.GetSize().X, Plus.GetSize().Y,
+                      Alpha(Cyan, PHot ? .30f : .14f));
+                D.Title(TEXT(">"), X + Plus.GetCenter().X, Y + Plus.GetCenter().Y, 19, PHot ? Ice : Cyan, EAlign::Center);
+            }
+
+            D.Box(X - 600, Y + 252, 1200, 1, Alpha(Muted, .30f));
+            const bool ResetHot = FooterReset.IsInside(Mouse);
+            D.Box(X + FooterReset.Min.X, Y + FooterReset.Min.Y, FooterReset.GetSize().X, FooterReset.GetSize().Y,
+                  Alpha(Amber, ResetHot ? .28f : .14f));
+            D.Box(X + FooterReset.Min.X, Y + FooterReset.Min.Y, 4, FooterReset.GetSize().Y, Amber);
+            D.Title(TEXT("RESET OPTIONS"), X + FooterReset.GetCenter().X, Y + FooterReset.GetCenter().Y,
+                    18, ResetHot ? Ice : Amber, EAlign::Center);
+
+            const int32 DescIdx = FMath::Clamp(Selected, 0, OptionCount - 1);
+            D.Label(USpaceMenuSubsystem::GetOptionDescription(DescIdx),
+                    X + 24, Y + 299, 16, Ice, EAlign::Center, 650);
+
+            const bool BackHot = FooterBack.IsInside(Mouse);
+            D.Box(X + FooterBack.Min.X, Y + FooterBack.Min.Y, FooterBack.GetSize().X, FooterBack.GetSize().Y,
+                  Alpha(Cyan, BackHot ? .28f : .14f));
+            D.Box(X + FooterBack.Min.X, Y + FooterBack.Min.Y, 4, FooterBack.GetSize().Y, Cyan);
+            D.Title(TEXT("BACK"), X + FooterBack.GetCenter().X, Y + FooterBack.GetCenter().Y,
+                    18, BackHot ? Ice : Cyan, EAlign::Center);
+        }
+
+        DrawMenuCursor(D, Center, Mouse);
     }
 }
 
@@ -355,19 +520,20 @@ void ASpaceFighterHUD::DrawHUD()
     FlightDisplay::FDisplay Display(*Canvas,BodyFont,TitleFont);
     AMissionOneDirector* Mission = nullptr;
     if (TActorIterator<AMissionOneDirector> It(GetWorld()); It) Mission = *It;
+    const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
 
     if (Mission && Mission->GetMissionSelection())
     {
         FlightDisplay::MissionChooser(Display,*Mission);
     }
+    else if (UGameplayStatics::IsGamePaused(GetWorld()))
+    {
+        FlightDisplay::PauseMenu(Display,Mission,Menu);
+    }
     else if (Mission && Mission->IsCutsceneActive())
     {
         FlightDisplay::Briefing(Display,*Mission);
         LastWaveTitle.Empty();
-    }
-    else if (Mission && UGameplayStatics::IsGamePaused(GetWorld()))
-    {
-        FlightDisplay::PauseGuide(Display,*Mission);
     }
     else if (AFighterPawn* Pawn = Cast<AFighterPawn>(GetOwningPawn()))
     {
@@ -391,6 +557,11 @@ void ASpaceFighterHUD::DrawHUD()
             FlightDisplay::RangePanel(Display,*Pawn);
         }
         FlightDisplay::DrawInstruments(Display,*Pawn,Mission);
+    }
+    if (Menu && Menu->IsFpsCounterEnabled())
+    {
+        Display.Label(FString::Printf(TEXT("%.0f FPS"), Menu->GetSmoothedFps()),
+                      Display.W - 28, 12, 14, FlightDisplay::Mint, FlightDisplay::EAlign::Right);
     }
     Display.Flush();
 }

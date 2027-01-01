@@ -2,6 +2,7 @@
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -85,8 +86,10 @@ void UBattleAudio::PlayLocal(UWorld* World, FName Cue, float Gain, float Interva
     if (!Mix || !Mix->CanPlay(Cue, Interval, true)) return;
     if (USoundBase* Sound = Mix->GetTake(Cue, true))
     {
+        const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(World);
+        if (Master <= 0.001f) return;
         const float Pitch = Mix->TakeCounts.FindRef(Cue) > 1 ? Mix->Variation.FRandRange(.97f, 1.03f) : 1.f;
-        UGameplayStatics::PlaySound2D(World, Sound, Gain * CombatGain, Pitch);
+        UGameplayStatics::PlaySound2D(World, Sound, Gain * CombatGain * Master, Pitch);
     }
 }
 
@@ -105,7 +108,7 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
     const FVector Focus = Ray.Z < -0.5 ? Eye - Ray * (Eye.Z / Ray.Z) : Eye;
     const float Distance = FVector::Dist2D(Focus, Position);
     const float Far = FMath::SmoothStep(3500.f, 47500.f, Distance);
-    const float Volume = CombatGain * Gain * (1.f - Far);
+    const float Volume = CombatGain * Gain * (1.f - Far) * USpaceMenuSubsystem::GetMasterVolumeForWorld(World);
     if (Volume < 0.012f || !Mix->CanPlay(Cue, Interval, false)) return;
 
     if (USoundBase* Sound = Mix->GetTake(Cue, false))

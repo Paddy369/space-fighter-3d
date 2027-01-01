@@ -57,27 +57,27 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return Fail(TEXT("pilot exceeded altitude limit"));
         if (ReviewFramesLeft == 0)
         {
-            Key(EKeys::V, true);
+            Key(EKeys::R, true);
             CrossPlane();
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 1 && ReviewTimeSum > 1.2f)
         {
             if (Height < 3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("climb dodge failed"));
-            Key(EKeys::V, false);
+            Key(EKeys::R, false);
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 2 && ReviewTimeSum > 1.65f)
         {
             if (Height < 600 || Height > 2400) return Fail(TEXT("release did not ease toward centre"));
-            Key(EKeys::B, true);
+            Key(EKeys::F, true);
             CrossPlane();
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.f)
         {
             if (Height > -3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
-            Key(EKeys::B, false);
+            Key(EKeys::F, false);
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 4 && ReviewTimeSum > 6.1f)

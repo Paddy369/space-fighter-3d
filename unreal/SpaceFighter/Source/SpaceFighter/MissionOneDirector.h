@@ -101,6 +101,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Mission")
 	void RestartMission();
 
+	void OpenMissionMenu();
+
 	AAIShip* SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey, const FVector& Location, const FRotator& Rotation);
 	void NotifyShipDestroyed(AAIShip* Ship);
 	void NotifyShipEscaped(AAIShip* Ship);
@@ -126,7 +128,6 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
-	void OpenMissionMenu();
 	void CloseMissionMenu(bool bLaunch);
 	void UpdateMissionMenu(APlayerController& PC);
 	int32 MissionSelection = 0;

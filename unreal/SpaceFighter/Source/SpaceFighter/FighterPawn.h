@@ -62,7 +62,7 @@ public:
 	float ThrustAcceleration = 7600.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float StrafeAcceleration = 5400.f;
+	float StrafeAcceleration = 10800.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float BoostMultiplier = 1.60f;
@@ -140,6 +140,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void SetCameraStyle(ECameraStyle Style);
+
+	UFUNCTION(BlueprintCallable, Category = "Flight")
+	void SetTacticalZoomScale(float NewScale);
 
 	void TriggerReviewSalvo();
 	void LockNearestHostile();

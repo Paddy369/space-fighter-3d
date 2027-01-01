@@ -2,7 +2,7 @@
 
 Fly the ten-mission campaign or inspect 28 ships in the offline hangar.
 
-Hold **V** to climb or **B** to dive up to 36 m away from the flight plane.
+Hold **R** to climb or **F** to dive up to 36 m away from the flight plane.
 Release to ease back to level flight in about three seconds. Let a Twinboom
 fire, then change height to slip past its lasers. Watch for guided weapons
 that can follow you. The [chase view](docs/renders/vertical-flight.png)
@@ -86,20 +86,20 @@ losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the ten operations.
 
 - **Mouse / A / D** aim or turn with visual bank
-- **V / B** hold to climb or dive, release to return to the plane
-- **W / S** thrust & retro-brake, **Q / E** lateral strafe
+- **R / F** hold to climb or dive, release to return to the plane
+- **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
-- **Right Click / F** overcharged twin salvo
+- **Right Click** overcharged twin salvo
 - **F1–F4 / Tab / Z / X** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **T / Middle Click** lock / cycle hostile target
 - **[ / ]** cycle all 28 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
 - **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Enter** to launch
-- **P** pause and view controls & credits
-- **Space / Enter** skip intro cutscene or advance on victory, **R** restart
+- **Esc / P** pause and open the in-game menu (Resume, Restart/Reset, Select Mission, Key Bindings, Options, Quit)
+- **Space / Enter** skip intro cutscene or advance on victory, **R** retry on results screen
 
 ### Campaign progression
 

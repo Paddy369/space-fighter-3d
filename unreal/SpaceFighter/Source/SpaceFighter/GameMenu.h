@@ -1,0 +1,206 @@
+#pragma once
+
+#include "Containers/StaticArray.h"
+#include "CoreMinimal.h"
+#include "GameFramework/SaveGame.h"
+#include "InputCoreTypes.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "GameMenu.generated.h"
+
+class APlayerController;
+enum class ECameraStyle : uint8;
+
+UENUM()
+enum class EFlightAction : uint8
+{
+	Thrust = 0,
+	Brake,
+	TurnLeft,
+	TurnRight,
+	StrafeLeft,
+	StrafeRight,
+	Climb,
+	Dive,
+	Boost,
+	FirePrimary,
+	FireSalvo,
+	TargetLock,
+	ToggleCamera,
+	CycleWeaponNext,
+	CycleWeaponPrev,
+	MissionMenu,
+	Count UMETA(Hidden)
+};
+
+enum class EPauseMenuTab : uint8
+{
+	Main = 0,
+	Bindings,
+	Options
+};
+
+UCLASS()
+class SPACEFIGHTER_API USpaceSettingsSave : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY()
+	TMap<FName, FKey> PrimaryBindings;
+
+	UPROPERTY()
+	TMap<FName, FKey> SecondaryBindings;
+
+	UPROPERTY()
+	float MasterVolume = 1.0f;
+
+	UPROPERTY()
+	float CameraShakeScale = 1.0f;
+
+	UPROPERTY()
+	float TacticalZoomScale = 1.0f;
+
+	UPROPERTY()
+	bool bDefaultChaseCamera = false;
+
+	UPROPERTY()
+	bool bMouseAimEnabled = true;
+
+	UPROPERTY()
+	bool bInvertElevation = false;
+
+	UPROPERTY()
+	bool bShowFps = false;
+};
+
+namespace PauseMenuLayout
+{
+	// All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
+	inline constexpr int32 MainItemCount = 6;
+	inline constexpr int32 BindingCount = static_cast<int32>(EFlightAction::Count);
+	inline constexpr int32 OptionCount = 9;
+
+	inline FBox2D MainButton(int32 Index)
+	{
+		const float Top = -182.f + Index * 66.f;
+		return FBox2D({-560.f, Top}, {-110.f, Top + 54.f});
+	}
+
+	inline FBox2D BindingRow(int32 Index)
+	{
+		const int32 Col = Index / 8;
+		const int32 Row = Index % 8;
+		const float Left = Col == 0 ? -596.f : 16.f;
+		const float Top = -212.f + Row * 56.f;
+		return FBox2D({Left, Top}, {Left + 580.f, Top + 48.f});
+	}
+
+	inline FBox2D OptionRow(int32 Index)
+	{
+		const float Top = -218.f + Index * 51.f;
+		return FBox2D({-560.f, Top}, {560.f, Top + 44.f});
+	}
+
+	inline FBox2D OptionMinus(int32 Index)
+	{
+		const float Top = -218.f + Index * 51.f;
+		return FBox2D({240.f, Top + 4.f}, {288.f, Top + 40.f});
+	}
+
+	inline FBox2D OptionPlus(int32 Index)
+	{
+		const float Top = -218.f + Index * 51.f;
+		return FBox2D({500.f, Top + 4.f}, {548.f, Top + 40.f});
+	}
+
+	inline FBox2D OptionValue(int32 Index)
+	{
+		const float Top = -218.f + Index * 51.f;
+		return FBox2D({294.f, Top + 4.f}, {494.f, Top + 40.f});
+	}
+
+	inline const FBox2D HeaderBack({415.f, -335.f}, {600.f, -279.f});
+	inline const FBox2D FooterReset({-596.f, 272.f}, {-320.f, 326.f});
+	inline const FBox2D FooterBack({370.f, 272.f}, {596.f, 326.f});
+}
+
+UCLASS()
+class SPACEFIGHTER_API USpaceMenuSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static USpaceMenuSubsystem* Get(const UWorld* World);
+	static float GetMasterVolumeForWorld(const UWorld* World);
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual bool IsTickableWhenPaused() const override { return true; }
+	virtual TStatId GetStatId() const override;
+
+	void SuppressToggleThisFrame();
+	void OpenPauseMenu(EPauseMenuTab Tab = EPauseMenuTab::Main);
+	void ClosePauseMenu();
+
+	bool IsActionDown(const APlayerController& PC, EFlightAction Action) const;
+	bool WasActionPressed(const APlayerController& PC, EFlightAction Action) const;
+	FKey GetPrimaryKey(EFlightAction Action) const;
+	FKey GetSecondaryKey(EFlightAction Action) const;
+	FString GetKeyLabel(EFlightAction Action, bool bIncludeSecondary = false) const;
+	static FName GetActionId(EFlightAction Action);
+	static const TCHAR* GetActionTitle(EFlightAction Action);
+	static FString FormatKeyShort(const FKey& Key);
+
+	void RebindAction(EFlightAction Action, const FKey& NewKey);
+	void ResetDefaultBindings();
+	void ResetDefaultOptions();
+	void SaveSettings();
+	void LoadSettings();
+
+	float GetMasterVolume() const { return MasterVolume; }
+	float GetCameraShakeScale() const { return CameraShakeScale; }
+	float GetTacticalZoomScale() const { return TacticalZoomScale; }
+	void SetTacticalZoomScale(float NewScale, bool bPersist = true);
+	bool IsMouseAimEnabled() const { return bMouseAimEnabled; }
+	bool IsElevationInverted() const { return bInvertElevation; }
+	bool IsFpsCounterEnabled() const { return bShowFps; }
+	bool IsDefaultChaseCamera() const { return bDefaultChaseCamera; }
+	ECameraStyle GetPreferredCameraStyle() const;
+
+	EPauseMenuTab GetActiveTab() const { return ActiveTab; }
+	int32 GetSelectedIndex() const { return SelectedIndex; }
+	int32 GetListeningAction() const { return ListeningAction; }
+	FVector2D GetMenuCursor() const { return MenuCursor; }
+	FString GetOptionValueText(int32 OptionIndex) const;
+	static const TCHAR* GetOptionTitle(int32 OptionIndex);
+	static const TCHAR* GetOptionDescription(int32 OptionIndex);
+	float GetSmoothedFps() const { return SmoothedFps; }
+
+private:
+	void InitDefaults();
+	void ApplyLiveSettingsToPawn();
+	void ExecuteMainButton(int32 Index, APlayerController& PC);
+	void AdjustOption(int32 Index, int32 Delta);
+	void UpdatePauseMenu(APlayerController& PC);
+	bool PollRebindKey(APlayerController& PC, FKey& OutKey) const;
+
+	TStaticArray<FKey, static_cast<int32>(EFlightAction::Count)> PrimaryKeys;
+	TStaticArray<FKey, static_cast<int32>(EFlightAction::Count)> SecondaryKeys;
+
+	float MasterVolume = 1.0f;
+	float CameraShakeScale = 1.0f;
+	float TacticalZoomScale = 1.0f;
+	bool bDefaultChaseCamera = false;
+	bool bMouseAimEnabled = true;
+	bool bInvertElevation = false;
+	bool bShowFps = false;
+
+	bool bSelfReviewMode = false;
+	EPauseMenuTab ActiveTab = EPauseMenuTab::Main;
+	int32 SelectedIndex = 0;
+	int32 ListeningAction = -1;
+	FVector2D MenuCursor = FVector2D(-2000.0, -2000.0);
+	uint64 SuppressedFrame = 0;
+	float SmoothedFps = 60.f;
+};

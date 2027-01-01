@@ -4,6 +4,7 @@
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FlightCombat.h"
+#include "GameMenu.h"
 #include "MissionOneDirector.h"
 #include "SpacePowerup.h"
 #include "TargetShip.h"
@@ -199,9 +200,12 @@ namespace FlightDisplay
             D.Label(Class,CX-83,Y-31,16,Muted,EAlign::Right,63);
         }
         else D.Title(Class.ToUpper(),CX-282,Y-31,15,Ice,EAlign::Left,195);
+        const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(Pawn.GetWorld());
+        const FString CamKey = Menu ? Menu->GetKeyLabel(EFlightAction::ToggleCamera) : TEXT("C");
         const bool Tactical = Pawn.GetCameraStyle() == ECameraStyle::Tactical25D;
-        D.Label(Tactical ? TEXT("C  /  TACTICAL") : TEXT("C  /  CHASE"),CX+88,Y-31,15,Muted);
-        D.Label(bCampaign ? TEXT("P   PAUSE") : TEXT("R  /  RESET"),CX+282,Y-31,15,Muted,EAlign::Right);
+        D.Label(FString::Printf(TEXT("%s  /  %s"), *CamKey, Tactical ? TEXT("TACTICAL") : TEXT("CHASE")),
+                CX+88,Y-31,15,Muted);
+        D.Label(TEXT("ESC   MENU"),CX+282,Y-31,15,Muted,EAlign::Right);
 
         struct FGauge { const TCHAR* Name; float Amount; float Ratio; FLinearColor Hue; };
         const FGauge Gauges[] = {
@@ -224,9 +228,11 @@ namespace FlightDisplay
         // Signed altitude with a centre detent and a marker for either side.
         const float Height = Pawn.GetActorLocation().Z;
         const FLinearColor LiftColor = Height < -1.f ? Amber : Cyan;
+        const FString UpKey = Menu ? Menu->GetKeyLabel(EFlightAction::Climb) : TEXT("R");
+        const FString DownKey = Menu ? Menu->GetKeyLabel(EFlightAction::Dive) : TEXT("F");
         D.Box(CX-129,Y-81,258,30,Body);
-        D.Label(TEXT("V  UP"),CX-117,Y-66,14,Height > 1.f ? Cyan : Muted);
-        D.Label(TEXT("B  DOWN"),CX+117,Y-66,14,Height < -1.f ? Amber : Muted,EAlign::Right);
+        D.Label(FString::Printf(TEXT("%s  UP"), *UpKey),CX-117,Y-66,14,Height > 1.f ? Cyan : Muted);
+        D.Label(FString::Printf(TEXT("%s  DOWN"), *DownKey),CX+117,Y-66,14,Height < -1.f ? Amber : Muted,EAlign::Right);
         D.Title(FMath::Abs(Height) < 1.f ? TEXT("LEVEL") : FString::Printf(TEXT("%+.1f m"),Height*.01f),
                 CX,Y-68,16,LiftColor,EAlign::Center);
         D.Box(CX-59,Y-57,118,2,Alpha(Muted,.4f));
