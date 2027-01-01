@@ -14,9 +14,10 @@ MUZZLE_Z = -.43
 DRIVES = (5.47, 7.67)
 DRIVE_Z = -.27
 
-CALM = {"hull": 9, "hull_light": 4, "hull_dark": 2}
-BLUED = {"hull": 7, "hull_light": 3, "hull_dark": 2, "hull_blue": 2}
-DARK = {"gun": 5, "dark": 3}
+CALM = {"hull_skin": 1}
+DARK = {"gun": 1}
+IRON = {"hull_iron": 1}
+PATCHED = ("shade", "light", "slate", "slate")
 
 
 def forward_boom(k):
@@ -30,56 +31,49 @@ def forward_boom(k):
     k.loft(lower, "under", "LowerCore")
     mid = vec((x0 + x1) / 2, ARM, -.4)
 
-    # Deck: three broad armour fields separated by expansion joints.
-    fields = ((x0, 4.62), (4.68, 8.28), (8.34, x1))
-    holes = {0: [(2.95, .55, .95, .74), (2.15, -.8, .5, .36)], 1: [(5.35, -.5, .7, .56), (7.15, .62, .5, .6)],
-             2: [(10.55, -.55, .62, .6), (9.45, .5, 1.5, .5)]}
-    for i, (a, b) in enumerate(fields):
-        f, poly = flat(a, b, ARM - 1.42, ARM + 1.42, top)
-        cut = [rect(x - f.o[0], y, w + (.16 if w < 1.5 else .02), h + (.16 if w < 1.5 else .02)) for x, y, w, h in holes[i]]
-        k.armour(f, poly, (1.75, 1.05), gap=.024, h=.065, mats=BLUED if i == 0 else CALM, holes=cut)
-        # Slim bright joint cover between fields.
-        if i:
-            k.box((a - .05, ARM - 1.4, top - .02), (a - .01, ARM + 1.4, top + .035), .008, "dark", "Joint")
+    # Deck: one continuous skin with drawn panel lines.
+    fields = ((x0, x1),)
+    f, poly = flat(x0, x1, ARM - 1.42, ARM + 1.42, top)
+    k.armour(f, poly, (1.9, 1.15), mats=CALM, tints=PATCHED, decals=(
+        ("hatch", 2.1, .55, 1.0, .9, .1), ("hatch", 3.5, -.35, 1.3, .8, .1), ("slots", -1.3, .35, 4, .42, .30), ("slots", .6, -.9, 5, .5, .18), ("hatch", -3.2, -.6, .9, .6, .08), ("mark", .1, .2, .5, .05, "dark"), ("print", 4.0, .95, .5, .1)))
     deck, _ = flat(x0, x1, ARM - 1.42, ARM + 1.42, top)
     at = lambda x, y: (x - deck.o[0], y)
     k.vent(deck, *at(2.95, .55), .95, .74, 7)
-    k.hatch(deck, *at(2.15, -.8), .5, .36, r=.05, handle=False, mat="hull_dark")
+    k.hatch(deck, *at(2.15, -.8), .5, .36, r=.05, handle=False, mat="hull_iron")
     k.vent(deck, *at(5.35, -.5), .7, .56, 5)
     k.vent(deck, *at(7.15, .62), .5, .6, 4, across=False)
-    k.pod(deck, *at(10.55, -.55), .6, .58, .05, .012, "black", .06)
-    k.ring(deck.moved(*at(10.55, -.55)), rounded(0, 0, .56, .54, .07), rounded(0, 0, .34, .32, .05), .17, .02, "gun",
+    k.pod(deck, *at(10.55, -.55), .6, .58, .03, .008, "black", .06)
+    k.ring(deck.moved(*at(10.55, -.55)), rounded(0, 0, .56, .54, .07), rounded(0, 0, .34, .32, .05), .08, .02, "gun",
            "SensorWell", far=True)
-    k.plate(deck.moved(*at(10.55, -.55)), rounded(0, 0, .3, .28, .05), .11, .03, "glass", "SensorEye")
+    k.plate(deck.moved(*at(10.55, -.55)), rounded(0, 0, .3, .28, .05), .05, .012, "glass", "SensorEye")
     for x, y in ((4.2, -1.24), (8.0, 1.24), (11.1, 1.2), (1.62, 1.24)):
         k.lamp(deck, *at(x, y), .15, .075, color="lamp_green")
     for x, y, w, h in ((3.95, .95, .42, .2), (6.35, -1.05, .5, .18), (9.1, 1.1, .5, .16), (9.7, -1.1, .34, .2)):
-        k.pod(deck, *at(x, y), w, h, .13, .02, "hull_dark", .03)
-        k.bolt(deck, *at(x + w * .3, y), .02, z=.13)
+        k.pod(deck, *at(x, y), w, h, .045, .012, "hull_iron", .03)
     for i in range(3):
-        k.pod(deck, *at(6.35 + i * .17, .1), .09, .42, .1, .012, "steel", .02)
+        k.pod(deck, *at(6.35 + i * .17, .1), .07, .36, .035, .010, "hull_iron", .02)
 
     # Chamfered shoulders carry long calm plates.
     for side in (1, -1):
         for a, b in fields:
             f, poly = facet(((a, ARM + side * 1.42, top), (b, ARM + side * 1.42, top),
                              (b, ARM + side * hw, .24), (a, ARM + side * hw, .24)), mid)
-            k.armour(f, poly, (1.9, .8), gap=.022, h=.055, mats=BLUED, notch=.05)
+            k.armour(f, poly, (1.9, .8), mats=CALM, tints=PATCHED)
         f, poly = wall(x0, x1, -.18, .24, ARM + side * hw, side)
-        k.armour(f, poly, (2.3, .6), gap=.022, h=.05, mats={"hull": 5, "hull_light": 2, "hull_dark": 2}, notch=0.)
+        k.armour(f, poly, (2.3, .6), mats={"hull_skin": 1})
         for x in (1.75, 5.1, 9.6):
-            k.lamp(f, x - f.o[0], .02, .12, .06, .045, color="lamp_amber" if side < 0 else "lamp_green")
+            k.lamp(f, x - f.o[0], .02, .12, .06, .015, "lamp_amber" if side < 0 else "lamp_green")
         # Undercut beneath the overhanging armour.
         f, poly = facet(((x0, ARM + side * hw, -.18), (x1, ARM + side * hw, -.18),
                          (x1, ARM + side * 1.44, -.24), (x0, ARM + side * 1.44, -.24)), vec(6, ARM, 2))
-        k.armour(f, poly, (1.2, .6), h=.012, gap=.02, mats=DARK, notch=0., far=False)
+        k.armour(f, poly, (1.2, .6), mats=DARK, far=False)
         side_bay(k, side)
 
     # Keel: radiator bank between two armour ends.
     f, _ = flat(x0, x1, ARM - 1.16, ARM + 1.16, -1.38, -1)
     for a, b in ((x0 + .05, 4.3), (9.3, x1)):
         g, poly = flat(a, b, ARM - 1.14, ARM + 1.14, -1.38, -1)
-        k.armour(g, poly, (1.5, 1.), h=.07, mats=CALM)
+        k.armour(g, poly, (1.5, 1.), mats=CALM)
     for j in (-1, 1):
         g = Frame((6.8, ARM + j * .58, -1.38), (1, 0, 0), (0, 0, -1))
         k.plate(g, rounded(0, 0, 4.8, 1.04, .06), .03, .01, "black", "RadiatorTray")
@@ -90,7 +84,7 @@ def forward_boom(k):
     for side in (1, -1):
         f, poly = facet(((x0 + .05, ARM + side * 1.44, -1.12), (x1, ARM + side * 1.44, -1.12),
                          (x1, ARM + side * 1.16, -1.38), (x0 + .05, ARM + side * 1.16, -1.38)), mid)
-        k.armour(f, poly, (1.7, .6), h=.05, mats=CALM, notch=0.)
+        k.armour(f, poly, (1.7, .6), mats=CALM)
     muzzle(k)
 
 
@@ -100,9 +94,9 @@ def side_bay(k, side):
     for a, b in ((1.42, 4.9), (10.3, 11.48)):
         f, poly = wall(a, b, -1.1, -.27, y, side)
         k.plate(f, poly, .22, .03, "under", "Cheek")
-        k.armour(f.moved(0, 0, .22), poly, (1.25, .8), h=.05, mats=CALM, margin=.025)
+        k.armour(f.moved(0, 0, .22), poly, (1.25, .8), mats=CALM)
     f, _ = wall(1.42, 4.9, -1.1, -.27, y, side)
-    k.hatch(f.moved(0, 0, .22), .5, 0, .8, .52, r=.07, mat="hull_dark")
+    k.hatch(f.moved(0, 0, .22), .5, 0, .8, .52, r=.07, mat="hull_iron")
     k.vent(f.moved(0, 0, .22), -1.05, 0, .62, .42, 5)
     f, poly = wall(4.95, 10.25, -1.1, -.27, y, side)
     k.plate(f, poly, .012, .004, "black", "BayWall")
@@ -120,7 +114,7 @@ def side_bay(k, side):
         k.pod(g, 0, 0, w, .5, .3, .03, "dark", .05)
         k.pod(g.moved(0, 0, .3), -.05, 0, w * .6, .28, .03, .01, "gun", .03)
         k.bolts(g, rect(0, 0, w, .5), .06, z=.3)
-        k.lamp(g.moved(0, 0, .27), w * .36, .1, .05, .05, .02, color="lamp_amber")
+        k.lamp(g.moved(0, 0, .27), w * .36, .1, .05, .05, .015, "lamp_amber")
 
 
 def muzzle(k):
@@ -129,7 +123,7 @@ def muzzle(k):
     f = Frame((11.5, ARM, MUZZLE_Z), (0, 1, 0), (1, 0, 0))
     outer = [(1.84, .66), (1.42, 1.06), (-1.42, 1.06), (-1.84, .66), (-1.84, .2), (-1.42, -.94), (1.42, -.94), (1.84, .2)]
     inner = [(1.3, .44), (.98, .74), (-.98, .74), (-1.3, .44), (-1.3, .14), (-.98, -.62), (.98, -.62), (1.3, .14)]
-    k.ring(f, outer, inner, .4, .05, "hull_dark", "Bumper", far=True, density=1.)
+    k.ring(f, outer, inner, .4, .05, "hull_iron", "Bumper", far=True, density=1.)
     k.plate(f, inner, .06, .01, "black", "FaceWell")
     # Turned barrel: glowing lens deep inside stepped cooling rings.
     barrel = [(.0, .0), (.0, .58), (.18, .58), (.2, .55), (.24, .55), (.26, .58), (.34, .58), (.36, .55), (.4, .55),
@@ -153,8 +147,8 @@ def muzzle(k):
         k.bolt(f, u, v, .045, .02, z=.4)
     for u in (-.9, -.45, 0, .45, .9):
         k.pod(f, u, .9, .3, .12, .43, .015, "gun", .03)
-    k.lamp(f, 1.6, .42, .07, .12, .39, "lamp_green")
-    k.lamp(f, -1.6, .42, .07, .12, .39, "lamp_green")
+    k.lamp(f, 1.6, .42, .07, .12, .015, "lamp_green")
+    k.lamp(f, -1.6, .42, .07, .12, .015, "lamp_green")
 
 
 def neck(k):
@@ -208,7 +202,7 @@ def end_face(k, section, facing):
         rim = [tuple(c * .965 for c in p) for p in (a, b)] + [tuple(c * .80 for c in p) for p in (b, a)]
         for piece in k.split(inset(rim, .02), (1.3, 1.1), keep=0.):
             part = inset(piece, .012)
-            k.plate(f, part, .05, .012, "hull_dark" if i % 2 else "gun", "RimPlate", seed=k.rng.random())
+            k.plate(f, part, .05, .012, "hull_iron" if i % 2 else "gun", "RimPlate", seed=k.rng.random())
         mid = tuple((a[c] + b[c]) * .5 * .885 for c in (0, 1))
         k.pod(f.moved(0, 0, .05), *mid, .2, .2, .05, .012, "dark", .05)
         k.bolt(f, *mid, .045, .025, z=.1)
@@ -220,38 +214,35 @@ def mid_boom(k):
     x0, x1 = -4.55, -.4
     sec = lambda x, t=0.: bevelled(x, ARM, 1.38 - t, .98 - t, 2.02 - t, .36 - t, 2.02 - t, -.98 + t, 1.36 - t, -1.6 + t)
     k.loft([sec(x0, .03), sec(x1, .03)], "under", "Core")
-    bands = ((x0 + .16, -3.2), (-3.12, -1.78), (-1.7, x1 - .16))
+    bands = ((x0 + .10, -2.9), (-2.9, x1 - .10))
     mid = vec(-2.5, ARM, -.3)
     for i, (a, b) in enumerate(bands):
         rows = [sec(a), sec(b)]
-        skin(k, rows, (0, 2, 4, 6), mid, size=(1.5, 1.1), h=.085, mats=CALM, c=.016, notch=.1)
-        skin(k, rows, (1, 5), mid, size=(1.5, .9), h=.085, mats=CALM, c=.016, notch=.1)
-        skin(k, rows, (3,), mid, size=(1.5, 1.2), h=.08, mats={"hull": 4, "hull_dark": 4}, c=.016)
+        skin(k, rows, (0, 2, 4, 6), mid, size=(1.5, 1.1), mats=CALM)
+        skin(k, rows, (1, 5), mid, size=(1.5, .9), mats=CALM)
+        skin(k, rows, (3,), mid, size=(1.5, 1.2), mats={"hull_skin": 1})
         f, poly = flat(a, b, ARM - 1.38, ARM + 1.38, .98)
-        cut = []
-        if i in (0, 1):
-            cut = [rect(.1 - .2 * i, .28, .66, .8)]
-        k.armour(f, poly, (1.5, 1.), h=.085, mats=CALM, c=.016, holes=cut, notch=.1)
-        if cut:
-            k.vent(f, .1 - .2 * i, .28, .52, .66, 5, z=.08, across=False)
+        k.armour(f, poly, (1.5, 1.), mats=CALM, tints=PATCHED)
+        u = .45 - .9 * i
+        k.vent(f, u, .28, .46, .56, 5, across=False, mat="hull_iron")
         for v in (-1.2, 1.2):
             if i != 1:
-                k.lamp(f, .38 if i else -.42, v, .09, .2, .1, "lamp_green" if v > 0 else "lamp_amber")
-    for x in (x0, -3.19, -1.77, x1 - .13):
-        end = x in (x0, x1 - .13)
-        w = .13 if end else .055
-        g = -.07 if end else -.02
+                k.lamp(f, .38 if i else -.42, v, .09, .2, .015, "lamp_green" if v > 0 else "lamp_amber")
+    for x in (x0, x1 - .13):
+        end = True
+        w = .13
+        g = -.022
         rows = [sec(x, g + .03), sec(x + .02, g), sec(x + w - .02, g), sec(x + w, g + .03)]
-        k.loft(rows, "hull_dark" if end else "gun", "Hoop", density=.7, caps=True if end else "hidden")
+        k.loft(rows, "hull_iron" if end else "gun", "Hoop", density=.7, caps=True if end else "hidden")
         if end:
             end_face(k, sec(x1 if x > -2 else x0, -.07), 1 if x > -2 else -1)
     # Side equipment doors.
     for side in (1, -1):
         f, _ = wall(x0, x1, -.98, .36, ARM + side * 2.02, side)
-        k.hatch(f.moved(0, 0, .085), 1.35, -.1, .62, .7, z=.04, r=.07, mat="hull_dark")
-        k.pod(f.moved(0, 0, .085), -1.25, -.25, .5, .26, .07, .015, "dark", .03)
-        k.pod(f.moved(0, 0, .085), -1.25, .22, .16, .36, .05, .01, "hull_dark", .02)
-        k.lamp(f.moved(0, 0, .085), -.02, .38, .1, .06, .018, "lamp_red" if side > 0 else "lamp_green")
+        k.hatch(f.moved(0, 0, .014), 1.35, -.1, .62, .7, r=.07, mat="hull_iron")
+        k.pod(f.moved(0, 0, .014), -1.25, -.25, .5, .26, .07, .015, "dark", .03)
+        k.pod(f.moved(0, 0, .014), -1.25, .22, .16, .36, .05, .01, "hull_iron", .02)
+        k.lamp(f.moved(0, 0, .014), -.02, .38, .1, .06, .015, "lamp_red" if side > 0 else "lamp_green")
 
 
 def drive_frame(k):
@@ -271,15 +262,15 @@ def drive_frame(k):
             f, _ = wall(a + .1, b - .1, -.9, .1, y - side * .16, side)
             k.clutter(f, rect(0, 0, b - a - .25, .9), 7, z=(.02, .1))
         f, poly = wall(x0 + .05, x1 - .05, .14, .4, y + side * .14, side)
-        k.armour(f, poly, (1.1, .5), h=.03, mats={"hull_dark": 3, "gun": 3}, notch=0.)
+        k.armour(f, poly, (1.1, .5), mats={"hull_iron": 1})
         for x in (-8.1, -7.2, -6.1, -5.0):
             k.bolt(f, x - f.o[0], 0, .035, .02, z=.03)
     k.box((x0 + .15, ARM - 1.56, -.95), (x1, ARM + 1.56, -.05), .05, "under", "Tray", density=.3)
     f, poly = flat(x0 + .2, x1 - .05, ARM - 1.5, ARM + 1.5, -.05)
-    k.armour(f, poly, (.9, .8), h=.03, mats=DARK, notch=.2, gap=.03)
+    k.armour(f, poly, (.9, .8), mats=DARK)
     k.clutter(f.moved(0, 0, .03), rect(0, 0, 4, 2.9), 34, z=(.04, .2))
     f, poly = flat(x0 + .2, x1 - .05, ARM - 1.5, ARM + 1.5, -.95, -1)
-    k.armour(f, poly, (1.3, .9), h=.05, mats={"gun": 4, "hull_dark": 3}, gap=.03)
+    k.armour(f, poly, (1.3, .9), mats={"gun": 1})
     for x in (-7.9, -6.7, -5.5):
         k.pod(f, x - f.o[0], 0, .16, 2.9, .2, .03, "dark", .03)
     k.vent(f, .55, .7, .8, .6, 6)
@@ -291,14 +282,14 @@ def drive_frame(k):
     rows = []
     for dy, t in ((-.42, .1), (-.3, 0), (1.1, 0), (1.22, .1)):
         rows.append([(-5.95 + x * (1 - t), ARM + dy, .34 + (z - .34) * (1 - t)) for x, z in top])
-    k.loft(rows, "hull_light", "Accumulator", density=1.)
+    k.loft(rows, "hull_white", "Accumulator", density=1.)
     f = Frame((-5.95, ARM + .4, .94), (1, 0, 0), (0, 0, 1))
-    k.armour(f, rect(0, 0, 1.6, 1.3), (1.0, .8), h=.03, mats={"hull_light": 3, "hull": 2}, margin=.03, holes=[rect(0, 0, .74, .64)])
+    k.armour(f, rect(0, 0, 1.6, 1.3), (1.0, .8), mats={"hull_white": 1})
     for u in (-.55, .55):
         k.box((-5.95 + u - .07, ARM - .48, .28), (-5.95 + u + .07, ARM + 1.28, 1.0), .03, "gun", "Strap")
         for v in (-.45, .45):
-            k.bolt(f, u, v, .035, .02, z=.06)
-    k.vent(f, 0, 0, .6, .5, 5, z=.03)
+            k.bolt(f, u, v, .030, .012, z=.06)
+    k.vent(f, 0, 0, .6, .5, 5)
     for side, y in ((1, ARM + 1.36), (-1, ARM - .56)):
         k.tube(((-6.9, y, .2), (-6.5, y, .5), (-5.4, y, .5), (-5., y, .2)), .05, "copper", "Coolant", 10, .2)
     for i, y in enumerate((ARM + .1, ARM + .4, ARM + .7)):
@@ -325,11 +316,10 @@ def drives(k):
             radial = vec(0, cos(a), sin(a))
             f = Frame(o + vec(.78, 0, 0) + radial * .285, radial, (-1, .0, .0))
             k.plate(f, rect(0, 0, .3, .035), .14, .008, "steel", "Stator", base=.0, far=False, density=.7)
-        for i in range(16):
-            a = (i + .5) * tau / 16
+        for i in range(20):
+            a = i * tau / 20
             radial = vec(0, cos(a), sin(a))
-            f = Frame(o + vec(.42, 0, 0) + radial * .765, (1, 0, 0), radial)
-            k.plate(f, [(-.36, -.07), (.34, -.09), (.34, .09), (-.36, .07)], .055, .014, "dark", "Petal", base=.03)
+            k.plate(Frame(o + vec(.42, 0, 0) + radial * .775, ax, radial), [(-.40, -.098), (.44, -.108), (.44, .108), (-.40, .098)], .055, .012, "barrel", "Petal", base=.05)
         # Faceted cowl in two armour stages, tapering to the feed manifold.
         def octo(x, r, sq=.42):
             b = r * sq * 1.35
@@ -338,12 +328,12 @@ def drives(k):
         rows = [octo(-10.84, .80), octo(-10.1, .86), octo(-9.5, .80), octo(-8.95, .52)]
         k.loft(rows, "under", "CowlCore")
         centre = vec(-10, y, DRIVE_Z)
-        for (a, b), mats in zip(zip(rows, rows[1:]), ({"hull_light": 1}, {"hull": 1}, {"hull_light": 2, "hull": 1})):
-            skin(k, [a, b], range(8), centre, size=(1.5, 1.), h=.07, c=.016, mats=mats, gap=.03, margin=.008, notch=0.)
+        for (a, b), mats in zip(zip(rows, rows[1:]), ({"hull_white": 1}, {"hull_skin": 1}, {"hull_white": 1})):
+            skin(k, [a, b], range(8), centre, size=(1.5, 1.), mats=mats)
         f = Frame((-10.45, y, DRIVE_Z + .9), (1, 0, 0), (0, 0, 1))
-        k.vent(f, 0, 0, .42, .4, 4, z=.03)
+        k.vent(f, 0, 0, .42, .4, 4)
         f = Frame((-10.45, y, DRIVE_Z - .9), (1, 0, 0), (0, 0, -1))
-        k.vent(f, 0, 0, .42, .4, 4, z=.03)
+        k.vent(f, 0, 0, .42, .4, 4)
         # Feed manifold.
         k.lathe((-9.05, y, DRIVE_Z), ax, [(0, 0), (0, .5), (.1, .5), (.12, .42), (.3, .42), (.32, .47), (.4, .47), (.42, 0)], "dark", "Manifold", 24)
         for i in range(6):
@@ -381,7 +371,7 @@ def wing_root(k):
     k.box((-6.5, 2.5, -.42), (-5.6, 5.1, .2), .06, "dark", "Link")
     for up, z in ((1, .2), (-1, -.42)):
         f = Frame((-6.05, 3.95, z), (0, 1, 0), (0, 0, up))
-        k.armour(f, rect(0, 0, 1.9, .84), (.9, .9), h=.06, mats={"gun": 3, "hull_dark": 2}, notch=.3)
+        k.armour(f, rect(0, 0, 1.9, .84), (.9, .9), mats={"gun": 1})
         k.pod(f.moved(0, 0, .06), .1, 0, .8, .3, .05, .015, "dark", .05)
     for x in (-6.75, -5.35):
         k.box((x - .3, 4.5, -.5), (x + .3, 5.05, .3), .08, "gun", "Knuckle", cut=.1)
@@ -446,58 +436,56 @@ def bridge(k):
 
     # Aft cap in graphite armour, then light bands growing calmer toward the nose.
     for i in range(5):
-        k.armour(*patch(-9.55, -8.1, i, i + 1), size=(1.3, .9), h=.06, mats={"gun": 5, "dark": 2, "hull_dark": 1}, gap=.03)
+        k.armour(*patch(-9.55, -8.05, i, i + 1), size=(1.3, .9), mats={"gun": 1})
     for i in range(5):
-        k.armour(*patch(-8.0, -7.72, i, i + 1), size=(1, 1.2), h=.1, mats={"hull_dark": 2, "hull": 2}, notch=0., margin=.01)
-    deck, _ = patch(-7.66, -5.6, 0, 1)
-    top1, poly1 = patch(-7.66, -5.3, 0, 1)
-    hole = [rect(.15, *_v(top1, .78), 1.15, .86)]
-    k.armour(top1, poly1, (1.3, .9), h=.07, mats=BLUED, holes=hole)
-    k.hatch(top1, .15, _v(top1, .78)[0], .98, .7, r=.12, mat="hull_light")
-    top2, poly2 = patch(-5.25, -3.5, 0, 1)
-    k.armour(top2, poly2, (1.2, .9), h=.075, mats=BLUED, holes=[rect(.2, _v(top2, .72)[0], .66, .66)])
-    k.pod(top2, .2, _v(top2, .72)[0], .56, .56, .06, .012, "hull_dark", .1)
+        k.armour(*patch(-8.05, -7.70, i, i + 1), size=(1, 1.2), mats={"hull_iron": 1})
+    top1, poly1 = patch(-7.70, -5.28, 0, 1)
+    k.armour(top1, poly1, (1.3, .9), mats=CALM, tints=PATCHED)
+    k.hatch(top1, .15, _v(top1, .78)[0], .98, .7, r=.12, mat="hull_white")
+    top2, poly2 = patch(-5.28, -3.5, 0, 1)
+    k.armour(top2, poly2, (1.2, .9), mats=CALM, tints=PATCHED)
+    k.pod(top2, .2, _v(top2, .72)[0], .56, .56, .06, .012, "hull_iron", .1)
     k.ring(top2.moved(.2, _v(top2, .72)[0], .06), rounded(0, 0, .46, .46, .1, 2), rounded(0, 0, .3, .3, .06, 2), .05, .012, "gun", "Port")
     k.plate(top2.moved(.2, _v(top2, .72)[0], .06), rounded(0, 0, .3, .3, .06, 2), .02, .006, "glass", "PortGlass")
-    top3, poly3 = patch(-3.45, -1.35, 0, 1)
-    k.armour(top3, poly3, (1.3, .9), h=.07, mats=BLUED, holes=[rect(-.3, _v(top3, .85)[0], .62, .5)])
+    top3, poly3 = patch(-3.5, -1.32, 0, 1)
+    k.armour(top3, poly3, (1.3, .9), mats=CALM, tints=PATCHED)
     k.vent(top3, -.3, _v(top3, .85)[0], .5, .36, 5)
     # Shoulders.
-    for x0, x1 in ((-7.66, -5.3), (-5.25, -3.5), (-3.45, -1.2), (-1.15, .1), (.15, 1.45)):
+    for x0, x1 in ((-7.70, -3.5), (-3.5, -1.2), (-1.2, 1.45)):
         f, poly = patch(x0, x1, 1, 2)
-        k.armour(f, poly, (1.5, 1.05), h=.07, mats=BLUED, c=.012)
-    f, _ = patch(-3.45, -1.2, 1, 2)
-    k.hatch(f, .1, .05, .8, .5, r=.08, mat="hull_dark", z=.095)
-    f, _ = patch(-7.66, -5.3, 1, 2)
+        k.armour(f, poly, (1.5, 1.05), mats=CALM, tints=PATCHED)
+    f, _ = patch(-3.5, -1.2, 1, 2)
+    k.hatch(f, .1, .05, .8, .5, r=.08, mat="hull_iron")
+    f, _ = patch(-7.70, -5.28, 1, 2)
     for u in (-.8, .8):
-        k.pod(f, u, -.45, .36, .2, .13, .025, "hull_dark", .04)
-        k.lamp(f, u, .5, .1, .07, .085, "lamp_green")
+        k.pod(f, u, -.45, .36, .2, .13, .025, "hull_iron", .04)
+        k.lamp(f, u, .5, .1, .07, .015, "lamp_green")
     # Overhanging eaves above and below the wing bay.
     for z0, z1, zi, sign in ((.56, .40, .62, 1), (-.66, -.50, -.7, -1)):
         rows = [[(x, 2.5, zi + sign * .2), (x, 3.0, z0 + sign * .17), (x, 3.38, z0), (x, 3.38, z1), (x, 2.5, z1)] for x in (-7.72, -4.45)]
         k.loft(rows, "gun", "Eave", density=.9)
         f, poly = wall(-7.66, -4.5, min(z0, z1), max(z0, z1), 3.38)
-        k.armour(f, poly, (.9, .5), h=.03, mats={"hull_dark": 1, "hull": 1}, notch=0., margin=.008)
+        k.armour(f, poly, (.9, .5), mats={"hull_iron": 1})
     # Forward cheek closes the bay with a raked leading edge.
     cheek = [[(x, 2.5, .6), (x, 3.3, .56), (x, 3.33, -.64), (x, 2.5, -.7)] for x in (-4.45, -3.45)]
     k.loft(cheek, "under", "CheekCore")
     f, poly = wall(-4.45, -3.5, -.6, .52, 3.34)
     poly = clip(poly, -.8, .6, .52)
-    k.armour(f, poly, (1.1, 1.2), h=.08, mats=CALM, notch=0.)
+    k.armour(f, poly, (1.1, 1.2), mats=CALM)
     for i in (2,):
-        for x0, x1 in ((-3.45, -1.2), (-1.15, .2), (.25, 1.4)):
+        for x0, x1 in ((-3.5, -1.2), (-1.2, 1.42)):
             f, poly = patch(x0, x1, i, i + 1)
-            k.armour(f, poly, (1.35, .8), h=.07, mats=CALM, holes=[rect(-.55, -.02, .86, .6)] if x0 < -3 else ())
-    f, _ = patch(-3.45, -1.2, 2, 3)
+            k.armour(f, poly, (1.35, .8), mats=CALM)
+    f, _ = patch(-3.5, -1.2, 2, 3)
     k.vent(f, -.55, -.02, .7, .44, 6)
     k.pod(f, .5, .05, .6, .4, .11, .02, "gun", .05)
     k.bolts(f, rect(.5, .05, .6, .4), .06, z=.11)
-    f, _ = patch(-1.15, .2, 2, 3)
-    k.pod(f, 0, 0, .5, .3, .1, .02, "hull_dark", .04)
+    f, _ = patch(-1.2, 1.42, 2, 3)
+    k.pod(f, 0, 0, .5, .3, .1, .02, "hull_iron", .04)
     # Lower flanks and belly.
-    for x0, x1 in ((-7.66, -5.5), (-5.45, -3.5), (-3.45, -1.2), (-1.15, 1.45)):
-        k.armour(*patch(x0, x1, 3, 4), size=(1.5, .9), h=.06, mats={"hull": 4, "hull_dark": 4, "gun": 1})
-        k.armour(*patch(x0, x1, 4, 5), size=(1.6, 1.1), h=.06, mats={"hull_dark": 4, "gun": 2, "hull": 2})
+    for x0, x1 in ((-7.70, -3.5), (-3.5, -1.2), (-1.2, 1.45)):
+        k.armour(*patch(x0, x1, 3, 4), size=(1.5, .9), mats={"hull_skin": 1})
+        k.armour(*patch(x0, x1, 4, 5), size=(1.6, 1.1), mats={"hull_iron": 1})
     belly(k)
     stern(k)
     nose(k)
@@ -514,7 +502,7 @@ def belly(k):
     side = -1 if f.v[1] < 0 else 1
     for u in (-.95, .95):
         # Skid doors on both sides of the keel.
-        k.hatch(f, u, side * .95, 1.5, .82, z=.03, r=.08, mat="hull_dark")
+        k.hatch(f, u, side * .95, 1.5, .82, r=.08, mat="hull_iron")
     k.box((-7.4, .0, -1.68), (-1.4, .2, -1.4), .0, "gun", "Keel", bottom=True)
     for x in (-6.9, -5.9, -4.9, -3.9, -2.9, -1.9):
         k.box((x - .1, .0, -1.73), (x + .1, .3, -1.45), .0, "dark", "KeelClamp", bottom=True)
@@ -533,7 +521,7 @@ def stern(k):
     k.lathe(f.at(u(1.12), 0, .03), (-1, 0, 0), [(0, 0), (0, .2), (.12, .2), (.14, .17), (.06, .14), (.06, 0)], "steel", "Service", 24)
     for z in (-.5, .5):
         k.pod(f.moved(0, 0, .05), u(.55), z, .7, .16, .07, .015, "dark", .03)
-        k.lamp(f.moved(0, 0, .0), u(1.15), z * .76, .1, .06, .05, "lamp_red")
+        k.lamp(f.moved(0, 0, .0), u(1.15), z * .76, .1, .06, .015, "lamp_red")
 
 
 def nose(k):
@@ -554,41 +542,23 @@ def nose(k):
     shell.append([(1.45, 0, .86), (1.45, .53, .84), (1.45, .93, .34), (1.45, .93, -.3), (1.45, 0, -.3)])
     shell.append([(2.12, 0, .4), (2.1, .45, .4), (2.05, .7, .1), (2.0, .7, -.3), (2.12, 0, -.3)])
     k.loft(shell, "black", "Tub", closed=False)
-    glazing = dict(h=.03, c=.012)
-    for name, pts in (("Windscreen", (r1, R1, W, w)), ("Quarter", (R1, W, S)), ("Side", (R1, S, M)),
-                      ("Chin", (w, W, C, c)), ("ChinSide", (W, S, D, C))):
-        f, poly = facet(pts, inner)
-        pane = inset(poly, .045)
-        k.plate(f.moved(0, 0, -.03) if f.warp is None else f, pane, .03, .012, "glass", name, base=.05, pane=True)
-    f, poly = facet((R0, R1, M, Q), inner)
-    k.armour(f, poly, (1.2, 1.), h=.07, mats={"gun": 3, "hull_dark": 1})
-    k.hatch(f, -.1, 0, .6, .36, r=.06, mat="hull_dark", handle=False, z=.095)
-    f, poly = facet((r0, R0, R1, r1), inner)
-    k.armour(f, poly, (1.3, 1.), h=.07, mats={"gun": 3, "dark": 1}, holes=[rect(-.2, 0, .8, .5)])
-    k.hatch(f, -.2, 0, .7, .42, r=.1, mat="hull_dark", handle=False)
-    # Window frames with welded nodes.
-    bars = ((r1, R1), (R1, W), (w, W), (R1, S), (W, S), (R1, M), (M, S), (W, C), (c, C), (C, D), (S, D), (R1, R0), (M, Q), (R0, Q))
-    for p, q in bars:
-        if p[1] == 0:
-            p = p - vec(0, .02, 0)
-        k.rod(p, q, .062, "gun", "Frame", 8, c=.012)
-    for p in (R1, W, S, M, C, D, R0, Q):
-        k.lathe(p - vec(0, 0, .065), (0, 0, 1), [(0, 0), (0, .05), (.03, .075), (.1, .075), (.13, .05), (.13, 0)], "gun", "Node", 12)
-    # Slim mullions split the large panes.
     mix = lambda a, b, t: a + (b - a) * t
-    centre = vec(0, .02, 0)
-    ribs = [(r1 - centre, w - centre, .05), (mix(r1, w, .5) - centre, mix(R1, W, .5), .034), (w - centre, c - centre, .05),
-            (mix(R1, S, .52), mix(R1, W, .5), .03), (mix(R1, M, .5), mix(S, M, .42), .03),
-            (mix(w, W, .5), mix(c, C, .5), .03), (mix(W, C, .5), mix(S, D, .5), .03)]
-    for p, q, radius in ribs:
-        k.rod(p, q, radius, "gun", "Rib", 8, c=.008)
+    T, U = mix(r1, w, .5), mix(R1, W, .5)
+    nodes = dict(r1=r1, R1=R1, T=T, U=U, w=w, W=W, S=S, M=M, c=c, C=C, D=D)
+    k.canopy(nodes, (("r1", "R1", "U", "T"), ("T", "U", "W", "w"), ("R1", "U", "S"), ("U", "W", "S"), ("R1", "S", "M"), ("w", "W", "C", "c"), ("W", "S", "D", "C")), inner, .062)
+    f, poly = facet((R0, R1, M, Q), inner)
+    k.armour(f, poly, (1.2, 1.), mats={"gun": 1})
+    k.hatch(f, -.1, 0, .6, .36, r=.06, mat="hull_iron", handle=False)
+    f, poly = facet((r0, R0, R1, r1), inner)
+    k.armour(f, poly, (1.3, 1.), mats={"gun": 1})
+    k.hatch(f, -.2, 0, .7, .42, r=.1, mat="hull_iron", handle=False)
     # Coaming around the base of the canopy.
     k.tube(((-1.3, 1.43, 1.02), (.38, 1.25, .74), (1.5, 1.03, .34), (1.66, 1.06, -.22), (2.58, .52, -.27), (2.66, -.03, -.27)),
-           .072, "hull_dark", "Coaming", 8, .14, density=1.)
+           .072, "hull_iron", "Coaming", 8, .14, density=1.)
     # Collar plates where the chin meets the shoulder bulkhead.
     f = Frame((1.42, 0, -.35), (0, 1, 0), (1, 0, 0))
     for v in (-.42, .2):
-        k.pod(f, 1.3, v, .26, .2, .06, .015, "hull_dark", .04)
+        k.pod(f, 1.3, v, .26, .2, .06, .015, "hull_iron", .04)
     # Chin below the glazing.
     chin = [[(1.2, 0, -.2), (1.2, 1.16, -.2), (1.2, 1.2, -.6), (1.2, .9, -.98), (1.2, 0, -1.0)],
             [(1.7, 0, -.26), (1.7, 1.02, -.26), (1.7, 1.06, -.6), (1.7, .84, -.92), (1.7, 0, -.94)],
@@ -597,10 +567,10 @@ def nose(k):
     for a, b in zip(chin, chin[1:]):
         for i in (1, 2, 3):
             f, poly = facet((a[i], b[i], b[i + 1], a[i + 1]), vec(1.5, 0, -.5))
-            k.armour(f, poly, (1., .6), h=.045, mats=CALM, notch=0.)
+            k.armour(f, poly, (1., .6), mats=CALM)
     f = Frame((2.64, 0, -.43), (0, 1, 0), (1, 0, 0))
-    k.plate(f, [(.01, -.33), (.42, -.33), (.47, -.13), (.47, .12), (.01, .12)], .04, .01, "hull_dark", "NosePlate")
-    k.vent(f.moved(0, 0, .04), .24, -.1, .3, .22, 4, z=.01)
+    k.plate(f, [(.01, -.33), (.42, -.33), (.47, -.13), (.47, .12), (.01, .12)], .04, .01, "hull_iron", "NosePlate")
+    k.vent(f.moved(0, 0, .04), .24, -.1, .3, .22, 4)
     # Twin sensor barrels on each cheek.
     for z in (-.06, -.46):
         o = vec(1.3, 1.36, z)
@@ -614,15 +584,15 @@ def markings(k):
     """Stencil carriers with their own texture space on each side."""
     k.prefix = "Mark_"
     f = Frame((9.45, ARM + .5, .66), (1, 0, 0), (0, 0, 1))
-    k.plate(f, rect(0, 0, 1.5, .5), .07, .012, "hull_light", "Number", unique=True, text="TB-07", ink="dark")
+    k.plate(f, rect(0, 0, 1.5, .5), .018, .002, "hull_skin", "Number", unique=True, decals=(("text", 0, 0, .26, "TB-07"),))
     f, _ = wall(1.42, 4.9, -1.1, -.27, ARM + 1.44, 1)
-    k.plate(f.moved(-.33, .2, .28), rounded(0, 0, .74, .26, .02), .016, .004, "hull_light", "Warning", unique=True, text="LASER", ink="red")
-    f = Frame((-2.45, ARM + 2.1, -.5), (1, 0, 0), (0, 1, 0))
-    k.plate(f, rounded(0, 0, 1.1, .36, .03), .016, .004, "hull_light", "Fleet", unique=True, text="TUF-24", ink="dark")
+    k.plate(f.moved(-.33, .2, .28), rounded(0, 0, .74, .26, .02), .018, .003, "hull_white", "Warning", unique=True, text="LASER", ink="red")
+    f = Frame((-2.45, ARM + 2.02, -.5), (1, 0, 0), (0, 1, 0))
+    k.plate(f, rect(0, 0, 1.1, .36), .018, .002, "hull_skin", "Fleet", unique=True, decals=(("text", 0, 0, .18, "TUF-24"),))
 
 
 def build():
-    k = Kit(seed=2407)
+    k = Kit(seed=2407, g=1.5)
     for section in (forward_boom, neck, mid_boom, drive_frame, drives, wing_root, bridge, markings):
         section(k)
     return k.finish()
@@ -644,3 +614,4 @@ LIVERY = {  # Warning bands at the muzzles and around the drive cowls, soot at b
               ("Mark", (10.82, 10.90), (4.4, 99), (-.2, 99), "solar"), ("Drive", (-9.66, -9.56), ANY, ANY, "solar")),
     "soot": ((-10.3, -11.3, 4.2, .55, .25), (11.5, 12.0, 4.2, .6, .1)),
 }
+SHOTS = {"concept": ((6.0, -19.5, 26.5), (-.4, -1.2, -.2), 43)}

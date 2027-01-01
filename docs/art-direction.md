@@ -5,6 +5,11 @@ identify drives, weapons and the command section as the camera moves in.
 The silhouettes come first. All lengths, vertical profiles, names, markings and
 construction details are new design decisions.
 
+Terran surfaces are smooth, thin skins with engraved hairline seams, small
+fittings and soft wear, as painted in `images/terrans_renders/`. Thick plates with
+wide gaps read as toy blocks. The full rules are under "Design philosophy" in
+`docs/ai-blender-pipeline.md`.
+
 ## Reference notes
 
 The adjacent `../Real-Space` checkout at `987c72b` contains two atlases. In

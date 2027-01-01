@@ -281,6 +281,15 @@ class Body:
         lo, hi = max(x - .05, self.xs[0]), min(x + .05, self.xs[-1])
         return Frame(self.at(x, t, h), self.on(hi, t) - self.on(lo, t), self.normal(x, t))
 
+    def arc(self, x, r, a0=0., a1=180., step_=12.):
+        """Body coordinates of a plan-view circle around (x, 0), for ring seams on domes. Angles run from +X."""
+        m = max(2, int(abs(a1 - a0) / step_) + 1)
+        pts = []
+        for a in np.radians(np.linspace(a0, a1, m)):
+            px = float(np.clip(x + r * cos(a), self.xs[0], self.xs[-1]))
+            pts.append((px, self.t_of(px, y=min(r * sin(a), self.keys(px)[0] * .999))))
+        return tuple(pts)
+
     def t_of(self, x, y=None, z=None):
         """Section coordinate on the outer side nearest to a given Y (upper half) or Z."""
         ys, zs, run, _ = self.section(x)
@@ -340,7 +349,9 @@ def _plate_shape(frame, poly, h, c, base, bottom, chamfered):
 
 
 class Kit:
-    def __init__(self, seed=7):
+    def __init__(self, seed=7, g=1., tints=("shade", "light")):
+        """`g` scales generated surface details for larger ships. `tints` colours their paint patches."""
+        self.g, self.tints = g, tints
         self.parts = []
         self.rng = random.Random(seed)
         self.counts = {}
@@ -432,47 +443,134 @@ class Kit:
                 out += self.split(piece, size, keep, ratios, depth - 1)
         return out
 
-    def armour(self, frame, poly, size=(1.6, .9), gap=.022, h=.06, margin=.02, mats=None, step=.012,
-               c=.01, name="Armour", notch=.12, holes=(), keep=.15, far=True, density=1., **style):
-        """Tile one facet with separate plates. Outlines in `holes` stay open for equipment."""
-        mats = mats or {"hull": 8, "hull_light": 3, "hull_dark": 2}
-        field_ = inset(poly, margin) if margin else ccw(poly)
-        pieces = [field_]
-        for hole in holes:
-            # Cut around the bounding box of each hole so every remaining piece stays convex.
-            u0, u1 = min(p[0] for p in hole), max(p[0] for p in hole)
-            v0, v1 = min(p[1] for p in hole), max(p[1] for p in hole)
-            rest = []
-            for piece in pieces:
-                left = clip(piece, 1, 0, u0)
-                right = clip(piece, -1, 0, -u1)
-                mid = clip(piece, -1, 0, -u0)
-                mid = mid and clip(mid, 1, 0, u1)
-                low = mid and clip(mid, 0, 1, v0)
-                high = mid and clip(mid, 0, -1, -v1)
-                rest += [p for p in (left, right, low, high) if p]
-            pieces = rest
+    def armour(self, frame, poly, size=(1.6, .9), mats=None, h=.014, **kw):
+        """One engraved panel whose finish is drawn from weighted `mats`."""
+        mats = mats or {"hull_skin": 1}
+        mat = self.rng.choices(list(mats), list(mats.values()))[0]
+        return self.panel(frame, poly, mat, size, h=h, **kw)
+
+    # -- Fine skins --------------------------------------------------------
+    def panel(self, frame, poly, mat="hull_skin", size=(1.25, .8), h=.014, c=.005, name="Panel", base=.05, seams=None, decals=(),
+              busy=1., g=None, tints=None, jog=.5, **kw):
+        """One thin plate for a whole facet. Panel lines and service details are engraved by the painter."""
+        g, tints = g or self.g, tints or self.tints
+        poly = ccw(poly)
+        us, vs = [p[0] for p in poly], [p[1] for p in poly]
+        box = (min(us), max(us), min(vs), max(vs))
+        edges = list(zip(poly, poly[1:] + poly[:1]))
+
+        def fits(u, v):
+            return all((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) > .05 * g * hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges)
+        lines, cells = layout(self.rng, box, size, jog) if seams is None else (list(seams), [])
+        small = min(hypot(q[0] - p[0], q[1] - p[1]) for p, q in edges)
+        return self.plate(frame, poly, h, min(c, small * .2), mat, name, base=base, seams=tuple(lines),
+                          decals=tuple(dress(self.rng, cells, g, busy, tints, fits)) + tuple(decals), **kw)
+
+    def facets(self, rows, edges=None, mat="hull_skin", closed=False, core="under", mats=None, decals=None, middle=None, along=(1, 0, 0), **kw):
+        """Core plus one panel per facet between matching sections. `mats` and `decals` override by edge.
+
+        Decal positions are (x, y or z) in ship space: z on steep facets, y on level ones.
+        """
+        rows = [[vec(p) for p in row] for row in rows]
+        if core:
+            # Sections that do not start on the mirror plane need a closed core.
+            self.loft(rows, core, "Core", closed=closed or rows[0][0][1] > 1e-6)
+        n = len(rows[0])
+        if middle is None:
+            middle = sum(sum(row) / n for row in rows) / len(rows)
+            if not closed:
+                middle[1] = 0.
         made = []
-        for piece in pieces:
-            for panel in self.split(piece, size, keep):
-                outline = inset(panel, gap / 2)
-                if not outline or abs(area2(outline)) < .004:
-                    continue
-                if len(outline) == 4 and self.rng.random() < notch:
-                    # Clip one corner so the layout does not read as a plain grid.
-                    i = self.rng.randrange(4)
-                    a, p, b = outline[i - 1], outline[i], outline[(i + 1) % 4]
-                    la, lb = hypot(a[0] - p[0], a[1] - p[1]), hypot(b[0] - p[0], b[1] - p[1])
-                    cut = min(.16, la * .3, lb * .3)
-                    pa = tuple(p[k] + (a[k] - p[k]) * cut / la for k in (0, 1))
-                    pb = tuple(p[k] + (b[k] - p[k]) * cut / lb for k in (0, 1))
-                    outline = outline[:i] + [pa, pb] + outline[i + 1:]
-                thin = min(hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(outline, outline[1:] + outline[:1]))
-                mat = self.rng.choices(list(mats), list(mats.values()))[0]
-                made.append(self.plate(frame, outline, h + self.rng.choice((0, 0, step, -step)),
-                                       min(c, thin * .2), mat, name, far=far, density=density,
-                                       seed=self.rng.random(), **style))
+        for a, b in zip(rows, rows[1:]):
+            for i in edges if edges is not None else range(n if closed else n - 1):
+                j = (i + 1) % n
+                f, poly = facet((a[i], b[i], b[j], a[j]), middle, along)
+                own = []
+                for kind, x, t, *rest in (decals or {}).get(i, ()):
+                    if min(a[i][0], a[j][0]) <= x <= max(b[i][0], b[j][0]):
+                        k = 2 if abs(f.n[2]) < .6 else 1
+                        u = x - f.o[0]
+                        v = (t - f.o[k] - u * f.u[k]) / f.v[k]
+                        own.append((kind, u, v, *rest))
+                made.append(self.panel(f, poly, (mats or {}).get(i, mat), decals=own, **kw))
         return made
+
+    def cover(self, body, rear, front, t0, t1, mat="hull_skin", size=(1.3, .9), h=.012, c=.005, name="Skin", decals=(), seams=(), busy=1., g=None,
+              tints=None, jog=.5, **kw):
+        """Curved `sheet` with generated panel lines. Decals use body coordinates (x, t)."""
+        g, tints = g or self.g, tints or self.tints
+        lo = lambda e, f: float(e) if np.isscalar(e) else f(p[1] for p in e)
+        x0, x1 = lo(rear, min), lo(front, max)
+        girth = float(np.mean([body.girth(x) for x in np.linspace(x0, x1, 7)]))
+        lines, cells = layout(self.rng, (x0, x1, t0 * girth, t1 * girth), size, jog)
+        flat_ = lambda path: tuple((u, v / girth) for u, v in path)
+        marks = tuple((kind, u, v / girth, *rest) for kind, u, v, *rest in dress(self.rng, cells, g, busy, tints))
+        return self.sheet(body, rear, front, t0, t1, h, c, mat, name, seams=tuple(map(flat_, lines)) + tuple(seams), decals=marks + tuple(decals), **kw)
+
+    def slab(self, plan, z0, z1, cut=.1, mat="hull_skin", rim=None, under=None, skip=(), rims=None, core="under", name="Slab", size=(1.25, .8),
+             decals=(), belly=True, **kw):
+        """Flat body from an XY outline with chamfered upper and lower edges.
+
+        `skip` lists plan edges without walls, `rims` overrides the finish per edge. Decals use (x, y).
+        """
+        if area2(plan) < 0:
+            raise ValueError("Slab outlines run counter-clockwise")
+        n = len(plan)
+        # Skipped edges stay put, so halves cut on the mirror plane close without a dent.
+        slim = inset(plan, cut)
+        if slim is None:
+            raise ValueError("Slab chamfer is too large")
+        for i in skip:
+            a, b = plan[i], plan[(i + 1) % n]
+            d = hypot(b[0] - a[0], b[1] - a[1])
+            nx, ny = (b[1] - a[1]) / d, -(b[0] - a[0]) / d
+            for j in (i, (i + 1) % n):
+                slim[j] = (slim[j][0] + nx * cut, slim[j][1] + ny * cut)
+        mid = vec(sum(p[0] for p in plan) / n, sum(p[1] for p in plan) / n, (z0 + z1) / 2)
+        if core:
+            stack = [(slim, z0), (plan, z0 + cut), (plan, z1 - cut), (slim, z1)]
+            self.loft([[(x, y, z) for x, y in row] for row, z in stack], core, name + "Core")
+        for z, up in ((z1, 1), (z0, -1))[:2 if belly else 1]:
+            f = Frame((mid[0], mid[1], z), (1, 0, 0), (0, 0, up))
+            at = lambda p: f.local((*p, z))
+            self.panel(f, [at(p) for p in slim], mat if up > 0 else under or mat, size, name=name,
+                       decals=[(kind, *at((x, y)), *rest) for kind, x, y, *rest in decals] if up > 0 else (), **kw)
+        for i in range(n):
+            if i in skip:
+                continue
+            j = (i + 1) % n
+            color = (rims or {}).get(i, rim or mat)
+            p, q, a, b = plan[i], plan[j], slim[i], slim[j]
+            quads = [((*p, z1 - cut), (*q, z1 - cut), (*b, z1), (*a, z1)), ((*p, z0 + cut), (*q, z0 + cut), (*q, z1 - cut), (*p, z1 - cut)),
+                     ((*a, z0), (*b, z0), (*q, z0 + cut), (*p, z0 + cut))]
+            for quad in quads:
+                if abs(quad[0][2] - quad[2][2]) < 1e-4:
+                    continue
+                d = vec(*q, 0) - vec(*p, 0)
+                f, poly = facet(quad, mid, along=d)
+                self.panel(f, poly, color, size, name=name + "Rim", **kw)
+        return Frame((mid[0], mid[1], z1), (1, 0, 0), (0, 0, 1))
+
+    def canopy(self, nodes, panes, inside, w=.055, mat="frame", h=.03, solid=(), lights=True, tint=None):
+        """Faceted cockpit: every pane sits in a flat welded frame. `solid` facets become frame plates."""
+        for names in panes:
+            f, poly = facet([nodes[n] for n in names], inside)
+            hole = inset(poly, w)
+            if hole is None:
+                continue
+            marks = ()
+            if lights:
+                us, vs = [p[0] for p in hole], [p[1] for p in hole]
+                a, b = max(us) - min(us), max(vs) - min(vs)
+                low = min(vs) if f.v[2] >= 0 else max(vs)
+                sign = 1 if f.v[2] >= 0 else -1
+                marks = (("ember", sum(us) / len(us), low + sign * b * .2, a * .55, b * .22),
+                         ("hud", sum(us) / len(us) + a * self.rng.uniform(-.12, .12), sum(vs) / len(vs), min(.2, a * .25), min(.15, b * .25)))[:2 if self.rng.random() < .3 else 1]
+            self.plate(f, inset(poly, w * .6), .006, .002, "glass", "Pane", base=.05, decals=marks, **({"tint": tint} if tint else {}))
+            self.ring(f, poly, hole, h, .006, mat, "PaneFrame", base=.03, far=True)
+        for names in solid:
+            f, poly = facet([nodes[n] for n in names], inside)
+            self.panel(f, poly, mat, (.9, .7), h=h, base=.05, name="Cowl")
 
     # -- Curved work -------------------------------------------------------
     def core(self, body, x0, x1, inset_=.03, mat="under", name="Core", n=18, step=.34, caps=True, half=False):
@@ -487,91 +585,6 @@ class Kit:
         part.lods[1] = self.loft(thin, mat, name, closed=whole, smooth=True, caps=caps).lods[0]
         self.parts.pop()
         return part
-
-    def shell(self, body, x0, x1, t0, t1, h=.05, c=.012, gap=.02, mat="hull", name="Shell", base=.03, far=True,
-              density=1., bend=9., unique=False, **style):
-        """Curved armour plate following `body` between two stations and two section coordinates."""
-        mid, tm = (x0 + x1) / 2, (t0 + t1) / 2
-        seam = (body.y == 0. and t0 <= 1e-6, body.y == 0. and t1 >= 1 - 1e-6)
-        stretch = max(1e-6, np.linalg.norm(body.on(mid + .02, tm) - body.on(mid - .02, tm)) / .04)
-        girth = lambda x: body.girth(x)
-        W = np.mean([sum(np.linalg.norm(np.diff([body.on(x, t) for x in np.linspace(x0, x1, 9)], axis=0), axis=1)) for t in (t0, tm, t1)]) - gap
-        H = np.mean([girth(x) for x in np.linspace(x0, x1, 5)]) * (t1 - t0) - gap * (2 - sum(seam)) / 2
-        if W < .05 or H < .05:
-            return None
-        h = max(h, .012)
-        c = max(.003, min(c, W * .15, H * .15, h * .6 + base * .5))
-
-        def turn(points):
-            ns = [body.normal(*p) for p in points]
-            return sum(np.degrees(np.arccos(np.clip(a @ b, -1, 1))) for a, b in zip(ns, ns[1:]))
-        bx = max(turn([(x, t) for x in np.linspace(x0, x1, 9)]) for t in (t0 + .01, tm, t1 - .01))
-        bt = max(turn([(x, t) for t in np.linspace(t0, t1, 17)]) for x in (x0, mid, x1))
-
-        def build(limit):
-            nu, nv = max(1, int(np.ceil(bx / limit))), max(1, int(np.ceil(bt / limit)))
-            s = Shape()
-
-            def grid(shrink, height):
-                # shrink is the metric distance pulled in from the nominal cell on each free side.
-                rows = []
-                a, b = x0 + shrink / stretch, x1 - shrink / stretch
-                for i in range(nu + 1):
-                    x = a + (b - a) * i / nu
-                    dt = shrink / girth(x)
-                    lo, hi = t0 + (0 if seam[0] else dt), t1 - (0 if seam[1] else dt)
-                    rows.append([])
-                    for j in range(nv + 1):
-                        t = (0. if seam[0] else lo) if j == 0 else (1. if seam[1] else hi) if j == nv else lo + (hi - lo) * j / nv
-                        p = body.at(x, t, height)
-                        if (j == 0 and seam[0]) or (j == nv and seam[1]):
-                            p[1] = 0.
-                        rows[-1].append(len(s.verts))
-                        s.verts.append(p)
-                return rows
-            cap, rim, low = grid(gap / 2 + c, h), grid(gap / 2, h - c), grid(gap / 2, -base)
-            us = [-W / 2 + c + (W - 2 * c) * i / nu for i in range(nu + 1)]
-            v0, v1 = -H / 2 + (0 if seam[0] else c), H / 2 - (0 if seam[1] else c)
-            vs = [v0 + (v1 - v0) * j / nv for j in range(nv + 1)]
-            for i in range(nu):
-                for j in range(nv):
-                    s.face((cap[i][j], cap[i + 1][j], cap[i + 1][j + 1], cap[i][j + 1]),
-                           ((us[i], vs[j]), (us[i + 1], vs[j]), (us[i + 1], vs[j + 1]), (us[i], vs[j + 1])), 0, True)
-            slope, deep = c * sqrt(2), c * sqrt(2) + h - c + base
-
-            def wall(get, n, out, skip):
-                if skip:
-                    return
-                for k in range(n):
-                    a, b = get(k), get(k + 1)
-                    for (top, d0), (bottom, d1) in (((cap, 0.), (rim, slope)), ((rim, slope), (low, deep))):
-                        idx = (bottom[a[0]][a[1]], bottom[b[0]][b[1]], top[b[0]][b[1]], top[a[0]][a[1]])
-                        uv = [(us[q[0]] + out[0] * d, vs[q[1]] + out[1] * d) for q, d in ((a, d1), (b, d1), (b, d0), (a, d0))]
-                        s.face(idx, uv, 0, True)
-            wall(lambda k: (k, 0), nu, (0, -1), seam[0])
-            wall(lambda k: (nu, k), nv, (1, 0), False)
-            wall(lambda k: (nu - k, nv), nu, (0, 1), seam[1])
-            wall(lambda k: (0, nv - k), nv, (-1, 0), False)
-            # Buried underside. Explicit flat triangles cannot fold on strong curves.
-            under = []
-            if nu == 1:
-                for j in range(nv):
-                    under += [(low[0][j], low[0][j + 1], low[1][j]), (low[1][j], low[0][j + 1], low[1][j + 1])]
-            else:
-                under += [(low[1][0], low[0][j], low[0][j + 1]) for j in range(nv)] + [(low[1][0], low[0][nv], low[1][nv])]
-                for i in range(1, nu - 1):
-                    under += [(low[i][0], low[i][nv], low[i + 1][0]), (low[i + 1][0], low[i][nv], low[i + 1][nv])]
-                under += [(low[nu - 1][0], low[nu - 1][nv], low[nu][0])]
-                under += [(low[nu - 1][nv], low[nu][j + 1], low[nu][j]) for j in range(nv)]
-            for tri in under:
-                s.face(tri, ((0, 0), (1, 0), (0, 1)), HIDDEN)
-            s.orient()
-            return s
-        pad = 9.
-        outline = [(-W / 2, -H / 2 - (pad if seam[0] else 0)), (W / 2, -H / 2 - (pad if seam[0] else 0)),
-                   (W / 2, H / 2 + (pad if seam[1] else 0)), (-W / 2, H / 2 + (pad if seam[1] else 0))]
-        return self.add(name, mat, [build(bend), build(bend * 2.7) if far else None], kind="shell", frame=body.frame(mid, tm),
-                        outline=outline, height=h, chamfer=c, density=density, unique=unique, style={**style, "area": (W, H)})
 
     def sheet(self, body, rear, front, t0, t1, h=.03, c=.008, mat="hull", name="Sheet", base=.05, bend=7., density=1.,
               unique=False, far=True, **style):
@@ -672,47 +685,6 @@ class Kit:
         self.parts.pop()
         return part
 
-    def skin(self, body, xs, ts, size=(1.4, 1.), mats=None, holes=(), keep=.15, step=.008, h=.05, ratios=(.36, .42, .5, .58, .64), **kw):
-        """Cover body cells with random curved plates. `holes` are (x0, x1, t0, t1) openings."""
-        mats = mats or {"hull": 8, "hull_light": 3, "hull_dark": 2}
-        made = []
-
-        def cut(x0, x1, t0, t1, depth=6):
-            lx, lt = x1 - x0, (t1 - t0) * body.girth((x0 + x1) / 2)
-            ru, rv = lx / size[0], lt / size[1]
-            if min(lx, lt) < .06:
-                return
-            if depth == 0 or max(ru, rv) < 1 or (max(ru, rv) < 1.7 and self.rng.random() < keep):
-                mat = self.rng.choices(list(mats), list(mats.values()))[0]
-                part = self.shell(body, x0, x1, t0, t1, h + self.rng.choice((0, 0, step, -step)), mat=mat,
-                                  seed=self.rng.random(), **kw)
-                if part:
-                    made.append(part)
-                return
-            k = self.rng.choice(ratios)
-            if ru >= rv:
-                m = x0 + lx * k
-                cut(x0, m, t0, t1, depth - 1), cut(m, x1, t0, t1, depth - 1)
-            else:
-                m = t0 + (t1 - t0) * k
-                cut(x0, x1, t0, m, depth - 1), cut(x0, x1, m, t1, depth - 1)
-        for a, b in zip(xs, xs[1:]):
-            for c, d in zip(ts, ts[1:]):
-                cells = [(a, b, c, d)]
-                for x0, x1, t0, t1 in holes:
-                    rest = []
-                    for p, q, u, v in cells:
-                        if x0 >= q or x1 <= p or t0 >= v or t1 <= u:
-                            rest.append((p, q, u, v))
-                            continue
-                        i, j = max(p, x0), min(q, x1)
-                        rest += [z for z in ((p, i, u, v), (j, q, u, v), (i, j, u, max(u, t0)), (i, j, min(v, t1), v))
-                                 if z[1] - z[0] > 1e-4 and z[3] - z[2] > 1e-4]
-                    cells = rest
-                for cell in cells:
-                    cut(*cell)
-        return made
-
     def line(self, body, points, r, h=0., mat="gun", name="Trim", n=8, every=.2, **kw):
         """Pipe or moulding laid along body coordinates (x, t)."""
         path = []
@@ -722,24 +694,6 @@ class Kit:
             path += [body.at(x0 + (x1 - x0) * i / m, t0 + (t1 - t0) * i / m, h) for i in range(m)]
         path.append(body.at(*points[-1], h))
         return self.tube(path, r, mat, name, n, bend=.04, steps=1, **kw)
-
-    def glaze(self, nodes, panes, bars, inside, r=.05, frame="gun", h=.03, ribs=()):
-        """Faceted canopy: flat panes between named nodes, welded bars and corner castings."""
-        for names in panes:
-            f, poly = facet([nodes[n] for n in names], inside)
-            pane = inset(poly, r * .7)
-            if pane:
-                self.plate(f.moved(0, 0, -.03) if f.warp is None else f, pane, .03, .01, "glass", "Pane", base=.05, pane=True)
-        pull = lambda p: vec(p) - (vec(0, .02, 0) if abs(p[1]) < 1e-6 else 0)
-        for a, b in bars:
-            self.rod(pull(nodes[a]), pull(nodes[b]), r, frame, "Frame", 8, c=r * .2)
-        used = {n for bar in bars for n in bar if nodes[n][1] > 1e-6}
-        for n in sorted(used):
-            self.lathe(vec(nodes[n]) - vec(0, 0, r), (0, 0, 1), [(0, 0), (0, r * .8), (r * .5, r * 1.2), (r * 1.5, r * 1.2), (r * 2, r * .8), (r * 2, 0)],
-                       frame, "Node", 12)
-        mix = lambda a, b: (vec(nodes[a]) + vec(nodes[b])) / 2
-        for (a, b), (c, d) in ribs:
-            self.rod(pull(mix(a, b)), pull(mix(c, d)), r * .55, frame, "Rib", 8, c=.006)
 
     # -- Propulsion --------------------------------------------------------
     def drive(self, exit_, r=.45, length=1.2, petals=12, glow="drive_glow", ribs=5, name="", n=40):
@@ -773,20 +727,40 @@ class Kit:
             self.plate(f, [(-length * .33, -w), (length * .31, -w * 1.25), (length * .31, w * 1.25), (-length * .33, w)], .055 * k, .012 * k,
                        "dark", "Petal", base=.03 * k)
 
-    def turbine(self, exit_, r=.45, length=1.2, body=1.0, ribs=4, petals=12, cowl="gun", name=""):
-        """Drive with a clamped casing and compressor spool running forward for `body` metres."""
-        o, ax, k = vec(exit_), (1, 0, 0), r / .4
-        self.drive(exit_, r, length, petals, ribs=ribs, name=name)
-        a, b = length - .06, length + body * .55
-        self.lathe(o + vec(a, 0, 0), ax, [(0, 0), (0, .45 * k), (.05, .5 * k), ((b - a) * .42, .5 * k), ((b - a) * .46, .46 * k), ((b - a) * .52, .46 * k),
-                                          ((b - a) * .56, .5 * k), ((b - a) * .9, .5 * k), (b - a, .43 * k), (b - a, 0)], cowl, name + "Casing", 36)
-        c = body * .45 + .02
-        self.lathe(o + vec(b - .02, 0, 0), ax, [(0, 0), (0, .36 * k), (c * .2, .36 * k), (c * .24, .30 * k), (c * .5, .30 * k), (c * .54, .34 * k), (c * .8, .33 * k), (c, .22 * k), (c, 0)],
-                   "steel", name + "Spool", 28)
-        for i in range(6):
-            t = (i + .5) * tau / 6
-            radial = vec(0, cos(t), sin(t))
-            self.pod(Frame(o + vec((a + b) / 2, 0, 0) + radial * .5 * k, ax, radial), 0, 0, (b - a) * .6, .2 * k, .05, .012, "hull_dark", .04)
+    def fluted(self, exit_, r=.4, body=1., petals=18, flute="barrel", casing="hull_iron", bands=(.76, .90), name="", n=40):
+        """Drive with dark fluted nozzle petals and a banded casing. `body` and `bands` are in units of r / .4."""
+        q, o, ax = r / .4, vec(exit_), (1, 0, 0)
+        self.drive(o, r, .62 * q, 0, ribs=0, n=n, name=name)
+        w = pi * .383 / petals * .84
+        for i in range(petals):
+            a = (i + .5) * tau / petals
+            radial = vec(0, cos(a), sin(a))
+            self.plate(Frame(o + vec(.32 * q, 0, 0) + radial * .383 * q, ax, radial), [(-.28 * q, -w * q), (.24 * q, -w * 1.07 * q), (.24 * q, w * 1.07 * q), (-.28 * q, w * q)],
+                       .034 * q, .008 * q, flute, name + "Petal", base=.03 * q)
+        rings = [(0, 0), (0, .38), (.02, .43), (.12, .43), (.14, .40), (.36, .40), (.38, .44), (.48, .44), (.50, .40), (.72, .40), (.74, .43), (.82, .43), (.84, .34), (max(body, .9), .32), (max(body, .9), 0)]
+        self.lathe(o + vec(.60 * q, 0, 0), ax, [(x * q, y * q) for x, y in rings], casing, name + "Casing", n)
+        for x in bands:
+            self.lathe(o + vec(x * q, 0, 0), ax, [(a * q, b * q) for a, b in ((0, .385), (0, .414), (.03, .414), (.03, .385))], "copper", name + "Band", n - 4, closed=True)
+
+    def strip(self, frame, pts, w=.1, h=.05, mat="hull_iron", name="Trim", c=.012, base=.03, density=.8, closed=False, **style):
+        """Raised flat trim along a polyline on a work frame, mitred at its corners."""
+        n, rows = len(pts), []
+        way = lambda a, b: np.array((b[0] - a[0], b[1] - a[1])) / hypot(b[0] - a[0], b[1] - a[1])
+        for i in range(n + closed):
+            p = pts[i % n]
+            d1 = way(pts[(i - 1) % n], p) if i or closed else None
+            d2 = way(p, pts[(i + 1) % n]) if i < n - 1 or closed else None
+            d1, d2 = d2 if d1 is None else d1, d1 if d2 is None else d2
+            t = (d1 + d2) / np.linalg.norm(d1 + d2)
+            k = w / 2 / max(.5, t @ d1)
+            rows.append([frame.at(p[0] - t[1] * u, p[1] + t[0] * u, z) for u, z in ((-k, -base), (k, -base), (k, h - c), (k - c, h), (-k + c, h), (-k, h - c))])
+        return self.loft(rows, mat, name, density=density, caps="hidden", **style)
+
+    def flood(self, frame, u, v, r=.13, mat="steel"):
+        """Round floodlight in a turned housing."""
+        k = r / .13
+        self.lathe(frame.at(u, v, 0), frame.n, [(0, 0), (0, .185 * k), (.04 * k, .185 * k), (.075 * k, .165 * k), (.075 * k, .135 * k), (.045 * k, .13 * k), (.045 * k, 0)], mat, "Flood", 28)
+        self.lathe(frame.at(u, v, .035 * k), frame.n, [(0, 0), (0, .13 * k), (.03 * k, .11 * k), (.055 * k, .06 * k), (.06 * k, 0)], "lamp_amber", "FloodLens", 20)
 
     def finish(self):
         """Give lettered and flagged parts their own starboard copy, then return the kit."""
@@ -960,7 +934,7 @@ class Kit:
         for u, v in inset(poly, d) or ():
             self.bolt(frame, u, v, r, z=z, mat=mat)
 
-    def vent(self, frame, u, v, w, h, n=6, z=.06, across=True, mat="dark"):
+    def vent(self, frame, u, v, w, h, n=6, z=.02, across=True, mat="dark"):
         """Recess with a raised bezel and separate angled louvres."""
         f = frame.moved(u, v, 0)
         cut = min(w, h) * .12
@@ -977,12 +951,12 @@ class Kit:
             self.plate(blade, rect(0, 0, size - .03, pitch * .42), z * .95, .005, "steel", "Louvre",
                        base=0., far=False, density=.7)
 
-    def hatch(self, frame, u, v, w, h, z=.06, mat="hull", r=.09, handle=True, **style):
+    def hatch(self, frame, u, v, w, h, z=.012, mat="hull_skin", r=.09, handle=True, **style):
         """Access door: gasket groove, raised lid, corner fasteners and a grab bar."""
         f = frame.moved(u, v, 0)
-        self.plate(f, rounded(0, 0, w + .07, h + .07, r + .02, 2), z - .025, .006, "black", "Gasket", density=.35)
+        self.plate(f, rounded(0, 0, w + .07, h + .07, r + .02, 2), z + .004, .003, "black", "Gasket", density=.35)
         lid = rounded(0, 0, w, h, r, 2)
-        self.plate(f, lid, z + .018, .014, mat, "Hatch", seed=self.rng.random(), hatch=True, **style)
+        self.plate(f, lid, z + .018, .006, mat, "Hatch", decals=(), rimline=.045, **style)
         for su in (-1, 1):
             for sv in (-1, 1):
                 self.bolt(f, su * (w / 2 - r * .95), sv * (h / 2 - r * .95), .024, z=z + .016)
@@ -992,7 +966,7 @@ class Kit:
             self.plate(f.moved(0, -h * .28, z + .022), rect(0, 0, min(.24, w * .34), .035), .03, .008, "steel",
                        "Handle", far=False, density=.6)
 
-    def lamp(self, frame, u, v, w=.14, h=.08, z=.08, color="lamp_green"):
+    def lamp(self, frame, u, v, w=.14, h=.08, z=.015, color="lamp_green"):
         f = frame.moved(u, v, 0)
         self.ring(f, rounded(0, 0, w + .07, h + .07, .025), rounded(0, 0, w, h, .015), z + .034, .008, "dark",
                   "LampFrame")
@@ -1038,6 +1012,68 @@ def facet_any(points):
     return frame, [frame.local(p) for p in pts]
 
 
+def layout(rng, box, size, jog=.5, keep=.15, depth=7):
+    """Concept-style panel lines for a rectangle: staggered splits, many with a chamfered step.
+
+    Returns seam polylines and the clear rectangle (u0, u1, v0, v1) inside every panel.
+    """
+    seams, cells = [], []
+
+    def cut(left, right, low, high, area, depth):
+        u0, u1, v0, v1 = area
+        w, h = u1 - u0, v1 - v0
+        ru, rv = w / size[0], h / size[1]
+        if depth == 0 or min(w, h) <= 0 or max(ru, rv) < 1. or (max(ru, rv) < 1.6 and rng.random() < keep):
+            cells.append(area)
+            return
+        across = ru < rv
+        if across:  # Same work with the axes swapped.
+            left, right, low, high, (u0, u1, v0, v1), w, h = low, high, left, right, (v0, v1, u0, u1), h, w
+        x = u0 + w * rng.choice((.36, .42, .5, .58, .64))
+        s = rng.choice((-1, 1)) * min(w * .16, h * .22, .22 * max(size)) if rng.random() < jog else 0.
+        m, d = v0 + h * rng.uniform(.32, .68), abs(s) / 2
+        path = [(x, low(x)), (x, m - d), (x + s, m + d), (x + s, high(x + s))] if s else [(x, low(x)), (x, high(x))]
+        edge = (lambda v: float(np.interp(v, (m - d, m + d), (x, x + s)))) if s else (lambda v: x)
+        seams.append(tuple((b, a) for a, b in path) if across else tuple(path))
+        for l, r, a, b in ((left, edge, u0, x + min(s, 0)), (edge, right, x + max(s, 0), u1)):
+            if across:
+                cut(low, high, l, r, (v0, v1, a, b), depth - 1)
+            else:
+                cut(l, r, low, high, (a, b, v0, v1), depth - 1)
+    u0, u1, v0, v1 = box
+    cut(lambda v: u0, lambda v: u1, lambda u: v0, lambda u: v1, box, depth)
+    return seams, cells
+
+
+def dress(rng, cells, g=1., busy=1., tints=("shade", "light"), fits=lambda u, v: True):
+    """Sparse service markings for the calm panels of `layout`. `g` scales them for larger ships."""
+    out = []
+    for u0, u1, v0, v1 in cells:
+        w, h, u, v = u1 - u0, v1 - v0, (u0 + u1) / 2, (v0 + v1) / 2
+        if min(w, h) < .16 * g:
+            continue
+        for k in range(2):
+            kind = rng.random() / max(busy, 1e-3)
+            if k:
+                u, v = u0 + w * rng.uniform(.22, .78), v0 + h * rng.uniform(.25, .75)
+            du, dv = (w * .31, h * .31) if kind < .2 and not k else (.13 * g, .05 * g)
+            if not all(fits(u + a * du, v + b * dv) for a in (-1, 1) for b in (-1, 1)):
+                continue
+            if kind < .2 and not k and min(w, h) > .3 * g:
+                out.append(("hatch", u, v, w * rng.uniform(.45, .64), h * rng.uniform(.45, .62), min(w, h) * .09))
+            elif kind < .32:
+                out.append(("slots", u, v, rng.choice((3, 4, 5, 6)), rng.uniform(.14, .24) * g, .09 * g))
+            elif kind < .42:
+                out.append(("print", u, v, rng.uniform(.14, .26) * g, .055 * g))
+            elif kind < .54:
+                out.append(("mark", u, v, rng.uniform(.03, .11) * g, rng.uniform(.022, .035) * g, rng.choice(("red", "solar", "dark", "dark"))))
+            elif kind < .64:
+                out.append(("field", u, v, min(w * .5, .55 * g), min(h * .5, .4 * g), rng.choice(tints)))
+            elif kind < .72:
+                out.append(("hatch", u, v, .13 * g, .09 * g, .02 * g))
+    return out
+
+
 # -- Section helpers -------------------------------------------------------
 def bevelled(x, yc, top_w, top, shoulder_w, shoulder, low_w, low, belly_w, belly):
     """Eight-sided box section centred on yc, listed from the outer top edge round the outside."""
@@ -1065,31 +1101,12 @@ def wall(x0, x1, z0, z1, y, out=1):
     return f, rect(0, 0, x1 - x0, z1 - z0)
 
 
-def plating(kit, rows, edges=None, name="Core", closed=False, core="under", **kw):
-    """Core through matching sections plus armour on its facets. Open rows start and end on Y=0."""
-    rows = [[vec(p) for p in row] for row in rows]
-    kit.loft(rows, core, name, closed=closed)
-    n = len(rows[0])
-    middle = sum(sum(row) / n for row in rows) / len(rows)
-    if not closed:
-        middle[1] = 0.
-    skin(kit, rows, edges if edges is not None else range(n if closed else n - 1), middle, **kw)
-
-
-def bulkhead(kit, row, facing, **kw):
-    """Plate the end of a section and return its frame (u is starboard to port) for equipment."""
-    pts = [vec(p) for p in row]
-    frame = Frame(sum(pts) / len(pts), (0, 1, 0), (facing, 0, 0))
-    kit.armour(frame, ccw([frame.local(p) for p in pts]), **kw)
-    return frame
-
-
 def share(parts):
     """Map each part to an earlier one with identical islands, so repeats reuse its texels."""
     first, owner = {}, []
     for i, p in enumerate(parts):
         key = None
-        if not p.unique and p.kind not in ("shell", "sheet") and not ({"seams", "decals"} & set(p.style)):
+        if not p.unique and p.kind != "sheet" and not ({"seams", "decals"} & set(p.style)):
             uv = tuple(tuple((round(a, 3), round(b, 3)) for a, b in f) for s in p.lods if s for f in s.uvs)
             key = (p.mat, p.density, len(p.lods[0].faces), hash(uv))
             if p.kind == "plate" and max(p.height, *(abs(a) for q in p.outline for a in q)) > .5 and "Drive" not in p.name:

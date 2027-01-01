@@ -52,7 +52,7 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Hornet](art/ships/hornet.blend) · assault fighter | 12 | [Mite](art/ships/mite.blend) · scout interceptor | 12 |
 | [Petrel](art/ships/petrel.blend) · shuttle | 13 | [Nymph](art/ships/nymph.blend) · courier | 13 |
 | [Kestrel](art/ships/kestrel.blend) · interceptor | 14 | [Wasp](art/ships/wasp.blend) · rammer | 15 |
-| [Dart](art/ships/dart.blend) ([v2](art/ships/dart_v2.blend)) · light interceptor | 15 | [Vesper](art/ships/vesper.blend) · pilot fighter | 16 |
+| [Dart](art/ships/dart.blend) · light interceptor | 15 | [Vesper](art/ships/vesper.blend) · pilot fighter | 16 |
 | [Corsair](art/ships/corsair.blend) · strike fighter | 20 | [Scarab](art/ships/scarab.blend) · light fighter | 17 |
 | [Anvil](art/ships/anvil.blend) · heavy bomber | 22 | [Talon](art/ships/talon.blend) · heavy striker | 24 |
 | [Bulwark](art/ships/bulwark.blend) · heavy fighter | 23 | [Sickle](art/ships/sickle.blend) · heavy fighter | 25 |

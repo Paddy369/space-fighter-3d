@@ -25,6 +25,14 @@ FINISHES = {
     "hull_navy": Finish((.098, .118, .165), .25, .44, vary=.10),
     "hull_slate": Finish((.100, .124, .178), .20, .44, vary=.03),
     "hull_skin": Finish((.215, .224, .235), .24, .47, vary=.03),
+    "hull_sand": Finish((.335, .245, .130), .10, .50, vary=.03),
+    "hull_brick": Finish((.200, .084, .046), .12, .50, vary=.04),
+    "hull_white": Finish((.345, .350, .348), .16, .46, vary=.03),
+    "hull_iron": Finish((.092, .096, .102), .42, .46, wear=.45, vary=.05),
+    "hull_olive": Finish((.128, .126, .070), .14, .50, vary=.04),
+    "hull_bronze": Finish((.190, .125, .058), .35, .44, vary=.05),
+    "hull_cobalt": Finish((.080, .096, .150), .15, .42, vary=.03),
+    "plum": Finish((.078, .062, .088), .60, .40, wear=.5, vary=.06),
     "frame": Finish((.118, .120, .122), .60, .38, wear=.8, vary=.05),
     "barrel": Finish((.060, .060, .063), .80, .36, wear=.5, vary=.10),
     "hull_green": Finish((.050, .098, .072), .25, .46, vary=.10),
@@ -220,6 +228,8 @@ def paint(parts, maps, atlas, livery, log=print):
         """Concept-style skin: hairline seams, corner screws and small markings on one continuous surface."""
         style = part.style
         hull = part.mat.startswith("hull")
+        # Larger ships have fewer texels per metre, so engraved details grow with them.
+        g = max(1., px / part.density / .0046)
         x0, y0, turned = spots[(i, 0)] if part.kind == "sheet" else (0, 0, False)
         if part.kind == "sheet":
             box, k = boxes[(i, 0)], scale * part.density
@@ -238,19 +248,25 @@ def paint(parts, maps, atlas, livery, log=print):
             A, B = rel @ part.frame.u.astype(np.float32), rel @ part.frame.v.astype(np.float32)
             face = (N[s] @ part.frame.n.astype(np.float32)) > .8
             place = lambda t: t
-            rim = edge_distance(A, B, part.outline)[0]
+            # True distance to the outline, which also holds for notched plans.
+            loop = [tuple(map(float, p)) for p in part.outline]
+            rim, _ = segments_distance(A, B, list(zip(loop, loop[1:] + loop[:1])))
+        if part.kind == "plate":  # Keep bevel noise from nearby geometry off flat faces.
+            bend[s] = np.where(face[:, None], np.array((0, 0, 1), dtype=np.float32), bend[s])
         edge[s] = np.where(face, 1 - step(0, .016, rim - part.chamfer), .6 * (part.kind == "plate"))
         ink = lambda mask, color, amount=1.: rgb[s].__imul__(1 - (mask * amount)[:, None]).__iadd__(np.asarray(color, dtype=np.float32) * (mask * amount)[:, None])
         solid_ = lambda q: (1 - step(-aa * .7, aa * .7, q)) * face
         line, sheen = np.zeros(A.shape, dtype=np.float32), np.zeros(A.shape, dtype=np.float32)
 
         def groove(dist, width=.0115, depth=.0036):
+            width *= g
             k_ = (1 - step(width * .5 - aa * .4, width * .5 + aa * .8, abs(dist))) * face
             np.maximum(line, k_, out=line)
-            np.maximum(sheen, (1 - step(0, .011, abs(abs(dist) - width * .5 - .008))) * face, out=sheen)
+            np.maximum(sheen, (1 - step(0, .011, abs(abs(dist) - width * .5 - .008 * g))) * face, out=sheen)
             height[s] -= k_ * depth
 
         def screw(q, r=.017):
+            r *= g
             ring = (1 - step(.0035, .0035 + aa * 1.2, abs(q - r))) * face
             slot = (1 - step(r * .32, r * .32 + aa, q)) * face
             np.maximum(line, np.maximum(ring * .8, slot * .6), out=line)
@@ -260,6 +276,10 @@ def paint(parts, maps, atlas, livery, log=print):
             sweep = A * np.float32(.9) + B * np.float32(.55)
             sheen_ = step(.25, .5, np.mod(sweep * .62, 1.)) * (1 - step(.55, .9, np.mod(sweep * .62, 1.)))
             rgb[s] += np.array((.008, .013, .017), dtype=np.float32) * (.35 + sheen_)[:, None]
+            if "tint" in style:  # Edge-lit glazing.
+                lit = np.array(style["tint"], dtype=np.float32) * ((1 - step(.0, .16, rim)) * .8 + .2 * cloud[s])[:, None]
+                rgb[s] += lit * .5
+                glow[s] = lit * face[:, None]
         else:
             # Repainted patches with crisp worn outlines, in the concept's muted two-tone.
             patch = step(.535, .55, cloud[s] * .62 + broad[s] * .38)
@@ -275,14 +295,17 @@ def paint(parts, maps, atlas, livery, log=print):
                 if cut:
                     q = np.maximum(q, (du * cut[0] + dv * cut[1]) - cut[2])
                 worn = step(.33, .42, chips[s] * .55 + nick[s] * .45 + np.clip(-q, 0, .05) * 2.4)
-                ink(solid_(q) * worn, COLORS[color] * (1 + .25 * (cloud[s][:, None] - .5)), .95)
+                if color in ("light", "shade"):  # Repainted patch in the panel's own colour.
+                    rgb[s] *= (1 + solid_(q) * worn * (.20 if color == "light" else -.24))[:, None]
+                else:
+                    ink(solid_(q) * worn, COLORS[color] * (1 + .25 * (cloud[s][:, None] - .5)), .95)
             elif kind == "hatch":
                 w, h, r = rest
                 q = np.hypot(np.maximum(abs(du) - w / 2 + r, 0), np.maximum(abs(dv) - h / 2 + r, 0)) + np.minimum(np.maximum(abs(du) - w / 2, abs(dv) - h / 2) + r, 0) - r
                 groove(q)
                 rgb[s] *= (1 + solid_(q) * rng.uniform(-.10, .08))[:, None]
-                if min(w, h) > .2:
-                    screw(np.hypot(abs(du) - w / 2 + .05, abs(dv) - h / 2 + .05), .014)
+                if min(w, h) > .2 * g:
+                    screw(np.hypot(abs(du) - w / 2 + .05 * g, abs(dv) - h / 2 + .05 * g), .014)
             elif kind == "slots":
                 n, w, h = rest
                 pitch = w / n
@@ -299,7 +322,7 @@ def paint(parts, maps, atlas, livery, log=print):
             elif kind == "print":
                 # Two rows of illegible service print.
                 w, h = rest
-                cell = np.stack((np.floor(du / .016), np.floor(dv / (h * .5)), np.full_like(du, i)), 1)
+                cell = np.stack((np.floor(du / (.016 * g)), np.floor(dv / (h * .5)), np.full_like(du, i)), 1)
                 q = np.maximum(box_distance(A, B, x, place(t), w, h), abs(np.mod(dv, h * .5) - h * .25) - h * .15)
                 ink(solid_(q) * (noise(cell, 9) > .38), (.045, .047, .05), .85)
             elif kind == "text":
@@ -344,28 +367,29 @@ def paint(parts, maps, atlas, livery, log=print):
             return
         lines = [((p[0], place(p[1])), (q[0], place(q[1]))) for path in style.get("seams", ()) for p, q in zip(path, path[1:])]
         if lines:
-            dist, tip = segments_distance(A, B, lines)
+            dist, tip = segments_distance(A, B, lines, .12 * g)
             groove(dist)
             # Screws pair up across a seam close to each corner.
-            screw(np.hypot(dist - .050, tip - .065), .015)
+            screw(np.hypot(dist - .050 * g, tip - .065 * g), .015)
         groove(rim - .0, .004, .0)
         if style.get("rimline"):
             groove(rim - style["rimline"], .007, .002)
             screw(np.hypot(rim - style["rimline"] * .5, np.mod(A * .7 + B * .7, .34) - .17), .012)
         # Sparse stains, scratches and coloured ticks keep the calm areas believable.
         if hull:
-            cell = np.stack((np.floor(A / .34), np.floor(B / .26), np.full_like(A, i)), 1)
+            ga, gb = np.float32(.34 * g), np.float32(.26 * g)
+            cell = np.stack((np.floor(A / ga), np.floor(B / gb), np.full_like(A, i)), 1)
             pick, jx, jy, tone = (noise(cell + .0, 300 + j) for j in range(4))
-            du, dv = np.mod(A, .34) - .17 - (jx - .5) * .16, np.mod(B, .26) - .13 - (jy - .5) * .12
+            du, dv = np.mod(A, ga) / g - .17 - (jx - .5) * .16, np.mod(B, gb) / g - .13 - (jy - .5) * .12
             tick = solid_(np.maximum(abs(du) - .008 - .022 * tone, abs(dv) - .006)) * (pick > .80) * (rim > .06)
             ink(tick, COLORS["dark"] if i % 2 else COLORS["shade"], .8)
             hole = solid_(np.maximum(abs(du) - .018, abs(dv) - .010)) * (pick < .10) * (rim > .06)
             np.maximum(line, hole * .9, out=line)
             stain = step(.60, .67, fine[s] * .45 + fbm(P[s] * np.array((1.2, 7., 7.), dtype=np.float32), 1., 211, 3).astype(np.float32) * .55)
-            ink(stain * face, (.24, .175, .105) if part.mat != "hull_amber" else (.16, .075, .02), .32 if part.mat != "hull_amber" else .5)
+            ink(stain * face, (.24, .175, .105) if part.mat not in ("hull_amber", "hull_sand") else (.15, .070, .025), .32 if part.mat != "hull_amber" else .5)
             # A narrow grimy halo makes each seam readable from afar without widening the groove.
             if lines:
-                rgb[s] *= (1 - (1 - step(0, .055, dist)) * (.10 + .22 * cloud[s]))[:, None]
+                rgb[s] *= (1 - (1 - step(0, .055 * g, dist)) * (.10 + .22 * cloud[s]))[:, None]
         rub_ = sheen * step(.47, .60, chips[s] * .5 + nick[s] * .5)
         rgb[s] *= (1 - line * .78)[:, None]
         ink(rub_ * (1 - line), BARE * .85, .55 if hull else .3)
@@ -392,32 +416,20 @@ def paint(parts, maps, atlas, livery, log=print):
         if "heat" in part.style:
             exit_x, span = part.style["heat"]
             heat[s] = (exit_x + span - P[s, 0]) / span
-        if {"seams", "decals"} & set(part.style) or part.kind == "sheet":
+        if part.frame is not None and ({"seams", "decals"} & set(part.style) or part.kind == "sheet"):
             engrave(i, s, part, rng, aa)
             return
-        if part.frame is None or part.kind not in ("plate", "shell"):
+        if part.frame is None or part.kind != "plate":
             return
         rel = P[s] - part.frame.o.astype(np.float32)
         u, v = rel @ part.frame.u.astype(np.float32), rel @ part.frame.v.astype(np.float32)
         tall = rel @ part.frame.n.astype(np.float32)
         outline = part.outline
-        if part.kind == "shell":
-            # Curved plates read their unrolled coordinates back from the atlas position.
-            x0, y0, turned = spots[(i, 0)]
-            box, k = boxes[(i, 0)], scale * part.density
-            col, row = where[s] % size + .5 - x0, where[s] // size + .5 - y0
-            u, v = ((row if turned else col) / k + box[0]).astype(np.float32), ((col if turned else row) / k + box[1]).astype(np.float32)
-            d, along, length = edge_distance(u, v, outline)
-            face = d > part.chamfer
-        else:
-            face = (N[s] @ part.frame.n.astype(np.float32)) > .85
-            d, along, length = edge_distance(u, v, outline)
-        edge[s] = np.where(face, 1 - step(.0, .022, d - part.chamfer), 1 - step(0., .03, -d)) if part.kind == "shell" else np.where(face, 1 - step(.0, min(.022, min(part.height, .2) * .4), d - part.chamfer), step(part.height - part.chamfer - .022, part.height - part.chamfer, tall)) * (1 if min(part.height, .1) > .012 else .4)
+        face = (N[s] @ part.frame.n.astype(np.float32)) > .85
+        d, along, length = edge_distance(u, v, outline)
+        edge[s] = np.where(face, 1 - step(.0, min(.022, min(part.height, .2) * .4), d - part.chamfer), step(part.height - part.chamfer - .022, part.height - part.chamfer, tall)) * (1 if min(part.height, .1) > .012 else .4)
         us, vs = [p[0] for p in outline], [p[1] for p in outline]
         w, h = max(us) - min(us), max(vs) - min(vs)
-        if part.kind == "shell":
-            w, h = part.style["area"]
-            us, vs = (-w / 2, w / 2), (-h / 2, h / 2)
         if part.style.get("pane"):
             # Dim instrument glow low behind the glass.
             z = P[s, 2]

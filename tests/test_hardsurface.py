@@ -31,7 +31,7 @@ class AuthoredHullTests(unittest.TestCase):
         for key, (_, parts) in self.hulls.items():
             with self.subTest(key):
                 points = np.array([v for p in parts for v in p.lods[0].verts])
-                length = DESIGNS[key.split("_v")[0]].length_m
+                length = DESIGNS[key].length_m
                 self.assertLess(abs(np.ptp(points[:, 0]) / length - 1), .01)
                 near, far = (sum(len(f) - 2 for p in parts if p.lods[i] for f in p.lods[i].faces) for i in (0, 1))
                 self.assertLess(far / near, .45)
@@ -44,7 +44,7 @@ class AuthoredHullTests(unittest.TestCase):
                     for edge, uses in edges.items():
                         self.assertEqual(len(edge), 2, (key, part.name))
                         if uses != 2:
-                            # Only shells cut on the mirror plane may be open.
+                            # Only skins cut on the mirror plane may be open.
                             self.assertEqual(uses, 1, (key, part.name))
                             self.assertTrue(all(abs(shape.verts[i][1]) < 1e-5 for i in edge), (key, part.name))
 
@@ -65,7 +65,7 @@ class AuthoredHullTests(unittest.TestCase):
             for name, (x, y, z), _ in design.SOCKETS:
                 if not name.startswith("Engine"):
                     continue
-                near = points[(abs(points[:, 0] - x) < .2 * DESIGNS[key.split("_v")[0]].length_m / 12) & (np.hypot(points[:, 1] - y, points[:, 2] - z) < 1.1 * abs(x) / 12 + .2)]
+                near = points[(abs(points[:, 0] - x) < .2 * DESIGNS[key].length_m / 12) & (np.hypot(points[:, 1] - y, points[:, 2] - z) < 1.1 * abs(x) / 12 + .2)]
                 self.assertGreater(len(near), 20, (key, name))
                 self.assertLess(np.hypot(*(near[:, 1:].mean(0) - (y, z))), .06, (key, name))
 

@@ -145,13 +145,13 @@ Key behaviour:
 This is the preferred route for Terran quality upgrades. Twinboom, Kestrel,
 Hornet, Dart and Petrel use it. It replaces decimated FBX meshes with modelled parts:
 
-- `blender/hardsurface.py` is the modelling kit: armour plates with real gaps,
-  louvres, hatches, pistons, pipes, lofts and turned parts. Every part unfolds
-  exactly, and both detail levels share one atlas.
-- Curved hulls use `Body` (superellipse sections along X) with `core()`, `skin()`
-  and `shell()`. `body.frame(x, t)` seats equipment on the curve; `t` runs from 0
-  at the top centre to 1 at the bottom. `plating()` and `bulkhead()` cover faceted
-  sections, `glaze()` builds canopies and `turbine()` a complete drive.
+- `blender/hardsurface.py` is the modelling kit: thin engraved skins, slabs,
+  canopies, vents, pipes, lofts and turned parts. Every part unfolds exactly,
+  and both detail levels share one atlas.
+- Curved hulls use `Body` (superellipse sections along X) with `core()` and
+  `cover()`. `body.frame(x, t)` seats equipment on the curve; `t` runs from 0 at
+  the top centre to 1 at the bottom. Faceted hulls use `facets()`, `slab()` and
+  `panel()`. See the design philosophy below.
 - `blender/<ship>_design.py` holds each ship. Model the port half; the kit
   mirrors it. Parts marked `unique` get starboard texture space for lettering.
 - `blender/hull_paint.py` paints 4K BaseColor, ORM, Normal and Emissive maps
@@ -172,50 +172,65 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 
 | Ship | LOD0 | LOD1 | Atlas density |
 | --- | --- | --- | --- |
-| Twinboom | 154,096 | 61,648 | 138 px/m |
-| Kestrel | 56,228 | 24,260 | 240 px/m |
-| Hornet | 59,744 | 24,940 | 240 px/m |
-| Dart | 71,620 | 30,096 | 215 px/m |
-| Dart v2 | 70,752 | 28,164 | 220 px/m |
-| Petrel | 53,632 | 23,532 | 260 px/m |
+| Twinboom | 135,408 | 50,920 | 139 px/m |
+| Kestrel | 41,788 | 18,680 | 226 px/m |
+| Hornet | 58,728 | 22,248 | 242 px/m |
+| Dart | 70,752 | 28,164 | 220 px/m |
+| Petrel | 58,904 | 25,476 | 248 px/m |
 
 QA skips
-the 500-island limit for these hulls, since each plate owns one clean chart.
+the 500-island limit for these hulls, since each panel owns one clean chart.
 `ship.json` marks them `authored`. The importer then keeps their textures
 resident (about 55 MB per ship) and raises lamp brightness. Review memory
 before moving the whole fleet to this route. Clean imports also reject stale
 textures. Do not run `refine_terran_ship.py` for a ship in `AUTHORED`: it would
 publish the old FBX model over the authored one.
 
-### Concept-style skins and design variants
+### Design philosophy: smooth skins, hairline seams
 
-`blender/dart_v2_design.py` is the finer, concept-led version of the Dart. Use
-its approach when separate armour plates look too thick or their gaps too wide:
+The Dart set this look. Every Terran ship follows it.
 
-- `sheet()` lays one continuous curved skin over a `Body`. Its `rear` and `front`
-  edges may be stepped or forked. `band()` lays slim frames and trims.
-- `seams` are polylines in body coordinates, engraved about 11 mm wide with
-  screws at the corners. `decals` add hatches, slots, paint fields, service
-  print and lettering. Both also work on a flat `plate()`.
-- Keep real relief for parts that overlap in the concept: hood, rails, frames,
-  vents and lamps. Split a sheet along a seam if one bay needs `unique` lettering.
-- Glass decals (`seat`, `ember`, `hud`) paint a cockpit behind the canopy.
+1. **The concept art is the brief.** Copy its proportions, overlaps, colours and
+   the place of each vent, lamp and marking. Render a `concept` shot from the same
+   camera and judge the two images side by side.
+2. **Big calm skins, not a mosaic.** One facet or one curved surface is one thin
+   plate, about 12 to 14 mm proud. Never tile a surface with separate thick slabs.
+3. **Draw the panel lines.** Seams are engraved, about 11 mm wide on a fighter,
+   with stepped corners and small screws beside the bends. They scale with texel
+   size on larger ships. Wide black gaps make plates look massive.
+4. **Model only what overlaps.** Hoods, rails, saddles, window frames, vents and
+   lamps get real relief, kept low. A fitting should look small beside the hull.
+5. **Contrast busy and calm.** Dense pipes and machinery sit in joints, trenches
+   and drive necks. Broad skins carry sparse hatches, slots, print and ticks.
+6. **Paint tells the age.** Soft tonal patches, thin stains and chipped edges.
+   Patches stay in the panel's own colour; accents are few and come from the concept.
+7. **Glass shows something.** Slim flat frames, dark panes, dim instruments.
 
-A design key ending in `_v2` is a variant of the catalogue ship. It keeps the same
-length, sockets and asset name, saves `art/ships/dart_v2.blend` and publishes to
-`build/variants/dart_v2/dart/`. The game keeps version 1 until the variant is
-copied over `build/published/dart` and imported.
+The kit does most of this on its own:
+
+| Call | Use |
+| --- | --- |
+| `cover(body, rear, front, t0, t1)` | Curved skin. `rear` and `front` may be stepped or forked profiles |
+| `facets(rows, edges)` | Core plus one panel per facet between matching sections |
+| `slab(plan, z0, z1, cut)` | Flat body from an outline, with chamfered rims |
+| `panel(frame, poly)` | One flat panel |
+| `canopy(nodes, panes, inside)` | Panes in flat frames. `tint` adds edge-lit glass |
+| `band(body, points)` | Slim strip laid over a curve |
+
+These calls draw their own seams (`layout`) and service marks (`dress`). Add
+`decals` for details the concept shows: `hatch`, `slots`, `field`, `mark`, `print`,
+`screw` and `text`. Pass `busy` to change the amount and `Kit(g=...)` to scale the
+marks on larger ships. Lettering needs `unique=True`.
 
 ### Workflow for the next ship
 
 1. **Read the brief.** Open the concept at full size, the current QA contact
    sheet and the ship's sockets in `ship.json`. Note the silhouette, the large
    calm plates and the dark mechanical bands. Keep socket names and positions.
-2. **Block out.** Write lofted `under` cores first, then `armour()` on every
-   facet. Use `patch`-style quads that follow the same stations as the core.
-   Subdivide twisted cores, or plates sink into them.
-3. **Dress.** Put vents, hatches and ports in `holes` cut from the armour. Keep
-   dense equipment in recessed bands. Lamps need `z` above the plate height.
+2. **Block out.** Place `Body` volumes, `facets()` and `slab()` on the concept's
+   proportions. The cores and skins come together.
+3. **Dress.** Add the overlapping parts, then vents, lamps and decals where the
+   concept has them. Keep dense equipment in recessed joints.
 4. **Preview** with `--preview` (about 5 s) until the shape is right from
    quarter, rear, belly and close views. Fix gaps, buried parts and shards here.
 5. **Bake and look.** Run once without `--publish`, then start several `--look`
@@ -228,7 +243,7 @@ copied over `build/published/dart` and imported.
 8. **Judge in Unreal.** Run the `fleet` suite and a `flight` run with
    `-FlightFixtures` at 30 and 60 Hz when collision changed. Blender renders
    alone hide mip, streaming and rim-light problems.
-9. **Compare** the old and new model from one camera, update the docs and commit
+9. **Compare** the `concept` shot with the concept art side by side, update the docs and commit
    one ship or one batch per milestone.
 
 Problems already solved, worth recognising: glow on random plates means a stale
