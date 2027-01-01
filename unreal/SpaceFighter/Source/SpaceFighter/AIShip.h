@@ -121,6 +121,7 @@ protected:
 private:
 	void AttachExhaust();
 	AActor* AcquireTarget() const;
+	float NextFireDelay(float Low, float High) const;
 	void FireAt(AActor* Target);
 
 	FShipSpec Spec;

@@ -9,7 +9,7 @@ in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `blender/refine_terran_ship.py`, and `blender/qa_render.py`). The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
-the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Cross-platform build, review,
+the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue. Cross-platform build, review,
 and sync tools live in `tools/`. See `docs/art-direction.md` before designing
 a new silhouette, `docs/ai-blender-pipeline.md` for refined 4K PBR ships, and
 `docs/windows.md` for remote Windows builds.

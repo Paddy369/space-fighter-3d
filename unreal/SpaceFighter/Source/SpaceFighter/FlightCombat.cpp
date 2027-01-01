@@ -4,7 +4,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "FighterProjectile.h"
-#include "SpaceEffectActor.h"
 
 void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float Damage, bool bPilot)
 {
@@ -16,22 +15,27 @@ void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float 
     Params.Owner = Owner;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-    // Keep the flares attached to the banked model. The two independent
-    // sweeps share a convergence point in space.
+    // Both arms lock their firing angle for the burn and sweep with the ship.
+    bool bSoundStarted = false;
     for (FName Arm : {FName(TEXT("Weapon_Arm_L")), FName(TEXT("Weapon_Arm_R"))})
     {
         if (!ensure(Hull.DoesSocketExist(Arm))) continue;
         const FVector Tip = Hull.GetSocketLocation(Arm);
-        FVector Dir = (Aim - Tip).GetSafeNormal();
+        FVector Dir = (Aim - Owner->GetActorLocation()).GetSafeNormal();
         if (FVector::DotProduct(Dir.GetSafeNormal2D(), Forward) < .7) Dir = Forward;
-        ASpaceEffectActor::SpawnMuzzleFlash(World, Tip, Dir, Red, 1.65f);
-        if (auto* Shot = World->SpawnActor<AFighterProjectile>(Tip, Dir.Rotation(), Params))
+        // Narrow the gap without crossing the two strings before the target.
+        const FVector Offset = Tip - Owner->GetActorLocation();
+        const FVector Lateral = Offset - Forward * FVector::DotProduct(Offset,Forward);
+        const double Distance = FMath::Max(4000.,FVector::Distance(Aim,Owner->GetActorLocation()));
+        Dir = (Dir * Distance - Lateral * .72).GetSafeNormal();
+        if (auto* Beam = World->SpawnActor<AFighterProjectile>(Tip, Dir.Rotation(), Params))
         {
-            Shot->InitProjectile(Owner, Dir * TwinLaserSpeed, Red, EShipFaction::Terran,
-                                 Damage, 1.25f, EShotStyle::TwinLaser);
-            Shot->ConfigureRound(EFlightRound::Plasma, nullptr);
+            Beam->InitTwinBeam(Hull, Arm, Dir, Red, Damage);
+            if (!bSoundStarted)
+            {
+                UBattleAudio::PlayTwinBeam(Beam->GetRootComponent(), bPilot);
+                bSoundStarted = true;
+            }
         }
     }
-    if (bPilot) UBattleAudio::PlayLocal(World, TEXT("TwinLaser"), .40f);
-    else UBattleAudio::Play(World, TEXT("TwinLaser"), Owner->GetActorLocation(), .32f);
 }

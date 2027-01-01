@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "GameFramework/DamageType.h"
@@ -74,6 +75,7 @@ bool AFighterProjectile::IsGuidanceTargetAlive(const AActor* Target)
 bool AFighterProjectile::CanIntercept(const AFighterProjectile* Other) const
 {
 	if (!Other || Other == this || bConsumed || Other->bConsumed) return false;
+	if (Style == EShotStyle::TwinLaser || Other->Style == EShotStyle::TwinLaser) return false;
 	if (SourceFaction == Other->SourceFaction) return false;
 	const bool bThisPlayer = bPlayerOwned;
 	const bool bOtherPlayer = Other->bPlayerOwned;
@@ -157,6 +159,75 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	}
 }
 
+void AFighterProjectile::InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, FVector Direction,
+                                      FLinearColor Color, float DamagePerSecond)
+{
+	BeamHull = &Hull;
+	BeamSocket = Socket;
+	LocalBeamDir = GetOwner()->GetActorQuat().UnrotateVector(Direction);
+	AddTickPrerequisiteActor(GetOwner());
+	SetLifeSpan(0.f);
+	InitProjectile(GetOwner(), Direction, Color, EShipFaction::Terran, DamagePerSecond, 1.25f, EShotStyle::TwinLaser);
+	Movement->StopMovementImmediately();
+	Movement->Deactivate();
+	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	UpdateTwinBeam(0.f);
+}
+
+void AFighterProjectile::UpdateTwinBeam(float Dt)
+{
+	AActor* Shooter = GetOwner();
+	const AFighterPawn* Pilot = Cast<AFighterPawn>(Shooter);
+	if (!IsValid(Shooter) || !BeamHull.IsValid() || Shooter->IsHidden() ||
+	    (Pilot && (Pilot->bDestroyed || !Pilot->HasTwinLaser())) ||
+	    (!Pilot && !IsGuidanceTargetAlive(Shooter)))
+	{
+		Destroy();
+		return;
+	}
+
+	const FVector Tip = BeamHull->GetSocketLocation(BeamSocket);
+	const FVector Dir = Shooter->GetActorQuat().RotateVector(LocalBeamDir);
+	SetActorLocationAndRotation(Tip, Dir.Rotation());
+	BeamEnd = Tip + Dir * FlightCombat::TwinLaserRange;
+	FHitResult Hit;
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(EShipFaction::Katuri));
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(TwinBeam), false, Shooter);
+	GetWorld()->SweepSingleByObjectType(Hit, Tip, BeamEnd, FQuat::Identity, Objects,
+	                                    FCollisionShape::MakeSphere(75.f), Query);
+	AActor* Victim = Hit.GetActor();
+	if (Victim != BeamVictim.Get())
+	{
+		BeamVictim = Victim;
+		BeamDamageTime = 0.f;
+	}
+	const float Step = FMath::Min(Dt, FlightCombat::TwinLaserDuration - BeamTime);
+	BeamTime += Step;
+	if (Victim)
+	{
+		BeamEnd = Hit.Location;
+		BeamDamageTime += Step;
+		// Batch hit feedback so damage and spark counts are independent of frame rate.
+		if (BeamDamageTime >= .1f || BeamTime >= FlightCombat::TwinLaserDuration)
+		{
+			const float Applied = UGameplayStatics::ApplyDamage(Victim, Damage * BeamDamageTime,
+				GetInstigatorController(), this, UDamageType::StaticClass());
+			BeamDamageTime = 0.f;
+			if (Applied > 0.f)
+			{
+				ASpaceEffectActor::SpawnHitSpark(GetWorld(), BeamEnd, ActiveColor, .85f);
+				if (AFighterPawn* Pawn = Cast<AFighterPawn>(Shooter))
+				{
+					const AAIShip* Ship = Cast<AAIShip>(Victim);
+					Pawn->NotifyHitConfirmed(Ship && Ship->bDestroyed);
+				}
+			}
+		}
+	}
+	if (BeamTime >= FlightCombat::TwinLaserDuration) Destroy();
+}
+
 void AFighterProjectile::ConfigureRound(EFlightRound InRound, AActor* Target)
 {
 	Round = InRound;
@@ -185,6 +256,11 @@ void AFighterProjectile::ConfigureRound(EFlightRound InRound, AActor* Target)
 void AFighterProjectile::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (Style == EShotStyle::TwinLaser)
+	{
+		UpdateTwinBeam(Dt);
+		return;
+	}
 	if (bConsumed) return;
 
 	const FVector CurLocation = GetActorLocation();

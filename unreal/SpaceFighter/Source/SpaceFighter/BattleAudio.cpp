@@ -2,6 +2,7 @@
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
@@ -122,4 +123,22 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
             Source->SetLowPassFilterFrequency(14800.f * FMath::Exp(-2.4f * Far));
         }
     }
+}
+
+void UBattleAudio::PlayTwinBeam(USceneComponent* Emitter, bool bPilot)
+{
+    if (!Emitter) return;
+    UWorld* World = Emitter->GetWorld();
+    if (!World || !World->AllowAudioPlayback()) return;
+    UBattleAudio* Mix = World->GetSubsystem<UBattleAudio>();
+    USoundBase* Cue = Mix ? Mix->GetTake(TEXT("TwinLaser"), bPilot) : nullptr;
+    if (!Cue) return;
+    const APawn* Listener = UGameplayStatics::GetPlayerPawn(World, 0);
+    const float Distance = Listener ? FVector::Dist(Listener->GetActorLocation(), Emitter->GetComponentLocation()) : 0.f;
+    const float Level = bPilot ? .65f : .52f * (1.f - FMath::SmoothStep(3500.f, 47500.f, Distance));
+    const float Gain = Level * CombatGain * USpaceMenuSubsystem::GetMasterVolumeForWorld(World);
+    if (Gain < .01f) return;
+    // One fixed-pitch four-second discharge, cut short if the beam is destroyed.
+    UGameplayStatics::SpawnSoundAttached(Cue, Emitter, NAME_None, FVector::ZeroVector,
+        EAttachLocation::KeepRelativeOffset, true, Gain, 1.f, 0.f, bPilot ? nullptr : Mix->Directional.Get());
 }

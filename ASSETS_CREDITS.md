@@ -41,9 +41,9 @@ roughness onto the original ship geometry. Two packs also supply light masks.
 
 ## Flight and combat audio
 
-The original Twinboom discharge was generated with OpenAI Sound. The trimmed,
+The sustained four-second Twinboom discharge was generated with OpenAI Sound. The trimmed,
 level-adjusted mono master is in `art/audio/SFX_TwinLaser.wav`. Both barrels
-share one cue per volley.
+share one cue per burn.
 
 [Discovery STS-131 launch and STS-132 landing gear](https://www.nasa.gov/historical-sounds/)
 courtesy of NASA. Short excerpts give the engines, boost, rockets and destruction

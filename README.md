@@ -9,7 +9,8 @@ that can follow you. The [chase view](docs/renders/vertical-flight.png)
 shows nearby dust, drifting asteroid clusters and the altitude gauge.
 
 The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
-each arm. Its first encounter is in
+each arm. A trigger pull starts two continuous beams for four seconds,
+followed by two seconds of cooling. Its first encounter is in
 **System’s Edge**. To fly it yourself, cycle to the Twinboom in FlightRange
 with **[ / ]** and press **Left Click** or **Space**.
 

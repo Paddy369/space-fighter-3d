@@ -52,7 +52,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	PatrolAngle = FMath::FRandRange(0.f, 2.f * PI);
 	OrbitDir = FMath::RandBool() ? 1.f : -1.f;
 	// RS2 adds +40 ticks (1.6s) initial mount warmup so newly warped-in ships do not insta-fire.
-	FireCooldown = 1.6f + FMath::FRandRange(0.2f, FMath::Max(0.4f, Spec.FireInterval));
+	FireCooldown = 1.6f + FMath::FRandRange(0.2f, FMath::Max(0.4f, ShipKey == TEXT("twinboom") ? 1.9f : Spec.FireInterval));
 	bLastHitByPlayer = false;
 	CurrentWaypointIndex = 0;
 	DamageSmokeTimer = FMath::FRandRange(0.35f, 0.85f);
@@ -322,8 +322,7 @@ void AAIShip::FireAt(AActor* Target)
 
 	if (ShipKey == TEXT("twinboom"))
 	{
-		const FVector Aim = FlightCombat::InterceptStraightRS2(GetActorLocation(), TargetLoc, TargetVelocity, FlightCombat::TwinLaserSpeed);
-		FlightCombat::FireTwinLaser(*HullMesh, Aim, Spec.WeaponDamage, false);
+		FlightCombat::FireTwinLaser(*HullMesh, TargetLoc, Spec.WeaponDamage, false);
 		return;
 	}
 
@@ -409,6 +408,11 @@ void AAIShip::FireAt(AActor* Target)
 	{
 		SpawnBolt(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.56f), 0);
 	}
+}
+
+float AAIShip::NextFireDelay(float Low, float High) const
+{
+	return ShipKey == TEXT("twinboom") ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High);
 }
 
 void AAIShip::Tick(float DeltaTime)
@@ -526,7 +530,7 @@ void AAIShip::Tick(float DeltaTime)
 		if (Target && FireCooldown <= 0.f && FVector::Dist2D(GetActorLocation(), Target->GetActorLocation()) <= Spec.WeaponRange)
 		{
 			FireAt(Target);
-			FireCooldown = Spec.FireInterval * FMath::FRandRange(0.85f, 1.2f);
+			FireCooldown = NextFireDelay(0.85f, 1.2f);
 		}
 		return;
 	}
@@ -575,7 +579,7 @@ void AAIShip::Tick(float DeltaTime)
 			if (FireCooldown <= 0.f && FVector::Dist2D(GetActorLocation(), Threat->GetActorLocation()) < Spec.WeaponRange)
 			{
 				FireAt(Threat);
-				FireCooldown = Spec.FireInterval * FMath::FRandRange(0.9f, 1.3f);
+				FireCooldown = NextFireDelay(0.9f, 1.3f);
 			}
 		}
 	}
@@ -613,7 +617,7 @@ void AAIShip::Tick(float DeltaTime)
 			if (FireCooldown <= 0.f && FVector::Dist2D(GetActorLocation(), Threat->GetActorLocation()) < Spec.WeaponRange * 0.72f)
 			{
 				FireAt(Threat);
-				FireCooldown = Spec.FireInterval * FMath::FRandRange(1.0f, 1.4f);
+				FireCooldown = NextFireDelay(1.0f, 1.4f);
 			}
 		}
 	}
@@ -633,7 +637,7 @@ void AAIShip::Tick(float DeltaTime)
 				FVector::DotProduct(GetActorForwardVector(), DesiredDir) > FMath::Cos(FMath::DegreesToRadians(35.f)))
 			{
 				FireAt(Threat);
-				FireCooldown = Spec.FireInterval * FMath::FRandRange(0.9f, 1.3f);
+				FireCooldown = NextFireDelay(0.9f, 1.3f);
 			}
 		}
 		else if (Behavior == EAIBehavior::HoldBase)
@@ -656,7 +660,7 @@ void AAIShip::Tick(float DeltaTime)
 				if (FireCooldown <= 0.f && Dist < Spec.WeaponRange)
 				{
 					FireAt(PatrolThreat);
-					FireCooldown = Spec.FireInterval * FMath::FRandRange(0.85f, 1.25f);
+					FireCooldown = NextFireDelay(0.85f, 1.25f);
 				}
 			}
 		}
@@ -700,7 +704,7 @@ void AAIShip::Tick(float DeltaTime)
 				else if (FireCooldown <= 0.f && Dist < Spec.WeaponRange)
 				{
 					FireAt(Threat);
-					FireCooldown = Spec.FireInterval * FMath::FRandRange(0.85f, 1.25f);
+					FireCooldown = NextFireDelay(0.85f, 1.25f);
 				}
 			}
 		}
@@ -741,7 +745,7 @@ void AAIShip::Tick(float DeltaTime)
 				if (FireCooldown <= 0.f && Dist < Spec.WeaponRange && (ShipLengthCm > 3500.f || Align > 0.87f))
 				{
 					FireAt(Target);
-					FireCooldown = Spec.FireInterval * FMath::FRandRange(0.85f, 1.3f);
+					FireCooldown = NextFireDelay(0.85f, 1.3f);
 				}
 			}
 		}

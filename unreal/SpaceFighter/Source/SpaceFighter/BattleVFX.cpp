@@ -267,16 +267,29 @@ struct FBattleVisuals
         const float Width = FMath::Max(Base.HalfWidth * Trace.Scale, 6.4f * CmPerPixel);
         const float Halo = FMath::Max(Base.Halo * Trace.Scale, 9.5f * CmPerPixel);
         const float Gain = Base.Gain * Trace.Fade;
-        if (Style == EShotStyle::TwinLaser && Trace.Age < .31f)
+        if (Style == EShotStyle::TwinLaser)
         {
-            const float Heat = 1.f - FMath::SmoothStep(.09f, .31f, Trace.Age);
-            Flare(Trace.Path[0] + Heading*85.f, Halo*1.14f, Trace.Color, EFlash::Muzzle, Heat*Gain, 1.55f);
+            if (!bAlive)
+            {
+                Trace.Fade = 0.f;
+                return;
+            }
+            const FVector End = Trace.Source->GetBeamEnd();
+            const FVector Axis = Side(Start,Heading);
+            const float Power = Gain * (1.f + .08f*FMath::Sin(Trace.Age*52.f));
+            const float EndWidth = FMath::Max(Base.HalfWidth * Trace.Scale,
+                6.4f * float(FVector::Distance(End, Eye)/Focal));
+            // Use the hot part of the laser shader for the entire unbroken strand.
+            Ribbons.Quad(Start,End,Axis*Width,Axis*EndWidth,Trace.Color,float(Style),Power,.54f,0.f);
+            Flare(Start,Halo*1.14f,Trace.Color,EFlash::Muzzle,Power,1.55f);
+            Flare(End,EndWidth*1.6f,Trace.Color,EFlash::Glint,Power,2.1f);
+            return;
         }
         if (bAlive)
         {
             const EFlash Type = Style == EShotStyle::Seeker ? EFlash::Seeker :
                                 Style == EShotStyle::Rocket ? EFlash::Ignition : EFlash::Glint;
-            Flare(Start, Halo, Trace.Color, Type, Gain, Style == EShotStyle::TwinLaser ? 2.4f : Style == EShotStyle::Beam ? 1.8f : 1.f);
+            Flare(Start, Halo, Trace.Color, Type, Gain, Style == EShotStyle::Beam ? 1.8f : 1.f);
         }
         FVector A = Start;
         FVector LeftA = Side(A,Heading)*Width;
@@ -290,8 +303,6 @@ struct FBattleVisuals
             if (Span > Step) B = FMath::Lerp(A,B,Step/Span);
             const FVector Tangent = (I > 0) ? (A-Trace.Path[I-1]).GetSafeNormal() : (A-B).GetSafeNormal();
             FVector LeftB = Side(B,Tangent)*Width;
-            if (Style == EShotStyle::TwinLaser && I == 0 && Travel+Step < Length)
-                LeftB *= .55f;
             if (FVector::DotProduct(LeftB,LeftA) < 0) LeftB = -LeftB;
             Ribbons.Quad(A, B, LeftA, LeftB, Trace.Color, float(Style), Gain, Travel/Length, (Travel+Step)/Length);
             Travel += Step;

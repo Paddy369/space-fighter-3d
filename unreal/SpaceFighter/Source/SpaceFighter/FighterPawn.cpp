@@ -476,6 +476,7 @@ FVector AFighterPawn::ComputeLeadPoint(const AAIShip* Target) const
 	{
 		return GetActorLocation() + GetActorForwardVector() * 18000.f;
 	}
+	if (HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse) return Target->GetActorLocation();
 	return FlightCombat::Intercept(GetActorLocation(), Target->GetActorLocation(), Target->GetVelocityVector(), ProjectileSpeed);
 }
 
@@ -1012,7 +1013,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (ActionDown(EFlightAction::FirePrimary, EKeys::LeftMouseButton, EKeys::SpaceBar) && FireTimer <= 0.f)
 	{
 		FirePrimary();
-		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? .38f : FireCooldown;
+		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? FlightCombat::TwinLaserCycle : FireCooldown;
 	}
 	if (ActionDown(EFlightAction::FireSalvo, EKeys::RightMouseButton) && SalvoTimer <= 0.f)
 	{

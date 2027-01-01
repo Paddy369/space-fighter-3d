@@ -20,7 +20,9 @@ namespace FlightCombat
         return FMath::Abs(Next - PilotAltitude * Direction) < 10.f ? PilotAltitude * Direction : Next;
     }
 
-    constexpr float TwinLaserSpeed = 24000.f;
+    constexpr float TwinLaserDuration = 4.f;
+    constexpr float TwinLaserCycle = TwinLaserDuration + 2.f;
+    constexpr float TwinLaserRange = 25500.f;
     void FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float Damage, bool bPilot);
 
     // Object channels registered in DefaultEngine.ini. Filter before projectile movement stops.

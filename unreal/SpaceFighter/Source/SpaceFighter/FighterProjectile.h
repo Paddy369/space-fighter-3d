@@ -12,6 +12,7 @@ enum class EShotStyle : uint8 { Cannon, Beam, Ion, Salvo, Pulse, Seeker, Rocket,
 class UPointLightComponent;
 class UProjectileMovementComponent;
 class USphereComponent;
+class UStaticMeshComponent;
 
 UCLASS()
 class SPACEFIGHTER_API AFighterProjectile : public AActor
@@ -20,6 +21,8 @@ class SPACEFIGHTER_API AFighterProjectile : public AActor
 
 public:
 	AFighterProjectile();
+	void InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, FVector Direction, FLinearColor Color, float DamagePerSecond);
+	FVector GetBeamEnd() const { return BeamEnd; }
 	void ConfigureRound(EFlightRound InRound, AActor* Target);
 	bool Tracks(const AActor* Actor) const
 	{
@@ -64,6 +67,15 @@ protected:
 	               FVector NormalImpulse, const FHitResult& Hit);
 
 private:
+	void UpdateTwinBeam(float Dt);
+	TWeakObjectPtr<UStaticMeshComponent> BeamHull;
+	FName BeamSocket;
+	FVector LocalBeamDir = FVector::ForwardVector;
+	FVector BeamEnd = FVector::ZeroVector;
+	float BeamTime = 0.f;
+	float BeamDamageTime = 0.f;
+	TWeakObjectPtr<AActor> BeamVictim;
+
 	static bool IsGuidanceTargetAlive(const AActor* Target);
 	bool CanIntercept(const AFighterProjectile* Other) const;
 	void ResolveInterception(AFighterProjectile* Other, const FVector& ImpactLoc);

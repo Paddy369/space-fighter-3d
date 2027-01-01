@@ -1,4 +1,5 @@
 #include "ShipCatalog.h"
+#include "FlightCombat.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -71,7 +72,7 @@ const TArray<FShipSpec>& FShipCatalog::GetAll()
 		MakeSpec(TEXT("corsair"),   TEXT("Terran Corsair"),     TEXT("Terran_Corsair"),   TEXT("SM_Terran_Corsair"),   EShipFaction::Terran,  75.f,  95.f, 1520.f,  76.f, 1.95f, 16.f, 22000.f, 1.3f,  40.f),
 		MakeSpec(TEXT("anvil"),     TEXT("Terran Anvil"),       TEXT("Terran_Anvil"),     TEXT("SM_Terran_Anvil"),     EShipFaction::Terran, 105.f, 135.f, 1280.f,  58.f, 1.45f, 17.f, 23000.f, 1.5f,  40.f),
 		MakeSpec(TEXT("bulwark"),   TEXT("Terran Bulwark"),     TEXT("Terran_Bulwark"),   TEXT("SM_Terran_Bulwark"),   EShipFaction::Terran, 130.f, 155.f, 1320.f,  62.f, 1.25f, 18.f, 22000.f, 1.6f,  50.f),
-		MakeSpec(TEXT("twinboom"),  TEXT("Terran Twinboom"),    TEXT("Terran_Twinboom"),  TEXT("SM_Terran_Twinboom"),  EShipFaction::Terran, 105.f, 130.f, 1720.f,  65.f, 1.90f, 15.f, 25500.f, 1.5f,  45.f),
+		MakeSpec(TEXT("twinboom"),  TEXT("Terran Twinboom"),    TEXT("Terran_Twinboom"),  TEXT("SM_Terran_Twinboom"),  EShipFaction::Terran, 105.f, 130.f, 1720.f,  65.f, FlightCombat::TwinLaserCycle, 15.f, FlightCombat::TwinLaserRange, 1.5f,  45.f),
 		MakeSpec(TEXT("atlas"),     TEXT("Terran Atlas"),       TEXT("Terran_Atlas"),     TEXT("SM_Terran_Atlas"),     EShipFaction::Terran,  85.f, 120.f, 1150.f,  44.f, 2.00f,  0.f, 18000.f, 1.65f, 50.f),
 		MakeSpec(TEXT("halberd"),   TEXT("Terran Halberd"),     TEXT("Terran_Halberd"),   TEXT("SM_Terran_Halberd"),   EShipFaction::Terran, 240.f, 290.f,  980.f,  36.f, 0.95f, 20.f, 26000.f, 2.9f,  60.f),
 		MakeSpec(TEXT("lancer"),    TEXT("Terran Lancer"),      TEXT("Terran_Lancer"),    TEXT("SM_Terran_Lancer"),    EShipFaction::Terran, 310.f, 380.f,  880.f,  32.f, 0.88f, 24.f, 28000.f, 3.5f,  70.f),

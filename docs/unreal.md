@@ -121,8 +121,10 @@ The ten briefs and shared click regions live in `MissionMenu.h`.
 Opening it during combat freezes the battle. Back restores
 the previous pause state, and launching restores the selected checkpoint.
 In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
-fires two converging plasma projectiles at 240 m/s, one per arm. The same
-weapon on AI hulls deals 15 damage per beam with a nominal 1.9 s cycle.
+fires two continuous beams from the arm sockets. Each four-second burn
+sweeps with the ship, followed by two seconds of cooling. Each beam reaches
+255 m and stops at the first opposing hull. Contact deals 15 damage per
+second per arm for AI ships and 42 for the pilot before Double Fire.
 The white core, red corona and ripples are shader style 8 in `Projectile.ush`.
 Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
 the new 48 kHz master use `--env SF_AUDIO=SFX_TwinLaser` with the audio

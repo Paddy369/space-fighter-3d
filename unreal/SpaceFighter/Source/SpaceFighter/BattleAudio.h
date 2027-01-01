@@ -5,6 +5,7 @@
 #include "BattleAudio.generated.h"
 
 class USoundBase;
+class USceneComponent;
 class USoundAttenuation;
 
 UCLASS()
@@ -16,6 +17,7 @@ public:
     // World cues pan with their source. Cockpit cues stay centered and have
     // separate cooldowns so a distant turret can never steal a pilot shot.
     static void Play(UWorld* World, FName Cue, const FVector& Position, float Gain, float Interval = 0.09f);
+    static void PlayTwinBeam(USceneComponent* Emitter, bool bPilot);
     static void PlayLocal(UWorld* World, FName Cue, float Gain, float Interval = 0.f);
     virtual void OnWorldBeginPlay(UWorld& World) override;
 
