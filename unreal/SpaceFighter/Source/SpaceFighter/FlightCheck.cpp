@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
+#include "MissionMenu.h"
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
 
@@ -36,7 +37,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
         }
     }
-    if (!Player || ReviewTimeSum > 185.f) return Fail(TEXT("missing player or stalled mission"));
+    if (!Player || ReviewTimeSum > 240.f) return Fail(TEXT("missing player or stalled mission"));
 
     if (ReviewStage == 3)
     {
@@ -117,13 +118,13 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Frame == 0) Tap(EKeys::Down);
         if (Frame == 3)
         {
-            if (MissionSelection != 1 || CurrentMission != 10 || !UGameplayStatics::IsGamePaused(this))
+            if (MissionSelection != 1 || CurrentMission != MissionMenu::Count || !UGameplayStatics::IsGamePaused(this))
                 return Fail(TEXT("mission browsing advanced combat or did not wrap"));
             Tap(EKeys::M);
         }
         if (Frame == 6)
         {
-            if (MissionSelection || CurrentMission != 10 || !UGameplayStatics::IsGamePaused(this))
+            if (MissionSelection || CurrentMission != MissionMenu::Count || !UGameplayStatics::IsGamePaused(this))
                 return Fail(TEXT("mission cancel did not restore pause"));
             OpenMissionMenu();
             Tap(EKeys::Up);
@@ -131,7 +132,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Frame == 9) Tap(EKeys::Enter);
         if (Frame == 12)
         {
-            if (MissionSelection || CurrentMission != 9 || UGameplayStatics::IsGamePaused(this) ||
+            if (MissionSelection || CurrentMission != MissionMenu::Count - 1 || UGameplayStatics::IsGamePaused(this) ||
                 Phase != EMissionPhase::IntroCutscene)
                 return Fail(TEXT("mission launch failed"));
             UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
@@ -241,13 +242,17 @@ void AMissionOneDirector::CheckFlight(float Dt)
         case 7: UpdateM7Intro(Dt); break;
         case 8: UpdateM8Intro(Dt); break;
         case 9: UpdateM9Intro(Dt); break;
-        default: UpdateM10Intro(Dt); break;
+        case 10: UpdateM10Intro(Dt); break;
+        case 11: UpdateM11Intro(Dt); break;
+        default: UpdateM12Intro(Dt); break;
         }
         if (Phase == EMissionPhase::CombatWave1)
         {
-            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15};
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26};
             // M7 counts the first two supply ships separately from the defending wing.
-            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8};
+            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16};
+            static_assert(UE_ARRAY_COUNT(ExpectedOpeners) == MissionMenu::Count);
+            static_assert(UE_ARRAY_COUNT(ExpectedNewAllies) == MissionMenu::Count);
             if (GetAliveHostilesCount() != ExpectedOpeners[CurrentMission - 1] ||
                 GetAliveAlliesCount() != InitialAllies + (CurrentMission == 7 ? 2 : 0) || Player->IsInCutscene())
                 return Fail(TEXT("incorrect handoff"));
@@ -309,7 +314,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (Phase != EMissionPhase::Defeat) return Fail(TEXT("lost fleet did not fail"));
         }
 
-        if (CurrentMission < 10)
+        if (CurrentMission < MissionMenu::Count)
         {
             ReviewTimeSum = 0.f;
             bSawEnemyFire = false;

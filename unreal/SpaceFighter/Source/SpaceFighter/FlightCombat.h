@@ -30,7 +30,7 @@ namespace FlightCombat
 
     constexpr float TwinLaserDuration = 4.f;
     constexpr float TwinLaserCycle = TwinLaserDuration + 2.f;
-    constexpr float TwinLaserRange = 25500.f;
+    constexpr float TwinLaserRange = 38250.f;
     void FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float Damage, bool bPilot);
 
     // Object channels registered in DefaultEngine.ini. Filter before projectile movement stops.

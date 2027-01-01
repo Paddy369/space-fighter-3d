@@ -1,6 +1,6 @@
 # Space Fighter 3D
 
-Fly the ten-mission campaign or inspect 28 ships in the offline hangar.
+Fly the twelve-mission campaign or inspect 28 ships in the offline hangar.
 
 Hold **R** to climb or **F** to dive up to 36 m away from the flight plane.
 Release to ease back to level flight in about three seconds. Let a Twinboom
@@ -84,11 +84,11 @@ into the [mission chooser](docs/renders/mission-selection.png) in
 row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
 press **Enter** to start its briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
-The [campaign guide](docs/game-plan.md) lists the ten operations.
+The [campaign guide](docs/game-plan.md) lists the twelve operations.
 
 - **Mouse / A / D** aim or turn with visual bank
 - **R / F** hold to climb or dive, release to return to the plane
-- **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe with side RCS thruster plumes
+- **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe with vectored rear thrusters
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
@@ -111,7 +111,7 @@ in a straight line after launch. Destroying hostiles drops shield boosts,
 Double Fire, and Beam/Bolt/Rocket ammunition pickups.
 
 Winning a mission saves the surviving fleet for the next mission across
-Missions 1–10 (`FleetForMission2` through `FleetForMission10`). In The
+Missions 1–12 (`FleetForMission2` through `FleetForMission12`). In The
 Gathering, only ships that reach the gate carry forward. Returning ships
 are repaired and join the new reinforcements. Restarting restores that
 mission's starting fleet. Replaying and winning replaces the next mission's

@@ -83,7 +83,7 @@ namespace
 		MakeSpec(TEXT("twinboom"),  TEXT("Terran Twinboom"),    TEXT("Terran_Twinboom"),  TEXT("SM_Terran_Twinboom"),  EShipFaction::Terran, 105.f, 130.f, 1720.f,  65.f, FlightCombat::TwinLaserCycle, 15.f, FlightCombat::TwinLaserRange, 1.5f,  45.f),
 		MakeSpec(TEXT("atlas"),     TEXT("Terran Atlas"),       TEXT("Terran_Atlas"),     TEXT("SM_Terran_Atlas"),     EShipFaction::Terran,  85.f, 120.f, 1150.f,  44.f, 2.00f,  0.f, 18000.f, 1.65f, 50.f),
 		MakeSpec(TEXT("halberd"),   TEXT("Terran Halberd"),     TEXT("Terran_Halberd"),   TEXT("SM_Terran_Halberd"),   EShipFaction::Terran, 240.f, 290.f,  980.f,  36.f, 0.95f, 20.f, 26000.f, 2.9f,  60.f, false, 0.70f),
-		MakeSpec(TEXT("lancer"),    TEXT("Terran Lancer"),      TEXT("Terran_Lancer"),    TEXT("SM_Terran_Lancer"),    EShipFaction::Terran, 310.f, 380.f,  880.f,  32.f, 0.88f, 24.f, 28000.f, 3.5f,  70.f),
+		MakeSpec(TEXT("lancer"),    TEXT("Terran Lancer"),      TEXT("Terran_Lancer"),    TEXT("SM_Terran_Lancer"),    EShipFaction::Terran, 310.f, 380.f,  880.f,  32.f, 0.704f, 24.f, 28000.f, 3.5f,  70.f),
 		MakeSpec(TEXT("bastion"),   TEXT("Terran Bastion"),     TEXT("Terran_Bastion"),   TEXT("SM_Terran_Bastion"),   EShipFaction::Terran, 480.f, 580.f,  720.f,  22.f, 0.288f, 26.f, 30000.f, 4.9f,  80.f, false, 0.85f),
 		MakeSpec(TEXT("haven"),     TEXT("Terran Haven"),       TEXT("Terran_Haven"),     TEXT("SM_Terran_Haven"),     EShipFaction::Terran, 560.f, 700.f,  650.f,  18.f, 1.40f, 18.f, 26000.f, 5.2f,  70.f),
 		MakeSpec(TEXT("outpost"),   TEXT("Terran Outpost"),     TEXT("Terran_Outpost"),   TEXT("SM_Terran_Outpost"),   EShipFaction::Terran, 900.f,1400.f,    0.f,   0.f, 0.65f, 22.f, 34000.f, 6.5f, 100.f),

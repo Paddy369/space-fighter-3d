@@ -171,8 +171,8 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 		}
 		else if (Section.Equals(TEXT("Thrusters"), ESearchCase::IgnoreCase))
 		{
-			if (ReadFloat(TEXT("StrafeRcsJetScale"), StrafeRcsJetScale, 0.f, 3.0f)) continue;
-			if (ReadFloat(TEXT("StrafePlumeDeflection"), StrafePlumeDeflection, 0.f, 1.0f)) continue;
+			if (ReadFloat(TEXT("StrafeNozzleShift"), StrafeNozzleShift, 0.f, 300.f)) continue;
+			if (ReadFloat(TEXT("StrafePlumeDeflection"), StrafePlumeDeflection, 0.f, 1.2f)) continue;
 			if (ReadFloat(TEXT("StrafeMainSideBoost"), StrafeMainSideBoost, 0.f, 2.0f)) continue;
 			if (ReadFloat(TEXT("StrafeBankDeg"), StrafeBankDeg, 0.f, 45.f)) continue;
 		}

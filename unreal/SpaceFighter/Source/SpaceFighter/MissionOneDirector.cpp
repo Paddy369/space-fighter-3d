@@ -564,8 +564,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		CaptionBody = TEXT("Sirius Prime  ·  The Katuri Homeworld");
 		break;
 	case 2:
-		BaseLocation = FVector(-18000.f, -10000.f, 0.f);
-		JumpPointLocation = FVector(38000.f, 18000.f, 0.f);
+		BaseLocation = FVector(-46000.f, -24000.f, 0.f);
+		JumpPointLocation = FVector(66000.f, 32000.f, 0.f);
 		CaptionBody = TEXT("Additional reinforcements arriving at Sirius Prime");
 		break;
 	case 3:
@@ -599,9 +599,17 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		CaptionBody = TEXT("Mars Orbit  ·  United Fleet orbital fortress ring");
 		break;
 	case 10:
-	default:
 		BaseLocation = FVector(-44000.f * LateScale, 24000.f * LateScale, 0.f);
 		CaptionBody = TEXT("Earth Orbit  ·  The day of Katuri revenge");
+		break;
+	case 11:
+		BaseLocation = FVector(-58000.f * LateScale, 0.f, 0.f);
+		CaptionBody = TEXT("Proxima Rift  ·  Two grand armadas collide in deep space");
+		break;
+	case 12:
+	default:
+		BaseLocation = FVector(-62000.f * LateScale, -18000.f * LateScale, 0.f);
+		CaptionBody = TEXT("Outer Rim  ·  Apocalypse Outpost total war");
 		break;
 	}
 	CaptionTitle = MissionTitle;
@@ -1135,7 +1143,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		CaptionBody = TEXT("Destroy all 3 Terran Outposts and clear Mars orbit!");
 		ObjectiveText = TEXT("Destroy Mars Outposts (3) & fleet");
 	}
-	else // Mission 10
+	else if (MissionNumber == 10)
 	{
 		StationGroupLabel = TEXT("EARTH DEFENSES");
 		const FVector TerranOffset = FVector(16000.f, -10000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale;
@@ -1200,6 +1208,147 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		CaptionTitle = TEXT("APOCALYPSE NOW");
 		CaptionBody = TEXT("Twinboom pickets guard the inner orbit. Eliminate the Haven before assaulting the fortress.");
 		ObjectiveText = TEXT("Destroy Earth Fortress, Outpost & Home Fleet");
+	}
+	else if (MissionNumber == 11)
+	{
+		// Mission 11: Crimson Armada — massive deep-space fleet-vs-fleet engagement (14 local allies + veterans).
+		const TArray<TPair<FName, FVector>> Armada = {
+			{ FName(TEXT("chrysalis")), BaseLocation + FVector(-10000.f, -18000.f, 0.f) },
+			{ FName(TEXT("chrysalis")), BaseLocation + FVector(-10000.f,  18000.f, 0.f) },
+			{ FName(TEXT("calyx")),     BaseLocation + FVector( -4000.f, -10000.f, 0.f) },
+			{ FName(TEXT("calyx")),     BaseLocation + FVector( -4000.f,  10000.f, 0.f) },
+			{ FName(TEXT("manta")),     BaseLocation + FVector(  3000.f, -14000.f, 0.f) },
+			{ FName(TEXT("manta")),     BaseLocation + FVector(  3000.f,  14000.f, 0.f) },
+			{ FName(TEXT("nautilus")),  BaseLocation + FVector(  4500.f,  -5500.f, 0.f) },
+			{ FName(TEXT("nautilus")),  BaseLocation + FVector(  4500.f,      0.f, 0.f) },
+			{ FName(TEXT("nautilus")),  BaseLocation + FVector(  4500.f,   5500.f, 0.f) },
+			{ FName(TEXT("sickle")),    BaseLocation + FVector( 10500.f, -12000.f, 0.f) },
+			{ FName(TEXT("sickle")),    BaseLocation + FVector( 10500.f,      0.f, 0.f) },
+			{ FName(TEXT("sickle")),    BaseLocation + FVector( 10500.f,  12000.f, 0.f) },
+			{ FName(TEXT("talon")),     BaseLocation + FVector( 13500.f,  -6500.f, 0.f) },
+			{ FName(TEXT("talon")),     BaseLocation + FVector( 13500.f,   6500.f, 0.f) },
+		};
+		for (const auto& Entry : Armada)
+		{
+			if (AAIShip* Ally = SpawnFleetShip(Entry.Key, EShipFaction::Katuri, Entry.Value, FRotator::ZeroRotator, false, true))
+			{
+				Ally->Behavior = EAIBehavior::Combat;
+			}
+		}
+		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+		{
+			Player->ResetFlightState(FTransform(FRotator::ZeroRotator, BaseLocation + FVector(16000.f, 0.f, 0.f)));
+			Player->HullMesh->SetVisibility(true, true);
+		}
+		StartM11Wave(1, bStartCombatPhase);
+	}
+	else // Mission 12: Apocalypse Outpost — colossal twin-fortress total war (16 local allies + veterans vs 58+ hostiles).
+	{
+		StationGroupLabel = TEXT("APOCALYPSE DEFENSES");
+		const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
+		const FVector Center(48000.f * LateScale, 16000.f * LateScale, 0.f);
+
+		const TArray<TPair<FVector, FString>> Fortresses = {
+			{ Center + FVector( 8000.f, -15000.f, 0.f), TEXT("Apocalypse Citadel Core") },
+			{ Center + FVector( 8000.f,  15000.f, 0.f), TEXT("Apocalypse Bastion Core") },
+		};
+		for (const auto& Entry : Fortresses)
+		{
+			if (AAIShip* Fort = SpawnFleetShip(FName(TEXT("fortress")), EShipFaction::Terran, Entry.Key,
+			                                   FRotator(0.f, 195.f, 0.f), false, false, Entry.Value))
+			{
+				Fort->bIsBossOutpost = true;
+				Fort->Behavior = EAIBehavior::StationaryOutpost;
+				ObjectiveStations.Add(Fort);
+				if (!BossOutpost.IsValid()) BossOutpost = Fort;
+			}
+		}
+
+		const TArray<FVector> OutpostOffsets = {
+			FVector(-12000.f, -26000.f, 0.f),
+			FVector(-14000.f,      0.f, 0.f),
+			FVector(-12000.f,  26000.f, 0.f),
+		};
+		for (int32 i = 0; i < OutpostOffsets.Num(); ++i)
+		{
+			if (AAIShip* OP = SpawnFleetShip(FName(TEXT("outpost")), EShipFaction::Terran, Center + OutpostOffsets[i],
+			                                 FRotator(0.f, 195.f, 0.f), false, false,
+			                                 FString::Printf(TEXT("Apocalypse Outpost %d"), i + 1)))
+			{
+				OP->bIsBossOutpost = true;
+				OP->Behavior = EAIBehavior::StationaryOutpost;
+				ObjectiveStations.Add(OP);
+			}
+		}
+
+		// Opening Terran Supreme Defense Fleet (21 warships + 5 stations = 26 opening hostiles).
+		const TArray<TPair<FName, FVector>> OpeningHostiles = {
+			{ FName(TEXT("haven")),    FVector(  6000.f, -28000.f, 0.f) },
+			{ FName(TEXT("haven")),    FVector(  6000.f,  28000.f, 0.f) },
+			{ FName(TEXT("bastion")),  FVector( -6000.f, -18000.f, 0.f) },
+			{ FName(TEXT("bastion")),  FVector( -4000.f,      0.f, 0.f) },
+			{ FName(TEXT("bastion")),  FVector( -6000.f,  18000.f, 0.f) },
+			{ FName(TEXT("lancer")),   FVector(-14000.f, -20000.f, 0.f) },
+			{ FName(TEXT("lancer")),   FVector(-12000.f,  -8000.f, 0.f) },
+			{ FName(TEXT("lancer")),   FVector(-12000.f,   8000.f, 0.f) },
+			{ FName(TEXT("lancer")),   FVector(-14000.f,  20000.f, 0.f) },
+			{ FName(TEXT("halberd")),  FVector(-20000.f, -14000.f, 0.f) },
+			{ FName(TEXT("halberd")),  FVector(-20000.f,      0.f, 0.f) },
+			{ FName(TEXT("halberd")),  FVector(-20000.f,  14000.f, 0.f) },
+			{ FName(TEXT("twinboom")), FVector(-24000.f, -22000.f, 0.f) },
+			{ FName(TEXT("twinboom")), FVector(-22000.f,   2000.f, 0.f) },
+			{ FName(TEXT("twinboom")), FVector(-24000.f,  22000.f, 0.f) },
+			{ FName(TEXT("bulwark")),  FVector(-26000.f, -12000.f, 0.f) },
+			{ FName(TEXT("bulwark")),  FVector(-26000.f,      0.f, 0.f) },
+			{ FName(TEXT("bulwark")),  FVector(-26000.f,  12000.f, 0.f) },
+			{ FName(TEXT("corsair")),  FVector(-28000.f, -18000.f, 0.f) },
+			{ FName(TEXT("corsair")),  FVector(-28000.f,  -4000.f, 0.f) },
+			{ FName(TEXT("corsair")),  FVector(-28000.f,  18000.f, 0.f) },
+		};
+		for (const auto& Entry : OpeningHostiles)
+		{
+			const FVector Loc = Center + Entry.Value;
+			SpawnFleetShip(Entry.Key, EShipFaction::Terran, Loc,
+			               FRotator(0.f, (BaseLocation - Loc).Rotation().Yaw, 0.f), false);
+		}
+
+		// Katuri Supreme Invasion Armada (16 new local warships + returning veterans).
+		const FRotator TowardFort(0.f, (Center - BaseLocation).Rotation().Yaw, 0.f);
+		const TArray<TPair<FName, FVector>> Armada = {
+			{ FName(TEXT("chrysalis")), BaseLocation + FVector(-11000.f, -18000.f, 0.f) },
+			{ FName(TEXT("chrysalis")), BaseLocation + FVector(-11000.f,  18000.f, 0.f) },
+			{ FName(TEXT("calyx")),     BaseLocation + FVector( -4500.f, -11000.f, 0.f) },
+			{ FName(TEXT("calyx")),     BaseLocation + FVector( -4500.f,  11000.f, 0.f) },
+			{ FName(TEXT("manta")),     BaseLocation + FVector(  2500.f, -15000.f, 0.f) },
+			{ FName(TEXT("manta")),     BaseLocation + FVector(  3500.f,      0.f, 0.f) },
+			{ FName(TEXT("manta")),     BaseLocation + FVector(  2500.f,  15000.f, 0.f) },
+			{ FName(TEXT("nautilus")),  BaseLocation + FVector(  6500.f,  -8500.f, 0.f) },
+			{ FName(TEXT("nautilus")),  BaseLocation + FVector(  6500.f,   8500.f, 0.f) },
+			{ FName(TEXT("nautilus")),  BaseLocation + FVector(  8000.f,      0.f, 0.f) },
+			{ FName(TEXT("sickle")),    BaseLocation + FVector( 12000.f, -13000.f, 0.f) },
+			{ FName(TEXT("sickle")),    BaseLocation + FVector( 12000.f,      0.f, 0.f) },
+			{ FName(TEXT("sickle")),    BaseLocation + FVector( 12000.f,  13000.f, 0.f) },
+			{ FName(TEXT("talon")),     BaseLocation + FVector( 15000.f,  -7500.f, 0.f) },
+			{ FName(TEXT("talon")),     BaseLocation + FVector( 15000.f,   1000.f, 0.f) },
+			{ FName(TEXT("talon")),     BaseLocation + FVector( 15000.f,   8500.f, 0.f) },
+		};
+		for (const auto& Entry : Armada)
+		{
+			if (AAIShip* Ally = SpawnFleetShip(Entry.Key, EShipFaction::Katuri, Entry.Value, TowardFort, false, true))
+			{
+				Ally->Behavior = EAIBehavior::Combat;
+			}
+		}
+		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+		{
+			Player->ResetFlightState(FTransform(TowardFort, BaseLocation + FVector(16500.f, 4000.f, 0.f)));
+			Player->HullMesh->SetVisibility(true, true);
+		}
+		if (bStartCombatPhase) Phase = EMissionPhase::CombatWave1;
+		WaveTime = 0.f;
+		CaptionTitle = TEXT("APOCALYPSE OUTPOST");
+		CaptionBody = TEXT("All ships, engage! Bring down both Apocalypse Fortresses, three outposts and the Terran reserves.");
+		ObjectiveText = TEXT("Destroy Apocalypse Fortresses (2), Outposts (3) & Armadas");
 	}
 	if (MissionNumber >= 8) DeployVeterans();
 	CombatTitle = CaptionTitle;
@@ -1611,6 +1760,113 @@ void AMissionOneDirector::StartM10Reinforcements()
 	}
 }
 
+void AMissionOneDirector::StartM11Wave(int32 WaveNumber, bool bSetPhase)
+{
+	WaveTime = 0.f;
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
+	auto SpawnLine = [this, LateScale](FName Key, int32 Count, float XPos, float YSpan, float YCenter = 0.f)
+	{
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) * 2.f : 0.f;
+			const FVector Loc(XPos * LateScale, YCenter + T * YSpan, 0.f);
+			SpawnFleetShip(Key, EShipFaction::Terran, Loc,
+			               FRotator(0.f, (BaseLocation - Loc).Rotation().Yaw, 0.f), false);
+		}
+	};
+
+	if (WaveNumber == 1)
+	{
+		if (bSetPhase) Phase = EMissionPhase::CombatWave1;
+		CaptionTitle = TEXT("CRIMSON ARMADA  —  WAVE 1 / 3");
+		CaptionBody = TEXT("Massive Terran fleet emerging across the Proxima Rift! Break their carriers and capital line.");
+		ObjectiveText = TEXT("Shatter Terran Combined Armada (Wave 1/3)");
+		SpawnLine(FName(TEXT("haven")),    2, 66000.f, 22000.f);
+		SpawnLine(FName(TEXT("bastion")),  3, 58000.f, 26000.f);
+		SpawnLine(FName(TEXT("lancer")),   3, 52000.f, 30000.f);
+		SpawnLine(FName(TEXT("halberd")),  3, 48000.f, 24000.f);
+		SpawnLine(TEXT("twinboom"),        3, 44000.f, 32000.f);
+		SpawnLine(FName(TEXT("bulwark")),  4, 42000.f, 28000.f);
+		SpawnLine(FName(TEXT("corsair")),  4, 46000.f, 34000.f);
+	}
+	else if (WaveNumber == 2)
+	{
+		if (bSetPhase) Phase = EMissionPhase::CombatWave2;
+		CaptionTitle = TEXT("WAVE 2 / 3  —  FLANKING CARRIER ARMADA");
+		CaptionBody = TEXT("Second Terran fleet jumping in on both flanks with Havens, Bastions and Twinbooms!");
+		ObjectiveText = TEXT("Destroy Terran flanking armada (Wave 2/3)");
+		SpawnLine(FName(TEXT("haven")),    2, 70000.f, 32000.f);
+		SpawnLine(FName(TEXT("bastion")),  2, 62000.f, 26000.f);
+		SpawnLine(FName(TEXT("lancer")),   3, 56000.f, 34000.f);
+		SpawnLine(FName(TEXT("halberd")),  3, 54000.f, 26000.f);
+		SpawnLine(TEXT("twinboom"),        2, 50000.f, 36000.f);
+		SpawnLine(FName(TEXT("anvil")),    2, 52000.f, 18000.f);
+	}
+	else
+	{
+		if (bSetPhase) Phase = EMissionPhase::CombatWave3;
+		CaptionTitle = TEXT("WAVE 3 / 3  —  CRIMSON CLIMAX");
+		CaptionBody = TEXT("Final Terran heavy battle group committed to the rift — finish them all!");
+		ObjectiveText = TEXT("Annihilate final Terran armada (Wave 3/3)");
+		SpawnLine(FName(TEXT("haven")),    1, 72000.f,     0.f);
+		SpawnLine(FName(TEXT("bastion")),  3, 64000.f, 28000.f);
+		SpawnLine(FName(TEXT("lancer")),   3, 58000.f, 32000.f);
+		SpawnLine(TEXT("twinboom"),        3, 52000.f, 34000.f);
+		SpawnLine(FName(TEXT("hornet")),   4, 50000.f, 30000.f);
+	}
+	if (bSetPhase && !bSelfReviewMode)
+	{
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+	}
+}
+
+void AMissionOneDirector::StartM12Reinforcements(int32 WaveNumber)
+{
+	WaveTime = 0.f;
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
+	const FVector Center(48000.f * LateScale, 16000.f * LateScale, 0.f);
+	auto SpawnArc = [this, Center](FName Key, int32 Count, float OffsetX, float YSpan)
+	{
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float T = Count > 1 ? (static_cast<float>(i) / (Count - 1) - 0.5f) * 2.f : 0.f;
+			const FVector Loc = Center + FVector(OffsetX, T * YSpan, 0.f);
+			SpawnFleetShip(Key, EShipFaction::Terran, Loc,
+			               FRotator(0.f, (BaseLocation - Loc).Rotation().Yaw, 0.f), false);
+		}
+	};
+
+	if (WaveNumber == 2)
+	{
+		Phase = EMissionPhase::CombatWave2;
+		CaptionTitle = TEXT("APOCALYPSE RESERVE ARMADA");
+		CaptionBody = TEXT("Massive Terran carrier and battleship reserves warping behind the fortresses!");
+		ObjectiveText = TEXT("Destroy Apocalypse Fortresses, Outposts & Reserve Armada");
+		SpawnArc(FName(TEXT("haven")),    2, 26000.f, 26000.f);
+		SpawnArc(FName(TEXT("bastion")),  3, 20000.f, 30000.f);
+		SpawnArc(FName(TEXT("lancer")),   3, 16000.f, 34000.f);
+		SpawnArc(FName(TEXT("halberd")),  3, 14000.f, 24000.f);
+		SpawnArc(TEXT("twinboom"),        3, 10000.f, 36000.f);
+		SpawnArc(FName(TEXT("anvil")),    2, 18000.f, 16000.f);
+	}
+	else
+	{
+		Phase = EMissionPhase::CombatWave3;
+		CaptionTitle = TEXT("APOCALYPSE LAST STAND");
+		CaptionBody = TEXT("Every remaining Terran capital ship is converging on the outpost — crush them!");
+		ObjectiveText = TEXT("Finish Apocalypse Outpost & every last Terran ship");
+		SpawnArc(FName(TEXT("bastion")),  2, 24000.f, 22000.f);
+		SpawnArc(FName(TEXT("lancer")),   4, 18000.f, 34000.f);
+		SpawnArc(FName(TEXT("halberd")),  3, 14000.f, 26000.f);
+		SpawnArc(TEXT("twinboom"),        3, 12000.f, 34000.f);
+		SpawnArc(FName(TEXT("bulwark")),  4, 10000.f, 30000.f);
+	}
+	if (!bSelfReviewMode)
+	{
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+	}
+}
+
 void AMissionOneDirector::UpdateM1Intro(float Dt)
 {
 	PhaseTime += Dt;
@@ -2016,6 +2272,59 @@ void AMissionOneDirector::UpdateM10Intro(float Dt)
 	FinishIntroIntoCombat();
 }
 
+void AMissionOneDirector::UpdateM11Intro(float Dt)
+{
+	PhaseTime += Dt;
+	if (!bFlagA && PhaseTime >= 0.3f)
+	{
+		bFlagA = true;
+		ClearAllShips();
+		SetupMissionCombat(11, false);
+	}
+	if (PhaseTime < 5.2f)
+	{
+		CaptionTitle = MissionTitle;
+		CaptionBody = TEXT("Proxima Rift  ·  The Terran Empire rallies its largest combined armada.");
+		SetOverheadCamera(FVector(52000.f * FSpaceGameConfig::Get().LateMissionSpawnScale, 0.f, 0.f), 78000.f);
+		return;
+	}
+	if (PhaseTime < 10.4f)
+	{
+		CaptionTitle = TEXT("GRAND FLEET CLASH");
+		CaptionBody = TEXT("All Katuri carriers and battleships advancing — shatter all three enemy armadas!");
+		SetOverheadCamera(BaseLocation + FVector(12000.f, 0.f, 0.f), 74000.f);
+		return;
+	}
+	FinishIntroIntoCombat();
+}
+
+void AMissionOneDirector::UpdateM12Intro(float Dt)
+{
+	PhaseTime += Dt;
+	if (!bFlagA && PhaseTime >= 0.3f)
+	{
+		bFlagA = true;
+		ClearAllShips();
+		SetupMissionCombat(12, false);
+	}
+	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
+	if (PhaseTime < 5.4f)
+	{
+		CaptionTitle = MissionTitle;
+		CaptionBody = TEXT("Apocalypse Outpost  ·  Twin starbases and the last Terran grand fleet.");
+		SetOverheadCamera(FVector(48000.f * LateScale, 16000.f * LateScale, 0.f), 82000.f);
+		return;
+	}
+	if (PhaseTime < 10.8f)
+	{
+		CaptionTitle = TEXT("TOTAL WAR");
+		CaptionBody = TEXT("Destroy both Apocalypse Fortresses, all three outposts and every reserve ship!");
+		SetOverheadCamera(BaseLocation + FVector(12000.f, 4000.f, 0.f), 74000.f);
+		return;
+	}
+	FinishIntroIntoCombat();
+}
+
 void AMissionOneDirector::UpdateM10Finale(float Dt)
 {
 	PhaseTime += Dt;
@@ -2089,7 +2398,7 @@ void AMissionOneDirector::UpdateM10Finale(float Dt)
 	}
 
 	CaptionTitle = TEXT("COMING NEXT TO THE REALSPACE SAGA");
-	CaptionBody = TEXT("Realspace 3  —  Apocalypse Returns\nR   Replay     M   Select mission");
+	CaptionBody = TEXT("Press SPACE for Mission 11: Crimson Armada  ·  R Replay  ·  M Missions");
 	SetOverheadCamera(EarthFocus, 76000.f);
 }
 
@@ -2310,7 +2619,43 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 			bFlagA = bFlagB = false;
 			FinaleExplosionTimer = 0.4f;
 			EnterEndPhase(EMissionPhase::Victory, TEXT("APOCALYPSE NOW  —  EARTH IS DEFENSELESS"),
-			              TEXT("The Terrans will now pay for devastating our homeworld!"));
+			              TEXT("Press SPACE for Mission 11: Crimson Armada (or R to Replay)."));
+		}
+		return;
+	}
+
+	if (CurrentMission == 11)
+	{
+		if (Phase == EMissionPhase::CombatWave1 && (Hostiles <= 7 || WaveTime >= 42.f)) StartM11Wave(2);
+		else if (Phase == EMissionPhase::CombatWave2 && (Hostiles <= 6 || WaveTime >= 46.f)) StartM11Wave(3);
+		else if (Phase == EMissionPhase::CombatWave3 && Hostiles <= 0)
+		{
+			EnterEndPhase(EMissionPhase::Victory, TEXT("ALL CLEAR  —  CRIMSON ARMADA SHATTERED"),
+			              TEXT("Press SPACE for Final Mission 12: Apocalypse Outpost (or R to Replay)."));
+		}
+		return;
+	}
+
+	if (CurrentMission == 12)
+	{
+		int32 AliveSt = 0, TotalSt = 0;
+		float Pct = 0.f;
+		FString Label;
+		GetObjectiveStationSummary(AliveSt, TotalSt, Pct, Label);
+		if (Phase == EMissionPhase::CombatWave1 && (AliveSt <= 3 || Hostiles <= 10 || WaveTime >= 42.f))
+		{
+			StartM12Reinforcements(2);
+			return;
+		}
+		if (Phase == EMissionPhase::CombatWave2 && (AliveSt <= 1 || Hostiles <= 8 || WaveTime >= 46.f))
+		{
+			StartM12Reinforcements(3);
+			return;
+		}
+		if (Phase == EMissionPhase::CombatWave3 && Hostiles <= 0 && AliveSt == 0)
+		{
+			EnterEndPhase(EMissionPhase::Victory, TEXT("APOCALYPSE OUTPOST DESTROYED  —  VICTORY"),
+			              TEXT("The Terran Empire's last bastion has fallen! Press R to Replay or M for Missions."));
 		}
 		return;
 	}
@@ -2329,12 +2674,12 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 	PendingArrivals.Reset();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) It->SetActorTickEnabled(false);
 	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It) It->Destroy();
-	if (EndPhase == EMissionPhase::Victory && CurrentMission < 10) SaveFleet();
+	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count) SaveFleet();
 	Phase = EndPhase;
 	PhaseTime = 0.f;
 	CaptionTitle = Title;
 	CaptionBody = Body;
-	if (EndPhase == EMissionPhase::Victory && CurrentMission < 10 && Checkpoints.Contains(CurrentMission + 1))
+	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count && Checkpoints.Contains(CurrentMission + 1))
 	{
 		CaptionBody = FString::Printf(TEXT("%d allied ships ready for Mission %d"), Checkpoints.FindChecked(CurrentMission + 1).Num(), CurrentMission + 1);
 	}
@@ -3271,7 +3616,9 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		case 7:  UpdateM7Intro(Dt); break;
 		case 8:  UpdateM8Intro(Dt); break;
 		case 9:  UpdateM9Intro(Dt); break;
-		default: UpdateM10Intro(Dt); break;
+		case 10: UpdateM10Intro(Dt); break;
+		case 11: UpdateM11Intro(Dt); break;
+		default: UpdateM12Intro(Dt); break;
 		}
 		break;
 	case EMissionPhase::CombatWave1:

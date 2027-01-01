@@ -56,12 +56,12 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   multi-socket firing), `Combat`, `Rammer` (`Wasp`), and `Retreat` behaviors,
   plus periodic carrier `Bay_*` fighter launches (`Chrysalis`, `Calyx`,
   `Haven`).
-- `AMissionOneDirector` — orchestrates the **complete 10-mission Realspace 2
-  campaign** with overhead 2D-style warp-in cutscenes, skip/advance
-  (`Space`/`Enter`), mission selection (`M`), multi-station
-  objective tracking, transport convoy victory/defeat rules (M4 & M7), and the
-  **M10 Apocalypse Now Grand Finale Cutscene** (orbital bombardment, fleet
-  warp-out, and *Realspace 3* epilogue).
+- `AMissionOneDirector` — orchestrates the **12-mission campaign**
+  (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
+  *Crimson Armada* and M12 *Apocalypse Outpost*) with overhead 2D-style
+  warp-in cutscenes, skip/advance (`Space`/`Enter`), mission selection (`M`),
+  multi-station objective tracking, transport convoy victory/defeat rules
+  (M4 & M7), and the **M10 Apocalypse Now orbital bombardment cutscene**.
 - `ATargetShip` — destructible/respawnable target used in `FlightRange` with
   `M_EnginePlume` exhausts and shockwave explosions.
 - `ASpaceFighterHUD` — native-resolution type, mission and station status,
@@ -124,13 +124,13 @@ python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log 
 ### Twinboom and mission selection
 
 The chooser opens at startup with the furthest saved mission selected.
-The ten briefs and shared click regions live in `MissionMenu.h`.
+The twelve briefs and shared click regions live in `MissionMenu.h`.
 Opening it during combat freezes the battle. Back restores
 the previous pause state, and launching restores the selected checkpoint.
 In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
 fires two continuous beams from the arm sockets. Each four-second burn
 sweeps with the ship, followed by two seconds of cooling. Each beam reaches
-255 m and stops at the first opposing hull. Contact deals 15 damage per
+382.5 m and stops at the first opposing hull. Contact deals 15 damage per
 second per arm for AI ships and 42 for the pilot before Double Fire.
 The white core, red corona and ripples are shader style 8 in `Projectile.ush`.
 Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
@@ -247,7 +247,7 @@ folder is ignored by Git.
 | `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
 | `R` / `F` | Hold to climb / dive, release to return to level flight |
 | `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `15200 cm/s²` thrust) |
-| `Q` / `E` | High-thrust lateral strafe left / right (`21600 cm/s²`) with side RCS thruster jets and vectored exhaust |
+| `Q` / `E` | High-thrust lateral strafe left / right (`21600 cm/s²`) with gimballed/vectored rear thruster exhaust |
 | `Shift` | Afterburner boost (FOV kick & plasma plumes) |
 | `Scroll` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) |
 | `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |

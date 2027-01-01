@@ -43,15 +43,21 @@ namespace MissionMenu
          TEXT("The first breach draws a reserve wing. Leave room to evade the laser crossfire.")},
         {TEXT("APOCALYPSE NOW"), TEXT("EARTH"), TEXT("FINAL ASSAULT"),
          TEXT("Destroy the fortress, the outpost and the home fleet. Keep one ally alive."),
-         TEXT("Twinbooms defend the fortress. Expect a last counterattack from the far side of Earth.")}
+         TEXT("Twinbooms defend the fortress. Expect a last counterattack from the far side of Earth.")},
+        {TEXT("CRIMSON ARMADA"), TEXT("PROXIMA RIFT"), TEXT("FLEET BATTLE"),
+         TEXT("Shatter three massive Terran battlefleets in open deep space. Keep one ally alive."),
+         TEXT("Fifty warships and five carriers clash across the rift. Burn down Havens and Bastions early.")},
+        {TEXT("APOCALYPSE OUTPOST"), TEXT("OUTER RIM"), TEXT("TOTAL WAR"),
+         TEXT("Destroy both Apocalypse Fortresses, three outposts and the reserve armadas."),
+         TEXT("Our nemesis awaits with twin starbases and heavy reserves. Focus fire with the grand armada.")}
     };
     inline constexpr int32 Count = UE_ARRAY_COUNT(Missions);
 
     // All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
-    inline constexpr float RowHeight = 53.f;
+    inline constexpr float RowHeight = 45.f;
     inline FBox2D Row(int32 Number)
     {
-        const float Top = -229.f + (Number-1)*RowHeight;
+        const float Top = -234.f + (Number-1)*RowHeight;
         return FBox2D({-600,Top},{-80,Top+RowHeight-3});
     }
     inline const FBox2D Launch({75,218},{544,286});

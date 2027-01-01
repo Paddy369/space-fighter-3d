@@ -62,7 +62,7 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	// [Weapons]
 	float TwinLaserDuration = 4.0f;
 	float TwinLaserCooldown = 2.0f;
-	float TwinLaserRange = 25500.f;
+	float TwinLaserRange = 38250.f;
 	float TwinLaserPilotDamage = 42.f;
 	float TerranPulseSpeed = 8050.f;
 	float TerranSeekerSpeed = 6900.f;
@@ -94,9 +94,9 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float PowerupDropChanceMultiplier = 1.0f;
 
 	// [Thrusters]
-	float StrafeRcsJetScale = 1.0f;
-	float StrafePlumeDeflection = 0.28f;
-	float StrafeMainSideBoost = 0.35f;
+	float StrafeNozzleShift = 55.f;
+	float StrafePlumeDeflection = 0.42f;
+	float StrafeMainSideBoost = 0.45f;
 	float StrafeBankDeg = 16.f;
 
 	// [Ship.<key>] per-ship overrides

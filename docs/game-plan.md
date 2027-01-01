@@ -43,7 +43,7 @@ keeping navigation and objectives easy to follow in both cameras.
   `M_CapitalHull_Master` detail layering applied across all 10 Katuri and Terran
   capitals (`unreal/apply_capital_detail.py`).
 - **Portable, AI pipeline & media verification passed.**
-  `python3 -m unittest discover -s tests -v` passes all **27 tests** (closed
+  `python3 -m unittest discover -s tests -v` passes all **28 tests** (closed
   meshes, connected parts, unobstructed firing/exhaust/bay rays, LOD ratios,
   material/triangle budgets, UCX hulls, carrier launch vectors, Katuri/Terran
   AI QA & glTF gates, shader/material/texture/font/audio bank contracts, and
@@ -65,9 +65,9 @@ keeping navigation and objectives easy to follow in both cameras.
   - Implemented incoming-fire interception, collision exclusions, pink boomerang
     seekers, straight-shot lead vs pursuit separation, guided AI rockets,
     4 pilot weapon modes (`Pulse`, `Beam`, `Bolt`, `Rockets` + Double Fire),
-    5 drifting/bouncing powerups, hull contact damage, and Missions 1–10 fleet
-    carry-over (`FleetForMission2`–`FleetForMission10`).
-  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 10 and tests both dodge directions, automatic return, altitude separation and paused menu input.
+    5 drifting/bouncing powerups, hull contact damage, and Missions 1–12 fleet
+    carry-over (`FleetForMission2`–`FleetForMission12`).
+  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 12 and tests both dodge directions, automatic return, Tab target cycling, altitude separation and paused menu input.
 - **Visual review and packaging.** The five review suites capture 7 core,
   8 campaign, 13 effects, 8 instrument and 44 fleet views. Earlier macOS
   and Windows Shipping builds predate these changes. Rebuild them with the
@@ -85,7 +85,7 @@ keeping navigation and objectives easy to follow in both cameras.
 | Mission | Orders and threats |
 | --- | --- |
 | 01 Defilers | Defend Sirius Prime through a shorter three-stage attack. Practise strafing against Darts before bombers arrive. |
-| 02 The Gathering | Cover departing pairs. The rearguard leaves sooner. Get at least one ship through and clear the remaining raiders. |
+| 02 The Gathering | Cover departing pairs across the doubled escort corridor. Get at least one ship through and clear the remaining raiders. |
 | 03 System’s Edge | A single Twinboom screens the outpost while three patrols regroup. Strafe across the paired red beams. |
 | 04 Transport Alley | Stop every Atlas. A western Kestrel and eastern Corsair cover successive convoys. Destroy the escorts too. |
 | 05 Siege Lines | Break a two-sided Twinboom ambush, then face rocket wings and Lancers. A standalone start provides a five-ship wing. |
@@ -94,8 +94,10 @@ keeping navigation and objectives easy to follow in both cameras.
 | 08 Carrier Battle | Destroy three Haven groups. Twinbooms screen the first and last groups. |
 | 09 God of War | Destroy all three Mars outposts and their defenders. A breach or the 40-second timer brings Twinboom reserves. |
 | 10 Apocalypse Now | Break through the Twinboom pickets. Destroy the fortress, the outpost and the home fleet including its reserves. |
+| 11 Crimson Armada | Deep-space fleet battle across the Proxima Rift: 14 local Katuri warships + veterans against three massive Terran armadas (50+ vessels). |
+| 12 Apocalypse Outpost | Total war against twin Apocalypse Fortresses, three orbital outposts, and three waves of heavy Terran battlefleets (58+ targets). |
 
-Returning mobile allies join the local force through Earth. Missions with
+Returning mobile allies join the local force through Mission 12. Missions with
 fleet survival objectives require at least one ally at the end. On victory,
 advance with Space or Enter. **R** retries and **M** opens mission selection.
 

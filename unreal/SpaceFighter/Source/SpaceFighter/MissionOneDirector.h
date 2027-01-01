@@ -201,6 +201,8 @@ private:
 	void StartM8Wave(int32 WaveNumber, bool bSetPhase = true);
 	void StartM9Reinforcements();
 	void StartM10Reinforcements();
+	void StartM11Wave(int32 WaveNumber, bool bSetPhase = true);
+	void StartM12Reinforcements(int32 WaveNumber);
 	void UpdateM1Intro(float Dt);
 	void UpdateM2Intro(float Dt);
 	void UpdateM3Intro(float Dt);
@@ -211,6 +213,8 @@ private:
 	void UpdateM8Intro(float Dt);
 	void UpdateM9Intro(float Dt);
 	void UpdateM10Intro(float Dt);
+	void UpdateM11Intro(float Dt);
+	void UpdateM12Intro(float Dt);
 	void UpdateM10Finale(float Dt);
 	void UpdateCombat(float Dt);
 	void UpdateEndOrbit(float Dt);

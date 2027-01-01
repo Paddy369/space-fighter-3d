@@ -61,40 +61,43 @@ namespace FlightDisplay
         D.Title(TEXT("SELECT MISSION"),X-507,Y-292,35,Ice);
         D.Box(X-600,Y-250,1200,1,Alpha(Muted,.38f));
         if (M.IsOpeningMenu())
-            D.Title(TEXT("CAMPAIGN    /    10 MISSIONS"),X+600,Y-306,19,Muted,EAlign::Right);
+            D.Title(FString::Printf(TEXT("CAMPAIGN    /    %d MISSIONS"), Count),X+600,Y-306,19,Muted,EAlign::Right);
         else D.Title(TEXT("M    BACK"),X+573,Y-306,19,Back.IsInside(Mouse) ? Cyan : Ice,EAlign::Right);
 
         for (int32 I=1; I<=Count; ++I)
         {
             const FBox2D Bounds = Row(I);
-            const float CY = Y+Bounds.GetCenter().Y;
+            const float Top = Y + Bounds.Min.Y;
+            const float H = Bounds.GetSize().Y;
+            const float CY = Y + Bounds.GetCenter().Y;
             const bool Active = Selected == I;
             const bool Hover = Bounds.IsInside(Mouse);
             const FLinearColor Hue = Active ? Cyan : Hover ? Ice : Muted;
-            D.Fade(X-600,CY-25,520,50,Alpha(Active ? Cyan : Track,Active ? .24f : Hover ? .90f : .45f),
+            D.Fade(X-600,Top,520,H,Alpha(Active ? Cyan : Track,Active ? .24f : Hover ? .90f : .45f),
                    Alpha(Cyan,Active ? .08f : .012f));
             if (Active)
             {
-                D.Box(X-600,CY-25,4,50,Cyan);
-                D.Tri({X-80,CY-8},{X-72,CY},{X-80,CY+8},Cyan);
+                D.Box(X-600,Top,4,H,Cyan);
+                D.Tri({X-80,CY-7},{X-72,CY},{X-80,CY+7},Cyan);
             }
-            D.Title(FString::Printf(TEXT("%02d"),I),X-578,CY,19,Hue);
-            D.Title(Missions[I-1].Name,X-518,CY,20,Active ? Ice : Hue,EAlign::Left,271);
-            D.Label(Missions[I-1].Task,X-111,CY,15,Hue,EAlign::Right,131);
+            D.Title(FString::Printf(TEXT("%02d"),I),X-578,CY,18,Hue);
+            D.Title(Missions[I-1].Name,X-518,CY,19,Active ? Ice : Hue,EAlign::Left,271);
+            D.Label(Missions[I-1].Task,X-111,CY,14,Hue,EAlign::Right,131);
             if (M.HasMissionSave(I)) D.Diamond({X-541,CY},4,Mint);
         }
 
         // Plot each operation along the campaign route. The selected node
         // changes independently of the sector currently loaded in the world.
         const float L = X-16;
+        const float NodeStep = 540.f / FMath::Max(1, Count - 1);
         for (int32 I=1; I<=Count; ++I)
         {
-            const FVector2D Node(L+24+(I-1)*60,Y-196);
-            if (I<Count) D.Line(Node+FVector2D(10,0),Node+FVector2D(50,0),Alpha(Muted,.45f));
+            const FVector2D Node(L+24+(I-1)*NodeStep,Y-196);
+            if (I<Count) D.Line(Node+FVector2D(10,0),Node+FVector2D(NodeStep-10,0),Alpha(Muted,.45f));
             if (I == Selected)
             {
-                D.Disc(Node,33,Alpha(Cyan,.4f),Alpha(Cyan,0));
-                D.Arc(Node,13,0,360,Cyan,2);
+                D.Disc(Node,31,Alpha(Cyan,.4f),Alpha(Cyan,0));
+                D.Arc(Node,12,0,360,Cyan,2);
             }
             D.Disc(Node,I == Selected ? 6 : 4,I == Selected ? Ice : Muted,I == Selected ? Cyan : Muted);
         }
@@ -142,7 +145,7 @@ namespace FlightDisplay
             D.Fade(D.W*.5f,Y,D.W*.5f,1.3f,Alpha(Hue,.59f),Alpha(Hue,.09f));
         }
         Emblem(D,{54,Bar*.5f},24.f,Hue);
-        D.Label(FString::Printf(TEXT("MISSION   %02d   /   10"),M.CurrentMission),94,Bar*.5f-12,16,Hue);
+        D.Label(FString::Printf(TEXT("MISSION   %02d   /   %d"),M.CurrentMission,MissionMenu::Count),94,Bar*.5f-12,16,Hue);
         D.Title(M.MissionTitle,94,Bar*.5f+11,19,Ice,EAlign::Left,294);
         const FString Headline = M.CaptionTitle == M.MissionTitle ?
             TEXT("MISSION BRIEFING") : M.CaptionTitle;
@@ -174,7 +177,7 @@ namespace FlightDisplay
         }
         if (!Intro)
         {
-            D.Label(Won && M.CurrentMission < 10 ? TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS") :
+            D.Label(Won && M.CurrentMission < MissionMenu::Count ? TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS") :
                     TEXT("R   RETRY          M   MISSIONS"),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
         }
     }
@@ -343,7 +346,7 @@ namespace FlightDisplay
             const TCHAR* Hints[MainItemCount] = {
                 TEXT("ESC"),
                 TEXT("RESET"),
-                M ? TEXT("10 MISSIONS") : TEXT("[  ]"),
+                M ? TEXT("12 MISSIONS") : TEXT("[  ]"),
                 TEXT("REBIND"),
                 TEXT("AUDIO / CAM"),
                 TEXT("EXIT"),

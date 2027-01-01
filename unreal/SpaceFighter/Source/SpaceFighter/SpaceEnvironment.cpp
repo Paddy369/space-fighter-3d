@@ -37,6 +37,8 @@ namespace
         {TEXT("Sky_SaturnGold"), TEXT("Sky_EmeraldVeil"), {.75f,.63f,.59f}, 8, 1.07f, {.91f,.92f,1.31f}, .23f},
         {TEXT("Sky_CrimsonRift"), TEXT("Sky_SiriusNebula"), {.46f,.71f,.64f}, 152, 1.73f, {1.16f,.74f,.85f}, .34f},
         {TEXT("Sky_SolDeep"), TEXT("Sky_SaturnGold"), {.27f,.52f,.66f}, 16, 1.21f, {.70f,.94f,1.56f}, .46f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SaturnGold"), {.58f,.44f,.62f}, -18, 1.62f, {1.18f,.58f,.62f}, .36f},
+        {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SolDeep"), {.42f,.56f,.65f}, 64, 1.18f, {.38f,1.12f,1.26f}, .42f},
     };
 
     struct FWorldAppearance
@@ -267,6 +269,16 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     {
         Body = {TEXT("Earth"), TEXT("Planet"), {24000,-12000,-32000}, 1.06f, {-.89,.26,.33}, .44f,
                 {.038f,.27f,.92f}, 1.05f, .81f, .85f, .26f, {-32000,26000,-5000}};
+    }
+    else if (Sector == 11)
+    {
+        Body = {TEXT("Mars"), TEXT("Mars"), {-118000, 62000, -52000}, .76f, {-.80,-.42,.43}, .22f,
+                {.62f,.18f,.08f}, 1.10f, 0, 0, .18f, {30000,-24000,-6000}};
+    }
+    else if (Sector == 12)
+    {
+        Body = {TEXT("Centauri"), nullptr, {112000, -64000, -48000}, .84f, {-.72,.52,.45}, .18f,
+                {.06f,.48f,.68f}, 0, 0, 0, .20f, {-34000,28000,-6000}};
     }
 
     const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
