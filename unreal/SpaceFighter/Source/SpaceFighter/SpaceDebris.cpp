@@ -83,7 +83,7 @@ void ASpaceEnvironment::BuildDebris()
             Rocks.Add(Rock);
             const FVector Offset = J == 0 ? FVector::ZeroVector :
                 FVector(Random.FRandRange(-2200,2200), (J%2 ? 1 : -1)*(Size+J*1050), Random.FRandRange(-1200,1200));
-            Belt.Add({Centre, Offset, Drift, Random.VRand(), Random.FRandRange(.06f,.23f)});
+            Belt.Add({Centre, Offset, Drift, Random.VRand(), static_cast<float>(Random.FRandRange(.06f,.23f))});
         }
     }
 
