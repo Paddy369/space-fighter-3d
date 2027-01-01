@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "FleetCommand.h"
 #include "FighterProjectile.h"
 #include "BattleAudio.h"
 #include "BattleVFX.h"
@@ -254,6 +255,12 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 		if (CurrentShield <= 0.f)
 		{
 			UBattleAudio::Play(GetWorld(), TEXT("ShieldBreak"), GetActorLocation(), .34f, .18f);
+			// Some light craft peel away when their shield goes, then rejoin the attack.
+			if (ShipLengthCm < 3000 && !bIsTransport && FallBackCooldown <= 0.f && FMath::FRand() < (bIsCarrierCraft ? .30f : .50f))
+			{
+				FallBackTimer = FMath::FRandRange(1.8f, 2.8f);
+				FallBackCooldown = 9.f;
+			}
 			ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(),
 			                                     FLinearColor(0.82f, 0.96f, 1.0f),
 			                                     RippleScale * 1.25f, this, DamageCauser);
@@ -314,7 +321,9 @@ AActor* AAIShip::AcquireTarget()
 	float BestScore = TNumericLimits<float>::Max();
 	using Role = EAITacticalRole;
     const bool bGuard = Order == ECarrierOrder::EscortCarrier && ParentCarrier.IsValid();
-    AActor* Focus = SquadFocusTarget.Get();
+    AActor* Focus = WingTarget.Get();
+    const float FocusWeight = IsTargetValid(Focus) ? .42f : .82f; // A wing holds together on its target.
+    if (!IsTargetValid(Focus)) Focus = SquadFocusTarget.Get();
     if (!IsTargetValid(Focus) && SquadLeader.IsValid() && !SquadLeader->bDestroyed && SquadLeader.Get() != this)
         Focus = SquadLeader->CachedTarget.Get();
     const EShipFaction HostileSide = Faction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
@@ -351,7 +360,7 @@ AActor* AAIShip::AcquireTarget()
             case Role::CapitalLine: if (Large) Dist *= .72f; else if (bInRange) Dist *= .88f; break;
             default: break;
             }
-            if (Cand == Focus && (bInRange || Order == ECarrierOrder::StrikeWing)) Dist *= .82f;
+            if (Cand == Focus && (bInRange || FocusWeight < .5f || Order == ECarrierOrder::StrikeWing)) Dist *= FocusWeight;
             if (Cand->CurrentShield <= 0) Dist *= .84f;
             if (Victim == this) Dist *= .75f; // Answer whoever is shooting at us.
             if (bInRange) Dist *= .5f;
@@ -387,6 +396,11 @@ AActor* AAIShip::AcquireTarget()
 				if (Spec.Role == Role::Carrier) Dist = Range;
                 else if (Player == Existing) Dist *= .82f;
                 if (Spec.Role == Role::LaserKiter) Dist *= .8f;
+                if (Player == Focus) Dist *= FocusWeight;
+                // Keep a large fleet from stacking every gun on one fighter.
+                // Surplus attackers peel off a few at a time.
+                if (const auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>(); Command && !bGuard)
+                    if (Player != Existing ? Command->IsPilotCrowded() : Command->IsPilotSwarmed() && FMath::FRand() < .3f) Dist *= 4.f;
                 if (bGuard) Dist = FVector::Dist2D(ParentCarrier->GetActorLocation(), Player->GetActorLocation())*.45f;
 				if (Dist < BestScore)
 				{
@@ -597,6 +611,8 @@ void AAIShip::Tick(float DeltaTime)
 
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
 	TimeSinceHit += Dt;
+	FallBackTimer -= Dt;
+	FallBackCooldown -= Dt;
 	RetargetTimer = FMath::Max(0.f, RetargetTimer - Dt);
 	FireCooldown = FMath::Max(0.f, FireCooldown - Dt);
 	ContactDamageCooldown = FMath::Max(0.f, ContactDamageCooldown - Dt);
@@ -754,7 +770,7 @@ void AAIShip::Tick(float DeltaTime)
 			return;
 		}
 		DesiredDir = ToJump.GetSafeNormal();
-		DesiredSpeed = bClearToJump ? 4000.f : FMath::Clamp(Spec.MaxSpeed, 1562.f, 2000.f);
+		DesiredSpeed = bClearToJump ? 4000.f : FMath::Clamp(Spec.MaxSpeed, 1562.f, 2400.f);
 
 		if (AActor* Threat = AcquireTarget())
 		{
@@ -827,7 +843,7 @@ void AAIShip::Tick(float DeltaTime)
 			else
 			{
 				DesiredDir = ToThreat.GetSafeNormal();
-				DesiredSpeed = FMath::Min(Spec.MaxSpeed * 0.5f, FMath::Max(0.f, Dist - 10000.f) * 0.3f);
+				DesiredSpeed = FMath::Min(Spec.MaxSpeed * 0.8f, FMath::Max(0.f, Dist - 10000.f) * 0.3f);
 			}
 			if (FireCooldown <= 0.f && Dist < Spec.WeaponRange &&
 				FVector::DotProduct(GetActorForwardVector(), ToThreat.GetSafeNormal()) > FMath::Cos(FMath::DegreesToRadians(35.f)))

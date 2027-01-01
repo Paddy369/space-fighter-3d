@@ -137,6 +137,8 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	friend class UFleetCommandSubsystem;
+	friend class AMissionOneDirector;
 	void AttachExhaust();
 	AActor* AcquireTarget();
 	float NextFireDelay(float Low, float High) const;
@@ -146,8 +148,15 @@ private:
     FVector BayLocation(int32 Index) const;
     void TickWreck(float Dt);
     void CheckStationPhase();
+    static float RingBearing(float Dist, float Ring);
     FVector LeadPursuit(const AActor* Target, float Seconds) const;
     float BreakTime = 0.f;
+    // Orders from UFleetCommandSubsystem. Cleared when a ship leaves its wing.
+    TWeakObjectPtr<AActor> WingTarget;
+    FVector WingPoint = FVector::ZeroVector;
+    bool bWingForming = false;
+    float WingPace = 1.f;
+    float FallBackTimer = 0.f, FallBackCooldown = 0.f;
     void SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     void SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     AAIShip* ScreenAnchor() const;

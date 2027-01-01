@@ -151,18 +151,40 @@ target at `TwinLaserTrackingDeg` (14°/s) on top of the hull's turn. It then pee
 The charge and peel share the two-second cooldown. The beam duration stays
 fixed to the shared audio master. A pilot in FlightRange fires immediately.
 
-Patrols and regrouping wings break off to fight once an enemy comes within 90% of
+The AI has three layers. `UFleetCommandSubsystem` (`FleetCommand.cpp`) plans for
+each fleet every 0.4 s. `AcquireTarget` scores targets for each ship, and
+`SteerCombat` flies its role.
+
+**Wings.** The commander groups interceptors, strike fighters and bombers into wings
+of up to five. It scores targets by distance, damage, nearby cover, the threat to
+friendly capitals and how many wings already chase them. A wing closes up for at
+most 10 s while it advances, or attacks at once when hit. The front ships ease
+off so everyone reaches weapon range together, from bearings up to 55° apart.
+Survivors of broken wings join another. New carrier craft join after launch.
+
+At most `PilotAttackerBudget` (10) enemy points target the pilot at once. Light craft
+count 1, large ships and stations 3. Surplus attackers turn on the fleet instead. Raise
+it for a harder game. `-FlightOnly=12` on a `flight` run samples one mission with a typical
+returning fleet, and logs the lowest hull and mean pressure on the pilot.
+
+**Capitals.** `RingBearing` closes to a broadside orbit at 60% of weapon range (50%
+for Halberd and Lancer) and never drifts away. Escorts leave their anchor once a target
+is within 1.5× range. Mobile carriers still aim to hold 280–360 m.
+
+**Ships.** Patrols and regrouping groups break off to fight once an enemy comes within 90% of
 weapon range or hits them. Light base defenders dogfight inside their perimeter.
-Fighters steer for where a target is heading, and favour whoever is attacking
-them. Interceptors veer off for about a second at 55 m, then commit to
-another attack run. The `flight` check runs a head-on duel to confirm both sides
-keep hitting each other.
-Bombers dive on large ships, capital ships turn broadside and escorts screen their formation. Wasps spiral into contact and
-transports jink. Mobile carriers aim to hold 280–360 m from threats. Each
-launch starts with a 0.70 s bay signal. Craft clear the hull for 0.75 s.
+Interceptors veer off for about a second, then commit to another attack run.
+Bombers keep firing until 125 m and then pull out. Light craft dodge when hit, and about
+half peel back toward a friendly capital for 2–3 s when their shield breaks (30% of
+carrier craft), at most every 9 s. Wasps spiral into contact and transports jink.
+
+The `flight` check covers a head-on duel, a scattered wing that must attack together and
+a capital duel that must stay in range.
+
+Each launch starts with a 0.70 s bay signal. Craft clear the hull for 0.75 s.
 One active escort stays near its carrier and engages threats within 300 m of it.
-Subsequent strikes share a target. Launched craft get `CarrierCraftSpeed` (1.25×)
-and `CarrierCraftFireRate` (1.2×), and hold their attack runs to 40 m. Fortress uses four radial offsets at 72% of its hull extent.
+The rest strike. Launched craft get `CarrierCraftSpeed` (1.25×)
+and `CarrierCraftFireRate` (1.2×). Fortress uses four radial offsets at 72% of its hull extent.
 
 | Hangar | Reserve | Burst | Active | Stagger | Cooldown |
 | --- | ---: | ---: | ---: | ---: | ---: |

@@ -193,7 +193,7 @@ void AAIShip::SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed
         if (!Target) { Speed = 0; return; }
         TacticalHeight = Goal.Z + OrbitDir*350;
         Speed *= Dist > 41400 ? 1.f : Dist > 36000 ? .6f : Dist < 28800 ? -.6f : 0.f;
-        Strafe = OrbitDir*Spec.MaxSpeed*(Dist < 28800 ? .6f : .25f);
+        Strafe = OrbitDir*Spec.MaxSpeed*(Dist < 28800 ? .6f : .45f);
         const float Range = FMath::Min(40200.f, Spec.WeaponRange);
         if (Dist > Range || Dist < FMath::Min(28800.f, Range*.72f) || FireCooldown > .6f ||
             FVector::DotProduct(Heading, GetActorForwardVector()) < .88f) return;
@@ -249,6 +249,13 @@ FVector AAIShip::LeadPursuit(const AActor* Target, float Seconds) const
     return (To + (Drift*Seconds).GetClampedToMaxSize2D(To.Size2D()*.35)).GetSafeNormal2D();
 }
 
+// Circle a target at the given distance: bow-on from afar, broadside on the ring and
+// turning out again when too close. Unlike a fixed bearing this never drifts away.
+float AAIShip::RingBearing(float Dist, float Ring)
+{
+    return FMath::Clamp(90.f - 150.f*(Dist-Ring)/Ring, 8.f, 145.f);
+}
+
 void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe)
 {
     using Role = EAITacticalRole;
@@ -271,6 +278,26 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
     auto Angle = [&](float Deg){ return To.RotateAngleAxis(Deg*OrbitDir, FVector::UpVector); };
     Heading = To;
     bool bFire = Dist <= Spec.WeaponRange;
+    if (FallBackTimer > 0 && Spec.Role != Role::Rammer)
+    {
+        // Shield gone: weave back toward a friendly capital before going in again.
+        Heading = Angle(150.f + 25.f*FMath::Sin(FormationTime*5));
+        if (const auto* Cover = ScreenAnchor()) Heading = (Heading + (Cover->GetActorLocation()-Here).GetSafeNormal2D()*.6).GetSafeNormal2D();
+        Speed *= 1.2f;
+        bSprint = true;
+        return;
+    }
+    if (bWingForming && Dist > Spec.WeaponRange)
+    {
+        // Close up around the wing while it advances. Leaders ease off, stragglers sprint.
+        const FVector ToSlot = (WingPoint - Here)*FVector(1,1,0);
+        Heading = (ToSlot.GetSafeNormal() + To*.35).GetSafeNormal2D();
+        const double Behind = FVector::DotProduct(ToSlot, To);
+        Speed *= FMath::GetMappedRangeValueClamped(FVector2D(0,9000), FVector2D(.25,1.25), FMath::Max(Behind, ToSlot.Size2D()*.6));
+        bSprint = Behind > 9000;
+        return;
+    }
+    if (!bFire) Speed *= WingPace;
     switch (Spec.Role)
     {
     case Role::Rammer:
@@ -292,7 +319,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         // 200 m let two fighters pass each other and never turn around. Each break is
         // followed by a committed run, or a pair would circle forever without firing.
         BreakTime -= Dt;
-        if (!bBreakaway && BreakTime < (bIsCarrierCraft ? -2.4f : -1.8f) && Dist < (bIsCarrierCraft ? 4000.f : 5500.f))
+        if (!bBreakaway && BreakTime < (bIsCarrierCraft ? -2.4f : -1.8f) && Dist < FMath::Clamp(Spec.MaxSpeed*(bIsCarrierCraft ? 1.1f : 1.7f), 4000.f, 7500.f))
         {
             bBreakaway = true;
             BreakTime = FMath::FRandRange(.8f,1.3f) * (bIsCarrierCraft ? .7f : 1.f);
@@ -303,7 +330,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
             BreakTime = FMath::Min(BreakTime, 0.f);
         }
         if (!bBreakaway) Heading = LeadPursuit(Target, .25f);
-        Speed *= bBreakaway ? 1.05f : FMath::GetMappedRangeValueClamped(FVector2f(2500,7000), FVector2f(.3f,1.05f), Dist);
+        Speed *= bBreakaway ? 1.05f : FMath::GetMappedRangeValueClamped(FVector2f(3000,9500), FVector2f(.3f,1.05f), Dist);
         TacticalHeight = Goal.Z + OrbitDir*600.f;
         if (bBreakaway) { Heading = Angle(110.f); AttackTime = 0; return; }
         if (bFire && FireCooldown <= 0 && FVector::DotProduct(To,GetActorForwardVector()) > .87f)
@@ -315,40 +342,42 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         break;
     case Role::StrikeFighter:
         Heading = LeadPursuit(Target, .7f);
-        Speed *= FMath::Clamp((Dist-19800.f)/6000.f, -.45f, 1.f);
+        Speed *= FMath::Clamp((Dist-13500.f)/5000.f, -.45f, 1.f);
         Strafe = OrbitDir*Spec.MaxSpeed*.68f;
         break;
     case Role::Bomber:
-        if (Dist > 21000) bBreakaway = false;
+        if (Dist > 20000) bBreakaway = false;
         TacticalHeight = bBreakaway ? 2000.f : Dist > 25200 ? 1800.f : Goal.Z+300.f;
         if (bBreakaway) { Heading = Angle(144.f + 14.f*FMath::Sin(FormationTime*4)); return; }
         if (Dist <= 25200 && bFire && FireCooldown <= 0)
         {
             FireAt(Target);
             FireCooldown = bSecondShot ? 2.2f : .32f;
-            bBreakaway = bSecondShot;
+            bBreakaway = bSecondShot && Dist < 12500; // Keep pressing in until close.
             bSecondShot = !bSecondShot;
             if (bBreakaway) ASpaceEffectActor::SpawnHitSpark(GetWorld(), Here, FLinearColor::White, .8f);
         }
         break;
     case Role::EscortScreen:
-        if (const auto* Anchor = ScreenAnchor(); Anchor && Dist > FMath::Min(25000.f, Spec.WeaponRange*.85f))
+        if (const auto* Anchor = ScreenAnchor(); Anchor && Dist > Spec.WeaponRange*1.5f)
         {
             const FVector Offset = Anchor->GetActorLocation() + To*6500 + Angle(90)*10500 - Here;
             Heading = Offset.GetSafeNormal2D();
             Speed *= FMath::Clamp(Offset.Size2D()/5000., .2, 1.);
         }
-        else Heading = Angle(FMath::Clamp(90.f+(22000.f-Dist)*.01f, 0.f, 135.f));
+        else
+        {
+            Heading = Angle(RingBearing(Dist, Spec.WeaponRange*.5f));
+            Speed *= bFire ? .8f : 1.f;
+        }
         break;
     case Role::CapitalLine:
-        TurnRate = FMath::Clamp(TurnRate,18.f,34.f);
-        Heading = Angle(Dist > 34200 ? 28.f : Dist > 25800 ? 45.f : 110.f);
-        Speed *= Dist > 34200 ? .65f : .35f;
-        Strafe = Spec.MaxSpeed*OrbitDir*.35f;
+        TurnRate = FMath::Clamp(TurnRate,18.f,50.f);
+        Heading = Angle(RingBearing(Dist, Spec.WeaponRange*.6f));
+        Speed *= bFire ? .65f : 1.f;
         break;
     case Role::Carrier:
         TurnRate = FMath::Clamp(TurnRate,18.f,24.f);
-        bFire &= Dist < 26400;
         if (Dist < 20000 || CurrentShield < .3f*MaxShield)
         {
             Heading = Angle(130.f);
@@ -359,7 +388,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         else
         {
             Heading = Angle(Dist > 36000 ? 25.f : Dist < 28000 ? 125.f : 90.f);
-            Speed *= Dist > 36000 ? .8f : .38f;
+            Speed *= Dist > 36000 ? 1.f : .55f;
         }
         break;
     default: break;

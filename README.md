@@ -92,7 +92,8 @@ losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the twelve operations.
 
 Watch the glowing bays on Calyx, Chrysalis, Haven and Fortress. One
-fighter defends its parent while strike wings flank their target. Launched
+fighter defends its parent while the rest strike. Light craft gather into wings
+of up to five and attack one target together from several sides. Launched
 craft fly 25% faster and fire 20% faster than the same ship elsewhere.
 Stations change tactics at 66% and 33% combined shield and hull strength.
 The debrief grades fleet survival, objective integrity and time.

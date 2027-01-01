@@ -67,7 +67,7 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float FriendlyElevationBias = -0.30f;
 	float EnemyElevationBias = 0.30f;
 	float AIMinElevationSpanRatio = 0.50f;
-	float AIVerticalMaxSpeed = 1100.f;
+	float AIVerticalMaxSpeed = 1600.f;
 
 	// [Weapons]
 	float TwinLaserDuration = 4.0f;
@@ -88,15 +88,16 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float GlobalShipScale = 1.0f;
 
 	// [AI]
-	float EnemyFireRateMultiplier = 1.0f;
+	float EnemyFireRateMultiplier = 1.15f;
 	float EnemyDamageMultiplier = 1.0f;
 	float EnemySpeedMultiplier = 1.0f;
-	float AllyFireRateMultiplier = 1.0f;
+	float AllyFireRateMultiplier = 1.15f;
 	float AllyDamageMultiplier = 1.0f;
 	float AllySpeedMultiplier = 1.0f;
 	float TacticalLookAhead = 1.f;
     float CarrierLaunchInterval = 0.f;
     int32 CarrierCraftCap = 24;
+    int32 PilotAttackerBudget = 10;
     float CarrierCraftSpeed = 1.25f;
     float CarrierCraftFireRate = 1.2f;
     int32 FactionShipCap = 64;

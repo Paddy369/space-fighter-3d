@@ -177,6 +177,7 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("CarrierCraftSpeed"), CarrierCraftSpeed, 0.5f, 3.f)) continue;
 			if (ReadFloat(TEXT("CarrierCraftFireRate"), CarrierCraftFireRate, 0.2f, 5.f)) continue;
 			if (ReadInt(TEXT("CarrierCraftCap"), CarrierCraftCap, 0, 64)) continue;
+			if (ReadInt(TEXT("PilotAttackerBudget"), PilotAttackerBudget, 1, 200)) continue;
             if (ReadInt(TEXT("FactionShipCap"), FactionShipCap, 1, 128)) continue;
             if (ReadFloat(TEXT("CarrierLaunchInterval"), CarrierLaunchInterval, 2.f, 60.f)) continue;
 			if (ReadFloat(TEXT("AIShieldRegenPerSec"), AIShieldRegenPerSec, 0.f, 200.f)) continue;

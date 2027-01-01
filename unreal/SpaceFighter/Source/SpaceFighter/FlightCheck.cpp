@@ -5,6 +5,7 @@
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
+#include "FleetCommand.h"
 #include "FlightCombat.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
@@ -57,6 +58,20 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->ResetFlightState(FTransform::Identity);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
     };
+    // -FlightOnly=12 flies one mission with a typical returning fleet, for balance sampling.
+    static int32 OnlyMission = 0;
+    if (!OnlyMission && FParse::Value(FCommandLine::Get(), TEXT("FlightOnly="), OnlyMission))
+    {
+        OnlyMission = FMath::Clamp(OnlyMission, 1, int32(MissionMenu::Count));
+        static const FName Mix[] = {"mite", "scarab", "talon", "mite", "sickle", "manta", "scarab", "nautilus"};
+        TArray<FName>& Roster = Checkpoints.FindOrAdd(OnlyMission);
+        Roster.Reset();
+        for (int32 I = 0; I < (OnlyMission - 1)*4; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
+        ExpectedVeterans = Roster.Num();
+        ReviewTimeSum = 0.f;
+        StartMission(OnlyMission);
+        return;
+    }
     static const bool bFixturesOnly = FParse::Param(FCommandLine::Get(), TEXT("FlightFixtures"));
     if (bFixturesOnly && ReviewStage == 0)
     {
@@ -293,6 +308,53 @@ void AMissionOneDirector::CheckFlight(float Dt)
         UE_LOG(LogTemp, Display, TEXT("FlightCheck slide keys and crosshair flight passed"));
         Key(EKeys::W, false);
         Player->ReviewCursor.Reset();
+        ReviewStage = 7;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+        // Five scattered interceptors against one capital, and a separate capital duel.
+        auto Spawn = [this](const TCHAR* Ship, EShipFaction Side, const FVector& Where)
+        {
+            if (auto* Actor = SpawnFleetShip(Ship, Side, Where, FRotator(0, Side == EShipFaction::Katuri ? 0 : 180, 0), false))
+            {
+                Actor->CurrentHull = Actor->MaxHull = 1e6f;
+                Actor->SetActorTickEnabled(true);
+            }
+        };
+        Spawn(TEXT("nautilus"), EShipFaction::Katuri, FVector(0, 400000, 0));
+        Spawn(TEXT("nautilus"), EShipFaction::Katuri, FVector(0, -400000, 0));
+        Spawn(TEXT("bastion"), EShipFaction::Terran, FVector(72000, -400000, 0));
+        for (int32 I = 0; I < 5; ++I)
+            Spawn(TEXT("kestrel"), EShipFaction::Terran, FVector(62000 + I*6500, 400000 + (I % 2 ? 9000 : -9000), 0));
+        return;
+    }
+
+    // Light craft must arrive as a group, and capitals must close and stay in the fight.
+    if (ReviewStage == 7)
+    {
+        if (AlliedShips.Num() < 2 || HostileShips.Num() < 6) return Fail(TEXT("fleet tactics fixture lost ships"));
+        static float Contact = 0.f;
+        static int32 Most = 0, InRange = 0, Samples = 0;
+        if (ReviewTimeSum <= Dt*1.5f) { Contact = 0.f; Most = InRange = Samples = 0; }
+        int32 Close = 0;
+        for (int32 I = 1; I < 6; ++I)
+            Close += FVector::Dist2D(HostileShips[I]->GetActorLocation(), AlliedShips[0]->GetActorLocation()) < HostileShips[I]->Spec.WeaponRange;
+        if (Close && !Contact) Contact = ReviewTimeSum;
+        if (Contact && ReviewTimeSum < Contact + 2.5f) Most = FMath::Max(Most, Close);
+        const double Gap = FVector::Dist2D(AlliedShips[1]->GetActorLocation(), HostileShips[0]->GetActorLocation());
+        if (ReviewTimeSum > 16.f) { ++Samples; InRange += Gap < AlliedShips[1]->Spec.WeaponRange; }
+        static float Logged = 0.f;
+        if (bFixturesOnly && FMath::Abs(ReviewTimeSum - Logged) > 1.f)
+        {
+            Logged = ReviewTimeSum;
+            UE_LOG(LogTemp, Display, TEXT("Tactics t=%.0f close=%d forming=%d capital gap=%.0f speed=%.0f"), ReviewTimeSum, Close,
+                HostileShips[1]->bWingForming, Gap, AlliedShips[1]->Velocity.Size2D());
+        }
+        if (ReviewTimeSum < 40.f) return;
+        if (Most < 4) return Fail(*FString::Printf(TEXT("wing attacked piecemeal, %d of 5 together"), Most));
+        if (InRange < Samples*.9f || HostileShips[0]->CurrentHull >= HostileShips[0]->MaxHull)
+            return Fail(*FString::Printf(TEXT("capital drifted out of its fight, %d of %d samples in range"), InRange, Samples));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck fleet tactics passed, %d of 5 attacked together, capital in range %d of %d"), Most, InRange, Samples);
+        ClearAllShips();
         if (bFixturesOnly)
         {
             UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
@@ -497,14 +559,24 @@ void AMissionOneDirector::CheckFlight(float Dt)
         SetKey(EKeys::E, Lift > 0);
         SetKey(EKeys::Q, Lift < 0);
     }
+    static float LowestHull = MAX_flt;
+    if (ReviewTimeSum < 30.f) LowestHull = Player->MaxHull;
+    LowestHull = FMath::Min(LowestHull, Player->CurrentHull);
+    static double Pressure = 0.;
+    static int32 PressureFrames = 0;
+    if (OnlyMission)
+    {
+        Pressure += GetWorld()->GetSubsystem<UFleetCommandSubsystem>()->GetPilotPressure();
+        ++PressureFrames;
+    }
     if (Phase == EMissionPhase::Defeat) return Fail(TEXT("pilot or objective lost"));
     if (Phase == EMissionPhase::Victory)
     {
         const bool bExpectEnemyFire = CurrentMission != 4; // Escorts can die before firing in the Atlas convoy.
         if ((bExpectEnemyFire && !bSawEnemyFire) || GetAliveHostilesCount() || (CurrentMission == 2 && !EscapedAllies))
             return Fail(TEXT("missing fire or premature victory"));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f allies=%d jumped=%d kills=%d"),
-            CurrentMission, ReviewTimeSum, Player->CurrentHull, GetAliveAlliesCount(), EscapedAllies, Kills);
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f lowest=%.0f allies=%d jumped=%d kills=%d"),
+            CurrentMission, ReviewTimeSum, Player->CurrentHull, LowestHull, GetAliveAlliesCount(), EscapedAllies, Kills);
         // Count surviving non-stationary non-carrier-craft allies (stations and launched fighters do not bloat carry-over).
         int32 MobileSurvivors = 0;
         for (const auto& Ptr : AlliedShips)
@@ -513,6 +585,13 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 MobileSurvivors++;
         }
         ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors;
+        if (OnlyMission)
+        {
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck mean pressure on the pilot %.1f"), Pressure/FMath::Max(1, PressureFrames));
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
 
         if (CurrentMission == 7 && (SuppliesDelivered < 6 || SuppliesDelivered + SuppliesLost != SuppliesTotal))
             return Fail(TEXT("incomplete resupply"));
