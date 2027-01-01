@@ -449,21 +449,23 @@ void AMissionOneDirector::CheckFlight(float Dt)
     Player->WorldAimPoint = Lead;
     Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), FRotator(0, Delta.Rotation().Yaw, 0), Dt, Player->YawRateDeg));
     const float Dist2D = Delta.Size2D();
-    // Orbit outside capital hulls in the late battles. Standing still in
-    // front of a carrier draws the whole fighter screen onto the pilot.
-    if (CurrentMission >= 7)
+    // Orbit outside capital hulls in the late battles, widening standoff when
+    // shields dip so heavy Bastion/Lancer/Twinboom crossfire does not focus down the pilot.
+    if (CurrentMission >= 6)
     {
-        const float Standoff = Target->IsStationary() ? 32000.f : 23000.f;
-        const float Closing = FMath::Clamp((Dist2D-Standoff)/4500.f, -.65f, 1.f);
+        const bool bLowShield = Player->CurrentShield < Player->MaxShield * 0.45f;
+        const float BaseStandoff = Target->IsStationary() ? 33000.f : (CurrentMission >= 11 ? 28000.f : 23000.f);
+        const float Standoff = bLowShield ? (BaseStandoff + 11000.f) : BaseStandoff;
+        const float Closing = FMath::Clamp((Dist2D - Standoff) / 4500.f, -.85f, 1.f);
         Player->Velocity += Player->GetActorForwardVector() * (Closing * Player->ThrustAcceleration * Dt);
-        if (Dist2D < Standoff + 5000.f)
+        if (Dist2D < Standoff + 6000.f)
             Player->Velocity += Player->GetActorRightVector() * (Player->StrafeAcceleration * Dt);
     }
     else if (Dist2D > 12500.f)
         Player->Velocity += Player->GetActorForwardVector() * (Player->ThrustAcceleration * Dt);
     else if (Dist2D < 8500.f)
         Player->Velocity += (Player->GetActorRightVector() * 0.7f - Player->GetActorForwardVector() * 0.6f) * (Player->StrafeAcceleration * Dt);
-    if (Dist2D > (CurrentMission >= 7 ? 38000.f : 20500.f)) return;
+    if (Dist2D > (CurrentMission >= 6 ? 42000.f : 20500.f)) return;
     if (Player->FireTimer <= 0.f)
     {
         Player->FirePrimary();
