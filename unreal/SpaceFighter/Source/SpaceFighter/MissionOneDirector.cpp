@@ -542,7 +542,7 @@ AAIShip* AMissionOneDirector::SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey
 	if (Craft)
 	{
 		Craft->Behavior = EAIBehavior::Combat;
-		Craft->bIsCarrierCraft = true;
+		Craft->MakeCarrierCraft();
 		if (Craft->Faction == EShipFaction::Katuri) InitialAllies++;
 	}
 	return Craft;

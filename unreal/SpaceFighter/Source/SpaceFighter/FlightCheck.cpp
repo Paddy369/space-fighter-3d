@@ -199,6 +199,37 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Climb(false);
         if (Player->GetActorLocation().Z < 3000. || !Hits) return Fail(TEXT("Twinboom beams lost a climbing pilot"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck Twinboom tracking passed, %d of %d beams on a climbing pilot"), Hits, Beams);
+        ClearAllShips();
+        ReviewStage = 5;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+        LastReviewKillTime = 0.f;
+        // Far from the pilot, head-on, and tough enough to outlast the check.
+        for (const bool bFriend : {true, false})
+        {
+            auto* Ship = SpawnFleetShip(bFriend ? TEXT("mite") : TEXT("kestrel"), bFriend ? EShipFaction::Katuri : EShipFaction::Terran,
+                FVector(bFriend ? -14000 : 14000, 200000, 0), FRotator(0, bFriend ? 0 : 180, 0), false);
+            if (!Ship) return Fail(TEXT("could not spawn duel"));
+            Ship->CurrentHull = Ship->MaxHull = 1e6f;
+            Ship->SetActorTickEnabled(true);
+        }
+        return;
+    }
+
+    // Fighters must turn back into the fight after a pass, never sail on apart.
+    if (ReviewStage == 5)
+    {
+        const AAIShip* A = AlliedShips.Num() ? AlliedShips.Last().Get() : nullptr;
+        const AAIShip* B = HostileShips.Num() ? HostileShips.Last().Get() : nullptr;
+        if (!A || !B) return Fail(TEXT("duel lost a ship"));
+        const double Gap = FVector::Dist2D(A->GetActorLocation(), B->GetActorLocation());
+        if (Gap < 9000.) ReviewFramesLeft = 1;
+        if (ReviewFramesLeft) LastReviewKillTime = FMath::Max(LastReviewKillTime, float(Gap));
+        if (ReviewTimeSum < 25.f) return;
+        if (!ReviewFramesLeft || LastReviewKillTime > 16000.f || A->CurrentHull >= A->MaxHull || B->CurrentHull >= B->MaxHull)
+            return Fail(*FString::Printf(TEXT("fighters drifted apart after the merge (%.0f cm)"), LastReviewKillTime));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck dogfight passed, widest gap %.0f cm"), LastReviewKillTime);
+        ClearAllShips();
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);

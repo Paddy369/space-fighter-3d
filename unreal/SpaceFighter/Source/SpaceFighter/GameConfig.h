@@ -26,9 +26,9 @@ struct FShipConfigOverride
 struct SPACEFIGHTER_API FSpaceGameConfig
 {
 	// [Player] flight dynamics
-	float PlayerMaxSpeed = 7200.f;
-	float PlayerThrustAcceleration = 22800.0f;
-	float PlayerStrafeAcceleration = 18800.0f;
+	float PlayerMaxSpeed = 9000.f;
+	float PlayerThrustAcceleration = 28500.0f;
+	float PlayerStrafeAcceleration = 23500.0f;
 	float PlayerBoostMultiplier = 1.60f;
 	float PlayerPassiveDrag = 2.15f;
 	float PlayerBrakeDrag = 7.20f;
@@ -96,6 +96,8 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float TacticalLookAhead = 1.f;
     float CarrierLaunchInterval = 0.f;
     int32 CarrierCraftCap = 24;
+    float CarrierCraftSpeed = 1.25f;
+    float CarrierCraftFireRate = 1.2f;
     int32 FactionShipCap = 64;
 	float AIShieldRegenPerSec = 10.f;
 	float AIShieldRegenDelay = 5.5f;

@@ -151,12 +151,18 @@ target at `TwinLaserTrackingDeg` (14°/s) on top of the hull's turn. It then pee
 The charge and peel share the two-second cooldown. The beam duration stays
 fixed to the shared audio master. A pilot in FlightRange fires immediately.
 
-Interceptors make passes, bombers dive on large ships, capital ships turn
-broadside and escorts screen their formation. Wasps spiral into contact and
+Patrols and regrouping wings break off to fight once an enemy comes within 90% of
+weapon range or hits them. Light base defenders dogfight inside their perimeter.
+Fighters steer for where a target is heading, and favour whoever is attacking
+them. Interceptors veer off for about a second at 55 m, then commit to
+another attack run. The `flight` check runs a head-on duel to confirm both sides
+keep hitting each other.
+Bombers dive on large ships, capital ships turn broadside and escorts screen their formation. Wasps spiral into contact and
 transports jink. Mobile carriers aim to hold 280–360 m from threats. Each
 launch starts with a 0.70 s bay signal. Craft clear the hull for 0.75 s.
-The first two active escorts stay near their carrier and subsequent strikes
-share a target. Fortress uses four radial offsets at 72% of its hull extent.
+One active escort stays near its carrier and engages threats within 300 m of it.
+Subsequent strikes share a target. Launched craft get `CarrierCraftSpeed` (1.25×)
+and `CarrierCraftFireRate` (1.2×), and hold their attack runs to 40 m. Fortress uses four radial offsets at 72% of its hull extent.
 
 | Hangar | Reserve | Burst | Active | Stagger | Cooldown |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -304,11 +310,11 @@ folder is ignored by Git.
 
 | Input | Action |
 | --- | --- |
-| `Mouse` | Swing the nose, slide into the turn (`MouseSlide` × `18800 cm/s²`) and aim at the cursor in both cameras |
+| `Mouse` | Swing the nose, slide into the turn (`MouseSlide` × `23500 cm/s²`) and aim at the cursor in both cameras |
 | `A` / `D` | Turn left/right without sliding |
 | `X` | Half loop onto the opposite heading (`FlipDuration`, `FlipCooldown`) |
 | `E` / `Q` | Hold to climb / dive (holds altitude on release; `AutoReturnToPlane=1` restores auto-return) |
-| `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `22800 cm/s²` thrust) |
+| `W` / `S` | Forward thrust / retro-brake (`90 m/s` base speed cap, `28500 cm/s²` thrust) |
 | `Shift` | Afterburner boost with FOV kick, chase pullback and speed dust |
 | `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
 | `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-15°`) |

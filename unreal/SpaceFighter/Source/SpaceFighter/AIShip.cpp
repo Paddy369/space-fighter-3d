@@ -335,7 +335,7 @@ AActor* AAIShip::AcquireTarget()
         if (bGuard)
         {
             Dist = FVector::Dist2D(Cand->GetActorLocation(), ParentCarrier->GetActorLocation());
-            if (Dist > 22000) return;
+            if (Dist > 30000) return;
             if (Dangerous) Dist *= .42f;
         }
         if (Spec.Role != Role::Carrier)
@@ -353,6 +353,7 @@ AActor* AAIShip::AcquireTarget()
             }
             if (Cand == Focus && (bInRange || Order == ECarrierOrder::StrikeWing)) Dist *= .82f;
             if (Cand->CurrentShield <= 0) Dist *= .84f;
+            if (Victim == this) Dist *= .75f; // Answer whoever is shooting at us.
             if (bInRange) Dist *= .5f;
             if (Cand == Existing) Dist *= .82f;
         }
@@ -699,6 +700,19 @@ void AAIShip::Tick(float DeltaTime)
 		return;
 	}
 
+	// Patrols and regrouping wings break formation for any enemy they could shoot,
+	// or as soon as someone shoots at them.
+	if (!bCutsceneShip && Spec.WeaponDamage > 0.f &&
+	    (Behavior == EAIBehavior::Patrol || Behavior == EAIBehavior::RegroupAtOutpost))
+	{
+		if (const AActor* Threat = AcquireTarget())
+		{
+			const float Dist = FVector::Dist2D(GetActorLocation(), Threat->GetActorLocation());
+			if (Dist < Spec.WeaponRange * .9f || (TimeSinceHit < 1.f && Dist < Spec.WeaponRange * 1.6f))
+				Behavior = EAIBehavior::Combat;
+		}
+	}
+
 	float StrafeSpeed = 0.f;
 	FVector DesiredDir = GetActorForwardVector();
 	DesiredDir.Z = 0.f;
@@ -740,7 +754,7 @@ void AAIShip::Tick(float DeltaTime)
 			return;
 		}
 		DesiredDir = ToJump.GetSafeNormal();
-		DesiredSpeed = bClearToJump ? 3200.f : FMath::Clamp(Spec.MaxSpeed, 1250.f, 1600.f);
+		DesiredSpeed = bClearToJump ? 4000.f : FMath::Clamp(Spec.MaxSpeed, 1562.f, 2000.f);
 
 		if (AActor* Threat = AcquireTarget())
 		{
@@ -799,10 +813,16 @@ void AAIShip::Tick(float DeltaTime)
 			const float Dist = ToThreat.Size2D();
 			// Stay near the original formation slot while tracking attackers.
 			const FVector ToHome(HomeLocation.X - GetActorLocation().X, HomeLocation.Y - GetActorLocation().Y, 0.f);
-			if (ToHome.Size2D() > PatrolRadius)
+			if (ToHome.Size2D() > FMath::Max(PatrolRadius * 2.f, DefenseRadius * .6f))
 			{
 				DesiredDir = ToHome.GetSafeNormal();
-				DesiredSpeed = Spec.MaxSpeed * 0.45f;
+				DesiredSpeed = Spec.MaxSpeed * 0.75f;
+			}
+			else if (ShipLengthCm < 4000.f && Spec.Role != EAITacticalRole::Transport)
+			{
+				// Light defenders dogfight anything inside the perimeter.
+				SteerCombat(Threat, Dt, DesiredDir, DesiredSpeed, StrafeSpeed);
+				if (bDestroyed) return;
 			}
 			else
 			{
@@ -881,12 +901,7 @@ void AAIShip::Tick(float DeltaTime)
 			if (AActor* Threat = AcquireTarget())
 			{
 				const float Dist = FVector::Dist2D(GetActorLocation(), Threat->GetActorLocation());
-				if (Dist < 9500.f)
-				{
-					// Engaged closely en route — break to fight.
-					Behavior = EAIBehavior::Combat;
-				}
-				else if (FireCooldown <= 0.f && Dist < Spec.WeaponRange)
+				if (FireCooldown <= 0.f && Dist < Spec.WeaponRange)
 				{
 					FireAt(Threat);
 					FireCooldown = NextFireDelay(0.85f, 1.25f);

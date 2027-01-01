@@ -122,6 +122,7 @@ public:
 	FVector GetVelocityVector() const { return Velocity; }
 	const AActor* GetCombatTarget() const { return CachedTarget.Get(); }
 	FVector GetHullHalfExtents() const { return HullHalfExtents; }
+	void MakeCarrierCraft();
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	float GetExplosionScale() const { return Spec.ExplosionScale; }
 	float GetContactDamage() const { return Spec.ContactDamage; }
@@ -145,6 +146,8 @@ private:
     FVector BayLocation(int32 Index) const;
     void TickWreck(float Dt);
     void CheckStationPhase();
+    FVector LeadPursuit(const AActor* Target, float Seconds) const;
+    float BreakTime = 0.f;
     void SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     void SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     AAIShip* ScreenAnchor() const;

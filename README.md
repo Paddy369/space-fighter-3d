@@ -91,8 +91,9 @@ press **Enter** to start its briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the twelve operations.
 
-Watch the glowing bays on Calyx, Chrysalis, Haven and Fortress. The first
-two fighters defend their parent while strike wings flank their target.
+Watch the glowing bays on Calyx, Chrysalis, Haven and Fortress. One
+fighter defends its parent while strike wings flank their target. Launched
+craft fly 25% faster and fire 20% faster than the same ship elsewhere.
 Stations change tactics at 66% and 33% combined shield and hull strength.
 The debrief grades fleet survival, objective integrity and time.
 

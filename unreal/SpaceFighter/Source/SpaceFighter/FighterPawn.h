@@ -59,10 +59,10 @@ public:
 	ECameraStyle CameraStyle = ECameraStyle::Tactical25D;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float ThrustAcceleration = 22800.0f;
+	float ThrustAcceleration = 28500.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float StrafeAcceleration = 18800.0f;
+	float StrafeAcceleration = 23500.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float BoostMultiplier = 1.60f;
@@ -74,7 +74,7 @@ public:
 	float BrakeDrag = 7.20f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float MaxSpeed = 7200.f;
+	float MaxSpeed = 9000.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float YawRateDeg = 165.f;

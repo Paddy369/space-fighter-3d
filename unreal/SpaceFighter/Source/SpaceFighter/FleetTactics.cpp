@@ -4,6 +4,7 @@
 #include "CombatRegistry.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
+#include "FighterPawn.h"
 #include "FlightCombat.h"
 #include "GameConfig.h"
 #include "MissionOneDirector.h"
@@ -15,6 +16,16 @@ FVector AAIShip::BayLocation(int32 Index) const
     // Legacy Fortress meshes have four radial launch positions but no bay sockets.
     const FVector Out = GetActorForwardVector().RotateAngleAxis(45.f + 90.f*(Index % 4), FVector::UpVector);
     return GetActorLocation() + Out * (.72 * HullHalfExtents.X);
+}
+
+// Bay-launched fighters are faster and fire more often than the same hull on patrol.
+void AAIShip::MakeCarrierCraft()
+{
+    const auto& Cfg = FSpaceGameConfig::Get();
+    bIsCarrierCraft = true;
+    Spec.MaxSpeed *= Cfg.CarrierCraftSpeed;
+    Spec.TurnRateDeg *= Cfg.CarrierCraftSpeed;
+    if (Spec.Role != EAITacticalRole::LaserKiter) Spec.FireInterval /= Cfg.CarrierCraftFireRate;
 }
 
 void AAIShip::TickHangar(float Dt)
@@ -76,16 +87,16 @@ void AAIShip::TickHangar(float Dt)
     {
         int32 Escorts = 0;
         for (const auto& Ref : LaunchedWing) Escorts += Ref->Order == ECarrierOrder::EscortCarrier;
-        Craft->Order = Escorts < 2 ? ECarrierOrder::EscortCarrier : ECarrierOrder::StrikeWing;
+        Craft->Order = Escorts < 1 ? ECarrierOrder::EscortCarrier : ECarrierOrder::StrikeWing;
         Craft->ParentCarrier = this;
-        Craft->Velocity = Velocity + Out*1550.f;
+        Craft->Velocity = Velocity + Out*1940.f;
         Craft->LaunchClearTimer = .75f;
         Craft->OrbitDir = Side;
         Craft->FlankAngle = Side * 28.f;
         if (!BurstLeader.IsValid()) BurstLeader = Craft;
         Craft->SquadLeader = BurstLeader;
         Craft->SquadId = BurstLeader->GetUniqueID();
-        if (Escorts >= 2) Craft->SquadFocusTarget = SquadFocusTarget;
+        if (Escorts >= 1) Craft->SquadFocusTarget = SquadFocusTarget;
         LaunchedWing.Add(Craft);
         --CarrierLaunchRemaining;
         if (EmergencyCraft) --EmergencyCraft;
@@ -228,6 +239,16 @@ void AAIShip::SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed
     }
 }
 
+// Steer for where the target will be, so a crossing pass turns into a chase.
+FVector AAIShip::LeadPursuit(const AActor* Target, float Seconds) const
+{
+    FVector Drift = FVector::ZeroVector;
+    if (const auto* Ship = Cast<AAIShip>(Target)) Drift = Ship->GetVelocityVector();
+    else if (const auto* Pilot = Cast<AFighterPawn>(Target)) Drift = Pilot->GetVelocityVector();
+    const FVector To = Target->GetActorLocation() - GetActorLocation();
+    return (To + (Drift*Seconds).GetClampedToMaxSize2D(To.Size2D()*.35)).GetSafeNormal2D();
+}
+
 void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe)
 {
     using Role = EAITacticalRole;
@@ -236,7 +257,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
     if (Order == ECarrierOrder::EscortCarrier && ParentCarrier.IsValid())
     {
         const FVector Center = ParentCarrier->GetActorLocation();
-        if (!Target || FVector::Dist2D(Target->GetActorLocation(), Center) > 22000)
+        if (!Target || FVector::Dist2D(Target->GetActorLocation(), Center) > 30000)
         {
             PatrolAngle += Dt*.19f*OrbitDir;
             Heading = (Center + FVector(FMath::Cos(PatrolAngle), FMath::Sin(PatrolAngle), 0)*7800 - Here).GetSafeNormal2D();
@@ -267,9 +288,22 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
                 ForceExplode(true);
         return;
     case Role::Interceptor:
-        if (Dist < 8500) bBreakaway = true;
-        if (Dist > 20000) bBreakaway = false;
-        Speed *= 1.05f;
+        // Break only to avoid a collision, then swing straight back in. Running out to
+        // 200 m let two fighters pass each other and never turn around. Each break is
+        // followed by a committed run, or a pair would circle forever without firing.
+        BreakTime -= Dt;
+        if (!bBreakaway && BreakTime < (bIsCarrierCraft ? -2.4f : -1.8f) && Dist < (bIsCarrierCraft ? 4000.f : 5500.f))
+        {
+            bBreakaway = true;
+            BreakTime = FMath::FRandRange(.8f,1.3f) * (bIsCarrierCraft ? .7f : 1.f);
+        }
+        if (bBreakaway && (BreakTime <= 0 || Dist > 13000))
+        {
+            bBreakaway = false;
+            BreakTime = FMath::Min(BreakTime, 0.f);
+        }
+        if (!bBreakaway) Heading = LeadPursuit(Target, .25f);
+        Speed *= bBreakaway ? 1.05f : FMath::GetMappedRangeValueClamped(FVector2f(2500,7000), FVector2f(.3f,1.05f), Dist);
         TacticalHeight = Goal.Z + OrbitDir*600.f;
         if (bBreakaway) { Heading = Angle(110.f); AttackTime = 0; return; }
         if (bFire && FireCooldown <= 0 && FVector::DotProduct(To,GetActorForwardVector()) > .87f)
@@ -280,11 +314,12 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         }
         break;
     case Role::StrikeFighter:
+        Heading = LeadPursuit(Target, .7f);
         Speed *= FMath::Clamp((Dist-19800.f)/6000.f, -.45f, 1.f);
         Strafe = OrbitDir*Spec.MaxSpeed*.68f;
         break;
     case Role::Bomber:
-        if (Dist > 28800) bBreakaway = false;
+        if (Dist > 21000) bBreakaway = false;
         TacticalHeight = bBreakaway ? 2000.f : Dist > 25200 ? 1800.f : Goal.Z+300.f;
         if (bBreakaway) { Heading = Angle(144.f + 14.f*FMath::Sin(FormationTime*4)); return; }
         if (Dist <= 25200 && bFire && FireCooldown <= 0)
@@ -297,7 +332,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         }
         break;
     case Role::EscortScreen:
-        if (const auto* Anchor = ScreenAnchor(); Anchor && Dist > 19500)
+        if (const auto* Anchor = ScreenAnchor(); Anchor && Dist > FMath::Min(25000.f, Spec.WeaponRange*.85f))
         {
             const FVector Offset = Anchor->GetActorLocation() + To*6500 + Angle(90)*10500 - Here;
             Heading = Offset.GetSafeNormal2D();
@@ -329,8 +364,9 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         break;
     default: break;
     }
+    // Flank on the way in, closing the angle near weapon range.
     if (Dist > Spec.WeaponRange && !bBreakaway && Spec.Role != Role::Carrier && Spec.Role != Role::EscortScreen)
-        Heading = Heading.RotateAngleAxis(FlankAngle, FVector::UpVector);
+        Heading = Heading.RotateAngleAxis(FlankAngle * FMath::Clamp((Dist-Spec.WeaponRange)/12000.f, 0.f, 1.f), FVector::UpVector);
     if (bFire && FireCooldown <= 0 && Spec.Role != Role::Bomber && Spec.Role != Role::Interceptor)
     {
         FireAt(Target);
