@@ -201,6 +201,7 @@ try {
         ) -Label "Cook, build, stage, and archive Win64 Shipping"
 
         $PossibleExes = @(
+            (Join-Path $ArchiveDir "SpaceFighter.exe"),
             (Join-Path $ArchiveDir "Windows\SpaceFighter.exe"),
             (Join-Path $ArchiveDir "WindowsNoEditor\SpaceFighter.exe")
         )

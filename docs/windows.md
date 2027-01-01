@@ -1,12 +1,14 @@
 # Building & Testing on Windows 11
 
-All 27 vessels, all 10 campaign missions, 11 authored materials, 8 planet/moon
-textures, 15 procedural SFX WAVs, both maps (`MissionOne` & `FlightRange`), and
-the Windows app icon (`unreal/SpaceFighter/Build/Windows/Application.ico`) are
-ready to clone and build natively on Windows 11.
+All 27 vessels, all 10 campaign missions, 21 authored materials (plus 16 hull
+finish instances), 6 Webb sky fields, 7 textured worlds, 40 PCM SFX assets,
+both maps (`MissionOne` & `FlightRange`), and the Windows app icon
+(`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
+natively on Windows 11.
 
-**Blender is not required on Windows.** `python -m fleet` generates all 27
-GLB ship packages using only the Python standard library, and all Unreal
+**Blender is not required on Windows.** `python -m fleet` generates portable
+GLB ship packages using only the Python standard library, or pass `-Published`
+to import refined 4K PBR packages synced into `build\published\`. All Unreal
 materials, textures, audio, and maps are already tracked in Git.
 
 ## 1. Before Cloning (on macOS)
@@ -40,22 +42,120 @@ cd space-fighter-3d
 # Option A: Build ships + compile Editor + import + verify + open Unreal Editor
 powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -OpenEditor
 
-# Option B: Build standalone SpaceFighter.exe (Win64 Shipping) + run both self-review suites
-powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Package -SelfReview
+# Option B: Build standalone SpaceFighter.exe (Win64 Shipping) using published 4K PBR ships
+powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Published -Package
 
-# If UE 5.9 is installed in a custom location (e.g. D: drive):
-powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -UeRoot "D:\Epic Games\UE_5.9" -Package -SelfReview
+# Option C: Build standalone SpaceFighter.exe (Win64 Shipping) + run both self-review suites
+powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Published -Package -SelfReview
+
+# If UE 5.9 is installed in a custom location (e.g. F: drive):
+powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -UeRoot "F:\Program Files\Epic Games\UE_5.9" -Published -Package
 ```
 
 The standalone Windows executable will be written to:
 ```text
-build\win64-package\Windows\SpaceFighter.exe
+build\win64-package\SpaceFighter.exe
+build\win64-package\SpaceFighter\Binaries\Win64\SpaceFighter-Win64-Shipping.exe
 ```
 
 When you only changed C++ code later and already imported the 27 ships once,
 add `-SkipImport` to skip regenerating and re-importing ships:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -SkipImport -Package
+```
+
+## 3b. Remote Mac ↔ Windows Sync & Shipping `.exe` Pipeline
+
+When authoring/refining ships in Blender on macOS and building the Win64
+Shipping `.exe` on a LAN Windows host (default SSH shell: PowerShell, legacy
+SCP flag `-O` required when OpenSSH SFTP subsystem is disabled):
+
+```sh
+WIN_HOST="paddy@192.168.2.103"
+WIN_REPO="E:/Projects/space-fighter-3d"
+WIN_UE="F:\Program Files\Epic Games\UE_5.9"
+```
+
+### Step 1 — Pull new FBX models from Windows to macOS (if generated on Windows)
+
+```sh
+scp -O -r "$WIN_HOST:$WIN_REPO/build/ai_ships/models_fbx" build/ai_ships/
+```
+
+Refine, optimize, bake 4K PBR maps, publish GLBs, and run Stage 4 QA + binary
+glTF verification on macOS:
+
+```sh
+for ship in hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost; do
+  blender -b --factory-startup --python-exit-code 1 --python blender/refine_terran_ship.py -- --ship "$ship" &&
+  blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py -- \
+    --blend "build/ai_ships/$ship/$ship.blend" \
+    --out "build/ai_ships/$ship/qa" \
+    --published "build/published/$ship" || break
+done
+/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B blender/verify.py --root build/published
+python3 -m unittest discover -s tests -v
+```
+
+### Step 2 — Sync Git commits & `build/published/` packages from macOS to Windows
+
+Because `build/published/` is gitignored (and local commits may be ahead of
+`origin/main`), transfer both commits (via a git bundle) and the updated ship
+packages in one tar archive:
+
+```sh
+# 1. Inspect the Windows host's current HEAD commit
+WIN_HEAD=$(ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; git rev-parse HEAD" | tr -d '\r')
+
+# 2. Bundle local commits since WIN_HEAD (skip if WIN_HEAD == local HEAD)
+git bundle create /tmp/sf_update.bundle "${WIN_HEAD}..main"
+
+# 3. Tar updated ship folders from build/published/ (or pass '.' for all 27)
+tar -cf /tmp/sf_published.tar -C build/published \
+  hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost
+
+# 4. Upload bundle + tar to Windows and apply in-place
+scp -O /tmp/sf_update.bundle /tmp/sf_published.tar "$WIN_HOST:$WIN_REPO/build/"
+ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; \
+  git pull --ff-only build\sf_update.bundle main; \
+  tar -xf build\sf_published.tar -C build\published; \
+  Remove-Item build\sf_update.bundle, build\sf_published.tar -Force; \
+  git log -n 2 --oneline"
+rm -f /tmp/sf_update.bundle /tmp/sf_published.tar
+```
+
+### Step 3 — Compile, import, verify & package `SpaceFighter.exe` on Windows
+
+Ensure no `UnrealEditor` or `SpaceFighter` process is open on Windows, then run
+the full published Shipping build over SSH:
+
+```sh
+ssh -o ServerAliveInterval=30 "$WIN_HOST" \
+  "Set-Location E:\Projects\space-fighter-3d; \
+   powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 \
+   -UeRoot '$WIN_UE' -Published -Package"
+```
+
+What `-Published -Package` runs automatically on the Windows host:
+1. Compiles `SpaceFighterEditor` (Win64 Development) via Visual Studio 2022.
+2. Clears cached `Textures`, `Materials`, and `SourceLOD` folders under
+   `Content\Generated\Ships\{Katuri_*,Terran_*}` and runs `import_fleet.py`
+   (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all 27 vessels.
+3. Disables Nanite on all 27 ship meshes (`fix_ship_materials.py`).
+4. Applies `M_CapitalHull_Master` detail instances to all 10 capital ships
+   (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
+5. Verifies `MissionOne`, 21 parent materials, 40 PCM sounds, and all 27 vessels
+   (`verify_mission_one.py`).
+6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
+   `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.
+
+Verify the archived executable and cooked `.ucas`/`.pak` files:
+
+```sh
+ssh "$WIN_HOST" "Get-ChildItem E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe, \
+  E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter\Binaries\Win64\SpaceFighter-Win64-Shipping.exe, \
+  E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter\Content\Paks\* | \
+  Select-Object FullName, LastWriteTime, Length"
 ```
 
 ## 4. Manual Step-by-Step Commands
@@ -69,7 +169,7 @@ $env:UE_EDITOR = "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 # 1. Build all 27 portable GLB ship packages (stdlib-only)
 python -m fleet
 
-# 2. Run unit tests (expect 8/8 OK)
+# 2. Run unit tests (expect 25/25 OK)
 python -m unittest discover -s tests -v
 
 # 3. Compile SpaceFighterEditor (Win64 Development)
@@ -80,9 +180,9 @@ python -m unittest discover -s tests -v
 python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete for 27 ships"
 python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 27 ship meshes"
 
-# 5. Verify MissionOne map, 11 materials, and 27-vessel catalog
-python tools\run_unreal.py unreal\verify_mission_one.py --rhi `
-    --expect "MissionOne map, 11 materials and 27-vessel catalog verified"
+# 5. Verify MissionOne map, 21 materials, and 27-vessel catalog
+python tools\run_unreal.py unreal\verify_mission_one.py `
+    --expect "MissionOne map, 21 materials and 27-vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `
@@ -92,8 +192,8 @@ python tools\run_unreal.py unreal\verify_mission_one.py --rhi `
     "-archivedirectory=$PWD\build\win64-package" -utf8output
 
 # 7. Run automated self-review against the packaged .exe (pure Python PNG check)
-python tools\self_review.py --suite core --tag win64_core --app "build\win64-package\Windows\SpaceFighter.exe"
-python tools\self_review.py --suite campaign --tag win64_campaign --app "build\win64-package\Windows\SpaceFighter.exe"
+python tools\self_review.py --suite core --tag win64_core --app "build\win64-package\SpaceFighter.exe"
+python tools\self_review.py --suite campaign --tag win64_campaign --app "build\win64-package\SpaceFighter.exe"
 ```
 
 ## 5. Troubleshooting
