@@ -597,6 +597,29 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 MobileSurvivors++;
         }
         ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors + Reserve.Num();
+        if (CurrentMission >= 13)
+        {
+            // Replay the opening and lose it: the stranded ships, the timer, the station or the whole fleet.
+            RestartMission();
+            SkipIntro();
+            if (!Goals.Num() || Reserve.Num() != FMath::Max(0, ReturningHulls.Num() - 8)) return Fail(TEXT("late mission retry lost its goals or reserve"));
+            if (CurrentMission == 13)
+            {
+                const auto Stranded = ObjectiveStations;
+                for (const auto& Ship : Stranded) if (Ship.IsValid()) Ship->ForceExplode();
+            }
+            else if (CurrentMission == 15) FindGoal("sovereign")->TimeLeft = Dt*.5f;
+            else if (CurrentMission == 16) BossOutpost->ForceExplode();
+            else
+            {
+                Reserve.Reset();
+                const auto Line = AlliedShips;
+                for (const auto& Ally : Line) if (Ally.IsValid()) Ally->ForceExplode();
+            }
+            UpdateCombat(Dt);
+            if (Phase != EMissionPhase::Defeat) return Fail(TEXT("late mission could not be lost"));
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d defeat works"), CurrentMission);
+        }
         if (OnlyMission)
         {
             UE_LOG(LogTemp, Display, TEXT("FlightCheck mean pressure on the pilot %.1f"), Pressure/FMath::Max(1, PressureFrames));

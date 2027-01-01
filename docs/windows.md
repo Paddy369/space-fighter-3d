@@ -251,7 +251,8 @@ The check runs the MissionOne map headlessly. It watches each intro, checks
 the handoff, flies an automated pilot using the ship's weapons and cooldowns,
 and requires enemy fire (except M4 where escorts may die before firing), a successful escort
 and victory across Missions 1–17. After each of Missions 1–3 it restarts, skips
-the briefing and destroys the allied fleet to verify defeat. Finally two
+the briefing and destroys the allied fleet to verify defeat. Missions 13–17
+are replayed and lost through their own objectives. Finally two
 coincident bolts must cross an ally and both hit the target. The check also
 validates the first wave's distance, arrival collision state, pulse speed,
 seeker steering, rocket acceleration, interception, weapon modes and powerups.
