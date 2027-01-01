@@ -94,16 +94,21 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 if (Height < 3400) return Fail(TEXT("pilot failed to hold climb altitude on release"));
             }
             Key(EKeys::F, true);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.2f)
+        {
+            // Fire the plane-level shot once the pilot has dived below Z=0 so crossing the plane does not intercept it.
             CrossPlane(0.f);
             ++ReviewFramesLeft;
         }
-        if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.5f)
+        if (ReviewFramesLeft == 4 && ReviewTimeSum > 4.2f)
         {
             if (Height > -3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
             Key(EKeys::F, false);
             ++ReviewFramesLeft;
         }
-        if (ReviewFramesLeft == 4 && ReviewTimeSum > 4.25f)
+        if (ReviewFramesLeft == 5 && ReviewTimeSum > 4.85f)
         {
             if (!FlightCombat::GetAutoReturnToPlane())
             {
@@ -112,7 +117,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             CrossPlane(Height);
             ++ReviewFramesLeft;
         }
-        if (ReviewTimeSum < 5.3f) return;
+        if (ReviewTimeSum < 5.9f) return;
         if (Player->CurrentShield >= Player->MaxShield) return Fail(TEXT("held-altitude control shot missed"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, hold, dive, fly-under collision and control hit passed"));
         ReviewStage = 2;
