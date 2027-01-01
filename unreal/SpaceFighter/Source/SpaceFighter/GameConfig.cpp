@@ -16,11 +16,10 @@ namespace
 		FString Trimmed = Text.TrimStartAndEnd();
 		// Allow European decimal comma as a convenience when hand-editing configs.
 		Trimmed.ReplaceInline(TEXT(","), TEXT("."));
-		if (Trimmed.IsEmpty()) return false;
-		TCHAR* EndPtr = nullptr;
-		const double Parsed = FCString::Strtod(*Trimmed, &EndPtr);
-		if (EndPtr == *Trimmed || !FMath::IsFinite(Parsed)) return false;
-		OutValue = static_cast<float>(Parsed);
+		if (Trimmed.IsEmpty() || !Trimmed.IsNumeric()) return false;
+		const float Parsed = FCString::Atof(*Trimmed);
+		if (!FMath::IsFinite(Parsed)) return false;
+		OutValue = Parsed;
 		return true;
 	}
 
