@@ -74,6 +74,7 @@ SCP flag `-O` required when OpenSSH SFTP subsystem is disabled):
 WIN_HOST="paddy@192.168.2.103"
 WIN_REPO="E:/Projects/space-fighter-3d"
 WIN_UE="F:\Program Files\Epic Games\UE_5.9"
+WIN_HTTPS="https://github.com/Paddy369/space-fighter-3d.git"
 ```
 
 ### Step 1 — Pull new FBX models from Windows to macOS (if generated on Windows)
@@ -86,7 +87,7 @@ Refine, optimize, bake 4K PBR maps, publish GLBs, and run Stage 4 QA + binary
 glTF verification on macOS:
 
 ```sh
-for ship in hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost; do
+for ship in twinboom hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost; do
   blender -b --factory-startup --python-exit-code 1 --python blender/refine_terran_ship.py -- --ship "$ship" &&
   blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py -- \
     --blend "build/ai_ships/$ship/$ship.blend" \
@@ -97,40 +98,60 @@ done
 python3 -m unittest discover -s tests -v
 ```
 
-### Step 2 — Push/pull Git via `origin` and sync gitignored `build/published/` packages
+### Step 2 — Fast Git sync & incremental `build/published/` transfer
 
-With Git authentication configured on the Windows host, all code and tracked
-Unreal assets (`Content/Maps/`, `Content/Materials/`, `Content/Textures/`,
-`Content/Audio/`, `Content/Fonts/`) sync directly through `origin` (`git push` /
-`git pull`). Only large gitignored ship packages in `build/published/` (~2.2 GB
-for all 28 ships) need manual transfer over LAN via `tar` + `scp -O`;
-`Content/Generated/` (~1.4 GB) is rebuilt automatically on Windows by
-`import_fleet.py`.
+All code and tracked Unreal assets (`Content/Maps/`, `Content/Materials/`,
+`Content/Textures/`, `Content/Audio/`, `Content/Fonts/`) sync through GitHub.
+Only large gitignored ship packages in `build/published/` (~2.2 GB for all 28
+ships) need manual transfer over LAN via `tar` + `scp -O`; `Content/Generated/`
+(~1.4 GB) is rebuilt automatically on Windows by `import_fleet.py`.
+
+> **Important (non-interactive SSH on Windows):** Always pass `-n` to `ssh` and
+> pull over HTTPS (`$WIN_HTTPS`) instead of running `git pull origin main` over
+> an SSH remote. Git on Windows uses `C:\Windows\System32\OpenSSH\ssh.exe`,
+> which authenticates to GitHub and then deadlocks on stdio pipes inside
+> non-interactive Windows `sshd` sessions (even though `git pull` works
+> normally in an interactive desktop PowerShell window). Pulling via HTTPS and
+> advancing `refs/remotes/origin/main` completes in a few seconds without
+> changing the SSH `origin` URL.
 
 ```sh
-# 1. Push commits from macOS and pull on Windows directly from origin
+# 1. Push commits from macOS, preflight Windows (no running editor/game), and fast-forward via HTTPS
 git push origin main
-ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; git pull --ff-only origin main; git log -n 2 --oneline"
+ssh -n "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; \
+  Get-Process UnrealEditor*, SpaceFighter* -ErrorAction SilentlyContinue; \
+  git pull --ff-only $WIN_HTTPS main; \
+  git update-ref refs/remotes/origin/main HEAD; \
+  git log -n 2 --oneline; \
+  Get-ChildItem build\published -Directory | Select-Object Name, LastWriteTime"
 
-# 2. When ships changed, tar and sync only the updated folders from build/published/
-#    (pass '.' instead of ship names on a fresh Windows setup to sync all 28 ships)
-tar -cf /tmp/sf_published.tar -C build/published \
-  hornet petrel kestrel dart corsair anvil bulwark atlas halberd lancer bastion haven outpost
+# 2. If any ship in build/published/ was added or modified, tar and sync ONLY
+#    the changed folder(s) (list space-separated names, or '.' on a fresh Windows host)
+tar -cf /tmp/sf_published.tar -C build/published twinboom
 scp -O /tmp/sf_published.tar "$WIN_HOST:$WIN_REPO/build/"
-ssh "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; \
+ssh -n "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; \
   New-Item -ItemType Directory -Force build\published | Out-Null; \
   tar -xf build\sf_published.tar -C build\published; \
-  Remove-Item build\sf_published.tar -Force"
+  Remove-Item build\sf_published.tar -Force; \
+  (Get-ChildItem build\published -Filter ship.json -Recurse).Count"
 rm -f /tmp/sf_published.tar
 ```
 
 ### Step 3 — Compile, import, verify & package `SpaceFighter.exe` on Windows
 
-Ensure no `UnrealEditor` or `SpaceFighter` process is open on Windows, then run
-the full published Shipping build over SSH:
+Ensure no `UnrealEditor` or `SpaceFighter` process is open on Windows, then
+choose the fastest build mode over SSH:
 
 ```sh
-ssh -o ServerAliveInterval=30 "$WIN_HOST" \
+# Fast path (C++, maps, materials, or audio changed — no build/published/ ship changes):
+# Skips re-importing the 28 ship GLBs, Nanite pass, and capital detail pass.
+ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
+  "Set-Location E:\Projects\space-fighter-3d; \
+   powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 \
+   -UeRoot '$WIN_UE' -SkipImport -Package"
+
+# Full ship-import path (use whenever any ship in build/published/ was added/updated, or on a fresh host):
+ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
   "Set-Location E:\Projects\space-fighter-3d; \
    powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 \
    -UeRoot '$WIN_UE' -Published -Package"
@@ -149,13 +170,14 @@ What `-Published -Package` runs automatically on the Windows host:
 6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
    `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.
 
-Verify the archived executable and cooked `.ucas`/`.pak` files:
+Verify the archived executable and cooked `.ucas`/`.pak` files (with full
+untruncated timestamps and byte counts):
 
 ```sh
-ssh "$WIN_HOST" "Get-ChildItem E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe, \
+ssh -n "$WIN_HOST" "Get-ChildItem E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe, \
   E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter\Binaries\Win64\SpaceFighter-Win64-Shipping.exe, \
   E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter\Content\Paks\* | \
-  Select-Object FullName, LastWriteTime, Length"
+  ForEach-Object { '{0} | {1:yyyy-MM-dd HH:mm:ss} | {2:N0} bytes' -f \$_.Name, \$_.LastWriteTime, \$_.Length }"
 ```
 
 ## 4. Manual Step-by-Step Commands
@@ -204,6 +226,7 @@ python tools\self_review.py --suite campaign --tag win64_campaign --app "build\w
 - **Antivirus / Windows Defender slowdown:** Adding exclusions for `unreal\SpaceFighter\Intermediate` and `build\` noticeably speeds up C++ compiling and cooking.
 - **First run on Windows fails to open `SpaceFighter.exe`:** Make sure Visual C++ Redistributables (2015–2022 x64) are installed — Visual Studio 2022 installs them automatically.
 - **Missing ships inside `Content/Generated/`:** This folder is intentionally gitignored; step 4 (`import_fleet.py`) recreates it cleanly from `build\ships\`.
+- **`git pull` hangs at 0% CPU over non-interactive SSH to Windows:** When Git for Windows is configured to use `C:\Windows\System32\OpenSSH\ssh.exe`, nested SSH calls to `git@github.com` deadlock on stdio pipes inside non-interactive Windows `sshd` sessions right after `channel 0: open confirm`. Always run remote pulls with `ssh -n` against the HTTPS URL (`git pull --ff-only https://github.com/Paddy369/space-fighter-3d.git main; git update-ref refs/remotes/origin/main HEAD`) instead of `origin` over SSH. If an earlier `git pull` left stalled processes behind, inspect them with `Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'git|ssh' }` and terminate the hung `git`/`ssh` PIDs.
 
 ## Opening campaign regression check
 
