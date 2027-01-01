@@ -36,6 +36,14 @@ class AuthoredHullTests(unittest.TestCase):
                 near, far = (sum(len(f) - 2 for p in parts if p.lods[i] for f in p.lods[i].faces) for i in (0, 1))
                 self.assertLess(far / near, .45)
 
+    def test_curved_skins_cover_their_cores(self):
+        """A skin made of flat cells must not dip below the core it wraps, at either detail level."""
+        for key, (_, parts) in self.hulls.items():
+            cores = {id(p.style["body"]): p.style["inset"] for p in parts if "inset" in p.style}
+            for part in parts:
+                for near, limit in zip(part.style.get("sag", ()), cores.get(id(part.style.get("body")), ())):
+                    self.assertLess(near, limit, (key, part.name))
+
     def test_parts_are_closed(self):
         for key, (_, parts) in self.hulls.items():
             for part in parts:
@@ -65,7 +73,11 @@ class AuthoredHullTests(unittest.TestCase):
             for name, (x, y, z), _ in design.SOCKETS:
                 if not name.startswith("Engine"):
                     continue
-                near = points[(abs(points[:, 0] - x) < .2 * DESIGNS[key].length_m / 12) & (np.hypot(points[:, 1] - y, points[:, 2] - z) < 1.1 * abs(x) / 12 + .2)]
+                # Grow the search until it holds one whole nozzle ring, so neighbouring drives stay out.
+                off = np.hypot(points[:, 1] - y, points[:, 2] - z)
+                level = abs(points[:, 0] - x) < .2 * DESIGNS[key].length_m / 12
+                reach = 1.1 * abs(x) / 12 + .2
+                near = next((points[level & (off < r)] for r in np.linspace(.1, 1, 19) * reach if (level & (off < r)).sum() > 60), points[level & (off < reach)])
                 self.assertGreater(len(near), 20, (key, name))
                 self.assertLess(np.hypot(*(near[:, 1:].mean(0) - (y, z))), .06, (key, name))
 

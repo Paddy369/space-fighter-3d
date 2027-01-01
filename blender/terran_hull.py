@@ -27,7 +27,7 @@ import hardsurface
 import hull_paint
 
 AUTHORED = {key: f"{key}_design" for key in (
-    "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas")}
+    "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas", "halberd", "lancer")}
 PAD = 3
 
 

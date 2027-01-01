@@ -581,8 +581,11 @@ class Kit:
         rows = [[body.at(x, t, -inset_) for t in ts] for x in xs]
         part = self.loft(rows, mat, name, closed=whole, smooth=True, caps=caps)
         # The far level keeps the outline but only every third station. Armour hides the rest.
+        # It also sits deeper, because the far skins cut their corners.
+        rows = [[body.at(x, t, -2.2 * inset_) for t in ts] for x in xs]
         thin = rows[:-1][::3] + [rows[-1]]
         part.lods[1] = self.loft(thin, mat, name, closed=whole, smooth=True, caps=caps).lods[0]
+        part.style.update(body=body, inset=(inset_, 2.2 * inset_))
         self.parts.pop()
         return part
 
@@ -606,15 +609,24 @@ class Kit:
             ns = [body.normal(*p) for p in points]
             return sum(np.degrees(np.arccos(np.clip(a @ b, -1, 1))) for a, b in zip(ns, ns[1:]))
 
+        def spread(lines, m):
+            """Fractions that share the turn of some sampled lines evenly over m cells, so tight curves stay round."""
+            steps = sum(np.array([turn(line[i:i + 2]) for i in range(len(line) - 1)]) for line in lines)
+            steps = steps + .35 * steps.mean() + 1e-6
+            total = np.concatenate([[0.], np.cumsum(steps)])
+            return np.interp(np.linspace(0, total[-1], m + 1), total, np.linspace(0, 1, len(total)))
+        sag = []
+
         def build(limit):
             s = Shape()
             ts = [t0]
             for a, b in zip(breaks, breaks[1:]):
                 worst = max(turn([(x, a + (b - a) * i / 8) for i in range(9)]) for x in (xr(tm), mid, xf(tm)))
                 m = max(1, int(np.ceil(worst / limit)))
-                ts += [a + (b - a) * i / m for i in range(1, m + 1)]
+                ts += [float(a + (b - a) * f) for f in spread([[(x, a + (b - a) * i / 24) for i in range(25)] for x in (xr(tm), mid, xf(tm))], m)[1:]]
             bow = max(turn([(x, t) for x in np.linspace(xr(t), xf(t), 9)]) for t in (t0 + .01, tm, t1 - .01))
             nu, nv = max(2, int(np.ceil(bow / limit))), len(ts) - 1
+            along = spread([[(x, t) for x in np.linspace(xr(t), xf(t), 25)] for t in (t0 + .01, tm, t1 - .01)], nu)
 
             def grid(shrink, height):
                 rows = []
@@ -622,7 +634,7 @@ class Kit:
                     rows.append([])
                     for j, t in enumerate(ts):
                         a, b = xr(t) + shrink, xf(t) - shrink
-                        x = a + (b - a) * i / nu
+                        x = a + (b - a) * along[i]
                         d = shrink / body.girth(x)
                         s_ = t + d if j == 0 and not seam[0] else t - d if j == nv and not seam[1] else t
                         p = body.at(x, s_, height)
@@ -633,11 +645,15 @@ class Kit:
                         flat[len(s.verts) - 1] = (x - mid, (s_ - tm) * girth)
                 return rows
             flat = {}
+            deepest = 0.
             cap, rim, low = grid(c, h), grid(0., h - c), grid(0., -base)
             for i in range(nu):
                 for j in range(nv):
                     q = (cap[i][j], cap[i + 1][j], cap[i + 1][j + 1], cap[i][j + 1])
                     s.face(q, [flat[k] for k in q], 0, True)
+                    cu, cv = (sum(flat[k][n] for k in q) / 4 for n in (0, 1))
+                    there = (cu + mid, cv / girth + tm)
+                    deepest = max(deepest, (body.at(*there) - sum(s.verts[k] for k in q) / 4) @ body.normal(*there))
                     q = (low[i][j], low[i][j + 1], low[i + 1][j + 1], low[i + 1][j])
                     s.face((q[0], q[1], q[2]), ((0, 0), (1, 0), (0, 1)), HIDDEN)
                     s.face((q[0], q[2], q[3]), ((0, 0), (1, 0), (0, 1)), HIDDEN)
@@ -654,13 +670,14 @@ class Kit:
                                    ((run, d1), (run + size, d1), (run + size, d0), (run, d0)), n + 1, True)
                     run += size
             s.orient()
+            sag.append(deepest)
             return s
         ring = [(xr(t), t) for t in breaks]
         rim = [[(xr(t0), t0), (xf(t0), t0)]] * (not seam[0]) + [[(xr(t1), t1), (xf(t1), t1)]] * (not seam[1])
         rim += [ring, [(xf(t), t) for t in breaks]]
         return self.add(name, mat, [build(bend), build(bend * 2.6) if far else None], kind="sheet", frame=body.frame(mid, tm),
                         outline=rect(0, 0, 1, 1), height=h, chamfer=c, density=density, unique=unique,
-                        style={**style, "body": body, "origin": (mid, tm, girth), "rim": rim})
+                        style={**style, "sag": sag, "body": body, "origin": (mid, tm, girth), "rim": rim})
 
     def band(self, body, points, w=.09, h=.04, base=.04, mat="gun", name="Band", c=.01, every=.14, density=.8, **style):
         """Flat strip laid over a body through (x, t) points: canopy frames, straps and edge trims."""
@@ -762,8 +779,36 @@ class Kit:
         self.lathe(frame.at(u, v, 0), frame.n, [(0, 0), (0, .185 * k), (.04 * k, .185 * k), (.075 * k, .165 * k), (.075 * k, .135 * k), (.045 * k, .13 * k), (.045 * k, 0)], mat, "Flood", 28)
         self.lathe(frame.at(u, v, .035 * k), frame.n, [(0, 0), (0, .13 * k), (.03 * k, .11 * k), (.055 * k, .06 * k), (.06 * k, 0)], "lamp_amber", "FloodLens", 20)
 
+    def turret(self, o, s=1., mat="hull_iron", barrel="gun", aim=(1, 0, 0), barrels=2):
+        """Flat-topped gun turret on a race ring. Muzzles end 4.4 s ahead of `o` and .95 s above it."""
+        o, d = vec(o), unit(vec(aim))
+        side = vec(-d[1], d[0], 0)
+        self.lathe(o, (0, 0, 1), [(-.2 * s, 0), (-.2 * s, 1.2 * s), (.25 * s, 1.25 * s), (.5 * s, 1.05 * s), (.5 * s, 0)], "gun", "Race", 28)
+        plan = [tuple((o + d * (x * s) + side * (y * s))[:2]) for x, y in ((-1.1, -.8), (.7, -.8), (1., -.45), (1., .45), (.7, .8), (-1.1, .8))]
+        self.slab(plan, o[2] + .45 * s, o[2] + 1.45 * s, .22 * s, mat, size=(1.2 * s, .9 * s), busy=.3, h=.04, c=.015, belly=False, name="Turret")
+        for i in range(barrels):
+            y = (i - (barrels - 1) / 2) * .62 * s
+            self.lathe(o + d * (.9 * s) + side * y + vec(0, 0, .95 * s), d, [(0, 0), (0, .2 * s), (.9 * s, .2 * s), (.95 * s, .13 * s), (2.9 * s, .12 * s), (2.95 * s, .19 * s), (3.5 * s, .19 * s), (3.5 * s, .1 * s), (3.3 * s, .08 * s), (3.3 * s, 0)], barrel, "Barrel", 14)
+
+    def tier(self, x, profile, a0=0., a1=180., n=16, edges=None, mats=None, core="under", **kw):
+        """Ring of flat decks around a vertical axis at (x, 0). `profile(angle)` returns a closed loop of (radius, z)."""
+        angles = np.linspace(a0, a1, n + 1)
+        at = lambda a, r, z: vec(x + r * cos(np.radians(a)), r * sin(np.radians(a)), z)
+        rows = [[at(a, r, z) for r, z in profile(a)] for a in angles]
+        if core:
+            self.loft([[p + (sum(row) / len(row) - p) * .015 for p in row] for row in rows], core, "Core", closed=True)
+        for a, b, p, q in zip(angles, angles[1:], rows, rows[1:]):
+            m = np.radians((a + b) / 2)
+            self.facets([p, q], edges, closed=True, mats=mats, core=None, middle=sum(p + q) / (2 * len(p)), along=(-sin(m), cos(m), 0), **kw)
+
     def finish(self):
         """Give lettered and flagged parts their own starboard copy, then return the kit."""
+        if self.g >= 3.:  # Capitals spend their texels on the decks, not on buried cores and bellies.
+            for part in self.parts:
+                if part.mat == "under":
+                    part.density *= .4
+                elif part.frame is not None and part.frame.n[2] < -.4:
+                    part.density *= .55
         for p in [p for p in self.parts if p.unique]:
             self.parts.append(p.starboard())
         return self

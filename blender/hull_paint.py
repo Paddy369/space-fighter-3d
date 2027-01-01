@@ -1,5 +1,6 @@
 """Procedural PBR paint for hardsurface.Kit parts, evaluated per texel in numpy."""
 
+from math import tau
 from typing import NamedTuple
 
 import numpy as np
@@ -32,6 +33,7 @@ FINISHES = {
     "hull_olive": Finish((.128, .126, .070), .14, .50, vary=.04),
     "hull_bronze": Finish((.190, .125, .058), .35, .44, vary=.05),
     "hull_cobalt": Finish((.080, .096, .150), .15, .42, vary=.03),
+    "hull_violet": Finish((.096, .080, .152), .20, .42, vary=.04),
     "plum": Finish((.078, .062, .088), .60, .40, wear=.5, vary=.06),
     "frame": Finish((.118, .120, .122), .60, .38, wear=.8, vary=.05),
     "barrel": Finish((.060, .060, .063), .80, .36, wear=.5, vary=.10),
@@ -317,6 +319,23 @@ def paint(parts, maps, atlas, livery, log=print):
             elif kind == "mark":
                 w, h, color = rest
                 ink(solid_(box_distance(A, B, x, place(t), w, h)) * step(.28, .36, chips[s]), COLORS[color], .9)
+            elif kind in ("flag", "banner"):
+                w, h = rest
+                if kind == "flag":  # Quartered service flag with a roundel.
+                    quad = FLAG[(dv > 0).astype(int) + 2 * (du < 0).astype(int)]
+                    r = np.hypot(du, dv) / min(w, h)
+                    quad = np.where((r < .17)[:, None], FLAG[1], quad)
+                    quad = np.where((r < .11)[:, None], FLAG[2], quad)
+                else:  # Stars over a blue field at the rear, stripes ahead.
+                    stripe = (np.floor((dv / h + .5) * 6).astype(int) % 2)[:, None]
+                    quad = np.where(stripe == 0, FLAG[0], FLAG[1])
+                    star = np.zeros(A.shape, dtype=bool)
+                    for sx, sy, sr in ((-.30, -.08, .20), (-.40, .30, .09), (-.25, .34, .09), (-.12, .24, .10), (-.10, -.32, .08)):
+                        q, a = np.hypot(du - sx * w, dv - sy * h) / (sr * h), np.arctan2(dv - sy * h, du - sx * w)
+                        wedge = abs(np.mod(a, tau / 5) - tau / 10) / (tau / 10)
+                        star |= q < .40 + .60 * np.clip(wedge, 0, 1) ** 1.8
+                    quad = np.where((du < 0)[:, None], np.where(star[:, None], FLAG[1], FLAG[2]), quad)
+                ink(solid_(box_distance(A, B, x, place(t), w, h)) * step(.22, .32, chips[s] * .6 + nick[s] * .4), quad)
             elif kind == "screw":
                 screw(np.hypot(du, dv), *(rest or (.02,)))
             elif kind == "print":
