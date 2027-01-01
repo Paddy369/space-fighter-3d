@@ -46,7 +46,7 @@ keeping navigation and objectives easy to follow in both cameras.
   `M_CapitalHull_Master` shared across all 26 painted
   hulls (`unreal/apply_capital_detail.py`).
 - **Portable, AI pipeline & media verification passed.**
-  `python3 -m unittest discover -s tests -v` passes all **35 tests** (four need numpy; closed
+  `python3 -m unittest discover -s tests -v` passes all **37 tests** (six need numpy; closed
   meshes, connected parts, unobstructed firing/exhaust/bay rays, LOD ratios,
   material/triangle budgets, UCX hulls, carrier launch vectors, Katuri/Terran
   AI QA & glTF gates, shader/material/texture/font/audio bank contracts, and

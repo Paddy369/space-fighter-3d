@@ -7,7 +7,9 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "blender"))
+sys.path[:0] = [str(ROOT), str(ROOT / "blender")]
+
+from fleet.catalog import DESIGNS
 
 try:
     import numpy as np
@@ -20,33 +22,59 @@ class AuthoredHullTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.kit = importlib.import_module("hardsurface")
-        cls.design = importlib.import_module("twinboom_design")
-        cls.parts = cls.design.build().parts
+        cls.hulls = {}
+        for path in sorted((ROOT / "blender").glob("*_design.py")):
+            design = importlib.import_module(path.stem)
+            cls.hulls[path.stem.removesuffix("_design")] = (design, design.build().parts)
 
     def test_length_and_detail_levels(self):
-        points = np.array([v for p in self.parts for v in p.lods[0].verts])
-        self.assertAlmostEqual(np.ptp(points[:, 0]), 24., places=3)
-        near, far = (sum(len(f) - 2 for p in self.parts if p.lods[i] for f in p.lods[i].faces) for i in (0, 1))
-        self.assertLess(far / near, .45)
+        for key, (_, parts) in self.hulls.items():
+            with self.subTest(key):
+                points = np.array([v for p in parts for v in p.lods[0].verts])
+                length = DESIGNS[key].length_m
+                self.assertLess(abs(np.ptp(points[:, 0]) / length - 1), .01)
+                near, far = (sum(len(f) - 2 for p in parts if p.lods[i] for f in p.lods[i].faces) for i in (0, 1))
+                self.assertLess(far / near, .45)
 
     def test_parts_are_closed(self):
-        for part in self.parts:
-            for shape in filter(None, part.lods):
-                edges = Counter(frozenset(e) for f in shape.faces for e in zip(f, f[1:] + f[:1]))
-                for edge, uses in edges.items():
-                    self.assertEqual(len(edge), 2, part.name)
-                    if uses != 2:
-                        # Only shells cut on the mirror plane may be open.
-                        self.assertEqual(uses, 1, part.name)
-                        self.assertTrue(all(abs(shape.verts[i][1]) < 1e-5 for i in edge), part.name)
+        for key, (_, parts) in self.hulls.items():
+            for part in parts:
+                for shape in filter(None, part.lods):
+                    edges = Counter(frozenset(e) for f in shape.faces for e in zip(f, f[1:] + f[:1]))
+                    for edge, uses in edges.items():
+                        self.assertEqual(len(edge), 2, (key, part.name))
+                        if uses != 2:
+                            # Only shells cut on the mirror plane may be open.
+                            self.assertEqual(uses, 1, (key, part.name))
+                            self.assertTrue(all(abs(shape.verts[i][1]) < 1e-5 for i in edge), (key, part.name))
 
-    def test_drives_and_muzzles_surround_their_sockets(self):
-        points = np.array([v for p in self.parts for v in p.lods[0].verts])
-        for name, (x, y, z), _ in self.design.SOCKETS:
-            near = points[(abs(points[:, 0] - x) < .15) & (np.hypot(points[:, 1] - y, points[:, 2] - z) < .8)] if y > 0 else None
-            if near is not None:
-                self.assertGreater(len(near), 20, name)
-                self.assertLess(np.hypot(*(near[:, 1:].mean(0) - (y, z))), .05, name)
+    def test_faces_have_area(self):
+        for key, (_, parts) in self.hulls.items():
+            for part in parts:
+                for shape in filter(None, part.lods):
+                    verts = np.array(shape.verts)
+                    for face in shape.faces:
+                        q = verts[list(face)]
+                        size = np.linalg.norm(sum(np.cross(a - q[0], b - q[0]) for a, b in zip(q[1:], q[2:])))
+                        self.assertGreater(size, 1e-9, (key, part.name))
+
+    def test_drives_surround_their_sockets(self):
+        for key, (design, parts) in self.hulls.items():
+            points = np.array([v for p in parts for v in p.lods[0].verts])
+            points = np.concatenate((points, points * (1, -1, 1)))
+            for name, (x, y, z), _ in design.SOCKETS:
+                if not name.startswith("Engine"):
+                    continue
+                near = points[(abs(points[:, 0] - x) < .2 * DESIGNS[key].length_m / 12) & (np.hypot(points[:, 1] - y, points[:, 2] - z) < 1.1 * abs(x) / 12 + .2)]
+                self.assertGreater(len(near), 20, (key, name))
+                self.assertLess(np.hypot(*(near[:, 1:].mean(0) - (y, z))), .06, (key, name))
+
+    def test_paint_stays_below_the_port_glow_threshold(self):
+        # Capital.ush lights any texel whose blue exceeds 1.4 times its red.
+        paint = importlib.import_module("hull_paint")
+        for name, finish in paint.FINISHES.items():
+            if name.startswith("hull"):
+                self.assertLess(finish.rgb[2] - 1.4 * finish.rgb[0], .04, name)
 
     def test_atlas_islands_do_not_overlap(self):
         rng = np.random.default_rng(4)

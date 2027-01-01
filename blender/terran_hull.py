@@ -26,7 +26,8 @@ from fleet.catalog import DESIGNS
 import hardsurface
 import hull_paint
 
-AUTHORED = {"twinboom": "twinboom_design"}
+AUTHORED = {"twinboom": "twinboom_design", "kestrel": "kestrel_design", "hornet": "hornet_design", "dart": "dart_design",
+            "petrel": "petrel_design"}
 PAD = 3
 
 
@@ -211,6 +212,15 @@ SHOTS = {  # camera position, target, lens
     "side": ((1, -42, 1.5), (0, 0, -.3), 50), "nose": ((7.2, -3.4, 1.4), (1.2, 0, .1), 45),
     "hero": ((20, -27, 15), (.5, 0, -.6), 40),
 }
+
+
+def frame_shots(design, length):
+    """Scale the whole-ship views to this hull and add the design's own close-ups."""
+    k = length / 24.
+    for name in ("quarter", "rear", "top", "belly", "side", "hero"):
+        where, aim, lens = SHOTS[name]
+        SHOTS[name] = (tuple(a * k for a in where), tuple(a * k for a in aim), lens)
+    SHOTS.update(getattr(design, "SHOTS", {}))
 
 
 def render_shots(out, names, res=(1600, 1000), samples=64):
@@ -416,7 +426,7 @@ def main():
     parser.add_argument("--ship", choices=AUTHORED, required=True)
     parser.add_argument("--size", type=int, default=4096)
     parser.add_argument("--preview", type=Path)
-    parser.add_argument("--shots", default=",".join(SHOTS))
+    parser.add_argument("--shots", default="quarter,rear,top,belly,side,hero")
     parser.add_argument("--render", type=Path, help="Render the textured model to this folder.")
     parser.add_argument("--look", type=Path, help="Only render the last saved build. Safe to run in parallel.")
     parser.add_argument("--repaint", action="store_true", help="Reuse cached bakes after a paint-only change.")
@@ -424,6 +434,7 @@ def main():
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     key = args.ship
     design = importlib.import_module(AUTHORED[key])
+    frame_shots(design, DESIGNS[key].length_m)
     if args.look:
         bpy.ops.wm.open_mainfile(filepath=str(ROOT / f"build/ai_ships/{key}/{key}.blend"), load_ui=False)
         render_shots(args.look.resolve(), args.shots.split(","))
@@ -468,7 +479,7 @@ def main():
             bpy.data.objects.remove(obj, do_unlink=True)
         near.hide_render = False
         np.savez(cache, **maps)
-    textures = hull_paint.paint(parts, maps, atlas[0], log)
+    textures = hull_paint.paint(parts, maps, atlas, design.LIVERY, log)
     mat = pbr_material(key, textures, folder)
     far = collection("LOD1")
     distant = make_mesh(f"L1_Hull_{title}", parts, 1, atlas, args.size)

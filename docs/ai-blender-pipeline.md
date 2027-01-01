@@ -142,13 +142,17 @@ Key behaviour:
 
 ## Authored Terran hulls (`blender/terran_hull.py`)
 
-This is the preferred route for Terran quality upgrades. The Twinboom is the
-first ship on it. It replaces decimated FBX meshes with modelled parts:
+This is the preferred route for Terran quality upgrades. Twinboom, Kestrel,
+Hornet, Dart and Petrel use it. It replaces decimated FBX meshes with modelled parts:
 
 - `blender/hardsurface.py` is the modelling kit: armour plates with real gaps,
   louvres, hatches, pistons, pipes, lofts and turned parts. Every part unfolds
   exactly, and both detail levels share one atlas.
-- `blender/twinboom_design.py` holds the ship. Model the port half; the kit
+- Curved hulls use `Body` (superellipse sections along X) with `core()`, `skin()`
+  and `shell()`. `body.frame(x, t)` seats equipment on the curve; `t` runs from 0
+  at the top centre to 1 at the bottom. `plating()` and `bulkhead()` cover faceted
+  sections, `glaze()` builds canopies and `turbine()` a complete drive.
+- `blender/<ship>_design.py` holds each ship. Model the port half; the kit
   mirrors it. Parts marked `unique` get starboard texture space for lettering.
 - `blender/hull_paint.py` paints 4K BaseColor, ORM, Normal and Emissive maps
   from baked position, occlusion and part IDs. Edit `FINISHES` for colours.
@@ -166,13 +170,21 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
   python3 tools/run_unreal.py unreal/import_fleet.py --log build/ue-import.log
 ```
 
-The Twinboom has about 154,000 triangles at LOD0 and 66,000 at LOD1. QA skips
+| Ship | LOD0 | LOD1 | Atlas density |
+| --- | --- | --- | --- |
+| Twinboom | 154,096 | 61,648 | 138 px/m |
+| Kestrel | 56,228 | 24,260 | 240 px/m |
+| Hornet | 59,744 | 24,940 | 240 px/m |
+| Dart | 71,620 | 30,096 | 215 px/m |
+| Petrel | 53,632 | 23,532 | 260 px/m |
+
+QA skips
 the 500-island limit for these hulls, since each plate owns one clean chart.
 `ship.json` marks them `authored`. The importer then keeps their textures
 resident (about 55 MB per ship) and raises lamp brightness. Review memory
 before moving the whole fleet to this route. Clean imports also reject stale
-textures. Do not run `refine_terran_ship.py --ship twinboom`: it would publish
-the old FBX model over this one.
+textures. Do not run `refine_terran_ship.py` for a ship in `AUTHORED`: it would
+publish the old FBX model over the authored one.
 
 ### Workflow for the next ship
 
@@ -203,10 +215,12 @@ Problems already solved, worth recognising: glow on random plates means a stale
 emissive map or lights packed beside armour. Missing stencils mean streamed
 mips. Camouflage-like wear means the edge mask covers whole box sides. Open or
 degenerate edges usually come from a turned profile that does not start and end
-on the axis.
+on the axis. Cyan glow on paint means its blue exceeds 1.4 times its red, which
+the hull shader reads as lit ports.
 
-To add a ship, write `<ship>_design.py` with `build()`, `SOCKETS` and
-`COLLISION`, then register it in `AUTHORED`. Keep muzzles at Y 6.57 m and the
+To add a ship, write `<ship>_design.py` with `build()`, `SOCKETS`, `COLLISION`,
+`LIVERY` (bands, soot, rust) and optional close-up `SHOTS`, then register it in
+`AUTHORED`. The tests pick up every `*_design.py` file. Keep muzzles at Y 6.57 m and the
 four drives at Y 5.47 and 7.67 m on the Twinboom, where the game sockets sit.
 
 ## Painted hull material layering in UE 5.9

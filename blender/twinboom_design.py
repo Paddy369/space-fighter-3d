@@ -7,7 +7,7 @@ Y 5.47 and 7.67, which the game sockets depend on.
 
 from math import cos, sin, tau
 
-from hardsurface import Frame, Kit, clip, facet, inset, ngon, rect, rounded, vec
+from hardsurface import Frame, Kit, bevelled, clip, facet, flat, inset, ngon, rect, rounded, skin, vec, wall
 
 ARM = 6.57
 MUZZLE_Z = -.43
@@ -17,32 +17,6 @@ DRIVE_Z = -.27
 CALM = {"hull": 9, "hull_light": 4, "hull_dark": 2}
 BLUED = {"hull": 7, "hull_light": 3, "hull_dark": 2, "hull_blue": 2}
 DARK = {"gun": 5, "dark": 3}
-
-
-def bevelled(x, yc, top_w, top, shoulder_w, shoulder, low_w, low, belly_w, belly):
-    """Eight-sided box section centred on yc, listed from the outer top edge round the outside."""
-    return [(x, yc + top_w, top), (x, yc + shoulder_w, shoulder), (x, yc + low_w, low), (x, yc + belly_w, belly),
-            (x, yc - belly_w, belly), (x, yc - low_w, low), (x, yc - shoulder_w, shoulder), (x, yc - top_w, top)]
-
-
-def skin(kit, rows, edges, toward, **kw):
-    """Armour the named facets between consecutive sections."""
-    for a, b in zip(rows, rows[1:]):
-        for k in edges:
-            j = (k + 1) % len(a)
-            frame, outline = facet((a[k], b[k], b[j], a[j]), toward)
-            kit.armour(frame, outline, **kw)
-
-
-def flat(x0, x1, y0, y1, z, up=1):
-    """Horizontal work surface. Returns a frame at its centre and its outline."""
-    f = Frame(((x0 + x1) / 2, (y0 + y1) / 2, z), (1, 0, 0), (0, 0, up))
-    return f, rect(0, 0, x1 - x0, y1 - y0)
-
-
-def wall(x0, x1, z0, z1, y, out=1):
-    f = Frame(((x0 + x1) / 2, y, (z0 + z1) / 2), (1, 0, 0), (0, out, 0))
-    return f, rect(0, 0, x1 - x0, z1 - z0)
 
 
 def forward_boom(k):
@@ -343,9 +317,9 @@ def drives(k):
             outer += [(t, .735), (t + .015, .775 + i * .006), (t + .075, .775 + i * .006), (t + .09, .735)]
         outer += [(.86, .76), (.9, .8), (1.08, .8), (1.1, .7)]
         inner = [(1.1, .3), (.94, .3), (.93, .42), (.72, .46), (.7, .5), (.46, .54), (.44, .58), (.22, .61), (.2, .65), (.0, .68)]
-        k.lathe(o, ax, outer + inner, "nozzle", "Nozzle", 48, closed=True)
+        k.lathe(o, ax, outer + inner, "nozzle", "Nozzle", 48, closed=True, heat=(-12., 1.1))
         k.lathe(o + vec(.86, 0, 0), ax, [(0, 0), (-.0, .40), (.05, .43), (.1, .43), (.1, 0)], "drive_glow", "Ignition", 32)
-        k.lathe(o + vec(.5, 0, 0), ax, [(0, 0), (.05, .07), (.3, .15), (.4, .15), (.4, 0)], "nozzle", "Spike", 20)
+        k.lathe(o + vec(.5, 0, 0), ax, [(0, 0), (.05, .07), (.3, .15), (.4, .15), (.4, 0)], "nozzle", "Spike", 20, heat=(-12., 1.1))
         for i in range(12):
             a = i * tau / 12
             radial = vec(0, cos(a), sin(a))
@@ -651,9 +625,7 @@ def build():
     k = Kit(seed=2407)
     for section in (forward_boom, neck, mid_boom, drive_frame, drives, wing_root, bridge, markings):
         section(k)
-    for p in [p for p in k.parts if p.unique]:
-        k.parts.append(p.starboard())
-    return k
+    return k.finish()
 
 
 SOCKETS = (
@@ -665,3 +637,10 @@ SOCKETS = (
 # Convex gameplay hulls as (min, max, corner cut).
 COLLISION = (((-9.55, -3.3, -1.55), (2.65, 3.3, 1.5), .75), ((-12., 4.55, -1.6), (12., 8.6, 1.05), .4),
              ((-12., -8.6, -1.6), (12., -4.55, 1.05), .4))
+
+ANY = (-99, 99)
+LIVERY = {  # Warning bands at the muzzles and around the drive cowls, soot at both hot ends.
+    "bands": (("Boom", (10.98, 11.3), (4.4, 99), (-.2, 99), "solar"), ("Boom", (10.82, 10.90), (4.4, 99), (-.2, 99), "solar"),
+              ("Mark", (10.82, 10.90), (4.4, 99), (-.2, 99), "solar"), ("Drive", (-9.66, -9.56), ANY, ANY, "solar")),
+    "soot": ((-10.3, -11.3, 4.2, .55, .25), (11.5, 12.0, 4.2, .6, .1)),
+}

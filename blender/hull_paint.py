@@ -19,6 +19,12 @@ FINISHES = {
     "hull_light": Finish((.385, .393, .398), .28, .41, vary=.09),
     "hull_dark": Finish((.145, .152, .160), .38, .45, vary=.14),
     "hull_blue": Finish((.150, .188, .232), .30, .42, vary=.12),
+    "hull_tan": Finish((.365, .268, .142), .12, .50, vary=.10),
+    "hull_rust": Finish((.205, .088, .046), .15, .50, vary=.10),
+    "hull_amber": Finish((.50, .245, .030), .12, .46, vary=.07),
+    "hull_navy": Finish((.098, .118, .165), .25, .44, vary=.10),
+    "hull_green": Finish((.050, .098, .072), .25, .46, vary=.10),
+    "hull_red": Finish((.33, .040, .025), .12, .46, vary=.08),
     "gun": Finish((.072, .074, .078), .55, .44, wear=.55, vary=.18),
     "dark": Finish((.044, .045, .048), .50, .50, wear=.45, vary=.2),
     "under": Finish((.022, .023, .025), .45, .62, wear=.3),
@@ -31,10 +37,12 @@ FINISHES = {
     "nozzle": Finish((.085, .075, .07), .9, .42, vary=.0),
     "glass": Finish((.012, .017, .021), .0, .06, wear=0., vary=0.),
     "laser": Finish((1., .045, .02), 0., .1, 3., wear=0., vary=0.),
+    "blue_glow": Finish((.25, .60, 1.), 0., .4, 3., wear=0., vary=0.),
     "drive_glow": Finish((1., .36, .10), 0., .5, 3., wear=0., vary=0.),
     "lamp_green": Finish((.16, 1., .22), 0., .2, 2.5, wear=0., vary=0.),
     "lamp_amber": Finish((1., .42, .05), 0., .2, 2.5, wear=0., vary=0.),
     "lamp_red": Finish((1., .05, .03), 0., .2, 2.5, wear=0., vary=0.),
+    "lamp_white": Finish((1., .78, .42), 0., .15, 2.5, wear=0., vary=0.),
     "lamp_blue": Finish((.30, .62, 1.), 0., .1, 1.6, wear=0., vary=0.),
 }
 
@@ -43,14 +51,23 @@ SOLAR = np.array((.62, .33, .035), dtype=np.float32)
 BARE = np.array((.56, .55, .535), dtype=np.float32)
 SOOT = np.array((.022, .019, .017), dtype=np.float32)
 DUST = np.array((.085, .070, .055), dtype=np.float32)
+RUST = np.array((.150, .052, .018), dtype=np.float32)
+# Blue stays below 1.4 times red plus a little, or the hull shader reads paint as lit ports.
+FLAG = np.array(((.36, .030, .022), (.56, .55, .52), (.100, .112, .165), (.100, .112, .165)), dtype=np.float32)
+COLORS = {"solar": SOLAR, "red": np.array((.33, .04, .025), dtype=np.float32), "navy": np.array((.098, .118, .165), dtype=np.float32),
+          "white": np.array((.50, .50, .49), dtype=np.float32), "dark": np.array((.05, .052, .056), dtype=np.float32)}
 INKS = {"dark": (.035, .038, .042), "red": (.42, .035, .02), "solar": tuple(SOLAR), "white": (.62, .63, .63)}
 
 # Stroke lettering on a 4 by 6 grid. Pairs of points make bars.
 GLYPHS = {
-    "A": "0006 0626 2646 4640 0343", "B": "0006 0636 3645 4544 4433 3303 3342 4241 4130 3000", "E": "0006 0646 0333 0040",
-    "F": "0006 0646 0333", "L": "0600 0040", "R": "0006 0646 4643 4303 2340", "S": "4606 0603 0343 4340 4000",
-    "T": "0646 2620", "U": "0600 0040 4046", "0": "0006 0646 4640 4000", "2": "0646 4643 4303 0300 0040",
-    "4": "0603 0343 4640", "7": "0646 4620", "-": "0333",
+    "A": "0006 0626 2646 4640 0343", "B": "0006 0636 3645 4544 4433 3303 3342 4241 4130 3000", "C": "4606 0600 0040",
+    "D": "0006 0636 3645 4541 4130 3000", "E": "0006 0646 0333 0040", "F": "0006 0646 0333", "G": "4606 0600 0040 4043 4323",
+    "H": "0006 4046 0343", "I": "2026", "J": "4640 4000 0002", "K": "0006 0346 0340", "L": "0600 0040", "M": "0006 0623 2346 4640",
+    "N": "0006 0640 4046", "O": "0006 0646 4640 4000", "P": "0006 0646 4643 4303", "R": "0006 0646 4643 4303 2340",
+    "S": "4606 0603 0343 4340 4000", "T": "0646 2620", "U": "0600 0040 4046", "V": "0620 2046", "W": "0600 0023 2340 4046",
+    "X": "0640 0046", "Y": "0623 2346 2320", "Z": "0646 4600 0040", "0": "0006 0646 4640 4000", "1": "2026 1626",
+    "2": "0646 4643 4303 0300 0040", "3": "0646 4640 4000 0343", "4": "0603 0343 4640", "5": "4606 0603 0343 4340 4000",
+    "6": "4606 0600 0040 4043 4303", "7": "0646 4620", "8": "0006 0646 4640 4000 0343", "9": "4303 0306 0646 4640 4000", "-": "0333",
 }
 
 
@@ -129,9 +146,14 @@ def box_distance(u, v, cu, cv, w, h):
     return np.maximum(abs(u - cu) - w / 2, abs(v - cv) - h / 2)
 
 
-def paint(parts, maps, scale, log=print):
-    """Turn bake maps into display-ready BaseColor, ORM, Normal and Emissive images."""
+def paint(parts, maps, atlas, livery, log=print):
+    """Turn bake maps into display-ready BaseColor, ORM, Normal and Emissive images.
+
+    `livery` holds the ship's own rules: `bands` are (name prefix, x, |y|, z ranges, colour),
+    `soot` is (x start, x full, least |y|, strength, noise bias) and `rust` scales brown bleeding.
+    """
     from concurrent.futures import ThreadPoolExecutor
+    scale, spots, boxes, _ = atlas
     size = maps["part"].shape[0]
     ids_img = np.rint(maps["part"][..., 0]).astype(np.int32)
     where = np.flatnonzero(ids_img.ravel())
@@ -161,6 +183,7 @@ def paint(parts, maps, scale, log=print):
     edge = np.zeros(count, dtype=np.float32)
     painted = np.zeros(count, dtype=np.float32)   # 1 where a paint film can chip
     density = np.ones(count, dtype=np.float32)
+    heat = np.zeros(count, dtype=np.float32)
     px = 1. / scale
     starts = np.searchsorted(ids, np.arange(len(parts) + 1))
 
@@ -182,17 +205,32 @@ def paint(parts, maps, scale, log=print):
             glow[s] = np.minimum(1, np.array(fin.rgb) * 1.0)
             rgb[s] = np.array(fin.rgb) * .25
         aa = px / part.density * .75
-        if part.frame is None or part.kind != "plate":
+        if "heat" in part.style:
+            exit_x, span = part.style["heat"]
+            heat[s] = (exit_x + span - P[s, 0]) / span
+        if part.frame is None or part.kind not in ("plate", "shell"):
             return
         rel = P[s] - part.frame.o.astype(np.float32)
         u, v = rel @ part.frame.u.astype(np.float32), rel @ part.frame.v.astype(np.float32)
         tall = rel @ part.frame.n.astype(np.float32)
-        face = (N[s] @ part.frame.n.astype(np.float32)) > .85
         outline = part.outline
-        d, along, length = edge_distance(u, v, outline)
-        edge[s] = np.where(face, 1 - step(.0, min(.022, min(part.height, .2) * .4), d - part.chamfer), step(part.height - part.chamfer - .022, part.height - part.chamfer, tall)) * (1 if min(part.height, .1) > .012 else .4)
+        if part.kind == "shell":
+            # Curved plates read their unrolled coordinates back from the atlas position.
+            x0, y0, turned = spots[(i, 0)]
+            box, k = boxes[(i, 0)], scale * part.density
+            col, row = where[s] % size + .5 - x0, where[s] // size + .5 - y0
+            u, v = ((row if turned else col) / k + box[0]).astype(np.float32), ((col if turned else row) / k + box[1]).astype(np.float32)
+            d, along, length = edge_distance(u, v, outline)
+            face = d > part.chamfer
+        else:
+            face = (N[s] @ part.frame.n.astype(np.float32)) > .85
+            d, along, length = edge_distance(u, v, outline)
+        edge[s] = np.where(face, 1 - step(.0, .022, d - part.chamfer), 1 - step(0., .03, -d)) if part.kind == "shell" else np.where(face, 1 - step(.0, min(.022, min(part.height, .2) * .4), d - part.chamfer), step(part.height - part.chamfer - .022, part.height - part.chamfer, tall)) * (1 if min(part.height, .1) > .012 else .4)
         us, vs = [p[0] for p in outline], [p[1] for p in outline]
         w, h = max(us) - min(us), max(vs) - min(vs)
+        if part.kind == "shell":
+            w, h = part.style["area"]
+            us, vs = (-w / 2, w / 2), (-h / 2, h / 2)
         if part.style.get("pane"):
             # Dim instrument glow low behind the glass.
             z = P[s, 2]
@@ -222,6 +260,19 @@ def paint(parts, maps, scale, log=print):
             height[s] += dome * .0035 * face
             ring = (1 - step(r + aa, r + aa * 2.4, q)) * (1 - dome)
             np.maximum(line, ring * .55, out=line)
+        if part.style.get("flag"):
+            # Quartered service flag, worn back to the plate at its edges.
+            n = part.frame.n
+            up = np.array((1., 0, 0)) if abs(n[2]) > .7 else np.array((0, 0, 1.))
+            right = np.cross(up, n)
+            fx, fy = rel @ right.astype(np.float32), rel @ up.astype(np.float32)
+            quad = FLAG[(fx > 0).astype(int) + 2 * (fy < 0).astype(int)]
+            roundel = np.hypot(fx, fy) / min(w, h)
+            quad = np.where((roundel < .17)[:, None], FLAG[1], quad)
+            quad = np.where((roundel < .11)[:, None], FLAG[2], quad)
+            cover = (1 - step(-aa * .6, aa * .6, box_distance(u, v, 0, 0, w - .06, h - .06))) * face * step(.24, .34, chips[s] * .6 + nick[s] * .4)
+            rgb[s] = rgb[s] * (1 - cover[:, None]) + quad * tone * cover[:, None]
+            return
         if text := part.style.get("text"):
             n = part.frame.n
             up = np.array((0, 1., 0)) if abs(n[2]) > .7 else np.array((0, 0, 1.))
@@ -297,14 +348,13 @@ def paint(parts, maps, scale, log=print):
     names = np.array([p.name for p in parts])[ids]
     hull = np.char.startswith(mats, "hull")
     yb = abs(P[:, 1])
-    # Service colours: a worn muzzle warning band and slim bands around the drive cowls.
-    def band(mask, color, strength=.95):
-        k = (mask * step(.30, .37, chips * .5 + nick * .5) * strength)[:, None].astype(np.float32)
-        rgb[:] = rgb * (1 - k) + color * k
-    boom = hull & (yb > 4.4)
-    band(boom & (P[:, 0] > 10.98) & (P[:, 0] < 11.3) & (P[:, 2] > -.2), SOLAR)
-    band(boom & (P[:, 0] > 10.82) & (P[:, 0] < 10.90) & (P[:, 2] > -.2), SOLAR)
-    band(np.char.startswith(names, "Drive") & hull & (P[:, 0] > -9.66) & (P[:, 0] < -9.56), SOLAR)
+    # Service colours from the ship's own livery.
+    for prefix, xs, ys, zs, color in livery.get("bands", ()):
+        mask = hull & np.char.startswith(names, prefix)
+        for values, (lo, hi) in ((P[:, 0], xs), (yb, ys), (P[:, 2], zs)):
+            mask &= (values > lo) & (values < hi)
+        k = (mask * step(.30, .37, chips * .5 + nick * .5) * .95)[:, None].astype(np.float32)
+        rgb = rgb * (1 - k) + COLORS[color] * k
 
     # Exposed metal on convex edges. Plates use their outline, everything else the rounded normal.
     bent = step(.10, .45, np.hypot(bend[:, 0], bend[:, 1]))
@@ -326,17 +376,23 @@ def paint(parts, maps, scale, log=print):
     rgb = rgb * (1 - .42 * runs[:, None]) + DUST * .30 * runs[:, None]
     grime = np.clip((1 - crevice) * 1.35 - .12 + (cloud - .5) * .35, 0, 1) * step(.0, .25, 1 - crevice) * dirty
     rgb = rgb * (1 - .72 * grime[:, None]) + SOOT * .55 * grime[:, None]
+    if livery.get("rust"):
+        # Oxide bleeds out of seams and runs with the grain of the streaks.
+        bleed = np.clip(step(.02, .5, 1 - crevice) * .7 + edge * .5 + step(.60, .78, streak) * .5, 0, 1)
+        bleed *= step(.50, .68, cloud * .6 + chips * .4) * hull * (livery["rust"] * .8)
+        rgb = rgb * (1 - bleed[:, None]) + RUST * (.7 + .6 * fine[:, None]) * bleed[:, None]
+        rough += bleed * .2
+        metal *= 1 - bleed * .7
     metal *= 1 - .6 * np.maximum(grime, runs * .5)
     hot = np.zeros(count, dtype=np.float32)
-    rear = (yb > 4.2) & (P[:, 0] < -9.6)
-    hot[rear] = step(-10.3, -11.3, P[rear, 0]) * step(.2, .75, cloud[rear] + .25) * .55
-    front = (yb > 4.2) & (P[:, 0] > 11.4)
-    hot[front] = step(11.5, 12.0, P[front, 0]) * step(.3, .7, cloud[front] + .1) * .6
+    for start, full, least, strength, bias in livery.get("soot", ()):
+        zone = (yb > least) & ((P[:, 0] < start) if full < start else (P[:, 0] > start))
+        hot[zone] = np.maximum(hot[zone], step(0, 1, (P[zone, 0] - start) / (full - start)) * step(.25, .72, cloud[zone] + bias) * strength)
     hot *= dirty
     rgb = rgb * (1 - .75 * hot[:, None]) + SOOT * hot[:, None] * .5
     # Heat tint on nozzle metal, straw through violet to blue toward the exit.
     nozzle = mats == "nozzle"
-    t = np.clip((-10.9 - P[nozzle, 0]) / 1.1 + (fine[nozzle] - .5) * .25, 0, 1)[:, None]
+    t = np.clip(heat[nozzle] + (fine[nozzle] - .5) * .25, 0, 1)[:, None]
     straw, violet, blue = (np.array(c, dtype=np.float32) for c in ((.23, .135, .055), (.13, .060, .085), (.055, .068, .10)))
     temper = np.where(t < .5, straw * (1 - t * 2) + violet * t * 2, violet * (2 - t * 2) + blue * (t * 2 - 1))
     rgb[nozzle] = rgb[nozzle] * .45 + temper * .55

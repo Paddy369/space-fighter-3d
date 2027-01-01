@@ -20,7 +20,10 @@ def vec(*a):
 
 def unit(a):
     a = vec(a)
-    return a / np.linalg.norm(a)
+    size = np.linalg.norm(a)
+    if not size > 1e-12:
+        raise ValueError("Degenerate direction")
+    return a / size
 
 
 def area2(poly):
@@ -129,6 +132,8 @@ def facet(points, toward, along=(1, 0, 0)):
     n = unit(n)
     if n @ (centre - vec(toward)) < 0:
         n = -n
+    if abs(unit(along) @ n) > .99:
+        along = (0, 1, 0)  # Faces across the ship have no forward direction.
     frame = Frame(centre, along, n)
     outline = [frame.local(p) for p in pts]
     if len(pts) == 4:
@@ -195,6 +200,92 @@ class Part:
             outline = self.outline
         return Part(self.name + "_R", self.mat, lods, self.kind, frame, outline, self.height, self.chamfer,
                     self.density, True, -1, dict(self.style))
+
+
+class Body:
+    """Smooth streamlined volume given by superellipse sections along X.
+
+    `keys` maps x to (half width, top z, bottom z, widest z, top power, bottom power).
+    Power 2 is an ellipse and 5 is nearly a box. Around a section, t runs by arc
+    length from 0 (top centre) through the outer side to 1 (bottom centre), then on to
+    2 on the inner side. Bodies centred on Y=0 only use 0 to 1; the mirror does the rest.
+    """
+
+    def __init__(self, keys, y=0.):
+        self.y = y
+        self.xs = np.array(sorted(keys), dtype=float)
+        self.rows = np.array([tuple(keys[x]) for x in self.xs], dtype=float)
+        # Monotone cubic slopes keep the profile free of overshoot.
+        h = np.diff(self.xs)[:, None]
+        d = np.diff(self.rows, axis=0) / h
+        m = np.zeros_like(self.rows)
+        m[0], m[-1] = d[0], d[-1]
+        for i in range(1, len(self.xs) - 1):
+            a, b = d[i - 1], d[i]
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                m[i] = np.where(a * b > 0, (w1 + w2) / (w1 / a + w2 / b), 0.)
+        self.slopes, self.cache = m, {}
+
+    def keys(self, x):
+        i = int(np.clip(np.searchsorted(self.xs, x) - 1, 0, len(self.xs) - 2))
+        h = self.xs[i + 1] - self.xs[i]
+        t = float(np.clip((x - self.xs[i]) / h, 0, 1))
+        return ((1 + 2 * t) * (1 - t) ** 2 * self.rows[i] + t * (1 - t) ** 2 * h * self.slopes[i]
+                + t * t * (3 - 2 * t) * self.rows[i + 1] + t * t * (t - 1) * h * self.slopes[i + 1])
+
+    def section(self, x):
+        """Outer half outline and its arc length table."""
+        key = round(float(x), 5)
+        if key not in self.cache:
+            w, top, low, mid, p, q = self.keys(x)
+            a = np.linspace(0, pi, 181)
+            c, s = np.cos(a), np.sin(a)
+            power = np.where(c >= 0, p, q)
+            y = w * np.abs(s) ** (2 / power)
+            z = np.where(c >= 0, mid + (top - mid) * np.abs(c) ** (2 / power), mid + (low - mid) * np.abs(c) ** (2 / power))
+            y[0] = y[-1] = 0.
+            run = np.concatenate(([0.], np.cumsum(np.hypot(np.diff(y), np.diff(z)))))
+            self.cache[key] = (y, z, run / run[-1], run[-1])
+        return self.cache[key]
+
+    def girth(self, x):
+        return self.section(x)[3]
+
+    def on(self, x, t):
+        y, z, run, _ = self.section(x)
+        k = t % 2.
+        side = 1. if k <= 1. else -1.
+        k = k if k <= 1. else 2. - k
+        return vec(x, self.y + side * np.interp(k, run, y), np.interp(k, run, z))
+
+    def normal(self, x, t):
+        dx, dt = .02, .012
+        lo, hi = max(x - dx, self.xs[0]), min(x + dx, self.xs[-1])
+        along = self.on(hi, t) - self.on(lo, t)
+        around = self.on(x, t + dt) - self.on(x, t - dt)
+        n = unit(np.cross(around, along))
+        centre = vec(x, self.y, self.keys(x)[3])
+        return n if n @ (self.on(x, t) - centre) > 0 else -n
+
+    def at(self, x, t, h=0.):
+        p = self.on(x, t) + self.normal(x, t) * h if h else self.on(x, t)
+        if self.y == 0. and t in (0., 1.):
+            p[1] = 0.
+        return p
+
+    def frame(self, x, t, h=0.):
+        """Tangent frame for equipment: u forward along the surface, n outward."""
+        lo, hi = max(x - .05, self.xs[0]), min(x + .05, self.xs[-1])
+        return Frame(self.at(x, t, h), self.on(hi, t) - self.on(lo, t), self.normal(x, t))
+
+    def t_of(self, x, y=None, z=None):
+        """Section coordinate on the outer side nearest to a given Y (upper half) or Z."""
+        ys, zs, run, _ = self.section(x)
+        if z is not None:
+            return float(run[np.argmin(abs(zs - z))])
+        half = len(run) // 2
+        return float(run[:half][np.argmin(abs(ys[:half] + self.y - y))])
 
 
 HIDDEN = -1  # Faces buried in another part share one tiny swatch.
@@ -381,6 +472,227 @@ class Kit:
                                        seed=self.rng.random(), **style))
         return made
 
+    # -- Curved work -------------------------------------------------------
+    def core(self, body, x0, x1, inset_=.03, mat="under", name="Core", n=18, step=.34, caps=True, half=False):
+        """Closed inner volume under curved armour. `half` keeps the outer side and a flat inner wall."""
+        xs = np.linspace(x0, x1, max(2, int(np.ceil((x1 - x0) / step)) + 1))
+        whole = body.y != 0.
+        ts = np.arange(2 * n) / n if whole and not half else np.linspace(0, 1, n + 1)
+        rows = [[body.at(x, t, -inset_) for t in ts] for x in xs]
+        part = self.loft(rows, mat, name, closed=whole, smooth=True, caps=caps)
+        # The far level keeps the outline but only every third station. Armour hides the rest.
+        thin = rows[:-1][::3] + [rows[-1]]
+        part.lods[1] = self.loft(thin, mat, name, closed=whole, smooth=True, caps=caps).lods[0]
+        self.parts.pop()
+        return part
+
+    def shell(self, body, x0, x1, t0, t1, h=.05, c=.012, gap=.02, mat="hull", name="Shell", base=.03, far=True,
+              density=1., bend=9., unique=False, **style):
+        """Curved armour plate following `body` between two stations and two section coordinates."""
+        mid, tm = (x0 + x1) / 2, (t0 + t1) / 2
+        seam = (body.y == 0. and t0 <= 1e-6, body.y == 0. and t1 >= 1 - 1e-6)
+        stretch = max(1e-6, np.linalg.norm(body.on(mid + .02, tm) - body.on(mid - .02, tm)) / .04)
+        girth = lambda x: body.girth(x)
+        W = np.mean([sum(np.linalg.norm(np.diff([body.on(x, t) for x in np.linspace(x0, x1, 9)], axis=0), axis=1)) for t in (t0, tm, t1)]) - gap
+        H = np.mean([girth(x) for x in np.linspace(x0, x1, 5)]) * (t1 - t0) - gap * (2 - sum(seam)) / 2
+        if W < .05 or H < .05:
+            return None
+        h = max(h, .012)
+        c = max(.003, min(c, W * .15, H * .15, h * .6 + base * .5))
+
+        def turn(points):
+            ns = [body.normal(*p) for p in points]
+            return sum(np.degrees(np.arccos(np.clip(a @ b, -1, 1))) for a, b in zip(ns, ns[1:]))
+        bx = max(turn([(x, t) for x in np.linspace(x0, x1, 9)]) for t in (t0 + .01, tm, t1 - .01))
+        bt = max(turn([(x, t) for t in np.linspace(t0, t1, 17)]) for x in (x0, mid, x1))
+
+        def build(limit):
+            nu, nv = max(1, int(np.ceil(bx / limit))), max(1, int(np.ceil(bt / limit)))
+            s = Shape()
+
+            def grid(shrink, height):
+                # shrink is the metric distance pulled in from the nominal cell on each free side.
+                rows = []
+                a, b = x0 + shrink / stretch, x1 - shrink / stretch
+                for i in range(nu + 1):
+                    x = a + (b - a) * i / nu
+                    dt = shrink / girth(x)
+                    lo, hi = t0 + (0 if seam[0] else dt), t1 - (0 if seam[1] else dt)
+                    rows.append([])
+                    for j in range(nv + 1):
+                        t = (0. if seam[0] else lo) if j == 0 else (1. if seam[1] else hi) if j == nv else lo + (hi - lo) * j / nv
+                        p = body.at(x, t, height)
+                        if (j == 0 and seam[0]) or (j == nv and seam[1]):
+                            p[1] = 0.
+                        rows[-1].append(len(s.verts))
+                        s.verts.append(p)
+                return rows
+            cap, rim, low = grid(gap / 2 + c, h), grid(gap / 2, h - c), grid(gap / 2, -base)
+            us = [-W / 2 + c + (W - 2 * c) * i / nu for i in range(nu + 1)]
+            v0, v1 = -H / 2 + (0 if seam[0] else c), H / 2 - (0 if seam[1] else c)
+            vs = [v0 + (v1 - v0) * j / nv for j in range(nv + 1)]
+            for i in range(nu):
+                for j in range(nv):
+                    s.face((cap[i][j], cap[i + 1][j], cap[i + 1][j + 1], cap[i][j + 1]),
+                           ((us[i], vs[j]), (us[i + 1], vs[j]), (us[i + 1], vs[j + 1]), (us[i], vs[j + 1])), 0, True)
+            slope, deep = c * sqrt(2), c * sqrt(2) + h - c + base
+
+            def wall(get, n, out, skip):
+                if skip:
+                    return
+                for k in range(n):
+                    a, b = get(k), get(k + 1)
+                    for (top, d0), (bottom, d1) in (((cap, 0.), (rim, slope)), ((rim, slope), (low, deep))):
+                        idx = (bottom[a[0]][a[1]], bottom[b[0]][b[1]], top[b[0]][b[1]], top[a[0]][a[1]])
+                        uv = [(us[q[0]] + out[0] * d, vs[q[1]] + out[1] * d) for q, d in ((a, d1), (b, d1), (b, d0), (a, d0))]
+                        s.face(idx, uv, 0, True)
+            wall(lambda k: (k, 0), nu, (0, -1), seam[0])
+            wall(lambda k: (nu, k), nv, (1, 0), False)
+            wall(lambda k: (nu - k, nv), nu, (0, 1), seam[1])
+            wall(lambda k: (0, nv - k), nv, (-1, 0), False)
+            # Buried underside. Explicit flat triangles cannot fold on strong curves.
+            under = []
+            if nu == 1:
+                for j in range(nv):
+                    under += [(low[0][j], low[0][j + 1], low[1][j]), (low[1][j], low[0][j + 1], low[1][j + 1])]
+            else:
+                under += [(low[1][0], low[0][j], low[0][j + 1]) for j in range(nv)] + [(low[1][0], low[0][nv], low[1][nv])]
+                for i in range(1, nu - 1):
+                    under += [(low[i][0], low[i][nv], low[i + 1][0]), (low[i + 1][0], low[i][nv], low[i + 1][nv])]
+                under += [(low[nu - 1][0], low[nu - 1][nv], low[nu][0])]
+                under += [(low[nu - 1][nv], low[nu][j + 1], low[nu][j]) for j in range(nv)]
+            for tri in under:
+                s.face(tri, ((0, 0), (1, 0), (0, 1)), HIDDEN)
+            s.orient()
+            return s
+        pad = 9.
+        outline = [(-W / 2, -H / 2 - (pad if seam[0] else 0)), (W / 2, -H / 2 - (pad if seam[0] else 0)),
+                   (W / 2, H / 2 + (pad if seam[1] else 0)), (-W / 2, H / 2 + (pad if seam[1] else 0))]
+        return self.add(name, mat, [build(bend), build(bend * 2.7) if far else None], kind="shell", frame=body.frame(mid, tm),
+                        outline=outline, height=h, chamfer=c, density=density, unique=unique, style={**style, "area": (W, H)})
+
+    def skin(self, body, xs, ts, size=(1.4, 1.), mats=None, holes=(), keep=.15, step=.008, h=.05, ratios=(.36, .42, .5, .58, .64), **kw):
+        """Cover body cells with random curved plates. `holes` are (x0, x1, t0, t1) openings."""
+        mats = mats or {"hull": 8, "hull_light": 3, "hull_dark": 2}
+        made = []
+
+        def cut(x0, x1, t0, t1, depth=6):
+            lx, lt = x1 - x0, (t1 - t0) * body.girth((x0 + x1) / 2)
+            ru, rv = lx / size[0], lt / size[1]
+            if min(lx, lt) < .06:
+                return
+            if depth == 0 or max(ru, rv) < 1 or (max(ru, rv) < 1.7 and self.rng.random() < keep):
+                mat = self.rng.choices(list(mats), list(mats.values()))[0]
+                part = self.shell(body, x0, x1, t0, t1, h + self.rng.choice((0, 0, step, -step)), mat=mat,
+                                  seed=self.rng.random(), **kw)
+                if part:
+                    made.append(part)
+                return
+            k = self.rng.choice(ratios)
+            if ru >= rv:
+                m = x0 + lx * k
+                cut(x0, m, t0, t1, depth - 1), cut(m, x1, t0, t1, depth - 1)
+            else:
+                m = t0 + (t1 - t0) * k
+                cut(x0, x1, t0, m, depth - 1), cut(x0, x1, m, t1, depth - 1)
+        for a, b in zip(xs, xs[1:]):
+            for c, d in zip(ts, ts[1:]):
+                cells = [(a, b, c, d)]
+                for x0, x1, t0, t1 in holes:
+                    rest = []
+                    for p, q, u, v in cells:
+                        if x0 >= q or x1 <= p or t0 >= v or t1 <= u:
+                            rest.append((p, q, u, v))
+                            continue
+                        i, j = max(p, x0), min(q, x1)
+                        rest += [z for z in ((p, i, u, v), (j, q, u, v), (i, j, u, max(u, t0)), (i, j, min(v, t1), v))
+                                 if z[1] - z[0] > 1e-4 and z[3] - z[2] > 1e-4]
+                    cells = rest
+                for cell in cells:
+                    cut(*cell)
+        return made
+
+    def line(self, body, points, r, h=0., mat="gun", name="Trim", n=8, every=.2, **kw):
+        """Pipe or moulding laid along body coordinates (x, t)."""
+        path = []
+        for (x0, t0), (x1, t1) in zip(points, points[1:]):
+            size = np.linalg.norm(body.on(x1, t1) - body.on(x0, t0))
+            m = max(1, int(np.ceil(size / every)))
+            path += [body.at(x0 + (x1 - x0) * i / m, t0 + (t1 - t0) * i / m, h) for i in range(m)]
+        path.append(body.at(*points[-1], h))
+        return self.tube(path, r, mat, name, n, bend=.04, steps=1, **kw)
+
+    def glaze(self, nodes, panes, bars, inside, r=.05, frame="gun", h=.03, ribs=()):
+        """Faceted canopy: flat panes between named nodes, welded bars and corner castings."""
+        for names in panes:
+            f, poly = facet([nodes[n] for n in names], inside)
+            pane = inset(poly, r * .7)
+            if pane:
+                self.plate(f.moved(0, 0, -.03) if f.warp is None else f, pane, .03, .01, "glass", "Pane", base=.05, pane=True)
+        pull = lambda p: vec(p) - (vec(0, .02, 0) if abs(p[1]) < 1e-6 else 0)
+        for a, b in bars:
+            self.rod(pull(nodes[a]), pull(nodes[b]), r, frame, "Frame", 8, c=r * .2)
+        used = {n for bar in bars for n in bar if nodes[n][1] > 1e-6}
+        for n in sorted(used):
+            self.lathe(vec(nodes[n]) - vec(0, 0, r), (0, 0, 1), [(0, 0), (0, r * .8), (r * .5, r * 1.2), (r * 1.5, r * 1.2), (r * 2, r * .8), (r * 2, 0)],
+                       frame, "Node", 12)
+        mix = lambda a, b: (vec(nodes[a]) + vec(nodes[b])) / 2
+        for (a, b), (c, d) in ribs:
+            self.rod(pull(mix(a, b)), pull(mix(c, d)), r * .55, frame, "Rib", 8, c=.006)
+
+    # -- Propulsion --------------------------------------------------------
+    def drive(self, exit_, r=.45, length=1.2, petals=12, glow="drive_glow", ribs=5, name="", n=40):
+        """Turned nozzle facing -X with throat glow, spike, stators and petals. exit_ is the rear centre."""
+        o, ax, k = vec(exit_), (1, 0, 0), r / .8
+        heat = (float(o[0]), length)
+        outer = [(0, .70 * k), (.02 * k, .745 * k), (.07 * k, .76 * k), (.1 * k, .74 * k)]
+        run = length - .34 * k
+        for i in range(ribs):
+            t, w = .12 * k + i * run / ribs, run / ribs
+            outer += [(t, .735 * k), (t + w * .13, (.775 + i * .006) * k), (t + w * .65, (.775 + i * .006) * k), (t + w * .8, .735 * k)]
+        outer += [(length - .2 * k, .76 * k), (length - .16 * k, .8 * k), (length - .02 * k, .8 * k), (length, .7 * k)]
+        deep = min(length * .8, 1.0 * k)
+        q = deep / .94
+        inner = [(length, .3 * k), (.94 * q, .3 * k), (.93 * q, .42 * k), (.72 * q, .46 * k), (.7 * q, .5 * k), (.46 * q, .54 * k),
+                 (.44 * q, .58 * k), (.22 * q, .61 * k), (.2 * q, .65 * k), (0, .68 * k)]
+        self.lathe(o, ax, outer + inner, "nozzle", name + "Nozzle", n, closed=True, heat=heat)
+        g = .86 * q
+        self.lathe(o + vec(g, 0, 0), ax, [(0, 0), (0, .40 * k), (.05 * q, .43 * k), (.09 * q, .43 * k), (.09 * q, 0)], glow, name + "Ignition", 28)
+        self.lathe(o + vec(g - .36 * q, 0, 0), ax, [(0, 0), (.05 * q, .07 * k), (.3 * q, .15 * k), (.4 * q, .15 * k), (.4 * q, 0)], "nozzle",
+                   name + "Spike", 18, heat=heat)
+        for i in range(petals):
+            a = i * tau / petals
+            radial = vec(0, cos(a), sin(a))
+            f = Frame(o + vec(.78 * q, 0, 0) + radial * .285 * k, radial, (-1, 0, 0))
+            self.plate(f, rect(0, 0, .3 * k, .035 * k), .14 * q, .008 * k, "steel", "Stator", base=0., far=False, density=.7)
+            a = (i + .5) * tau / petals
+            radial = vec(0, cos(a), sin(a))
+            f = Frame(o + vec(length * .38, 0, 0) + radial * .765 * k, (1, 0, 0), radial)
+            w = 1.1 * k / petals
+            self.plate(f, [(-length * .33, -w), (length * .31, -w * 1.25), (length * .31, w * 1.25), (-length * .33, w)], .055 * k, .012 * k,
+                       "dark", "Petal", base=.03 * k)
+
+    def turbine(self, exit_, r=.45, length=1.2, body=1.0, ribs=4, petals=12, cowl="gun", name=""):
+        """Drive with a clamped casing and compressor spool running forward for `body` metres."""
+        o, ax, k = vec(exit_), (1, 0, 0), r / .4
+        self.drive(exit_, r, length, petals, ribs=ribs, name=name)
+        a, b = length - .06, length + body * .55
+        self.lathe(o + vec(a, 0, 0), ax, [(0, 0), (0, .45 * k), (.05, .5 * k), ((b - a) * .42, .5 * k), ((b - a) * .46, .46 * k), ((b - a) * .52, .46 * k),
+                                          ((b - a) * .56, .5 * k), ((b - a) * .9, .5 * k), (b - a, .43 * k), (b - a, 0)], cowl, name + "Casing", 36)
+        c = body * .45 + .02
+        self.lathe(o + vec(b - .02, 0, 0), ax, [(0, 0), (0, .36 * k), (c * .2, .36 * k), (c * .24, .30 * k), (c * .5, .30 * k), (c * .54, .34 * k), (c * .8, .33 * k), (c, .22 * k), (c, 0)],
+                   "steel", name + "Spool", 28)
+        for i in range(6):
+            t = (i + .5) * tau / 6
+            radial = vec(0, cos(t), sin(t))
+            self.pod(Frame(o + vec((a + b) / 2, 0, 0) + radial * .5 * k, ax, radial), 0, 0, (b - a) * .6, .2 * k, .05, .012, "hull_dark", .04)
+
+    def finish(self):
+        """Give lettered and flagged parts their own starboard copy, then return the kit."""
+        for p in [p for p in self.parts if p.unique]:
+            self.parts.append(p.starboard())
+        return self
+
     # -- Solids ------------------------------------------------------------
     def loft(self, stations, mat="dark", name="Core", closed=True, density=.28, far=True, caps=True,
              smooth=False, **style):
@@ -474,7 +786,7 @@ class Kit:
                     span = None
             s.orient()
             return s
-        return self.add(name, mat, [build(n), build(max(6, n // 2)) if far else None], kind="lathe",
+        return self.add(name, mat, [build(n), build(max(6, int(n * .42))) if far else None], kind="lathe",
                         frame=Frame(origin, a, axis), density=density, style=style)
 
     def rod(self, p, q, r, mat="steel", name="Rod", n=14, c=None, **kw):
@@ -625,12 +937,58 @@ def facet_any(points):
     return frame, [frame.local(p) for p in pts]
 
 
+# -- Section helpers -------------------------------------------------------
+def bevelled(x, yc, top_w, top, shoulder_w, shoulder, low_w, low, belly_w, belly):
+    """Eight-sided box section centred on yc, listed from the outer top edge round the outside."""
+    return [(x, yc + top_w, top), (x, yc + shoulder_w, shoulder), (x, yc + low_w, low), (x, yc + belly_w, belly),
+            (x, yc - belly_w, belly), (x, yc - low_w, low), (x, yc - shoulder_w, shoulder), (x, yc - top_w, top)]
+
+
+def skin(kit, rows, edges, toward, **kw):
+    """Armour the named facets between consecutive sections."""
+    for a, b in zip(rows, rows[1:]):
+        for k in edges:
+            j = (k + 1) % len(a)
+            frame, outline = facet((a[k], b[k], b[j], a[j]), toward)
+            kit.armour(frame, outline, **kw)
+
+
+def flat(x0, x1, y0, y1, z, up=1):
+    """Horizontal work surface. Returns a frame at its centre and its outline."""
+    f = Frame(((x0 + x1) / 2, (y0 + y1) / 2, z), (1, 0, 0), (0, 0, up))
+    return f, rect(0, 0, x1 - x0, y1 - y0)
+
+
+def wall(x0, x1, z0, z1, y, out=1):
+    f = Frame(((x0 + x1) / 2, y, (z0 + z1) / 2), (1, 0, 0), (0, out, 0))
+    return f, rect(0, 0, x1 - x0, z1 - z0)
+
+
+def plating(kit, rows, edges=None, name="Core", closed=False, core="under", **kw):
+    """Core through matching sections plus armour on its facets. Open rows start and end on Y=0."""
+    rows = [[vec(p) for p in row] for row in rows]
+    kit.loft(rows, core, name, closed=closed)
+    n = len(rows[0])
+    middle = sum(sum(row) / n for row in rows) / len(rows)
+    if not closed:
+        middle[1] = 0.
+    skin(kit, rows, edges if edges is not None else range(n if closed else n - 1), middle, **kw)
+
+
+def bulkhead(kit, row, facing, **kw):
+    """Plate the end of a section and return its frame (u is starboard to port) for equipment."""
+    pts = [vec(p) for p in row]
+    frame = Frame(sum(pts) / len(pts), (0, 1, 0), (facing, 0, 0))
+    kit.armour(frame, ccw([frame.local(p) for p in pts]), **kw)
+    return frame
+
+
 def share(parts):
     """Map each part to an earlier one with identical islands, so repeats reuse its texels."""
     first, owner = {}, []
     for i, p in enumerate(parts):
         key = None
-        if not p.unique:
+        if not p.unique and p.kind != "shell":
             uv = tuple(tuple((round(a, 3), round(b, 3)) for a, b in f) for s in p.lods if s for f in s.uvs)
             key = (p.mat, p.density, len(p.lods[0].faces), hash(uv))
             if p.kind == "plate" and max(p.height, *(abs(a) for q in p.outline for a in q)) > .5 and "Drive" not in p.name:

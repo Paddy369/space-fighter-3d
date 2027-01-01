@@ -8,8 +8,8 @@ in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
 `blender/refine_terran_ship.py`, and `blender/qa_render.py`). Authored Terran
 hulls use `blender/terran_hull.py` with the `hardsurface.py` kit, `hull_paint.py`
-finishes and one `<ship>_design.py` each. Twinboom is the first; never rebuild
-it with `refine_terran_ship.py`. The Unreal
+finishes and one `<ship>_design.py` each. Twinboom, Kestrel,
+Hornet, Dart and Petrel are done; never rebuild them with `refine_terran_ship.py`. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
 the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue.
