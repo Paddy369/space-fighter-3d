@@ -46,10 +46,11 @@ Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
 Keep horizontal navigation independent of R/F evasion. Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
-for both dodges, automatic return and the level-flight control hit.
+for both dodges, automatic return, Tab target cycling and the level-flight control hit.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, and user options.
-`FlightCombat.h` defines the altitude limits and `SpaceDebris.cpp` builds
-non-colliding asteroids and dust for both maps.
+`FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m) and `SpaceDebris.cpp` builds
+non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
+`ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
 
 ## Documentation
 

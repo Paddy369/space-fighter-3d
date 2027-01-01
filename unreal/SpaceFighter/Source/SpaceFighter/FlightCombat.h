@@ -8,7 +8,7 @@ class UStaticMeshComponent;
 namespace FlightCombat
 {
     constexpr float PilotAltitude = 3600.f;
-    constexpr float FormationAltitude = 900.f;
+    constexpr float FormationAltitude = 2400.f;
 
     // Limit climb speed even on a full reversal. Let go to settle more slowly.
     inline float NextAltitude(float Height, int32 Direction, float Dt)

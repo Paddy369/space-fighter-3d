@@ -56,6 +56,9 @@ struct SPACEFIGHTER_API FShipSpec
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	bool bIsRammer = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float ModelScale = 1.0f;
 };
 
 class UStaticMeshComponent;

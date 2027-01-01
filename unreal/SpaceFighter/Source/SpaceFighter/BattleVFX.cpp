@@ -2,6 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FighterProjectile.h"
 #include "Kismet/GameplayStatics.h"
@@ -136,6 +137,7 @@ namespace
         FLinearColor Color;
         float Scale;
         float Throttle = .45f;
+        float Strafe = 0.f;
         bool bBoost = false;
         TArray<TArray<FDriveSample>> Wakes;
     };
@@ -361,27 +363,64 @@ struct FBattleVisuals
             return;
         }
         if (Drive.bBoost && !Drive.Wakes.Num()) Drive.Wakes.SetNum(Drive.Sockets.Num());
+        const float StrafeMag = FMath::Abs(Drive.Strafe);
+        const float PushDirSign = StrafeMag > 0.05f ? -FMath::Sign(Drive.Strafe) : 0.f;
+        const FVector HullRight = Hull->GetRightVector();
+
         for (int32 I=0; I<Drive.Sockets.Num(); ++I)
         {
             const FTransform Socket = Hull->GetSocketTransform(Drive.Sockets[I], RTS_World);
             const FVector Origin = Socket.GetLocation();
-            const FVector Direction = Socket.GetUnitAxis(EAxis::X);
+            const FVector BaseDir = Socket.GetUnitAxis(EAxis::X);
+            const float LocalY = static_cast<float>(Hull->GetSocketTransform(Drive.Sockets[I], RTS_Component).GetLocation().Y);
+            const float SideBoost = (PushDirSign != 0.f && LocalY * PushDirSign > 10.f) ? (1.f + 0.35f * StrafeMag) : 1.f;
+            const FVector Direction = PushDirSign != 0.f
+                ? (BaseDir + HullRight * (PushDirSign * 0.28f * StrafeMag)).GetSafeNormal()
+                : BaseDir;
             const float Scale = Drive.Scale * Socket.GetScale3D().GetAbsMax();
             const float Power = Drive.Throttle;
-            const float Length = Scale*(310.f + 564.f*Power)*(Drive.bBoost ? 1.92f : 1.f);
+            const float Length = Scale*(310.f + 564.f*Power)*(Drive.bBoost ? 1.92f : 1.f)*SideBoost;
             const float Diameter = Scale*(152.f + 65.f*Power)*(Drive.bBoost ? 1.16f : 1.f);
             const FLinearColor Color = Drive.bBoost ? FLinearColor(.095f,.235f,1.f) : Drive.Color;
             const float CameraScale = FMath::Min(1.0, FVector::Distance(Eye,Origin)/(2200.0*Scale+0.001));
             const FVector Start = Origin - Direction*Scale*16.f;
             const FVector Axis = Side(Start,Direction);
             const FVector End = Origin + Direction*Length*CameraScale;
-            const float PowerGlow = Drive.bBoost ? 1.32f : (.78f + .3f*Power);
+            const float PowerGlow = (Drive.bBoost ? 1.32f : (.78f + .3f*Power)) * (SideBoost > 1.f ? 1.18f : 1.f);
             Jets.Quad(Start,End,Axis*Diameter,Axis*Diameter,Color,Drive.bBoost ? 1.f : 0.f,PowerGlow);
             Flare(Origin, Diameter*1.58f, Color, EFlash::Engine, PowerGlow, 1.28f);
             if (Drive.Wakes.Num())
             {
                 DrawWake(Drive.Wakes[I],Drive.bBoost,Origin + Direction*Scale*360.f,
                          Direction*Scale*670.f, Scale*186.f, Dt);
+            }
+        }
+
+        // Dedicated lateral RCS thruster plumes on the pushing flank during Q/E strafing.
+        if (PushDirSign != 0.f)
+        {
+            const FBox Bounds = Hull->GetStaticMesh()
+                ? Hull->GetStaticMesh()->GetBoundingBox()
+                : FBox(FVector(-600.f), FVector(600.f));
+            const FVector Center = Bounds.GetCenter();
+            const FVector Ext = Bounds.GetExtent();
+            const FTransform HullWorld = Hull->GetComponentTransform();
+            const float WorldScale = Drive.Scale * static_cast<float>(HullWorld.GetScale3D().GetAbsMax());
+            const FVector LateralDir = (HullRight * PushDirSign).GetSafeNormal();
+            const FLinearColor RcsColor = FLinearColor::LerpUsingHSV(Drive.Color, FLinearColor(0.50f, 0.92f, 1.0f), 0.55f);
+            for (const float XFrac : { 0.30f, -0.26f })
+            {
+                const FVector LocalPos(Center.X + Ext.X * XFrac, Center.Y + PushDirSign * Ext.Y * 0.80f, Center.Z);
+                const FVector Origin = HullWorld.TransformPosition(LocalPos);
+                const float RcsLen = WorldScale * (340.f + 460.f * StrafeMag);
+                const float RcsDia = WorldScale * (92.f + 56.f * StrafeMag);
+                const float CamScale = FMath::Min(1.0f, static_cast<float>(FVector::Distance(Eye, Origin)) / (2200.f * WorldScale + 0.001f));
+                const FVector Start = Origin - LateralDir * (WorldScale * 12.f);
+                const FVector Axis = Side(Start, LateralDir);
+                const FVector End = Origin + LateralDir * (RcsLen * CamScale);
+                const float Glow = 1.15f * StrafeMag;
+                Jets.Quad(Start, End, Axis * RcsDia, Axis * RcsDia, RcsColor, 1.f, Glow);
+                Flare(Origin, RcsDia * 1.45f, RcsColor, EFlash::Engine, Glow, 1.15f);
             }
         }
     }
@@ -481,7 +520,7 @@ void UBattleVFX::AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, f
     if (Set.Sockets.Num()) State->Drives.Add(MoveTemp(Set));
 }
 
-void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost)
+void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, float Strafe)
 {
     if (!State) return;
     for (auto& Drive : State->Drives)
@@ -490,6 +529,7 @@ void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost)
         {
             Drive.Throttle = FMath::Clamp(Power,0.f,1.f);
             Drive.bBoost = bBoost;
+            Drive.Strafe = FMath::Clamp(Strafe,-1.f,1.f);
             break;
         }
     }

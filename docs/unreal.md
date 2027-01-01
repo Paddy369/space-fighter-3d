@@ -139,12 +139,13 @@ height. The speed dial reports horizontal speed. Cyan and amber show
 height above and below the normal plane. Tactical view marks the point
 on that plane directly above or below your ship. Chase view tilts toward it.
 
-Mobile AI use independent height offsets and drift within ±9 m. Bigger
-hulls move less. Stations and pickups stay level. Mouse aim uses the height
-of a nearby hull or lead point under the cursor. Keyboard and chase fire
-can converge on a target within 12° of the heading. Straight weapons commit
-at launch. Seekers and guided rockets steer through changes of altitude.
-`FlightCombat.h` defines the limits and 3D intercept calculations.
+Mobile AI use faction-separated elevation bands and drift within ±24 m so
+friendly and hostile formations naturally space out vertically. Bigger hulls
+stay closer to the centre band. Stations and pickups stay level. Mouse aim
+uses the height of a nearby hull or lead point under the cursor. Keyboard and
+chase fire can converge on a target within 12° of the heading. Straight
+weapons commit at launch. Seekers and guided rockets steer through changes of
+altitude. `FlightCombat.h` defines the limits and 3D intercept calculations.
 
 ## Self-review pipeline
 
@@ -238,15 +239,15 @@ folder is ignored by Git.
 | --- | --- |
 | `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
 | `R` / `F` | Hold to climb / dive, release to return to level flight |
-| `W` / `S` | Forward thrust / retro-brake |
-| `Q` / `E` | High-thrust lateral strafe left / right (`10800 cm/s²`) |
+| `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `15200 cm/s²` thrust) |
+| `Q` / `E` | High-thrust lateral strafe left / right (`21600 cm/s²`) with side RCS thruster jets and vectored exhaust |
 | `Shift` | Afterburner boost (FOV kick & plasma plumes) |
 | `Scroll` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) |
 | `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |
-| `F1`–`F4` / `Tab` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
-| `T` / `Middle Click` | Lock / cycle nearest hostile target |
+| `F1`–`F4` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
+| `Tab` / `T` / `Middle Click` | Lock / cycle through nearest hostile targets |
 | `[` / `]` | Cycle all 28 hulls in FlightRange |
 | `M` | Open the chooser or return to the previous screen |
 | Up / Down, Page Up / Page Down, wheel, row click | Browse missions while the world is paused |

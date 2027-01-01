@@ -71,6 +71,9 @@ public:
 
 	UPROPERTY()
 	bool bShowFps = false;
+
+	UPROPERTY()
+	int32 BindingSchemaVersion = 0;
 };
 
 namespace PauseMenuLayout
@@ -145,6 +148,7 @@ public:
 
 	bool IsActionDown(const APlayerController& PC, EFlightAction Action) const;
 	bool WasActionPressed(const APlayerController& PC, EFlightAction Action) const;
+	bool IsKeyBoundToAnyAction(const FKey& Key) const;
 	FKey GetPrimaryKey(EFlightAction Action) const;
 	FKey GetSecondaryKey(EFlightAction Action) const;
 	FString GetKeyLabel(EFlightAction Action, bool bIncludeSecondary = false) const;

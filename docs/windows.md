@@ -257,7 +257,7 @@ For a visual check, run `python tools/self_review.py --suite core --tag opening`
 The screenshots use staged positions. Play with a mouse to judge difficulty
 and input feel. In tactical view the guns converge at the cursor while the
 hull turns. The gold lead ring predicts a moving target's position for the
-primary guns. Press T to cycle the tracked ship, C for chase view, and
+primary guns. Press Tab or T to cycle the nearest tracked enemies, C for chase view, and
 use the wheel to zoom. Bracket keys cycle hulls in FlightRange.
 
 Add `-Capture` to the flight check to render the opening sequences and

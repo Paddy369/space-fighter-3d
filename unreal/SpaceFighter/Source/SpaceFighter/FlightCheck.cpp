@@ -57,12 +57,19 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return Fail(TEXT("pilot exceeded altitude limit"));
         if (ReviewFramesLeft == 0)
         {
+            Player->EnsureValidTarget();
+            Key(EKeys::Tab, true);
             Key(EKeys::R, true);
             CrossPlane();
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 1 && ReviewTimeSum > 1.2f)
         {
+            const AAIShip* NearestHostile = HostileShips.IsValidIndex(1) ? HostileShips[1].Get() : nullptr;
+            const AAIShip* SecondHostile = HostileShips.IsValidIndex(0) ? HostileShips[0].Get() : nullptr;
+            if (!NearestHostile || !SecondHostile || Player->GetLockedTarget() != SecondHostile)
+                return Fail(TEXT("Tab failed to cycle to next nearest enemy"));
+            Key(EKeys::Tab, false);
             if (Height < 3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("climb dodge failed"));
             Key(EKeys::R, false);
             ++ReviewFramesLeft;

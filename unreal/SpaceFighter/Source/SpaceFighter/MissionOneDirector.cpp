@@ -209,6 +209,10 @@ FVector AMissionOneDirector::PickTrickleSpawnPoint(uint8 EdgeMask) const
 
 	const APawn* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
 	const FVector PilotLoc = Pilot ? Pilot->GetActorLocation() : BaseLocation;
+	const float EdgeDist = (CurrentMission >= 6) ? 64000.f : 46000.f;
+	const float LatSpan = (CurrentMission >= 6) ? 44000.f : 36000.f;
+	const float MinPilotDist = (CurrentMission >= 6) ? 48000.f : 34000.f;
+	const float FallbackDist = (CurrentMission >= 6) ? 56000.f : 42000.f;
 
 	for (int32 Attempt = 0; Attempt < 6; ++Attempt)
 	{
@@ -217,22 +221,22 @@ FVector AMissionOneDirector::PickTrickleSpawnPoint(uint8 EdgeMask) const
 		// Bit 0: North (+X), Bit 1: South (-X), Bit 2: East (+Y), Bit 3: West (-Y)
 		switch (Edge)
 		{
-		case 0: Candidate = FVector( 46000.f, FMath::FRandRange(-36000.f, 36000.f), 0.f); break;
-		case 1: Candidate = FVector(-46000.f, FMath::FRandRange(-32000.f, 32000.f), 0.f); break;
-		case 2: Candidate = FVector(FMath::FRandRange(-32000.f, 36000.f),  46000.f, 0.f); break;
-		default: Candidate = FVector(FMath::FRandRange(-32000.f, 36000.f), -46000.f, 0.f); break;
+		case 0: Candidate = FVector( EdgeDist, FMath::FRandRange(-LatSpan, LatSpan), 0.f); break;
+		case 1: Candidate = FVector(-EdgeDist, FMath::FRandRange(-LatSpan, LatSpan), 0.f); break;
+		case 2: Candidate = FVector(FMath::FRandRange(-LatSpan, LatSpan),  EdgeDist, 0.f); break;
+		default: Candidate = FVector(FMath::FRandRange(-LatSpan, LatSpan), -EdgeDist, 0.f); break;
 		}
-		if (FVector::Dist2D(Candidate, PilotLoc) >= 34000.f || Attempt == 5)
+		if (FVector::Dist2D(Candidate, PilotLoc) >= MinPilotDist || Attempt == 5)
 		{
-			if (FVector::Dist2D(Candidate, PilotLoc) < 34000.f)
+			if (FVector::Dist2D(Candidate, PilotLoc) < MinPilotDist)
 			{
 				const FVector Away = (Candidate - PilotLoc).GetSafeNormal2D();
-				Candidate = PilotLoc + (Away.IsNearlyZero() ? FVector::ForwardVector : Away) * 42000.f;
+				Candidate = PilotLoc + (Away.IsNearlyZero() ? FVector::ForwardVector : Away) * FallbackDist;
 			}
 			return Candidate;
 		}
 	}
-	return FVector(46000.f, 0.f, 0.f);
+	return FVector(EdgeDist, 0.f, 0.f);
 }
 
 FName AMissionOneDirector::RollTrickleShip() const
@@ -581,16 +585,16 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		CaptionBody = TEXT("Centauri System  ·  Starbase 69 resupply");
 		break;
 	case 8:
-		BaseLocation = FVector(-22000.f, 0.f, 0.f);
+		BaseLocation = FVector(-34000.f, 0.f, 0.f);
 		CaptionBody = TEXT("Saturn Orbit  ·  Assault on the Terran Home System");
 		break;
 	case 9:
-		BaseLocation = FVector(-26000.f, -14000.f, 0.f);
+		BaseLocation = FVector(-40000.f, -26000.f, 0.f);
 		CaptionBody = TEXT("Mars Orbit  ·  United Fleet orbital fortress ring");
 		break;
 	case 10:
 	default:
-		BaseLocation = FVector(-28000.f, 14000.f, 0.f);
+		BaseLocation = FVector(-44000.f, 24000.f, 0.f);
 		CaptionBody = TEXT("Earth Orbit  ·  The day of Katuri revenge");
 		break;
 	}
@@ -1070,10 +1074,11 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	else if (MissionNumber == 9)
 	{
 		StationGroupLabel = TEXT("MARS OUTPOSTS");
+		const FVector TerranOffset(14000.f, 12000.f, 0.f);
 		const TArray<FVector> OutpostLocs = {
-			FVector( -2000.f, 24000.f, 0.f),
-			FVector( 24000.f,  2000.f, 0.f),
-			FVector( 42000.f, 28000.f, 0.f),
+			FVector( -2000.f, 24000.f, 0.f) + TerranOffset,
+			FVector( 24000.f,  2000.f, 0.f) + TerranOffset,
+			FVector( 42000.f, 28000.f, 0.f) + TerranOffset,
 		};
 		for (int32 i = 0; i < OutpostLocs.Num(); ++i)
 		{
@@ -1087,16 +1092,16 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 				if (!BossOutpost.IsValid()) BossOutpost = OP;
 			}
 		}
-		SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(18000.f,  18000.f, 0.f), FRotator(0.f, 215.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector( 6000.f,   7000.f, 0.f), FRotator(0.f, 210.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(18000.f,  -8000.f, 0.f), FRotator(0.f, 210.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(32000.f,  16000.f, 0.f), FRotator(0.f, 220.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(10000.f,  28000.f, 0.f), FRotator(0.f, 200.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(28000.f,  28000.f, 0.f), FRotator(0.f, 225.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector(-14000.f, 18000.f, 0.f), FRotator(0.f, 205.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector( 12000.f, -2500.f, 0.f), FRotator(0.f, 195.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("dart")),    EShipFaction::Terran, FVector(  2000.f,  -500.f, 0.f), FRotator(0.f, 215.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("dart")),    EShipFaction::Terran, FVector( 16000.f, 36000.f, 0.f), FRotator(0.f, 225.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(18000.f,  18000.f, 0.f) + TerranOffset, FRotator(0.f, 215.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector( 6000.f,   7000.f, 0.f) + TerranOffset, FRotator(0.f, 210.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(18000.f,  -8000.f, 0.f) + TerranOffset, FRotator(0.f, 210.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(32000.f,  16000.f, 0.f) + TerranOffset, FRotator(0.f, 220.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(10000.f,  28000.f, 0.f) + TerranOffset, FRotator(0.f, 200.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(28000.f,  28000.f, 0.f) + TerranOffset, FRotator(0.f, 225.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector(-14000.f, 18000.f, 0.f) + TerranOffset, FRotator(0.f, 205.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector( 12000.f, -2500.f, 0.f) + TerranOffset, FRotator(0.f, 195.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("dart")),    EShipFaction::Terran, FVector(  2000.f,  -500.f, 0.f) + TerranOffset, FRotator(0.f, 215.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("dart")),    EShipFaction::Terran, FVector( 16000.f, 36000.f, 0.f) + TerranOffset, FRotator(0.f, 225.f, 0.f), false);
 
 		const TArray<TPair<FName, FVector>> Assault = {
 			{ FName(TEXT("calyx")),    BaseLocation + FVector(-8000.f,  4500.f, 0.f) },
@@ -1127,7 +1132,8 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	else // Mission 10
 	{
 		StationGroupLabel = TEXT("EARTH DEFENSES");
-		AAIShip* Fortress = SpawnFleetShip(FName(TEXT("fortress")), EShipFaction::Terran, FVector(26000.f, -8000.f, 0.f),
+		const FVector TerranOffset(16000.f, -10000.f, 0.f);
+		AAIShip* Fortress = SpawnFleetShip(FName(TEXT("fortress")), EShipFaction::Terran, FVector(26000.f, -8000.f, 0.f) + TerranOffset,
 		                                   FRotator(0.f, 150.f, 0.f), false, false, TEXT("Terran Earth Fortress"));
 		if (Fortress)
 		{
@@ -1136,7 +1142,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 			BossOutpost = Fortress;
 			ObjectiveStations.Add(Fortress);
 		}
-		AAIShip* OP = SpawnFleetShip(FName(TEXT("outpost")), EShipFaction::Terran, FVector(48000.f, -28000.f, 0.f),
+		AAIShip* OP = SpawnFleetShip(FName(TEXT("outpost")), EShipFaction::Terran, FVector(48000.f, -28000.f, 0.f) + TerranOffset,
 		                             FRotator(0.f, 165.f, 0.f), false, false, TEXT("Earth Defense Outpost"));
 		if (OP)
 		{
@@ -1146,19 +1152,19 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		}
 
 		// Earth Home Fleet (spaced cleanly in a crescent ahead/flanking the Fortress).
-		SpawnFleetShip(FName(TEXT("haven")),   EShipFaction::Terran, FVector(22000.f,  12000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector( 8000.f,  -2000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(26000.f, -25000.f, 0.f), FRotator(0.f, 145.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector( 4000.f, -13500.f, 0.f), FRotator(0.f, 150.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(12000.f,   9000.f, 0.f), FRotator(0.f, 160.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector( 2000.f,   5500.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(36000.f, -15000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector( -500.f,  -6000.f, 0.f), FRotator(0.f, 150.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(14000.f, -21000.f, 0.f), FRotator(0.f, 150.f, 0.f), false);
-		SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector( 7500.f,  14500.f, 0.f), FRotator(0.f, 165.f, 0.f), false);
-		SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(20000.f, -30000.f, 0.f), FRotator(0.f, 145.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector( -500.f,   1000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
-		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector(11500.f,  -9500.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("haven")),   EShipFaction::Terran, FVector(22000.f,  12000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector( 8000.f,  -2000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(26000.f, -25000.f, 0.f) + TerranOffset, FRotator(0.f, 145.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector( 4000.f, -13500.f, 0.f) + TerranOffset, FRotator(0.f, 150.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(12000.f,   9000.f, 0.f) + TerranOffset, FRotator(0.f, 160.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector( 2000.f,   5500.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(36000.f, -15000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector( -500.f,  -6000.f, 0.f) + TerranOffset, FRotator(0.f, 150.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(14000.f, -21000.f, 0.f) + TerranOffset, FRotator(0.f, 150.f, 0.f), false);
+		SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector( 7500.f,  14500.f, 0.f) + TerranOffset, FRotator(0.f, 165.f, 0.f), false);
+		SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(20000.f, -30000.f, 0.f) + TerranOffset, FRotator(0.f, 145.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector( -500.f,   1000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
+		SpawnFleetShip(FName(TEXT("hornet")),  EShipFaction::Terran, FVector(11500.f,  -9500.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
 
 		// Katuri Grand Armada.
 		const TArray<TPair<FName, FVector>> Armada = {
@@ -1405,9 +1411,9 @@ void AMissionOneDirector::StartM6Wave(int32 WaveNumber, bool bSetPhase)
 	}
 	if (bSetPhase) Phase = EMissionPhase::CombatWave1;
 
-	// Opening siege vanguard advancing from South & West toward Tarymar (+19200, +19200).
+	// Opening siege vanguard advancing from far South & West toward Tarymar (+19200, +19200).
 	const FName Openers[3] = { FName(TEXT("lancer")), FName(TEXT("bulwark")), FName(TEXT("corsair")) };
-	const FVector OpenerLocs[3] = { FVector(-34000.f, -20000.f, 0.f), FVector(-20000.f, -36000.f, 0.f), FVector(-38000.f, 4000.f, 0.f) };
+	const FVector OpenerLocs[3] = { FVector(-52000.f, -36000.f, 0.f), FVector(-36000.f, -54000.f, 0.f), FVector(-56000.f, -10000.f, 0.f) };
 	for (int32 I = 0; I < 3; ++I)
 	{
 		SpawnFleetShip(Openers[I], EShipFaction::Terran, OpenerLocs[I],
@@ -1467,9 +1473,9 @@ void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 		CaptionTitle = TEXT("STARBASE 69  —  WAVE 1 / 3");
 		CaptionBody = TEXT("Protect the Nymph supply transports en route to Starbase 69!");
 		ObjectiveText = TEXT("Escort 12 transports (max 6 losses) · Wave 1/3");
-		SpawnRaiders(FName(TEXT("corsair")), 2, FVector( 4000.f, -36000.f, 0.f), 7500.f);
-		SpawnRaiders(FName(TEXT("bulwark")), 2, FVector( 8000.f,  36000.f, 0.f), 7500.f);
-		SpawnRaiders(FName(TEXT("kestrel")), 3, FVector(-8000.f,  34000.f, 0.f), 9000.f);
+		SpawnRaiders(FName(TEXT("corsair")), 2, FVector(  4000.f, -54000.f, 0.f), 7500.f);
+		SpawnRaiders(FName(TEXT("bulwark")), 2, FVector(  8000.f,  54000.f, 0.f), 7500.f);
+		SpawnRaiders(FName(TEXT("kestrel")), 3, FVector(-12000.f,  52000.f, 0.f), 9000.f);
 	}
 	else if (WaveNumber == 2)
 	{
@@ -1477,9 +1483,9 @@ void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 		CaptionTitle = TEXT("WAVE 2 / 3  —  RAIDERS CLOSING");
 		CaptionBody = TEXT("Twinbooms are diving on the supply lane from the north. Screen the Nymphs.");
 		ObjectiveText = TEXT("Defend convoy & Starbase 69 (Wave 2/3)");
-		SpawnRaiders(FName(TEXT("bastion")), 2, FVector(12000.f, -40000.f, 0.f), 9500.f);
-		SpawnRaiders(TEXT("twinboom"), 2, FVector(32000.f, -5000.f, 0.f), 5000.f);
-		SpawnRaiders(FName(TEXT("corsair")), 3, FVector(18000.f,  38000.f, 0.f), 9500.f);
+		SpawnRaiders(FName(TEXT("bastion")), 2, FVector(12000.f, -58000.f, 0.f), 9500.f);
+		SpawnRaiders(TEXT("twinboom"), 2, FVector(48000.f, -28000.f, 0.f), 5000.f);
+		SpawnRaiders(FName(TEXT("corsair")), 3, FVector(20000.f,  56000.f, 0.f), 9500.f);
 	}
 	else
 	{
@@ -1487,10 +1493,10 @@ void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 		CaptionTitle = TEXT("WAVE 3 / 3  —  FINAL INTERCEPT");
 		CaptionBody = TEXT("Heavy United Fleet task group targeting Starbase 69!");
 		ObjectiveText = TEXT("Finish escorting & destroy raiders (3/3)");
-		SpawnRaiders(FName(TEXT("bastion")), 2, FVector( 8000.f,  42000.f, 0.f), 10000.f);
-		SpawnRaiders(FName(TEXT("halberd")), 2, FVector( 2000.f, -42000.f, 0.f), 9000.f);
-		SpawnRaiders(FName(TEXT("bulwark")), 3, FVector(16000.f, -38000.f, 0.f), 9500.f);
-		SpawnRaiders(FName(TEXT("kestrel")), 2, FVector(-10000.f, -36000.f, 0.f), 8000.f);
+		SpawnRaiders(FName(TEXT("bastion")), 2, FVector(  8000.f,  60000.f, 0.f), 10000.f);
+		SpawnRaiders(FName(TEXT("halberd")), 2, FVector(  2000.f, -60000.f, 0.f), 9000.f);
+		SpawnRaiders(FName(TEXT("bulwark")), 3, FVector( 18000.f, -56000.f, 0.f), 9500.f);
+		SpawnRaiders(FName(TEXT("kestrel")), 2, FVector(-14000.f, -54000.f, 0.f), 8000.f);
 	}
 	if (bSetPhase && !bSelfReviewMode)
 	{
@@ -1518,10 +1524,10 @@ void AMissionOneDirector::StartM8Wave(int32 WaveNumber, bool bSetPhase)
 		CaptionTitle = TEXT("CARRIER BATTLE  —  WAVE 1 / 3");
 		CaptionBody = TEXT("Two Twinbooms lead the Haven group. Kill the carrier to cut off its fighter launches.");
 		ObjectiveText = TEXT("Destroy Terran carrier task force (1/3)");
-		SpawnEast(FName(TEXT("haven")),   1, 32000.f,   0.f,  0.f);
-		SpawnEast(FName(TEXT("halberd")), 1, 30000.f,  18.f,  0.f);
-		SpawnEast(FName(TEXT("corsair")), 3, 28000.f, -14.f, 28.f);
-		SpawnEast(TEXT("twinboom"), 2, 21500.f, 0.f, 46.f);
+		SpawnEast(FName(TEXT("haven")),   1, 50000.f,   0.f,  0.f);
+		SpawnEast(FName(TEXT("halberd")), 1, 48000.f,  18.f,  0.f);
+		SpawnEast(FName(TEXT("corsair")), 3, 45000.f, -14.f, 28.f);
+		SpawnEast(TEXT("twinboom"), 2, 40000.f, 0.f, 46.f);
 	}
 	else if (WaveNumber == 2)
 	{
@@ -1529,10 +1535,10 @@ void AMissionOneDirector::StartM8Wave(int32 WaveNumber, bool bSetPhase)
 		CaptionTitle = TEXT("WAVE 2 / 3  —  CARRIER REINFORCEMENTS");
 		CaptionBody = TEXT("Second Haven carrier & Bastion battleship jumping in!");
 		ObjectiveText = TEXT("Destroy Terran carrier group (2/3)");
-		SpawnEast(FName(TEXT("haven")),   1, 38000.f, -18.f,  0.f);
-		SpawnEast(FName(TEXT("bastion")), 1, 36000.f,  16.f,  0.f);
-		SpawnEast(FName(TEXT("halberd")), 2, 34000.f,   4.f, 24.f);
-		SpawnEast(FName(TEXT("corsair")), 3, 32000.f, -24.f, 30.f);
+		SpawnEast(FName(TEXT("haven")),   1, 56000.f, -18.f,  0.f);
+		SpawnEast(FName(TEXT("bastion")), 1, 54000.f,  16.f,  0.f);
+		SpawnEast(FName(TEXT("halberd")), 2, 51000.f,   4.f, 24.f);
+		SpawnEast(FName(TEXT("corsair")), 3, 48000.f, -24.f, 30.f);
 	}
 	else
 	{
@@ -1540,10 +1546,10 @@ void AMissionOneDirector::StartM8Wave(int32 WaveNumber, bool bSetPhase)
 		CaptionTitle = TEXT("WAVE 3 / 3  —  SATURN FINAL CLASH");
 		CaptionBody = TEXT("Full United Fleet carrier armada committed!");
 		ObjectiveText = TEXT("Shatter Saturn carrier fleet (3/3)");
-		SpawnEast(FName(TEXT("haven")),   2, 42000.f,   0.f, 32.f);
-		SpawnEast(FName(TEXT("bastion")), 2, 40000.f,  12.f, 28.f);
-		SpawnEast(FName(TEXT("halberd")), 2, 38000.f, -14.f, 24.f);
-		SpawnEast(TEXT("twinboom"), 2, 31000.f, 0.f, 72.f);
+		SpawnEast(FName(TEXT("haven")),   2, 60000.f,   0.f, 32.f);
+		SpawnEast(FName(TEXT("bastion")), 2, 58000.f,  12.f, 28.f);
+		SpawnEast(FName(TEXT("halberd")), 2, 55000.f, -14.f, 24.f);
+		SpawnEast(TEXT("twinboom"), 2, 48000.f, 0.f, 72.f);
 	}
 	if (bSetPhase && !bSelfReviewMode)
 	{
@@ -1558,12 +1564,13 @@ void AMissionOneDirector::StartM9Reinforcements()
 	CaptionTitle = TEXT("MARS GARRISON REINFORCED");
 	CaptionBody = TEXT("Twinboom reserves are closing from the east. Break their crossfire before returning to the outposts.");
 	ObjectiveText = TEXT("Destroy all 3 Mars Outposts & reserves");
-	SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(46000.f, 32000.f, 0.f), FRotator(0.f, 220.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(44000.f, 24000.f, 0.f), FRotator(0.f, 215.f, 0.f), false);
-	SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(42000.f, 38000.f, 0.f), FRotator(0.f, 225.f, 0.f), false);
-	SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(40000.f, 18000.f, 0.f), FRotator(0.f, 210.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(48000.f, 28000.f, 0.f), FRotator(0.f, 220.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(38000.f, 40000.f, 0.f), FRotator(0.f, 225.f, 0.f), false);
+	const FVector TerranOffset(14000.f, 12000.f, 0.f);
+	SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(46000.f, 32000.f, 0.f) + TerranOffset, FRotator(0.f, 220.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(44000.f, 24000.f, 0.f) + TerranOffset, FRotator(0.f, 215.f, 0.f), false);
+	SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(42000.f, 38000.f, 0.f) + TerranOffset, FRotator(0.f, 225.f, 0.f), false);
+	SpawnFleetShip(TEXT("twinboom"), EShipFaction::Terran, FVector(40000.f, 18000.f, 0.f) + TerranOffset, FRotator(0.f, 210.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(48000.f, 28000.f, 0.f) + TerranOffset, FRotator(0.f, 220.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("corsair")), EShipFaction::Terran, FVector(38000.f, 40000.f, 0.f) + TerranOffset, FRotator(0.f, 225.f, 0.f), false);
 	if (!bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
@@ -1577,11 +1584,12 @@ void AMissionOneDirector::StartM10Reinforcements()
 	CaptionTitle = TEXT("EARTH HOME RESERVE ARRIVING");
 	CaptionBody = TEXT("Final Terran capital reserves breaking over Earth's horizon!");
 	ObjectiveText = TEXT("Finish Earth Fortress & Home Fleet");
-	SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(46000.f, -24000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(44000.f, -12000.f, 0.f), FRotator(0.f, 160.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(42000.f, -30000.f, 0.f), FRotator(0.f, 150.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(40000.f,  -6000.f, 0.f), FRotator(0.f, 165.f, 0.f), false);
-	SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(48000.f, -18000.f, 0.f), FRotator(0.f, 155.f, 0.f), false);
+	const FVector TerranOffset(16000.f, -10000.f, 0.f);
+	SpawnFleetShip(FName(TEXT("bastion")), EShipFaction::Terran, FVector(46000.f, -24000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("halberd")), EShipFaction::Terran, FVector(44000.f, -12000.f, 0.f) + TerranOffset, FRotator(0.f, 160.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("lancer")),  EShipFaction::Terran, FVector(42000.f, -30000.f, 0.f) + TerranOffset, FRotator(0.f, 150.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(40000.f,  -6000.f, 0.f) + TerranOffset, FRotator(0.f, 165.f, 0.f), false);
+	SpawnFleetShip(FName(TEXT("bulwark")), EShipFaction::Terran, FVector(48000.f, -18000.f, 0.f) + TerranOffset, FRotator(0.f, 155.f, 0.f), false);
 	if (!bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
@@ -1954,7 +1962,7 @@ void AMissionOneDirector::UpdateM9Intro(float Dt)
 	{
 		CaptionTitle = MissionTitle;
 		CaptionBody = TEXT("The United Fleet pulled back, leaving Mars defended by 3 Outposts.");
-		SetOverheadCamera(FVector(20000.f, 12000.f, 0.f), 68000.f);
+		SetOverheadCamera(FVector(34000.f, 24000.f, 0.f), 68000.f);
 		return;
 	}
 	if (PhaseTime < 10.2f)
@@ -1980,7 +1988,7 @@ void AMissionOneDirector::UpdateM10Intro(float Dt)
 	{
 		CaptionTitle = MissionTitle;
 		CaptionBody = TEXT("The time to exact our revenge upon Earth has arrived.");
-		SetOverheadCamera(FVector(18000.f, -10000.f, 0.f), 68000.f);
+		SetOverheadCamera(FVector(34000.f, -20000.f, 0.f), 68000.f);
 		return;
 	}
 	if (PhaseTime < 11.0f)
@@ -3037,18 +3045,19 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		{
 			StartMission(9);
 			SkipIntro();
+			const FVector TerranOffset(14000.f, 12000.f, 0.f);
 			if (Player)
 			{
 				Player->SetCameraStyle(ECameraStyle::Tactical25D);
-				Player->ResetFlightState(FTransform(FRotator(0.f, 20.f, 0.f), FVector(8000.f, 12000.f, 0.f)));
+				Player->ResetFlightState(FTransform(FRotator(0.f, 20.f, 0.f), FVector(8000.f, 12000.f, 0.f) + TerranOffset));
 				Player->SetCutsceneControl(false);
 				Player->HullMesh->SetVisibility(true, true);
 				if (PC) PC->SetViewTargetWithBlend(Player, 0.f);
 			}
 			const TArray<FVector> AllyPos = {
-				FVector(-4000.f,  4000.f, 0.f), FVector(-2000.f, 12500.f, 0.f),
-				FVector( 2000.f,  6000.f, 0.f), FVector( 4000.f, 15000.f, 0.f),
-				FVector( 2500.f,   500.f, 0.f), FVector( 4000.f,  9500.f, 0.f),
+				FVector(-4000.f,  4000.f, 0.f) + TerranOffset, FVector(-2000.f, 12500.f, 0.f) + TerranOffset,
+				FVector( 2000.f,  6000.f, 0.f) + TerranOffset, FVector( 4000.f, 15000.f, 0.f) + TerranOffset,
+				FVector( 2500.f,   500.f, 0.f) + TerranOffset, FVector( 4000.f,  9500.f, 0.f) + TerranOffset,
 			};
 			int32 AIdx = 0;
 			for (const auto& Ptr : AlliedShips)
@@ -3059,7 +3068,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 					AIdx++;
 				}
 			}
-			ASpaceEffectActor::SpawnExplosion(GetWorld(), FVector(19000.f, 9500.f, 0.f), 3.2f);
+			ASpaceEffectActor::SpawnExplosion(GetWorld(), FVector(19000.f, 9500.f, 0.f) + TerranOffset, 3.2f);
 			if (Player) { Player->LockNearestHostile(); Player->TriggerReviewSalvo(); }
 			ReviewFramesLeft = 24;
 		}
@@ -3067,19 +3076,20 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		{
 			StartMission(10);
 			SkipIntro();
+			const FVector TerranOffset(16000.f, -10000.f, 0.f);
 			if (Player)
 			{
 				Player->SetCameraStyle(ECameraStyle::Tactical25D);
-				Player->ResetFlightState(FTransform(FRotator(0.f, -15.f, 0.f), FVector(5000.f, -4000.f, 0.f)));
+				Player->ResetFlightState(FTransform(FRotator(0.f, -15.f, 0.f), FVector(5000.f, -4000.f, 0.f) + TerranOffset));
 				Player->SetCutsceneControl(false);
 				Player->HullMesh->SetVisibility(true, true);
 				if (PC) PC->SetViewTargetWithBlend(Player, 0.f);
 			}
 			const TArray<FVector> ArmadaPos = {
-				FVector(-10000.f,  7000.f, 0.f), FVector(-8500.f, -6500.f, 0.f),
-				FVector( -4500.f,  2500.f, 0.f), FVector(-4000.f, -9500.f, 0.f),
-				FVector(   500.f,  7500.f, 0.f), FVector(  500.f, -1500.f, 0.f),
-				FVector(  1000.f, -8500.f, 0.f), FVector(-1500.f,  6000.f, 0.f),
+				FVector(-10000.f,  7000.f, 0.f) + TerranOffset, FVector(-8500.f, -6500.f, 0.f) + TerranOffset,
+				FVector( -4500.f,  2500.f, 0.f) + TerranOffset, FVector(-4000.f, -9500.f, 0.f) + TerranOffset,
+				FVector(   500.f,  7500.f, 0.f) + TerranOffset, FVector(  500.f, -1500.f, 0.f) + TerranOffset,
+				FVector(  1000.f, -8500.f, 0.f) + TerranOffset, FVector(-1500.f,  6000.f, 0.f) + TerranOffset,
 			};
 			int32 AIdx = 0;
 			for (const auto& Ptr : AlliedShips)
@@ -3090,7 +3100,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 					AIdx++;
 				}
 			}
-			ASpaceEffectActor::SpawnExplosion(GetWorld(), FVector(21000.f, -6000.f, 0.f), 3.8f);
+			ASpaceEffectActor::SpawnExplosion(GetWorld(), FVector(21000.f, -6000.f, 0.f) + TerranOffset, 3.8f);
 			if (Player) { Player->LockNearestHostile(); Player->TriggerReviewSalvo(); }
 			ReviewFramesLeft = 24;
 		}

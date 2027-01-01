@@ -15,6 +15,7 @@
 namespace
 {
 	const FString SettingsSlotName = TEXT("SpaceFighterUserSettings");
+	constexpr int32 CurrentBindingSchemaVersion = 2;
 
 	struct FActionMeta
 	{
@@ -38,9 +39,9 @@ namespace
 			{ TEXT("Boost"),           TEXT("Afterburner"),        EKeys::LeftShift,         EKeys::RightShift },
 			{ TEXT("FirePrimary"),     TEXT("Fire Primary"),       EKeys::LeftMouseButton,   EKeys::SpaceBar },
 			{ TEXT("FireSalvo"),       TEXT("Twin Salvo"),         EKeys::RightMouseButton,  EKeys::Invalid },
-			{ TEXT("TargetLock"),      TEXT("Cycle Target Lock"),  EKeys::T,                 EKeys::MiddleMouseButton },
+			{ TEXT("TargetLock"),      TEXT("Cycle Target Lock"),  EKeys::Tab,               EKeys::T },
 			{ TEXT("ToggleCamera"),    TEXT("Toggle Camera"),      EKeys::C,                 EKeys::Invalid },
-			{ TEXT("CycleWeaponNext"), TEXT("Next Weapon"),        EKeys::Tab,               EKeys::X },
+			{ TEXT("CycleWeaponNext"), TEXT("Next Weapon"),        EKeys::X,                 EKeys::Invalid },
 			{ TEXT("CycleWeaponPrev"), TEXT("Previous Weapon"),    EKeys::Z,                 EKeys::Invalid },
 			{ TEXT("MissionMenu"),     TEXT("Mission Select"),     EKeys::M,                 EKeys::Invalid },
 		};
@@ -229,6 +230,16 @@ bool USpaceMenuSubsystem::WasActionPressed(const APlayerController& PC, EFlightA
 	       (Sec.IsValid() && PC.WasInputKeyJustPressed(Sec));
 }
 
+bool USpaceMenuSubsystem::IsKeyBoundToAnyAction(const FKey& Key) const
+{
+	if (!Key.IsValid()) return false;
+	for (int32 I = 0; I < PrimaryKeys.Num(); ++I)
+	{
+		if (PrimaryKeys[I] == Key || SecondaryKeys[I] == Key) return true;
+	}
+	return false;
+}
+
 void USpaceMenuSubsystem::RebindAction(EFlightAction Action, const FKey& NewKey)
 {
 	const int32 Idx = static_cast<int32>(Action);
@@ -336,6 +347,7 @@ void USpaceMenuSubsystem::SaveSettings()
 	Save->bMouseAimEnabled = bMouseAimEnabled;
 	Save->bInvertElevation = bInvertElevation;
 	Save->bShowFps = bShowFps;
+	Save->BindingSchemaVersion = CurrentBindingSchemaVersion;
 
 	UGameplayStatics::SaveGameToSlot(Save, SettingsSlotName, 0);
 }
@@ -359,6 +371,19 @@ void USpaceMenuSubsystem::LoadSettings()
 			SecondaryKeys[I] = *Sec;
 		}
 	}
+	// Migrate unmodified v1 saves so Tab cycles nearest hostile targets by default.
+	if (Save->BindingSchemaVersion < CurrentBindingSchemaVersion)
+	{
+		const int32 TargetIdx = static_cast<int32>(EFlightAction::TargetLock);
+		const int32 WeaponIdx = static_cast<int32>(EFlightAction::CycleWeaponNext);
+		if (PrimaryKeys[TargetIdx] == EKeys::T && PrimaryKeys[WeaponIdx] == EKeys::Tab)
+		{
+			PrimaryKeys[TargetIdx] = EKeys::Tab;
+			SecondaryKeys[TargetIdx] = EKeys::T;
+			PrimaryKeys[WeaponIdx] = EKeys::X;
+			SecondaryKeys[WeaponIdx] = EKeys::Invalid;
+		}
+	}
 	MasterVolume = FMath::Clamp(Save->MasterVolume, 0.0f, 1.0f);
 	CameraShakeScale = FMath::Clamp(Save->CameraShakeScale, 0.0f, 1.0f);
 	TacticalZoomScale = FMath::Clamp(Save->TacticalZoomScale, 0.65f, 2.20f);
@@ -366,6 +391,10 @@ void USpaceMenuSubsystem::LoadSettings()
 	bMouseAimEnabled = Save->bMouseAimEnabled;
 	bInvertElevation = Save->bInvertElevation;
 	bShowFps = Save->bShowFps;
+	if (Save->BindingSchemaVersion < CurrentBindingSchemaVersion)
+	{
+		SaveSettings();
+	}
 }
 
 const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)

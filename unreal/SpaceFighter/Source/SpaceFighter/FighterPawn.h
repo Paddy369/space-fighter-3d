@@ -59,10 +59,10 @@ public:
 	ECameraStyle CameraStyle = ECameraStyle::Tactical25D;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float ThrustAcceleration = 7600.f;
+	float ThrustAcceleration = 15200.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float StrafeAcceleration = 10800.f;
+	float StrafeAcceleration = 21600.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float BoostMultiplier = 1.60f;
@@ -74,7 +74,7 @@ public:
 	float BrakeDrag = 7.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float MaxSpeed = 3600.f;
+	float MaxSpeed = 7200.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float YawRateDeg = 165.f;
@@ -193,6 +193,7 @@ private:
 	{
 		TObjectPtr<UPointLightComponent> Light;
 		float BaseScale = 1.f;
+		float LocalY = 0.f;
 	};
 
 	void ApplyCameraStyle();
@@ -201,7 +202,7 @@ private:
 	void FireSalvo();
 	void CycleTargetLock();
 	void UpdateDriveAudio(float Dt);
-	void UpdateExhaustVisuals(float Throttle, bool bBoostActive);
+	void UpdateExhaustVisuals(float Throttle, bool bBoostActive, float Strafe = 0.f);
 	FVector GetAimDirection(FVector* OutConvergencePoint = nullptr) const;
 
 	int32 CurrentShipIndex = 0;
@@ -224,6 +225,7 @@ private:
 	float FireTimer = 0.f;
 	float SalvoTimer = 0.f;
 	float CurrentThrottle = 0.3f;
+	float CurrentStrafe = 0.f;
 	float DriveGain = 0.045f;
 	UPROPERTY()
 	TObjectPtr<UAudioComponent> EngineAudio;

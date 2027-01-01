@@ -88,14 +88,14 @@ The [campaign guide](docs/game-plan.md) lists the ten operations.
 
 - **Mouse / A / D** aim or turn with visual bank
 - **R / F** hold to climb or dive, release to return to the plane
-- **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe
+- **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe with side RCS thruster plumes
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click** overcharged twin salvo
-- **F1–F4 / Tab / Z / X** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
-- **T / Middle Click** lock / cycle hostile target
+- **F1–F4 / Z / X** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
+- **Tab / T / Middle Click** lock / cycle nearest hostile targets
 - **[ / ]** cycle all 28 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
 - **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Enter** to launch

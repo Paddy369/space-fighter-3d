@@ -22,7 +22,7 @@ public:
 
     void TraceRound(AFighterProjectile* Shot, FLinearColor Color, float Scale);
     void AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, float Scale);
-    void Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost);
+    void Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, float Strafe = 0.f);
     void Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale);
     void Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion = false);
 

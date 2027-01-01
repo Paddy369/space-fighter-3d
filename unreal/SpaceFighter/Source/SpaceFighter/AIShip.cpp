@@ -64,7 +64,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 		FShipCatalog::ApplyFinishes(HullMesh);
 		// Compress capital ship lengths in tactical space, including collision and sockets.
 		const float Length = FMath::Max(900.f, static_cast<float>(Mesh->GetBoundingBox().GetSize().X));
-		ShipLengthCm = FMath::Min(Length, 3000.f + (Length - 3000.f) * 0.48f);
+		ShipLengthCm = FMath::Min(Length, 3000.f + (Length - 3000.f) * 0.48f) * Spec.ModelScale;
 		HullMesh->SetRelativeScale3D(FVector(ShipLengthCm / Length));
 	}
 
@@ -786,12 +786,14 @@ void AAIShip::Tick(float DeltaTime)
 	}
 	Velocity.Z = 0.f;
 	Velocity = FMath::VInterpTo(Velocity, Course.GetClampedToMaxSize(FMath::Max(Spec.MaxSpeed, FMath::Abs(DesiredSpeed))), Dt, 3.5f);
-	// Keep navigation in XY. Mobile formations spread out in height, with
-	// smaller excursions for capitals and a slow independent drift per ship.
+	// Keep navigation in XY. Space friendly and hostile formations across natural
+	// altitude bands while preserving organic per-ship vertical drift.
 	FormationTime += Dt;
-	const float Span = FlightCombat::FormationAltitude * FMath::Min(1.f, 2500.f / ShipLengthCm);
-	const float Height = bCutsceneShip ? 0.f : Span * (.72f * FMath::Sin(FormationPhase)
-		+ .28f * FMath::Sin(FormationPhase * 3.f + FormationTime * .43f));
-	Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 1.5, -550., 550.);
+	const float Span = FlightCombat::FormationAltitude * FMath::Clamp(3200.f / ShipLengthCm, 0.50f, 1.0f);
+	const float FactionBias = (Faction == EShipFaction::Katuri) ? -0.30f : 0.30f;
+	const float Wave = 0.52f * FMath::Sin(FormationPhase)
+		+ 0.18f * FMath::Sin(FormationPhase * 3.f + FormationTime * 0.43f);
+	const float Height = bCutsceneShip ? 0.f : FMath::Clamp(Span * (FactionBias + Wave), -Span, Span);
+	Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 1.8, -1100., 1100.);
 	AddActorWorldOffset(Velocity * Dt, false);
 }
