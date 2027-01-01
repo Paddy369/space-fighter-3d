@@ -27,8 +27,13 @@ import hardsurface
 import hull_paint
 
 AUTHORED = {"twinboom": "twinboom_design", "kestrel": "kestrel_design", "hornet": "hornet_design", "dart": "dart_design",
-            "petrel": "petrel_design"}
+            "petrel": "petrel_design", "dart_v2": "dart_v2_design"}
 PAD = 3
+
+
+def base_key(key):
+    """Design variants such as dart_v2 keep the identity of the catalogue ship they replace."""
+    return key.split("_v")[0]
 
 
 def log(text, start=[time.time()]):
@@ -434,16 +439,17 @@ def main():
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     key = args.ship
     design = importlib.import_module(AUTHORED[key])
+    key, slot = base_key(key), key
     frame_shots(design, DESIGNS[key].length_m)
     if args.look:
-        bpy.ops.wm.open_mainfile(filepath=str(ROOT / f"build/ai_ships/{key}/{key}.blend"), load_ui=False)
+        bpy.ops.wm.open_mainfile(filepath=str(ROOT / f"build/ai_ships/{slot}/{slot}.blend"), load_ui=False)
         render_shots(args.look.resolve(), args.shots.split(","))
         return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene["ship_key"] = key
-    scene["source_glb"] = f"blender/{AUTHORED[key]}.py"
+    scene["source_glb"] = f"blender/{AUTHORED[slot]}.py"
     scene["authored_hull"] = True
     scene["bake_miss_pct"] = 0.
     parts = design.build().parts
@@ -459,7 +465,7 @@ def main():
         render_shots(args.preview.resolve(), shots)
         return
 
-    work = ROOT / "build" / "ai_ships" / key
+    work = ROOT / "build" / "ai_ships" / slot
     folder = work / "textures"
     folder.mkdir(parents=True, exist_ok=True)
     cache = work / f"bake_{args.size}.npz"
@@ -501,13 +507,14 @@ def main():
     collision(hulls, asset, design.COLLISION)
     sockets.hide_render = hulls.hide_render = True
     bpy.context.view_layer.update()
-    for path in (work / f"{key}.blend",) + ((ROOT / "art/ships" / f"{key}.blend",) if args.publish else ()):
+    for path in (work / f"{slot}.blend",) + ((ROOT / "art/ships" / f"{slot}.blend",) if args.publish else ()):
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True)
         log(f"Saved {path}")
     if args.publish:
         import shipyard
-        out = ROOT / "build/published" / key
+        # Variants publish beside the fleet, so the ship in the game changes only on request.
+        out = ROOT / "build/published" / key if slot == key else ROOT / "build/variants" / slot / key
         shipyard.publish(key, out)
         log(f"Published {json.loads((out / 'ship.json').read_text())['triangles']} triangles")
     if args.render:

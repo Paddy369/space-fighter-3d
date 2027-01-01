@@ -176,6 +176,7 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Kestrel | 56,228 | 24,260 | 240 px/m |
 | Hornet | 59,744 | 24,940 | 240 px/m |
 | Dart | 71,620 | 30,096 | 215 px/m |
+| Dart v2 | 70,752 | 28,164 | 220 px/m |
 | Petrel | 53,632 | 23,532 | 260 px/m |
 
 QA skips
@@ -185,6 +186,25 @@ resident (about 55 MB per ship) and raises lamp brightness. Review memory
 before moving the whole fleet to this route. Clean imports also reject stale
 textures. Do not run `refine_terran_ship.py` for a ship in `AUTHORED`: it would
 publish the old FBX model over the authored one.
+
+### Concept-style skins and design variants
+
+`blender/dart_v2_design.py` is the finer, concept-led version of the Dart. Use
+its approach when separate armour plates look too thick or their gaps too wide:
+
+- `sheet()` lays one continuous curved skin over a `Body`. Its `rear` and `front`
+  edges may be stepped or forked. `band()` lays slim frames and trims.
+- `seams` are polylines in body coordinates, engraved about 11 mm wide with
+  screws at the corners. `decals` add hatches, slots, paint fields, service
+  print and lettering. Both also work on a flat `plate()`.
+- Keep real relief for parts that overlap in the concept: hood, rails, frames,
+  vents and lamps. Split a sheet along a seam if one bay needs `unique` lettering.
+- Glass decals (`seat`, `ember`, `hud`) paint a cockpit behind the canopy.
+
+A design key ending in `_v2` is a variant of the catalogue ship. It keeps the same
+length, sockets and asset name, saves `art/ships/dart_v2.blend` and publishes to
+`build/variants/dart_v2/dart/`. The game keeps version 1 until the variant is
+copied over `build/published/dart` and imported.
 
 ### Workflow for the next ship
 

@@ -214,7 +214,8 @@ class Body:
     def __init__(self, keys, y=0.):
         self.y = y
         self.xs = np.array(sorted(keys), dtype=float)
-        self.rows = np.array([tuple(keys[x]) for x in self.xs], dtype=float)
+        # An optional seventh value shifts the section sideways, which bends the body in plan.
+        self.rows = np.array([tuple(keys[x]) + (0.,) * (7 - len(keys[x])) for x in self.xs], dtype=float)
         # Monotone cubic slopes keep the profile free of overshoot.
         h = np.diff(self.xs)[:, None]
         d = np.diff(self.rows, axis=0) / h
@@ -238,7 +239,7 @@ class Body:
         """Outer half outline and its arc length table."""
         key = round(float(x), 5)
         if key not in self.cache:
-            w, top, low, mid, p, q = self.keys(x)
+            w, top, low, mid, p, q, _ = self.keys(x)
             a = np.linspace(0, pi, 181)
             c, s = np.cos(a), np.sin(a)
             power = np.where(c >= 0, p, q)
@@ -257,7 +258,7 @@ class Body:
         k = t % 2.
         side = 1. if k <= 1. else -1.
         k = k if k <= 1. else 2. - k
-        return vec(x, self.y + side * np.interp(k, run, y), np.interp(k, run, z))
+        return vec(x, self.y + self.keys(x)[6] + side * np.interp(k, run, y), np.interp(k, run, z))
 
     def normal(self, x, t):
         dx, dt = .02, .012
@@ -265,7 +266,8 @@ class Body:
         along = self.on(hi, t) - self.on(lo, t)
         around = self.on(x, t + dt) - self.on(x, t - dt)
         n = unit(np.cross(around, along))
-        centre = vec(x, self.y, self.keys(x)[3])
+        row = self.keys(x)
+        centre = vec(x, self.y + row[6], row[3])
         return n if n @ (self.on(x, t) - centre) > 0 else -n
 
     def at(self, x, t, h=0.):
@@ -285,7 +287,7 @@ class Body:
         if z is not None:
             return float(run[np.argmin(abs(zs - z))])
         half = len(run) // 2
-        return float(run[:half][np.argmin(abs(ys[:half] + self.y - y))])
+        return float(run[:half][np.argmin(abs(ys[:half] + self.y + self.keys(x)[6] - y))])
 
 
 HIDDEN = -1  # Faces buried in another part share one tiny swatch.
@@ -570,6 +572,105 @@ class Kit:
                    (W / 2, H / 2 + (pad if seam[1] else 0)), (-W / 2, H / 2 + (pad if seam[1] else 0))]
         return self.add(name, mat, [build(bend), build(bend * 2.7) if far else None], kind="shell", frame=body.frame(mid, tm),
                         outline=outline, height=h, chamfer=c, density=density, unique=unique, style={**style, "area": (W, H)})
+
+    def sheet(self, body, rear, front, t0, t1, h=.03, c=.008, mat="hull", name="Sheet", base=.05, bend=7., density=1.,
+              unique=False, far=True, **style):
+        """One continuous curved skin. `rear` and `front` are X values or [(t, x), ...] edge profiles.
+
+        Use this for concept-style hulls: few large sheets, with seams engraved by the painter
+        from `seams` (polylines of (x, t)) and `decals`, instead of a mosaic of separate plates.
+        """
+        curve = lambda e: (lambda t: float(e)) if np.isscalar(e) else (lambda t: float(np.interp(t, [p[0] for p in e], [p[1] for p in e])))
+        xr, xf = curve(rear), curve(front)
+        breaks = {t0, t1} | {p[0] for e in (rear, front) if not np.isscalar(e) for p in e if t0 < p[0] < t1}
+        breaks = sorted(breaks)
+        mid = (min(xr(t) for t in breaks) + max(xf(t) for t in breaks)) / 2
+        tm = (t0 + t1) / 2
+        seam = (body.y == 0. and t0 <= 1e-6, body.y == 0. and t1 >= 1 - 1e-6)
+        girth = float(np.mean([body.girth(x) for x in np.linspace(min(map(xr, breaks)), max(map(xf, breaks)), 7)]))
+
+        def turn(points):
+            ns = [body.normal(*p) for p in points]
+            return sum(np.degrees(np.arccos(np.clip(a @ b, -1, 1))) for a, b in zip(ns, ns[1:]))
+
+        def build(limit):
+            s = Shape()
+            ts = [t0]
+            for a, b in zip(breaks, breaks[1:]):
+                worst = max(turn([(x, a + (b - a) * i / 8) for i in range(9)]) for x in (xr(tm), mid, xf(tm)))
+                m = max(1, int(np.ceil(worst / limit)))
+                ts += [a + (b - a) * i / m for i in range(1, m + 1)]
+            bow = max(turn([(x, t) for x in np.linspace(xr(t), xf(t), 9)]) for t in (t0 + .01, tm, t1 - .01))
+            nu, nv = max(2, int(np.ceil(bow / limit))), len(ts) - 1
+
+            def grid(shrink, height):
+                rows = []
+                for i in range(nu + 1):
+                    rows.append([])
+                    for j, t in enumerate(ts):
+                        a, b = xr(t) + shrink, xf(t) - shrink
+                        x = a + (b - a) * i / nu
+                        d = shrink / body.girth(x)
+                        s_ = t + d if j == 0 and not seam[0] else t - d if j == nv and not seam[1] else t
+                        p = body.at(x, s_, height)
+                        if (j == 0 and seam[0]) or (j == nv and seam[1]):
+                            p[1] = 0.
+                        rows[-1].append(len(s.verts))
+                        s.verts.append(p)
+                        flat[len(s.verts) - 1] = (x - mid, (s_ - tm) * girth)
+                return rows
+            flat = {}
+            cap, rim, low = grid(c, h), grid(0., h - c), grid(0., -base)
+            for i in range(nu):
+                for j in range(nv):
+                    q = (cap[i][j], cap[i + 1][j], cap[i + 1][j + 1], cap[i][j + 1])
+                    s.face(q, [flat[k] for k in q], 0, True)
+                    q = (low[i][j], low[i][j + 1], low[i + 1][j + 1], low[i + 1][j])
+                    s.face((q[0], q[1], q[2]), ((0, 0), (1, 0), (0, 1)), HIDDEN)
+                    s.face((q[0], q[2], q[3]), ((0, 0), (1, 0), (0, 1)), HIDDEN)
+            slope, deep = c * sqrt(2), c * sqrt(2) + h - c + base
+            loops = [([(k, 0) for k in range(nu + 1)], seam[0]), ([(nu, k) for k in range(nv + 1)], False),
+                     ([(nu - k, nv) for k in range(nu + 1)], seam[1]), ([(0, nv - k) for k in range(nv + 1)], False)]
+            for n, (path, skip) in enumerate(loops):
+                run = 0.
+                for a, b in zip(path, path[1:]):
+                    size = float(np.linalg.norm(s.verts[rim[b[0]][b[1]]] - s.verts[rim[a[0]][a[1]]]))
+                    if not skip:
+                        for top, d0, bottom, d1 in ((cap, 0., rim, slope), (rim, slope, low, deep)):
+                            s.face((bottom[a[0]][a[1]], bottom[b[0]][b[1]], top[b[0]][b[1]], top[a[0]][a[1]]),
+                                   ((run, d1), (run + size, d1), (run + size, d0), (run, d0)), n + 1, True)
+                    run += size
+            s.orient()
+            return s
+        ring = [(xr(t), t) for t in breaks]
+        rim = [[(xr(t0), t0), (xf(t0), t0)]] * (not seam[0]) + [[(xr(t1), t1), (xf(t1), t1)]] * (not seam[1])
+        rim += [ring, [(xf(t), t) for t in breaks]]
+        return self.add(name, mat, [build(bend), build(bend * 2.6) if far else None], kind="sheet", frame=body.frame(mid, tm),
+                        outline=rect(0, 0, 1, 1), height=h, chamfer=c, density=density, unique=unique,
+                        style={**style, "body": body, "origin": (mid, tm, girth), "rim": rim})
+
+    def band(self, body, points, w=.09, h=.04, base=.04, mat="gun", name="Band", c=.01, every=.14, density=.8, **style):
+        """Flat strip laid over a body through (x, t) points: canopy frames, straps and edge trims."""
+        path = []
+        for (x0, t0_), (x1, t1_) in zip(points, points[1:]):
+            m = max(1, int(np.ceil(np.linalg.norm(body.on(x1, t1_) - body.on(x0, t0_)) / every)))
+            path += [(x0 + (x1 - x0) * i / m, t0_ + (t1_ - t0_) * i / m) for i in range(m)]
+        path.append(points[-1])
+        spots = [body.at(*p) for p in path]
+        rows = []
+        for i, p in enumerate(path):
+            n = body.normal(*p)
+            a, b = spots[max(i - 1, 0)], spots[min(i + 1, len(spots) - 1)]
+            side = unit(np.cross(n, b - a))
+            into = unit(spots[i] - a) if i else unit(b - spots[i])
+            k = w / 2 / max(.6, sqrt(max(0., 1 - (into @ side) ** 2)))
+            o = spots[i]
+            rows.append([o + side * u + n * z for u, z in ((-k, -base), (k, -base), (k, h - c), (k - c, h), (-k + c, h), (-k, h - c))])
+        part = self.loft(rows, mat, name, density=density, caps="hidden", **style)
+        thin = rows[:-1][::2] + [rows[-1]]
+        part.lods[1] = self.loft(thin, mat, name, density=density, caps="hidden").lods[0]
+        self.parts.pop()
+        return part
 
     def skin(self, body, xs, ts, size=(1.4, 1.), mats=None, holes=(), keep=.15, step=.008, h=.05, ratios=(.36, .42, .5, .58, .64), **kw):
         """Cover body cells with random curved plates. `holes` are (x0, x1, t0, t1) openings."""
@@ -988,7 +1089,7 @@ def share(parts):
     first, owner = {}, []
     for i, p in enumerate(parts):
         key = None
-        if not p.unique and p.kind != "shell":
+        if not p.unique and p.kind not in ("shell", "sheet") and not ({"seams", "decals"} & set(p.style)):
             uv = tuple(tuple((round(a, 3), round(b, 3)) for a, b in f) for s in p.lods if s for f in s.uvs)
             key = (p.mat, p.density, len(p.lods[0].faces), hash(uv))
             if p.kind == "plate" and max(p.height, *(abs(a) for q in p.outline for a in q)) > .5 and "Drive" not in p.name:
