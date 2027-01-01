@@ -49,6 +49,11 @@ AFighterProjectile::AFighterProjectile()
 	Movement->bShouldBounce = false;
 }
 
+void AFighterProjectile::SetBeamAudio(UAudioComponent* InAudio)
+{
+	BeamAudio = InAudio;
+}
+
 float AFighterProjectile::GetCollisionRadius() const
 {
 	return Collision ? Collision->GetScaledSphereRadius() : 95.f;

@@ -23,7 +23,7 @@ class SPACEFIGHTER_API AFighterProjectile : public AActor
 public:
 	AFighterProjectile();
 	void InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, FVector Direction, FLinearColor Color, float DamagePerSecond);
-	void SetBeamAudio(UAudioComponent* InAudio) { BeamAudio = InAudio; }
+	void SetBeamAudio(UAudioComponent* InAudio);
 	FVector GetBeamEnd() const { return BeamEnd; }
 	void ConfigureRound(EFlightRound InRound, AActor* Target);
 	bool Tracks(const AActor* Actor) const
