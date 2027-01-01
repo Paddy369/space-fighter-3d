@@ -34,8 +34,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceEnvironment` — a Milky Way panorama, six Webb fields, instanced
   stars, seven textured worlds, a separate moving cloud deck, night lighting,
   atmosphere scattering, Saturn ring shadows and a pulsing jump gate.
-  `SpaceDebris.cpp` uses the triplanar `M_Asteroid` shader on 20 clusters of procedurally
-  shaped, tumbling asteroids and the star material on 720 near-field dust
+  `SpaceDebris.cpp` uses the triplanar `M_Asteroid` shader on 100 clusters of procedurally
+  shaped, tumbling asteroids anchored in a fixed 3.4 km belt and the star material on 720 near-field dust
   grains. The rocks stay below the flight area with collision disabled.
 - `UBattleVFX` — batches engine exhaust, curved trails, missile bodies,
   muzzle flares, glints and shrapnel into four mesh sections per world.
@@ -189,8 +189,8 @@ other so pilots can fly cleanly underneath or over capital ships without
 invisible convex-hull snags. The speed dial reports horizontal speed. Cyan and
 amber show height above and below the normal plane, locked targets show signed
 `ΔZ`, and radar blips display `^`/`v` elevation ticks. Tactical view marks the
-normal plane beneath your ship, locked target, and Twinbooms. Chase view tilts
-toward it.
+normal plane beneath your ship, locked target, and Twinbooms. Chase view
+flattens from `-15°` to `-11°` in a climb or `-10°` in a dive to show what is ahead.
 
 Mobile AI use faction-separated elevation bands and drift within ±24 m so
 friendly and hostile formations naturally space out vertically. Bigger hulls
@@ -309,7 +309,7 @@ folder is ignored by Git.
 | `Q` / `E` | Lateral tap impulse or sustained strafe (`18800 cm/s²`) with gimballed/vectored rear thruster exhaust |
 | `Shift` | Afterburner boost with FOV kick, chase pullback and speed dust |
 | `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
-| `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
+| `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-15°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |

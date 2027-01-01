@@ -25,7 +25,7 @@ keeping navigation and objectives easy to follow in both cameras.
 - [x] Stagger both fleets by up to 24 m above or below the plane. Keep
   stations steady and limit the vertical travel of larger hulls.
 - [x] Show signed height above the speed dial, mark the normal plane in
-  tactical view and tilt the chase camera toward the battle.
+  tactical view and flatten the chase camera to show the space ahead.
 - [x] Add tumbling rock clusters below the arena and nearby dust that
   streaks past the ship as it accelerates. The rocks are scenery.
 - [ ] **Next playtest goal** — Try dodging the first Twinboom in System’s
@@ -85,7 +85,7 @@ keeping navigation and objectives easy to follow in both cameras.
   carriers stay behind the line while escorts intercept threats and strike
   wings flank priority ships. M8–M12 reinforcements warp in by size. Toggle
   between `Tactical 2.5D` (`-66°`, `40,500 cm` arm, scroll zoom `0.65×–2.20×`)
-  and `Action Chase` (`-19°` at level flight, tilting up to 8°) with `C`.
+  and `Action Chase` (`-15°` at level flight, flattening by up to 5°) with `C`.
 
 ## Campaign encounters
 

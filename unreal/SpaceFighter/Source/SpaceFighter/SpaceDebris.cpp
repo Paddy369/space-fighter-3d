@@ -63,13 +63,17 @@ void ASpaceEnvironment::BuildDebris()
     auto* Rock = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/M_Asteroid.M_Asteroid"));
     auto* Deep = Rock ? UMaterialInstanceDynamic::Create(Rock,this) : nullptr;
     if (Deep) Deep->SetScalarParameterValue(TEXT("DepthFade"),1.f);
-    for (int32 I=0; I<20; ++I)
+    // Fixed belt around the arena. Wrapping rocks around the pilot made them blink in and out.
+    constexpr int32 Side = 10;
+    constexpr double Cell = 34000.;
+    for (int32 I=0; I<Side*Side; ++I)
     {
-        const FVector Centre((I/5-1.5)*30000. + Random.FRandRange(-9000,9000),
-                             (I%5-2)*24000. + Random.FRandRange(-7200,7200),
-                             I < 12 ? Random.FRandRange(-15000,-9000) : Random.FRandRange(-32000,-21000));
+        const bool bNear = I%5 < 3;
+        const FVector Centre((I/Side-(Side-1)*.5)*Cell + Random.FRandRange(-10000,10000),
+                             (I%Side-(Side-1)*.5)*Cell + Random.FRandRange(-10000,10000),
+                             bNear ? Random.FRandRange(-15000,-9000) : Random.FRandRange(-32000,-21000));
         const FVector Drift(Random.FRandRange(-340,120),Random.FRandRange(240,680),0);
-        const float Size = Random.FRandRange(850,2160)*(I<12 ? 1.f : 1.4f);
+        const float Size = Random.FRandRange(850,2160)*(bNear ? 1.f : 1.4f);
 
         // Batch all 5 rocks of each asteroid cluster into a single procedural mesh component.
         auto* Cluster = NewObject<UProceduralMeshComponent>(this);
@@ -77,7 +81,7 @@ void ASpaceEnvironment::BuildDebris()
         Cluster->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Cluster->SetGenerateOverlapEvents(false);
         Cluster->SetCastShadow(false);
-        Cluster->SetMaterial(0,I < 12 ? Rock : Deep);
+        Cluster->SetMaterial(0,bNear ? Rock : Deep);
 
         TArray<FVector> Vertices, Normals;
         TArray<int32> Indices;
@@ -118,9 +122,20 @@ void ASpaceEnvironment::UpdateDebris(float Dt, const APlayerCameraManager& Eye)
     for (int32 I=0; I<Belt.Num(); ++I)
     {
         const FRock& Piece = Belt[I];
-        FVector P = (Piece.Centre + Piece.Drift*DebrisTime).RotateAngleAxis(Bearing,FVector::UpVector);
-        P.X = Origin.X + Wrap(P.X-Origin.X,120000.);
-        P.Y = Origin.Y + Wrap(P.Y-Origin.Y,120000.);
+        // Sway around a fixed anchor so a long battle never empties the field.
+        constexpr double Reach = 6000.;
+        const double Sway = Reach * FMath::Sin(I*1.7 + DebrisTime*Piece.Drift.Size()/Reach);
+        FVector P = (Piece.Centre + Piece.Drift.GetSafeNormal()*Sway).RotateAngleAxis(Bearing,FVector::UpVector);
+        // Slide around the planet and moon instead of sinking into them.
+        for (const UStaticMeshComponent* Globe : {PlanetMesh.Get(), MoonMesh.Get()})
+        {
+            if (!Globe->IsVisible()) continue;
+            const FVector Offset = P - Globe->GetComponentLocation();
+            const double Clear = Globe->GetComponentScale().X*50. + 5000.;
+            const double Needed = FMath::Sqrt(FMath::Max(0.,Clear*Clear - Offset.Z*Offset.Z));
+            const double Flat = Offset.Size2D();
+            if (Flat < Needed) P += (Flat > 1. ? Offset.GetSafeNormal2D() : FVector::ForwardVector) * (Needed-Flat);
+        }
         const FQuat Rotation(Piece.Spin, I*2.4 + DebrisTime*Piece.SpinRate);
         Rocks[I]->SetWorldLocationAndRotation(P,Rotation);
     }

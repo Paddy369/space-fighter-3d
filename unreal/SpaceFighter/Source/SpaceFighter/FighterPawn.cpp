@@ -133,7 +133,7 @@ void AFighterPawn::ApplyCameraStyle()
 		CameraBoom->bInheritRoll = false;
 		CameraBoom->bEnableCameraRotationLag = true;
 		CameraBoom->CameraRotationLagSpeed = 8.f;
-		CameraBoom->SetRelativeRotation(FRotator(-19.f, 0.f, 0.f));
+		CameraBoom->SetRelativeRotation(FRotator(-15.f, 0.f, 0.f));
 		CameraBoom->TargetArmLength = FMath::Max(6000.f, ShipLengthCm * 3.5f);
 		BaseSocketOffset = FVector(0.f, 0.f, FMath::Max(700.f, ShipLengthCm * 0.42f));
 		CameraBoom->SocketOffset = BaseSocketOffset;
@@ -1214,8 +1214,9 @@ void AFighterPawn::Tick(float DeltaTime)
 		CameraBoom->TargetOffset.Z = -GetActorLocation().Z * (CameraStyle == ECameraStyle::Tactical25D ? .55 : .06);
 		if (CameraStyle == ECameraStyle::ActionChase)
 		{
-			// Tip the view back toward the fight at either altitude limit.
-			const float Pitch = -19.f - 8.f * GetActorLocation().Z / FMath::Max(1.f, FlightCombat::GetPilotAltitude());
+			// Flatten the view away from the centre plane to keep the space ahead in frame.
+			const float Ratio = GetActorLocation().Z / FMath::Max(1.f, FlightCombat::GetPilotAltitude());
+			const float Pitch = -15.f + FMath::Abs(Ratio) * (Ratio > 0.f ? 4.f : 5.f);
 			CameraBoom->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
 		}
 		if (CameraShakeStrength > 1.f)
