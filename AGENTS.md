@@ -56,6 +56,8 @@ Review `core`, `fleet` and the ten `campaign` captures through M12. Run
 `python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 57 PCM sounds including
 six loops. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
+The mouse alone owns yaw and aim. Keep `A`/`D` as pure slides, and chase climbs driven by `GetNosePitch`. Add
+`-FlightFixtures` to a `flight` run to skip the campaign and test only the controls and AI fixtures.
 Keep horizontal navigation independent of E/Q evasion (E/Q holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling, the held-altitude control hit and the head-on duel.

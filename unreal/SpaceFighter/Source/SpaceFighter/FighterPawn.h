@@ -221,6 +221,7 @@ private:
 	void TickFlip(float Dt);
 	void CancelFlip();
 	void MirrorCursorAhead();
+	float GetNosePitch() const;
 
 	int32 CurrentShipIndex = 0;
 	FString CurrentShipName = TEXT("Katuri Vesper");
@@ -234,7 +235,8 @@ private:
 	FVector WorldAimPoint = FVector(10000.f, 0.f, 0.f);
 	FVector2D AimCursorScreen = FVector2D::ZeroVector;
 	bool bHasMouseAim = false;
-	bool bKeyboardSteering = false;
+	float FlyLift = 0.f; // Climb (+) or dive (-) asked for by the chase cursor.
+	TOptional<FVector2D> ReviewCursor; // 0-1 screen position, stands in for the mouse in checks.
 
 	float ShipLengthCm = 1600.f;
 	FVector HullHalfExtents = FVector(800.f, 650.f, 180.f);

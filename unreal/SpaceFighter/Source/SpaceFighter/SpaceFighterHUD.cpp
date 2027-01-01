@@ -419,7 +419,7 @@ namespace FlightDisplay
             };
             const TPair<FString, FString> Summary[] = {
                 { KeyOf(EFlightAction::Thrust) + TEXT(" / ") + KeyOf(EFlightAction::Brake), TEXT("Thrust / Brake") },
-                { TEXT("MOUSE / ") + KeyOf(EFlightAction::TurnLeft) + TEXT(" ") + KeyOf(EFlightAction::TurnRight), TEXT("Steer, slide and aim / Turn") },
+                { TEXT("MOUSE / ") + KeyOf(EFlightAction::TurnLeft) + TEXT(" ") + KeyOf(EFlightAction::TurnRight), TEXT("Steer and aim / Slide") },
                 { KeyOf(EFlightAction::Flip), TEXT("180° loop reversal") },
                 { KeyOf(EFlightAction::Climb) + TEXT(" / ") + KeyOf(EFlightAction::Dive), TEXT("Climb / Dive (holds altitude)") },
                 { KeyOf(EFlightAction::Boost), TEXT("Afterburner boost") },

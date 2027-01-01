@@ -49,6 +49,23 @@ void AMissionOneDirector::CheckFlight(float Dt)
         (bArmada && ReviewTimeSum-LastReviewKillTime > 60.f))
         return Fail(TEXT("missing player or stalled mission"));
 
+    auto BeginControls = [this, Player]()
+    {
+        ReviewStage = 6;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+        Player->ResetFlightState(FTransform::Identity);
+        Player->SetCameraStyle(ECameraStyle::ActionChase);
+    };
+    static const bool bFixturesOnly = FParse::Param(FCommandLine::Get(), TEXT("FlightFixtures"));
+    if (bFixturesOnly && ReviewStage == 0)
+    {
+        if (Phase == EMissionPhase::IntroCutscene) return SkipIntro();
+        ClearAllShips();
+        BeginControls();
+        return;
+    }
+
     if (ReviewStage == 3)
     {
         APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -230,6 +247,58 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return Fail(*FString::Printf(TEXT("fighters drifted apart after the merge (%.0f cm)"), LastReviewKillTime));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck dogfight passed, widest gap %.0f cm"), LastReviewKillTime);
         ClearAllShips();
+        BeginControls();
+        return;
+    }
+
+    // The slide keys must leave the aim alone, and chase flight must follow the crosshair.
+    if (ReviewStage == 6)
+    {
+        APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        auto Key = [PC](FKey Button, bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+        };
+        const FVector Here = Player->GetActorLocation();
+        const float Yaw = Player->GetActorRotation().Yaw;
+        if (ReviewFramesLeft == 0)
+        {
+            Player->ReviewCursor = FVector2D(.5, .5);
+            Key(EKeys::D, true);
+            Key(EKeys::W, true);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 1 && ReviewTimeSum > 1.f)
+        {
+            if (Here.Y < 2000. || FMath::Abs(Yaw) > .5f) return Fail(TEXT("slide key moved the aim or failed to slide"));
+            if (FMath::Abs(Here.Z) > 60.) return Fail(TEXT("centred crosshair changed altitude"));
+            Key(EKeys::D, false);
+            Player->ReviewCursor = FVector2D(.5, .85);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 2 && ReviewTimeSum > 2.5f)
+        {
+            if (Here.Z > -1200.) return Fail(TEXT("chase flight ignored a lowered crosshair"));
+            Player->ReviewCursor = FVector2D(.5, .08);
+            ++ReviewFramesLeft;
+        }
+        static float Logged = 0.f;
+        if (bFixturesOnly && ReviewTimeSum - Logged > .25f)
+        {
+            Logged = ReviewTimeSum;
+            UE_LOG(LogTemp, Display, TEXT("Controls t=%.2f pos=%s yaw=%.1f nose=%.1f speed=%.0f"), ReviewTimeSum, *Here.ToCompactString(), Yaw, Player->GetNosePitch(), Player->Velocity.Size());
+        }
+        if (ReviewFramesLeft < 3 || ReviewTimeSum < 6.f) return;
+        if (Here.Z < 600.) return Fail(TEXT("chase flight ignored a raised crosshair"));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck slide keys and crosshair flight passed"));
+        Key(EKeys::W, false);
+        Player->ReviewCursor.Reset();
+        if (bFixturesOnly)
+        {
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);

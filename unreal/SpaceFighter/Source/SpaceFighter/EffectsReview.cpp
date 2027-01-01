@@ -237,6 +237,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         Fly(EKeys::E,false);
         Fly(EKeys::Q,true);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
+        Player->ReviewCursor = FVector2D(.5,.4);
     }
     if (Frame == 179)
     {

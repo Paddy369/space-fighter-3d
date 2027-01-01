@@ -48,8 +48,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   spatial placement, distance filtering and close-pass flybys. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `AFighterPawn` — 2.5D fighter with vertical dodging, pitch and turn
-  banking, height-aware mouse aiming or `A`/`D` turn, `W`/`S` thrust/brake,
-  mouse slides, the `X` loop reversal, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
+  banking, height-aware mouse aiming, `A`/`D` slides, `W`/`S` thrust/brake,
+  the `X` loop reversal, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
   camera toggle (`C`), scroll-wheel tactical zoom (`0.65×–2.20×`), decaying
   camera shake, dual-cannon convergence, Overcharged Twin Salvo, target lock
   cycling, `M_EnginePlume` exhausts, SFX playback, and 28-vessel hull cycling.
@@ -197,7 +197,7 @@ invisible convex-hull snags. The speed dial reports horizontal speed. Cyan and
 amber show height above and below the normal plane, locked targets show signed
 `ΔZ`, and radar blips display `^`/`v` elevation ticks. Tactical view marks the
 normal plane beneath your ship, locked target, and Twinbooms. Chase view
-flattens from `-15°` to `-11°` in a climb or `-10°` in a dive to show what is ahead.
+sits at `-10°` and flattens to `-7.5°` away from the centre plane to show what is ahead.
 
 Mobile AI use faction-separated elevation bands and drift within ±24 m so
 friendly and hostile formations naturally space out vertically. Bigger hulls
@@ -310,14 +310,15 @@ folder is ignored by Git.
 
 | Input | Action |
 | --- | --- |
-| `Mouse` | Swing the nose, slide into the turn (`MouseSlide` × `23500 cm/s²`) and aim at the cursor in both cameras |
-| `A` / `D` | Turn left/right without sliding |
+| `Mouse` | Turn the nose and aim at the cursor in both cameras. `TurnGrip` (0.65) sets how much momentum follows the nose |
+| `Mouse` up/down (chase view) | Forward flight climbs or dives toward the crosshair (`NoseClimb`). From the horizon to mid-screen counts as level |
+| `A` / `D` | Slide left/right (`23500 cm/s²`) without moving the nose or crosshair. They steer when mouse aim is off |
 | `X` | Half loop onto the opposite heading (`FlipDuration`, `FlipCooldown`) |
 | `E` / `Q` | Hold to climb / dive (holds altitude on release; `AutoReturnToPlane=1` restores auto-return) |
 | `W` / `S` | Forward thrust / retro-brake (`90 m/s` base speed cap, `28500 cm/s²` thrust) |
 | `Shift` | Afterburner boost with FOV kick, chase pullback and speed dust |
 | `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
-| `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-15°`) |
+| `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-10°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Z` / `F` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |

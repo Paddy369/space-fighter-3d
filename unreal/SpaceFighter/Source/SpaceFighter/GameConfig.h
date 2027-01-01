@@ -33,7 +33,8 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float PlayerPassiveDrag = 2.15f;
 	float PlayerBrakeDrag = 7.20f;
 	float PlayerYawRateDeg = 165.f;
-	float PlayerMouseSlide = 0.6f;
+	float PlayerTurnGrip = 0.65f;
+	float PlayerNoseClimb = 1.5f;
 	float PlayerFlipDuration = 0.95f;
 	float PlayerFlipCooldown = 2.5f;
 	float PlayerBoostDrainPerSec = 30.f;

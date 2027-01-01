@@ -103,6 +103,9 @@ void AFighterPawn::BeginPlay()
 	ApplyCameraStyle();
 }
 
+// Shallow enough that the horizon sits just above the middle of the screen.
+static constexpr float ChasePitch = -10.f;
+
 void AFighterPawn::ApplyCameraStyle()
 {
 	if (!CameraBoom) return;
@@ -133,7 +136,7 @@ void AFighterPawn::ApplyCameraStyle()
 		CameraBoom->bInheritRoll = false;
 		CameraBoom->bEnableCameraRotationLag = true;
 		CameraBoom->CameraRotationLagSpeed = 8.f;
-		CameraBoom->SetRelativeRotation(FRotator(-15.f, 0.f, 0.f));
+		CameraBoom->SetRelativeRotation(FRotator(ChasePitch, 0.f, 0.f));
 		CameraBoom->TargetArmLength = FMath::Max(6000.f, ShipLengthCm * 3.5f);
 		BaseSocketOffset = FVector(0.f, 0.f, FMath::Max(700.f, ShipLengthCm * 0.42f));
 		CameraBoom->SocketOffset = BaseSocketOffset;
@@ -265,7 +268,7 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	PickupBannerTimer = 0.f;
 	PickupBannerText.Empty();
 	bHasMouseAim = false;
-	bKeyboardSteering = false;
+	FlyLift = 0.f;
 	HullMesh->SetVisibility(true, true);
 	if (HullMesh->GetStaticMesh() && FShipCatalog::GetAll().IsValidIndex(CurrentShipIndex))
 	{
@@ -1039,6 +1042,22 @@ void AFighterPawn::MirrorCursorAhead()
 	PC->SetMouseLocation(FMath::RoundToInt(Goal.X), FMath::RoundToInt(Goal.Y));
 }
 
+// Degrees the chase cursor asks the nose to climb (+) or dive (-). Everything from the
+// horizon down to the middle of the screen counts as level, so resting there holds
+// altitude. The nose levels out as the ship reaches the edge of its altitude band.
+float AFighterPawn::GetNosePitch() const
+{
+	if (!bHasMouseAim || CameraStyle != ECameraStyle::ActionChase || !Camera) return 0.f;
+	const FVector Here = GetActorLocation();
+	const FVector Middle = Camera->GetComponentLocation() + Camera->GetForwardVector() * 36000.;
+	const float Centre = (Middle - Here).Rotation().Pitch;
+	const float Aim = (WorldAimPoint - Here).Rotation().Pitch;
+	const float High = FMath::Max(Centre, 0.f) + 1.5f, Low = FMath::Min(Centre, 0.f) - 2.f;
+	const float Beyond = Aim > High ? Aim - High : Aim < Low ? Aim - Low : 0.f;
+	const float Room = FlightCombat::GetPilotAltitude() - Here.Z * FMath::Sign(Beyond);
+	return FMath::Clamp(Beyond * FSpaceGameConfig::Get().PlayerNoseClimb, -32.f, 32.f) * FMath::Clamp(Room / 900.f, 0.f, 1.f);
+}
+
 void AFighterPawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -1149,27 +1168,38 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	if (ActionPressed(EFlightAction::Flip, EKeys::X)) StartFlip();
 
-	// 2.5D turning: crisp keyboard yaw OR smooth mouse-on-plane cursor aiming.
-	float KeyYaw = 0.f;
-	if (ActionDown(EFlightAction::TurnRight, EKeys::D, EKeys::Right)) KeyYaw += 1.f;
-	if (ActionDown(EFlightAction::TurnLeft, EKeys::A, EKeys::Left)) KeyYaw -= 1.f;
+	// One owner per axis: the mouse turns the nose and aims, the keys only slide.
+	// Without mouse aim the same two keys steer, since nothing else could.
+	const bool bAllowMouseAim = !Menu || Menu->IsMouseAimEnabled();
+	const float SideKeys = float(ActionDown(EFlightAction::TurnRight, EKeys::D, EKeys::Right))
+		- float(ActionDown(EFlightAction::TurnLeft, EKeys::A, EKeys::Left));
+	float KeyYaw = bAllowMouseAim ? 0.f : SideKeys;
+	float Slide = bAllowMouseAim ? SideKeys : 0.f;
 
 	float MouseX = 0.f, MouseY = 0.f;
-	float Slide = 0.f; // Cursor deflection also drives the lateral jets.
 	bHasMouseAim = false;
-	const bool bAllowMouseAim = !Menu || Menu->IsMouseAimEnabled();
-	if (bAllowMouseAim && CameraStyle == ECameraStyle::Tactical25D && PC->GetMousePosition(MouseX, MouseY))
+	auto ReadCursor = [&]()
 	{
-		const FVector2D Cursor(MouseX, MouseY);
-		if (!FMath::IsNearlyZero(KeyYaw)) bKeyboardSteering = true;
-		else if (FVector2D::DistSquared(Cursor, AimCursorScreen) > 1.f ||
-		         PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::RightMouseButton))
-		{
-			bKeyboardSteering = false;
-		}
-		AimCursorScreen = Cursor;
+		if (!ReviewCursor.IsSet()) return PC->GetMousePosition(MouseX, MouseY);
+		// Headless checks have no viewport, so place the cursor on a virtual 1600x900 one.
+		MouseX = ReviewCursor->X * 1600.f;
+		MouseY = ReviewCursor->Y * 900.f;
+		return true;
+	};
+	auto CursorRay = [&](FVector& Origin, FVector& Dir)
+	{
+		if (!ReviewCursor.IsSet()) return PC->DeprojectScreenPositionToWorld(MouseX, MouseY, Origin, Dir);
+		const double Reach = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * .5f));
+		Origin = Camera->GetComponentLocation();
+		Dir = (Camera->GetForwardVector() + Camera->GetRightVector() * ((ReviewCursor->X * 2. - 1.) * Reach)
+			+ Camera->GetUpVector() * ((1. - ReviewCursor->Y * 2.) * Reach * 9. / 16.)).GetSafeNormal();
+		return true;
+	};
+	if (bAllowMouseAim && CameraStyle == ECameraStyle::Tactical25D && ReadCursor())
+	{
+		AimCursorScreen = FVector2D(MouseX, MouseY);
 		FVector RayOrigin, RayDir;
-		if (PC->DeprojectScreenPositionToWorld(MouseX, MouseY, RayOrigin, RayDir) && FMath::Abs(RayDir.Z) > 0.001f)
+		if (CursorRay(RayOrigin, RayDir) && FMath::Abs(RayDir.Z) > 0.001f)
 		{
 			const float T = -RayOrigin.Z / RayDir.Z;
 			if (T > 0.f)
@@ -1200,19 +1230,17 @@ void AFighterPawn::Tick(float DeltaTime)
 						}
 					}
 				}
-				bHasMouseAim = !bKeyboardSteering;
+				bHasMouseAim = true;
 			}
 		}
 	}
-	else if (bAllowMouseAim && CameraStyle == ECameraStyle::ActionChase && PC->GetMousePosition(MouseX, MouseY))
+	else if (bAllowMouseAim && CameraStyle == ECameraStyle::ActionChase && ReadCursor())
 	{
 		int32 VPW = 0, VPH = 0;
-		PC->GetViewportSize(VPW, VPH);
-		const FVector2D Cursor(MouseX, MouseY);
-		if (!FMath::IsNearlyZero(KeyYaw)) bKeyboardSteering = true;
-		else if (FVector2D::DistSquared(Cursor, AimCursorScreen) > 4.f) bKeyboardSteering = false;
-		AimCursorScreen = Cursor;
-		if (!bKeyboardSteering && VPW > 0)
+		if (ReviewCursor.IsSet()) VPW = 1600;
+		else PC->GetViewportSize(VPW, VPH);
+		AimCursorScreen = FVector2D(MouseX, MouseY);
+		if (VPW > 0)
 		{
 			const float NormX = (MouseX - VPW * 0.5f) / FMath::Max(1.f, VPW * 0.35f);
 			const float Deadzone = 0.08f;
@@ -1221,10 +1249,9 @@ void AFighterPawn::Tick(float DeltaTime)
 				const float Sign = FMath::Sign(NormX);
 				const float Mag = FMath::Clamp((FMath::Abs(NormX) - Deadzone) / (1.f - Deadzone), 0.f, 1.f);
 				KeyYaw = Sign * Mag;
-				Slide = KeyYaw;
 			}
 			FVector RayOrigin, RayDir;
-			if (PC->DeprojectScreenPositionToWorld(MouseX, MouseY, RayOrigin, RayDir))
+			if (CursorRay(RayOrigin, RayDir))
 			{
 				// Fire where the cursor points. Converge on a hull or lead marker beneath it.
 				WorldAimPoint = RayOrigin + RayDir * 36000.;
@@ -1249,6 +1276,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 
 	float TurnVisualSign = KeyYaw;
+	const float YawBefore = GetActorRotation().Yaw;
 	if (IsFlipping())
 	{
 		TurnVisualSign = Slide = 0.f;
@@ -1266,27 +1294,38 @@ void AFighterPawn::Tick(float DeltaTime)
 			const FRotator Desired(0.f, ToAim.Rotation().Yaw, 0.f);
 			const float Diff = FMath::FindDeltaAngleDegrees(Cur.Yaw, Desired.Yaw);
 			TurnVisualSign = FMath::Clamp(Diff / 45.f, -1.f, 1.f);
-			Slide = FMath::Sign(Diff) * FMath::Clamp((FMath::Abs(Diff) - 5.f) / 40.f, 0.f, 1.f);
 			const FRotator Next = FMath::RInterpConstantTo(Cur, Desired, Dt, YawRateDeg * 1.45f);
 			SetActorRotation(FRotator(0.f, Next.Yaw, 0.f));
 		}
 	}
 
+	// Carry momentum round with the nose, so the ship goes where it points.
+	if (!IsFlipping())
+	{
+		const float Turned = FMath::FindDeltaAngleDegrees(YawBefore, float(GetActorRotation().Yaw));
+		Velocity = Velocity.RotateAngleAxis(Turned * Cfg.PlayerTurnGrip, FVector::UpVector);
+	}
+
 	// Independent horizontal speed budget.
 	const bool bThrust = ActionDown(EFlightAction::Thrust, EKeys::W, EKeys::Up);
 	const bool bBrake = ActionDown(EFlightAction::Brake, EKeys::S, EKeys::Down);
-	const float Strafe = Slide * Cfg.PlayerMouseSlide;
+	const float Strafe = Slide;
 	CurrentStrafe = FMath::FInterpTo(CurrentStrafe, Strafe, Dt, 12.f);
 
 	// Tilt the mesh, keeping thrust and steering horizontal.
 	int32 Lift = int32(ActionDown(EFlightAction::Climb, EKeys::E)) - int32(ActionDown(EFlightAction::Dive, EKeys::Q));
 	if (Menu && Menu->IsElevationInverted()) Lift = -Lift;
 	const float Height = GetActorLocation().Z;
-	const float NextHeight = FlightCombat::StepAltitude(Height, VerticalVelocity, Lift, Dt);
-	// Chase view also tips the nose toward the cursor.
-	const float CursorPitch = bHasMouseAim && CameraStyle == ECameraStyle::ActionChase
-		? FMath::Clamp(static_cast<float>((WorldAimPoint - GetActorLocation()).Rotation().Pitch) * .6f, -14.f, 14.f) : 0.f;
-    VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, FMath::Clamp(VerticalVelocity*.0028f + CursorPitch,-24.f,24.f), Dt, 10.f);
+	// In chase view forward flight follows the nose: point above or below the horizon
+	// and the ship climbs or dives along that line. E/Q override it at any speed.
+	const float NosePitch = IsFlipping() ? 0.f : GetNosePitch();
+	const float ClimbRate = FMath::Max(1.f, FlightCombat::GetPilotClimbRate());
+	const float Ahead = FMath::Max(0., FVector::DotProduct(Velocity, GetActorForwardVector()));
+	const float FlyGoal = Lift ? 0.f : FMath::Clamp(Ahead * FMath::Sin(FMath::DegreesToRadians(NosePitch)) / ClimbRate, -1.f, 1.f);
+	FlyLift = FMath::FInterpTo(FlyLift, FlyGoal, Dt, 9.f);
+	if (FMath::Abs(FlyLift) < .004f) FlyLift = 0.f;
+	const float NextHeight = FlightCombat::StepAltitude(Height, VerticalVelocity, Lift ? float(Lift) : FlyLift, Dt);
+    VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, FMath::Clamp(VerticalVelocity*.0028f*(Lift ? 1.f : .3f) + NosePitch*.8f,-24.f,24.f), Dt, 10.f);
     if (Lift && Lift != LastLift)
     {
         UBattleAudio::PlayLocal(GetWorld(), TEXT("AltitudeShift"), .12f, .35f, Lift > 0 ? 1.12f : .86f);
@@ -1384,7 +1423,7 @@ void AFighterPawn::Tick(float DeltaTime)
 		{
 			// Flatten the view away from the centre plane to keep the space ahead in frame.
 			const float Ratio = GetActorLocation().Z / FMath::Max(1.f, FlightCombat::GetPilotAltitude());
-			const float Pitch = -15.f + FMath::Abs(Ratio) * (Ratio > 0.f ? 4.f : 5.f);
+			const float Pitch = ChasePitch + FMath::Abs(Ratio) * 2.5f;
 			CameraBoom->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
 		}
 		if (CameraShakeStrength > 1.f)

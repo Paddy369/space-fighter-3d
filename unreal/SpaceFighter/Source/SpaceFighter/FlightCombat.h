@@ -19,7 +19,7 @@ namespace FlightCombat
     float GetTwinLaserRange();
 
     // Integrate the exponential exactly so identical inputs coast the same distance at 30 and 60 Hz.
-    inline float StepAltitude(float Height, float& Velocity, int32 Direction, float Dt)
+    inline float StepAltitude(float Height, float& Velocity, float Direction, float Dt)
     {
         const float Limit = GetPilotAltitude();
         if (!Direction && GetAutoReturnToPlane())

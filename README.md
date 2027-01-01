@@ -103,8 +103,8 @@ ahead as you fly. Chase view banks and pulls back under boost. In **Esc →
 Options**, **Music Volume** adjusts the adaptive score independently of
 effects and defaults to 65%.
 
-- **Mouse** swings the nose, slides the ship sideways into the turn and aims the guns in both cameras
-- **A / D** turn without sliding
+- **Mouse** turns the ship and aims the guns. In chase view, flying forward also climbs or dives toward the crosshair
+- **A / D** slide left or right without moving your aim (they steer instead when mouse aim is off)
 - **X** flies a half loop and leaves at full speed on the opposite heading (2.5 s cooldown, guns cold during the loop)
 - **E / Q** hold to climb or dive, then coast to a stop
 - **W / S** thrust & retro-brake
@@ -123,7 +123,7 @@ effects and defaults to 65%.
 
 ### Campaign progression
 
-In Defilers, the first Darts arrive at least 445 m away. Slide with the mouse
+In Defilers, the first Darts arrive at least 445 m away. Slide with A / D
 against the straight green pulses. A pink arrow warns when a seeker tracks your
 ship. Boost across its path to break the lock. Orange rockets accelerate
 in a straight line after launch. Destroying hostiles drops shield boosts,
