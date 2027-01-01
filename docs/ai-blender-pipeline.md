@@ -1,6 +1,9 @@
 # AI + Blender Hard-Surface Ship Pipeline (Option A)
 
-This document defines the rebuilt 4-stage pipeline for turning Gemini concept renders (`images/alien_renders/*.jpeg`) into game-ready hard-surface spacecraft for **Unreal Engine 5.9**.
+This document defines the rebuilt 4-stage pipeline for turning Gemini concept
+renders (`images/alien_renders/*.jpeg`, `images/terrans_renders/`) and
+multi-view AI FBX/GLB meshes into game-ready hard-surface spacecraft for
+**Unreal Engine 5.9**.
 
 > **Why we rebuilt this pipeline:** An independent forensic audit found that the previous single-view TRELLIS.2 + procedural Blender script pipeline suffered from:
 > 1. `smart_project(55°)` shattering decimated hulls into 8k–13k UV islands (**2.1–7.5% UV coverage**, destroying 93–98% of texture pixels).
@@ -115,14 +118,36 @@ python3 tools/ship_pipeline.py --ship vesper --stage inspect
 
 ---
 
-## Capital-Ship Material Layering (81–146 m) in UE 5.9
+## Terran FBX Refinement Pipeline (`blender/refine_terran_ship.py`)
+
+Terran AI-generated FBX models (`build/ai_ships/models_fbx/*.fbx`) follow a
+dedicated non-destructive Blender 5.2 refinement and 4K PBR self-baking path
+that enforces the exact same Stage 4 QA and binary glTF gates:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/refine_terran_ship.py -- --ship <key>
+blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py -- \
+  --blend build/ai_ships/<key>/<key>.blend \
+  --out build/ai_ships/<key>/qa \
+  --published build/published/<key>
+```
+
+Key behaviour:
+- **Orientation & scale:** Rotates source FBXs to `+X` forward / `+Z` up and scales to exact `fleet/catalog.py` length.
+- **Symmetry mirroring (`--mirror-side`):** Asymmetric source meshes (`bulwark`, `haven`) are bisected cleanly at `Y = 0` keeping the cleaner starboard (`-Y`) side and mirrored across `Y` before UV unwrap and baking.
+- **4K PBR baking & LODs:** Cleans non-manifold geometry, generates `LOD0` + `LOD1` (`ratio <= 0.45`), chart-clusters UVs (`coverage >= 55%`, `islands <= 500`), bakes 4K `BaseColor`, `ORM`, and `Normal` maps with explicit `UVMap` links and glTF `occlusionTexture`, transfers catalog sockets and convex `UCX_*` hulls, and writes `build/published/<key>/`.
+- **Automated regression gate:** `tests/test_ai_pipeline_gates.py` (`test_built_terran_ships_pass_qa_and_glb_gates`) validates all 13 catalog Terran FBX ships (`hornet` through `outpost`).
+
+---
+
+## Capital-Ship Material Layering (58–155 m) in UE 5.9
 
 Never cram a 146 m carrier into a single unique 2K texture. Capitals combine their ship-specific macro `BaseColor`/`ORM`/`Normal` maps with seamless tileable `1024×1024` hard-surface detail maps (`T_HullDetail_Normal.png`, `T_HullDetail_Roughness.png` from `tools/make_hull_detail_textures.py`) via `/Game/Materials/M_CapitalHull_Master`.
 
-After importing a capital ship (`>= 50 m`), `tools/ship_pipeline.py --ship <key> --stage ue` automatically runs `unreal/apply_capital_detail.py` to create `MI_<Ship>_CapitalHull` with `DetailTiling = max(8.0, length_m / 6.0)`.
+After importing capital ships, `unreal/apply_capital_detail.py` (invoked automatically by `tools/ship_pipeline.py --stage ue` and `tools/build_windows.ps1 -Published`) creates `MI_<Ship>_CapitalHull` with `DetailTiling = max(8.0, length_m / 6.0)` across all **10 Katuri and Terran capitals** (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
 
 ---
 
 ## Vertical Slice Rule
 
-Always complete and visually approve **one hero ship (`vesper`)** end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch generation on the remaining 11 Katuri ships.
+Always complete and visually approve one representative hero ship end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch refinement on a new faction set. Both the 12 Katuri non-starbase ships and the 13 Terran FBX ships have completed this pipeline and are published under `build/published/`.

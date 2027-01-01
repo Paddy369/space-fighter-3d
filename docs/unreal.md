@@ -152,6 +152,9 @@ folder is ignored by Git.
   materials. `unreal/build_materials.py` embeds the code in `unreal/shaders/`
   directly into the assets. To rebuild an individual material, pass
   `--env SF_MATERIALS=space_backdrop` to the material build command.
+  `unreal/apply_capital_detail.py` applies `M_CapitalHull_Master` detail
+  instances to all 10 Katuri and Terran capitals
+  (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
 - **`/Game/Materials/Hull/`** contains 16 instances of `M_FleetHull`.
   Rebuild these with `--env SF_MATERIALS=fleet_hull`. The catalog applies
   the instances to the standard finish slots defined in `fleet/model.py`.
@@ -187,7 +190,7 @@ folder is ignored by Git.
   `tools/make_mac_icon.py` generates `unreal/SpaceFighter/Build/Mac/Application.icns`
   for macOS and `unreal/SpaceFighter/Build/Windows/Application.ico` for Windows
   (both tracked in Git). On Windows 11, see the [Windows build guide](windows.md)
-  and run `tools\build_windows.ps1 -Package -SelfReview` after cloning.
+  and run `tools\build_windows.ps1 -Published -Package` after syncing.
 
 ## 2.5D Flight & combat controls
 
@@ -199,11 +202,13 @@ folder is ignored by Git.
 | `Shift` | Afterburner boost (FOV kick & plasma plumes) |
 | `Scroll` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) |
 | `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
-| `Left Click` / `Space` | Fire primary plasma cannons (converges onto lead pip) |
+| `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` / `F` | Fire overcharged twin salvo |
+| `F1`–`F4` / `Tab` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
 | `T` / `Middle Click` | Lock / cycle nearest hostile target |
 | `[` / `]` | Cycle player hull across all 27 imported vessels |
 | `1–9, 0` / `PageUp` / `PageDown` | Jump to Missions 1–10 anytime |
+| `P` | Pause and view controls & credits |
 | `Space` / `Enter` | Skip opening cutscene or advance on victory |
 | `R` | Restart current mission / reset arena |
 

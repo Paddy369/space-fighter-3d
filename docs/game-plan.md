@@ -15,39 +15,50 @@ jump to any of the 10 missions through **Apocalypse Now**.
 
 ## Last verified checkpoint
 
-- **Full 27-vessel fleet complete.** All 14 Terran (including the orbital
-  `Outpost`, 155 m, and `Terran Earth Starbase / Fortress`, 210 m) and 13
-  Katuri (including the `Citadel` defender, 140 m, and `Starbase 69`, 195 m)
-  vessels have original geometry, LOD0/LOD1, convex UCX hulls, named sockets,
-  and editable [Blender masters](../art/ships/). The [reference map](art-direction.md)
-  links each vessel to its Realspace 2 atlas coordinates.
-- **Portable & Blender verification passed.** `python3 -m unittest discover -s tests -v`
-  passes all 8 tests (closed meshes, connected parts, unobstructed firing /
-  exhaust / bay rays, LOD ratios, material/triangle budgets, UCX hulls, carrier
-  launch vectors). Blender 5.2.5 LTS built, saved, reopened and published all
-  27 masters; `blender/verify.py` passed every file under `build/published/`.
-- **UE 5.9 authored shaders, 6 worlds, Saturn rings & audio.**
-  - `unreal/build_materials.py` embeds the shaders for directional Webb skies,
-    moving cloud layers, surface relief, sunlit rings and night-side cities.
-  - `tools/build_media_textures.swift` converts the [Webb and planetary maps](../ASSETS_CREDITS.md)
-    for `unreal/import_textures.py` and creates the two alien ocean worlds.
-  - `tools/master_audio.py` and `unreal/import_audio.py` mix and import 40
-    sounds, including three cannon takes, positional shots and stereo drive loops.
+- **Full 27-vessel fleet & 4K PBR ship pipeline complete.** All 14 Terran
+  (including the orbital `Outpost`, 155 m, and `Terran Earth Starbase / Fortress`,
+  210 m) and 13 Katuri (including the `Citadel` defender, 140 m, and
+  `Starbase 69`, 195 m) vessels have LOD0/LOD1, convex UCX hulls, named sockets,
+  and editable [Blender masters](../art/ships/). All 12 Katuri non-starbase
+  vessels and 13 Terran FBX ships (`hornet`–`outpost`) have been refined and
+  4K PBR-baked via [the AI + Blender pipeline](ai-blender-pipeline.md), with
+  `M_CapitalHull_Master` detail layering applied across all 10 Katuri and Terran
+  capitals (`unreal/apply_capital_detail.py`).
+- **Portable, AI pipeline & media verification passed.**
+  `python3 -m unittest discover -s tests -v` passes all **25 tests** (closed
+  meshes, connected parts, unobstructed firing/exhaust/bay rays, LOD ratios,
+  material/triangle budgets, UCX hulls, carrier launch vectors, Katuri/Terran
+  AI QA & glTF gates, shader/material/texture/font/audio bank contracts, and
+  source checksums). `blender/verify.py` passes all 27 published ships.
+- **Audiovisual upgrade complete ([full log](av-upgrade-progress.md)).**
+  - **21 parent materials** (`unreal/build_materials.py`) + **16 LivePBR hull
+    finish instances** (`MI_*` under `/Game/Materials/Hull/`), 6 Webb skies,
+    **7 textured worlds** (`Earth`, `SiriusPrime`, `Tarymar`, `Centauri`,
+    `Saturn`, `Moon`, `Mars`), moving clouds, Saturn's rings, night lights,
+    64-frame ray-marched blast atlas (`T_BlastVolume`), and hexagonal shields.
+  - `tools/master_audio.py` and `unreal/import_audio.py` mix and import **40
+    inline 48 kHz PCM sounds** (including 3 cannon takes, spatialized weapons,
+    flybys, and stereo `Engine`, `Afterburner`, and `AmbientSpace` loops).
   - `unreal/fix_ship_materials.py` disables Nanite on all 27 imported ship
-    meshes so Blender PBR materials render cleanly in-game (`0` Nanite usage
-    warnings).
-  - `/Game/Maps/MissionOne` includes an unbound `PostProcessVolume` with locked
-    exposure (`min/max = 1.0`, `bias = 0.0`), motion blur disabled (`0.0`), HDR
-    bloom (`0.68`, threshold `1.08`), and subtle vignette (`0.26`).
-- **Dual-suite visual & telemetry self-review pipeline.**
-  `tools/self_review.py` supports `--suite core` (7 shots across Missions 1–3,
-  both cameras, and hero close-up) and `--suite campaign` (8 shots across
-  Missions 4–10 and colossal starbases close-up) at `1600×900`, verifying log
-  hygiene, FPS, Z-drift, loaded materials, and cutscene state transitions:
-  - Editor `campaign_pass2`: **62.01 FPS** (16.13 ms), **8/8 PASS**, **0.0 cm** Z-drift, **11/11** materials, **0** compile/Nanite issues, Saturn rings softened (`lum=0.376`).
-  - Editor `core_final`: **62.88 FPS** (15.9 ms), **7/7 PASS**, **0.0 cm** Z-drift, **11/11** materials, **0** compile/Nanite issues.
-  - Desktop Shipping `desktop_core_10m`: **64.16 FPS** (15.58 ms), **7/7 PASS**, **0.0 cm** Z-drift, **11/11** materials, **0** compile/Nanite issues.
-  - Desktop Shipping `desktop_campaign_10m`: **63.17 FPS** (15.83 ms), **8/8 PASS**, **0.0 cm** Z-drift, **11/11** materials, **0** compile/Nanite issues.
+    meshes (`0` Nanite usage warnings).
+  - Bundled `Chakra Petch` and `Barlow Semi Condensed` HUD typefaces staged as
+    UFS (`Content/Fonts/`) with pause guide (`P`).
+- **Realspace 2 combat parity & flight checks ([gap audit](rs2-gap-audit.md)).**
+  - Implemented incoming-fire interception, collision exclusions, pink boomerang
+    seekers, straight-shot lead vs pursuit separation, guided AI rockets,
+    4 pilot weapon modes (`Pulse`, `Beam`, `Bolt`, `Rockets` + Double Fire),
+    5 drifting/bouncing powerups, hull contact damage, and Missions 1–10 fleet
+    carry-over (`FleetForMission2`–`FleetForMission10`).
+  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 6.
+- **Multi-suite visual self-review & cross-platform Shipping packages.**
+  `tools/self_review.py` supports `--suite core`, `campaign`, `effects`,
+  `instruments`, and `fleet` (verified 36/36 `terran_fbx_fleet` frames at
+  66.63 FPS on macOS, 21/21 materials, 0 compile/Nanite errors).
+  - **macOS Shipping app:** built and verified under `build/mac-package-av/`
+    and `/Users/paddy369/Desktop/Space Fighter 3D.app`.
+  - **Windows 11 Shipping `.exe`:** compiled, imported with all 27 published
+    ships, verified, and packaged via `tools/build_windows.ps1 -Published -Package`
+    into `build\win64-package\SpaceFighter.exe` (see [Windows 11 guide](windows.md)).
 - **Crisp 2.5D flight, carrier launches & station clearance.** `AFighterPawn`
   and `AAIShip` stay locked to `Z = 0` with smooth 3D visual banking,
   station-clearance steering around colossal starbases/outposts, outer-ring
@@ -81,11 +92,15 @@ jump to any of the 10 missions through **Apocalypse Now**.
 
 ## Next steps
 
-1. **Interactive playtest & balance pass.** Play Missions 1–10 end-to-end and
-   tune wave pacing, transport speed/HP in M4/M7, and colossal starbase shield
-   pools.
-2. **Audio & Niagara VFX polish.** Add looping engine hum, boost roar, and
-   optional Niagara trails/explosions layered over the existing authored shaders.
-3. **Windows 11 cook & fleet sheet update.** Cook/package on Windows 11 with
-   UE 5.9 + VS 2022, and optionally regenerate `docs/fleet.jpg` to show all 27
-   hulls (current sheet shows 25).
+1. **Remaining Realspace 2 parity items ([gap audit](rs2-gap-audit.md)).**
+   Finish open P0/P1 items: independent per-mount AI timers & durability tuning
+   (`C7`/`C8`), destructible station mounts & exact carrier launch quotas
+   (`C11`), destructible planets (`M1`), meteor hazards (`M2`), Missions 7–10
+   waypoint scripting (`M3`), difficulty tiers (`M4`), high scores (`M5`), and
+   title/menu flow (`M6`).
+2. **Interactive playtest & balance pass.** Play Missions 1–10 end-to-end on
+   both macOS and Windows `SpaceFighter.exe` and tune wave pacing, transport
+   speed/HP in M4/M7, and colossal starbase shield pools.
+3. **Presentation polish & fleet sheet refresh.** Optionally add background
+   music sequencing (`P3`), classic radar polish (`P2`), and regenerate
+   `docs/fleet.jpg` to show all 27 current hulls (current sheet shows 25).

@@ -219,14 +219,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_flight.ps1 -Fps 
 
 The check runs the MissionOne map headlessly. It watches each intro, checks
 the handoff, flies an automated pilot using the ship's weapons and cooldowns,
-and requires enemy fire, a successful escort and victory in all three missions.
-After each win it restarts, skips the briefing and destroys the allied fleet
-to verify defeat. Finally two coincident bolts must cross an ally and both hit
-the target. The check also validates the first wave's distance, arrival
-collision state, pulse speed, seeker steering and rocket acceleration.
+and requires enemy fire (except unarmed M4 transports), a successful escort
+and victory across Missions 1–6. After each of Missions 1–3 it restarts, skips
+the briefing and destroys the allied fleet to verify defeat. Finally two
+coincident bolts must cross an ally and both hit the target. The check also
+validates the first wave's distance, arrival collision state, pulse speed,
+seeker steering, rocket acceleration, interception, weapon modes and powerups.
 It saves and reloads fleet rosters under temporary slot names and removes
 those slots on success. Player slots are named `FleetForMission2` through
-`FleetForMission4` in the game's Saved/SaveGames folder. Logs are written to `build/flight-<fps>.log`.
+`FleetForMission10` in the game's Saved/SaveGames folder. Logs are written to
+`build/flight-<fps>.log`.
 
 For a visual check, run `python tools/self_review.py --suite core --tag opening`.
 The screenshots use staged positions. Play with a mouse to judge difficulty

@@ -4,9 +4,11 @@ All 27 vessels from Realspace 2 — 14 Terran United Fleet (including the
 orbital Outpost and Earth Starbase) and 13 Katuri Empire (including the
 Citadel defender and Starbase 69) — built from original geometry with two
 visual traditions. Open the **[Blender masters](art/ships/)** to edit a hull,
+refine 4K PBR ships via the **[AI + Blender pipeline](docs/ai-blender-pipeline.md)**,
 build the offline 3D hangar, or launch the playable UE 5.9 **full 10-mission
-Realspace 2 campaign** with 2.5D combat, 6 authored worlds, Saturn's rings,
-carrier launches, and live overhead cutscenes.
+Realspace 2 campaign** with 2.5D combat, 6 Webb skies, 7 textured worlds,
+Saturn's rings, carrier launches, 40 spatialized audio cues, and live overhead
+cutscenes.
 
 [![Thirteen silver Terran vessels above twelve red Katuri vessels, with roles and lengths](docs/fleet.jpg)](docs/fleet.jpg)
 
@@ -82,30 +84,37 @@ Realspace 2 campaign**: **Defilers** (1), **The Gathering** (2),
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
-- **Left Click / Space** primary plasma cannons (aim the cursor at the gold lead ring)
+- **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click / F** overcharged twin salvo
+- **F1–F4 / Tab / Z / X** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **T / Middle Click** lock / cycle hostile target
 - **[ / ]** cycle all 27 hulls in FlightRange
 - **1–9, 0 / PageUp / PageDown** jump to Missions 1–10 anytime
+- **P** pause and view controls & credits
 - **Space / Enter** skip intro cutscene or advance on victory, **R** restart
 
-### Opening campaign
+### Campaign progression
 
 In Defilers, the first Darts arrive at least 445 m away. Use Q/E against
 the straight green pulses. A pink arrow warns when a seeker tracks your
 ship. Boost across its path to break the lock. Orange rockets accelerate
-in a straight line after launch.
+in a straight line after launch. Destroying hostiles drops shield boosts,
+Double Fire, and Beam/Bolt/Rocket ammunition pickups.
 
-Winning Missions 1–3 saves the surviving fleet for the next mission. In
-The Gathering, only ships that reach the gate carry forward. Returning
-ships are repaired and join the new reinforcements. Press 2, 3 or 4 to
-use the corresponding checkpoint after relaunch. Restarting restores
-that mission's starting fleet. Replaying and winning replaces the next
-mission's roster. A direct jump without a checkpoint gives you only the
-local reinforcements.
+Winning a mission saves the surviving fleet for the next mission across
+Missions 1–10 (`FleetForMission2` through `FleetForMission10`). In The
+Gathering, only ships that reach the gate carry forward. Returning ships
+are repaired and join the new reinforcements. Restarting restores that
+mission's starting fleet. Replaying and winning replaces the next mission's
+roster. A direct jump without a checkpoint gives you only the local
+reinforcements.
 
 See the [Unreal guide](docs/unreal.md) to compile, import, verify
 `FleetReview` and rebuild `MissionOne`. See the [Windows 11 guide](docs/windows.md)
-for cloning and building with `tools/build_windows.ps1`. See the
-[game plan](docs/game-plan.md), [art direction and source notes](docs/art-direction.md)
-and [contributor guidelines](AGENTS.md). The reference checkout is optional.
+for syncing and building `SpaceFighter.exe` with `tools/build_windows.ps1`.
+See the [Blender pipeline](docs/pipeline.md),
+[AI + Blender 4K PBR pipeline](docs/ai-blender-pipeline.md),
+[game plan](docs/game-plan.md), [RS2 gameplay audit](docs/rs2-gap-audit.md),
+[audiovisual upgrade log](docs/av-upgrade-progress.md),
+[art direction](docs/art-direction.md), and [contributor guidelines](AGENTS.md).
+The reference checkout is optional.

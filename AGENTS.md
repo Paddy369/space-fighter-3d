@@ -5,8 +5,12 @@
 `fleet/catalog.py` registers each ship, faction, role and length. Edit hulls
 in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `fleet/geometry.py` and finishes in `fleet/model.py`. Blender scripts live in
-`blender/`. The Unreal project and editor importer live in `unreal/`.
-See `docs/art-direction.md` before designing a new silhouette.
+`blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
+`blender/refine_terran_ship.py`, and `blender/qa_render.py`). The Unreal
+project and editor importer live in `unreal/`. Cross-platform build, review,
+and sync tools live in `tools/`. See `docs/art-direction.md` before designing
+a new silhouette, `docs/ai-blender-pipeline.md` for refined 4K PBR ships, and
+`docs/windows.md` for remote Windows builds.
 
 ## Build and inspect
 
@@ -36,6 +40,15 @@ Run `python3 -m unittest discover -s tests -v`. Put regression cases in
 `tests/test_*.py` using `unittest`. Every catalogue entry must pass mesh,
 scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
+
+## Documentation
+
+Keep documentation up to date after every change. Whenever you alter ship
+pipelines, Blender/Unreal scripts, build or sync workflows, controls,
+campaigns, test suites, or project milestones, update the affected docs
+(`README.md`, `docs/*.md`, and `AGENTS.md`) in the same task before
+committing. Remove or revise stale counts, obsolete workarounds, and
+completed next-step items so the docs always reflect the current repository.
 
 ## Commits and pull requests
 
