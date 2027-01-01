@@ -272,6 +272,8 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 		HullMesh->SetRelativeScale3D(FVector(FShipCatalog::GetAll()[CurrentShipIndex].ModelScale * FSpaceGameConfig::Get().GlobalShipScale));
 	}
 	LockedTarget.Reset();
+	RecentLocks.Reset();
+	LockCycleTimer = 0.f;
 	ApplyCameraStyle();
 }
 
@@ -512,8 +514,7 @@ void AFighterPawn::EnsureValidTarget()
 	}
 	LockedTarget.Reset();
 
-	float BestDistSq = TNumericLimits<float>::Max();
-	const FVector MyLoc = GetActorLocation();
+	float BestScore = TNumericLimits<float>::Max();
 	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 	{
@@ -521,10 +522,10 @@ void AFighterPawn::EnsureValidTarget()
 		{
 			AAIShip* Ship = Ptr.Get();
 			if (!Ship || Ship->bDestroyed || Ship->bEscaped || Ship->bArriving || Ship->bCutsceneShip) continue;
-			const float D = FVector::DistSquared(MyLoc, Ship->GetActorLocation());
-			if (D < BestDistSq)
+			const float D = TargetScore(*Ship);
+			if (D < BestScore)
 			{
-				BestDistSq = D;
+				BestScore = D;
 				LockedTarget = Ship;
 			}
 		}
@@ -533,10 +534,10 @@ void AFighterPawn::EnsureValidTarget()
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
 		if (It->bDestroyed || It->bEscaped || It->bArriving || It->bCutsceneShip || It->Faction == CurrentFaction) continue;
-		const float D = FVector::DistSquared(MyLoc, It->GetActorLocation());
-		if (D < BestDistSq)
+		const float D = TargetScore(**It);
+		if (D < BestScore)
 		{
-			BestDistSq = D;
+			BestScore = D;
 			LockedTarget = *It;
 		}
 	}
@@ -572,25 +573,64 @@ void AFighterPawn::CycleTargetLock()
 		LockedTarget.Reset();
 		return;
 	}
-	const FVector MyLoc = GetActorLocation();
-	Hostiles.Sort([MyLoc](const AAIShip& A, const AAIShip& B)
-	{
-		return FVector::DistSquared(MyLoc, A.GetActorLocation()) < FVector::DistSquared(MyLoc, B.GetActorLocation());
-	});
-
-	// Cycle cleanly through the nearest enemies (configurable range and count).
+	// Best first. Each further tap steps on to the next one. After a short pause the
+	// next tap starts over from whatever the pilot is now looking at.
 	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
-	const float NearbyRangeSq = FMath::Square(Cfg.TargetCycleNearbyRange);
+	const FVector MyLoc = GetActorLocation();
+	const float NearbySq = FMath::Square(Cfg.TargetCycleNearbyRange);
+	TArray<TPair<float, AAIShip*>> Ranked;
 	int32 NearbyCount = 0;
-	for (const AAIShip* H : Hostiles)
+	for (AAIShip* Ship : Hostiles)
 	{
-		if (FVector::DistSquared(MyLoc, H->GetActorLocation()) <= NearbyRangeSq) ++NearbyCount;
-		else break;
+		Ranked.Emplace(TargetScore(*Ship), Ship);
+		if (FVector::DistSquared(MyLoc, Ship->GetActorLocation()) <= NearbySq) ++NearbyCount;
 	}
-	const int32 PoolSize = FMath::Min(Hostiles.Num(), FMath::Clamp(NearbyCount, Cfg.TargetCycleMinCount, Cfg.TargetCycleMaxCount));
-	const int32 CurIdx = Hostiles.IndexOfByKey(LockedTarget.Get());
-	const int32 NextIdx = (CurIdx == INDEX_NONE || CurIdx >= PoolSize - 1) ? 0 : (CurIdx + 1);
-	LockedTarget = Hostiles[NextIdx];
+	Ranked.Sort([](const TPair<float, AAIShip*>& A, const TPair<float, AAIShip*>& B) { return A.Key < B.Key; });
+	Ranked.SetNum(FMath::Min(Ranked.Num(), FMath::Clamp(NearbyCount, Cfg.TargetCycleMinCount, Cfg.TargetCycleMaxCount)));
+
+	AAIShip* Current = LockedTarget.Get();
+	if (LockCycleTimer <= 0.f) RecentLocks.Reset();
+	LockCycleTimer = 1.8f;
+	if (Current) RecentLocks.AddUnique(Current);
+	auto NextFresh = [&]() -> AAIShip*
+	{
+		for (const auto& Entry : Ranked)
+			if (!RecentLocks.Contains(Entry.Value)) return Entry.Value;
+		return nullptr;
+	};
+	AAIShip* Next = NextFresh();
+	if (!Next)
+	{
+		// Every candidate has had a turn, so wrap around.
+		RecentLocks.Reset();
+		if (Current) RecentLocks.Add(Current);
+		Next = NextFresh();
+	}
+	if (Next)
+	{
+		LockedTarget = Next;
+		RecentLocks.AddUnique(Next);
+	}
+}
+
+// Lower is better: distance, stretched by how far the ship sits from the line of sight.
+float AFighterPawn::TargetScore(const AAIShip& Ship) const
+{
+	const FVector Here = GetActorLocation();
+	const FVector To = Ship.GetActorLocation() - Here;
+	const FVector Look = bHasMouseAim ? (WorldAimPoint - Here).GetSafeNormal2D() : GetActorForwardVector();
+	const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(To.GetSafeNormal2D(), Look), -1., 1.)));
+	float Score = (To.Size() + 2500.f) * (1.f + 5.f * FMath::Square(Angle / 60.f));
+	// Pointing straight at a ship beats a closer one off to the side.
+	if (bHasMouseAim)
+	{
+		const bool bUnderCursor = CameraStyle == ECameraStyle::Tactical25D
+			? FVector::Dist2D(WorldAimPoint, Ship.GetActorLocation()) < FMath::Max(2200.f, Ship.GetShipLengthCm() * .6f)
+			: FMath::PointDistToSegment(Ship.GetActorLocation(), Here, Here + (WorldAimPoint - Here).GetSafeNormal() * 90000.)
+				< FMath::Max(900.f, Ship.GetShipLengthCm() * .6f);
+		if (bUnderCursor) Score *= .2f;
+	}
+	return Score;
 }
 
 float AFighterPawn::GetActiveProjectileSpeed() const
@@ -1012,6 +1052,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	DoubleFireTimer = FMath::Max(0.f, DoubleFireTimer - Dt);
 	PickupBannerTimer = FMath::Max(0.f, PickupBannerTimer - Dt);
 	FlipCooldownTimer = FMath::Max(0.f, FlipCooldownTimer - Dt);
+	LockCycleTimer = FMath::Max(0.f, LockCycleTimer - Dt);
 	TimeSinceHit += Dt;
 	TimeSinceBoost += Dt;
     StrafeTapTimer -= Dt;

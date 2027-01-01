@@ -76,6 +76,16 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (!FlightCombat::HullsOverlap3D(FVector(0, 0, 0), 0.f, CapExt, FVector(3000.f, 0, 0), PilotExt))
                 return Fail(TEXT("same-plane hull contact failed to register collision"));
 
+            // A ship ahead must outrank a closer one behind the pilot.
+            const FVector Here = Player->GetActorLocation();
+            AAIShip* Ahead = SpawnFleetShip(TEXT("dart"), EShipFaction::Terran, Here + FVector(20000, 2000, 0), FRotator::ZeroRotator, false);
+            AAIShip* Behind = SpawnFleetShip(TEXT("dart"), EShipFaction::Terran, Here + FVector(-9000, 0, 0), FRotator::ZeroRotator, false);
+            Player->bHasMouseAim = false;
+            if (!Ahead || !Behind || Player->TargetScore(*Ahead) >= Player->TargetScore(*Behind))
+                return Fail(TEXT("target ranking ignored the line of sight"));
+            Ahead->Destroy();
+            Behind->Destroy();
+
             Player->EnsureValidTarget();
             Key(EKeys::Tab, true);
             Key(EKeys::E, true);

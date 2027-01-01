@@ -113,7 +113,7 @@ effects and defaults to 65%.
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click** overcharged twin salvo
 - **F1–F4 / Z / F** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
-- **Tab / T / Middle Click** lock / cycle nearest hostile targets
+- **Tab / T / Middle Click** lock the enemy you are looking at, favouring close ships ahead. Tap again for the next best
 - **[ / ]** cycle all 28 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
 - **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Enter** to launch

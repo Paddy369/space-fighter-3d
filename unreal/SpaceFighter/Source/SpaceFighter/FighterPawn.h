@@ -213,6 +213,7 @@ private:
 	void FirePrimary();
 	void FireSalvo();
 	void CycleTargetLock();
+	float TargetScore(const AAIShip& Ship) const;
 	void UpdateDriveAudio(float Dt);
 	void UpdateExhaustVisuals(float Throttle, bool bBoostActive, float Strafe = 0.f);
 	FVector GetAimDirection(FVector* OutConvergencePoint = nullptr) const;
@@ -248,6 +249,8 @@ private:
     int32 LastLift = 0;
     bool bBoostEmpty = false;
     TWeakObjectPtr<AAIShip> LastLock;
+	TArray<TWeakObjectPtr<AAIShip>> RecentLocks;
+	float LockCycleTimer = 0.f;
 	float FireTimer = 0.f;
 	float SalvoTimer = 0.f;
 	float CurrentThrottle = 0.3f;

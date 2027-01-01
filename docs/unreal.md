@@ -315,7 +315,7 @@ folder is ignored by Git.
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Z` / `F` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
-| `Tab` / `T` / `Middle Click` | Lock / cycle through nearest hostile targets |
+| `Tab` / `T` / `Middle Click` | Lock the best target by line of sight and distance (ships under the cursor first). Repeat within 1.8 s for the next one |
 | `[` / `]` | Cycle all 28 hulls in FlightRange |
 | `M` | Open the chooser or return to the previous screen |
 | Up / Down, Page Up / Page Down, wheel, row click | Browse missions while the world is paused |
