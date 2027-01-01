@@ -136,12 +136,14 @@ try {
         $ImportArgs = @("tools\run_unreal.py", "unreal\import_fleet.py")
         if ($UsePublished) {
             $ShipsRoot = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Generated\Ships"
-            Get-ChildItem -Path $ShipsRoot -Directory -Filter "Katuri_*" -ErrorAction SilentlyContinue | ForEach-Object {
-                $ShipDir = $_.FullName
-                $MeshName = "SM_" + $_.Name
-                foreach ($Sub in @((Join-Path $ShipDir "$MeshName\Textures"), (Join-Path $ShipDir "$MeshName\Materials"), (Join-Path $ShipDir "SourceLOD"))) {
-                    if (Test-Path $Sub) {
-                        Remove-Item -Path $Sub -Recurse -Force
+            foreach ($Pattern in @("Katuri_*", "Terran_*")) {
+                Get-ChildItem -Path $ShipsRoot -Directory -Filter $Pattern -ErrorAction SilentlyContinue | ForEach-Object {
+                    $ShipDir = $_.FullName
+                    $MeshName = "SM_" + $_.Name
+                    foreach ($Sub in @((Join-Path $ShipDir "$MeshName\Textures"), (Join-Path $ShipDir "$MeshName\Materials"), (Join-Path $ShipDir "SourceLOD"))) {
+                        if (Test-Path $Sub) {
+                            Remove-Item -Path $Sub -Recurse -Force
+                        }
                     }
                 }
             }
@@ -171,9 +173,9 @@ try {
             }
             Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
                 "tools\run_unreal.py", "unreal\apply_capital_detail.py",
-                "--env", "SF_CAPITAL_SHIP=manta,nautilus,calyx,citadel,chrysalis",
-                "--expect", "Applied capital detail shader to 5 capital ships"
-            )) -Label "Apply capital hull detail shader to 5 Katuri capitals"
+                "--env", "SF_CAPITAL_SHIP=manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost",
+                "--expect", "Applied capital detail shader to 10 capital ships"
+            )) -Label "Apply capital hull detail shader to 10 Katuri and Terran capitals"
         }
     }
 

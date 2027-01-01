@@ -8,10 +8,12 @@ import sys
 import unreal as ue
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from fleet.catalog import DESIGNS
+
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 MEL = ue.MaterialEditingLibrary
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
-MANIFEST = ROOT / "images" / "alien_renders" / "manifest.json"
 
 
 def _find_ship_textures(ship_folder: str):
@@ -49,12 +51,13 @@ def _load_ship_mesh(ship_folder: str, asset_name: str):
 
 
 def apply_to_ship(key: str):
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    if key not in manifest["ships"]:
+    if key not in DESIGNS:
         raise ValueError(f"Unknown ship key: {key}")
-    length_m = float(manifest["ships"][key]["length_m"])
-    asset_name = f"SM_Katuri_{key.title()}"
-    ship_folder = f"/Game/Generated/Ships/Katuri_{key.title()}"
+    design = DESIGNS[key]
+    length_m = float(design.length_m)
+    faction = design.faction
+    asset_name = f"SM_{faction}_{key.title()}"
+    ship_folder = f"/Game/Generated/Ships/{faction}_{key.title()}"
     mesh, mesh_path = _load_ship_mesh(ship_folder, asset_name)
 
     parent = ASSETS.load_asset("/Game/Materials/M_CapitalHull_Master")

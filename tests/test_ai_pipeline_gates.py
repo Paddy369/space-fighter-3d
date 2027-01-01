@@ -140,6 +140,28 @@ class AiPipelineGateTests(unittest.TestCase):
         if checked == 0:
             self.skipTest("No built Katuri ships found under build/ai_ships/")
 
+    def test_built_terran_ships_pass_qa_and_glb_gates(self):
+        ships = (
+            "hornet", "petrel", "kestrel", "dart", "corsair",
+            "anvil", "bulwark", "atlas", "halberd", "lancer",
+            "bastion", "haven", "outpost",
+        )
+        checked = 0
+        for ship in ships:
+            qa_path = ROOT / "build" / "ai_ships" / ship / "qa" / "qa_report.json"
+            if not qa_path.is_file():
+                continue
+            checked += 1
+            qa = json.loads(qa_path.read_text(encoding="utf-8"))
+            self.assertTrue(qa["checks_passed"], f"{ship} QA failed: {qa.get('failures')}")
+            self.assertTrue(qa["verify_glb_passed"], f"{ship} verify.py failed")
+            self.assertEqual(qa["lod0"]["non_manifold_edges"], 0, f"{ship} nm != 0")
+            self.assertLessEqual(qa["lod0"]["open_boundary_edges"], 50, f"{ship} open > 50")
+            self.assertTrue(qa["glb_checks"]["texcoord_valid"], f"{ship} invalid texCoord")
+            self.assertTrue(qa["glb_checks"]["has_occlusion_texture"], f"{ship} missing occlusionTexture")
+        if checked == 0:
+            self.skipTest("No built Terran ships found under build/ai_ships/")
+
 
 if __name__ == "__main__":
     unittest.main()

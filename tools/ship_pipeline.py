@@ -19,7 +19,10 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_PATH = ROOT / "images" / "alien_renders" / "manifest.json"
+MANIFEST_PATHS = (
+    ROOT / "images" / "alien_renders" / "manifest.json",
+    ROOT / "images" / "terrans_renders" / "manifest.json",
+)
 TRELLIS_DIR = ROOT / "build" / "tools" / "trellis-silicon"
 TRELLIS_BIN = TRELLIS_DIR / ".venv" / "bin" / "trellis-silicon"
 BLENDER_PY = Path("/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13")
@@ -34,7 +37,12 @@ from prep_stage1_views import validate_stage1_border  # noqa: E402
 
 
 def load_manifest():
-    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    merged = {"ships": {}}
+    for mp in MANIFEST_PATHS:
+        if mp.is_file():
+            data = json.loads(mp.read_text(encoding="utf-8"))
+            merged["ships"].update(data.get("ships", {}))
+    return merged
 
 
 def check_dinov3_access():

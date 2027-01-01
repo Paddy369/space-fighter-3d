@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from fleet.catalog import DESIGNS
 
-MANIFEST_PATH = ROOT / "images" / "alien_renders" / "manifest.json"
+MANIFEST_PATHS = (
+    ROOT / "images" / "alien_renders" / "manifest.json",
+    ROOT / "images" / "terrans_renders" / "manifest.json",
+)
 VENV_PY = ROOT / "build" / "tools" / "trellis-silicon" / ".venv" / "bin" / "python"
 
 
@@ -300,9 +303,16 @@ def build_contact_sheet(ship_key, out_dir: Path):
     """Build 2x3 visual comparison board: Concept | Stage 1 | Hero Space / Top | Bottom | Rear."""
     if not VENV_PY.is_file():
         return None
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    info = manifest["ships"].get(ship_key, {})
-    concept = ROOT / "images" / "alien_renders" / info.get("image", "")
+    concept = Path("")
+    for mp in MANIFEST_PATHS:
+        if not mp.is_file():
+            continue
+        manifest = json.loads(mp.read_text(encoding="utf-8"))
+        if ship_key in manifest.get("ships", {}):
+            info = manifest["ships"][ship_key]
+            src_dir = ROOT / manifest.get("source_dir", mp.parent.relative_to(ROOT))
+            concept = src_dir / info.get("image", "")
+            break
     ai_dir = ROOT / "build" / "ai_ships" / ship_key
     stage1 = ai_dir / "stage1_turnaround.png"
     if not stage1.is_file():
