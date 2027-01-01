@@ -8,8 +8,8 @@ in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
 `blender/refine_terran_ship.py`, and `blender/qa_render.py`). Authored Terran
 hulls use `blender/terran_hull.py` with the `hardsurface.py` kit, `hull_paint.py`
-finishes and one `<ship>_design.py` each. All nine small Terran
-hulls up to the Atlas are done; never rebuild them with `refine_terran_ship.py`. Follow the design
+finishes and one `<ship>_design.py` each. All 15 Terran
+hulls are done; never rebuild them with `refine_terran_ship.py`. Follow the design
 philosophy in `docs/ai-blender-pipeline.md`: smooth thin skins, engraved hairline
 seams, low fittings, and a `concept` shot checked beside the concept art. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in

@@ -41,12 +41,12 @@ keeping navigation and objectives easy to follow in both cameras.
   210 m) and 13 Katuri (including the `Citadel` defender, 140 m, and
   `Starbase 69`, 195 m) vessels have LOD0/LOD1, convex UCX hulls, named sockets,
   and editable [Blender masters](../art/ships/). All 12 Katuri non-starbase
-  vessels and 14 Terran FBX ships (`hornet`–`outpost`) have been refined and
-  4K PBR-baked via [the AI + Blender pipeline](ai-blender-pipeline.md), with
-  `M_CapitalHull_Master` shared across all 26 painted
+  vessels came through [the AI + Blender pipeline](ai-blender-pipeline.md). All 15
+  Terran hulls are authored in code from their concept art and baked to 4K PBR.
+  `M_CapitalHull_Master` is shared across all 27 painted
   hulls (`unreal/apply_capital_detail.py`).
 - **Portable, AI pipeline & media verification passed.**
-  `python3 -m unittest discover -s tests -v` passes all **37 tests** (six need numpy; closed
+  `python3 -m unittest discover -s tests -v` passes all **38 tests** (seven need numpy; closed
   meshes, connected parts, unobstructed firing/exhaust/bay rays, LOD ratios,
   material/triangle budgets, UCX hulls, carrier launch vectors, Katuri/Terran
   AI QA & glTF gates, shader/material/texture/font/audio bank contracts, and

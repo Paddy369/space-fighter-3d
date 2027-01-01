@@ -479,7 +479,11 @@ def main():
         if clean_fallback.is_file():
             stage1_files = [clean_fallback]
     stage1_checks = []
-    stage1_passed = False
+    # A hull designed without a concept painting has no Stage 1 views to clean.
+    manifest = ROOT / "images" / "terrans_renders" / "manifest.json"
+    painted = manifest.is_file() and key in json.loads(manifest.read_text(encoding="utf-8"))["ships"]
+    authored = (ROOT / "blender" / f"{key}_design.py").is_file()
+    stage1_passed = authored and not painted and not stage1_files
     if stage1_files and VENV_PY.is_file():
         import subprocess
         s1_out = subprocess.run(

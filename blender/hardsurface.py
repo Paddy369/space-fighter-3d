@@ -482,9 +482,14 @@ class Kit:
                 middle[1] = 0.
         made = []
         for a, b in zip(rows, rows[1:]):
+            # The winding of the section tells outside from inside, also in notches and channels.
+            turn = sum(np.cross(p - a[0], q - a[0]) for p, q in zip(a[1:], a[2:]))
+            size_ = np.linalg.norm(turn)
             for i in edges if edges is not None else range(n if closed else n - 1):
                 j = (i + 1) % n
-                f, poly = facet((a[i], b[i], b[j], a[j]), middle, along)
+                out = np.cross(a[j] - a[i], turn)
+                solid = size_ > .02 * max(np.linalg.norm(p - a[0]) for p in a) ** 2 and np.linalg.norm(out) > 1e-9
+                f, poly = facet((a[i], b[i], b[j], a[j]), (a[i] + b[i] + b[j] + a[j]) / 4 - unit(out) if solid else middle, along)
                 own = []
                 for kind, x, t, *rest in (decals or {}).get(i, ()):
                     if min(a[i][0], a[j][0]) <= x <= max(b[i][0], b[j][0]):

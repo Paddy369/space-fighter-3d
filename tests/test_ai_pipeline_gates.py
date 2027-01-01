@@ -144,7 +144,7 @@ class AiPipelineGateTests(unittest.TestCase):
         ships = (
             "hornet", "petrel", "kestrel", "dart", "corsair",
             "anvil", "bulwark", "twinboom", "atlas", "halberd", "lancer",
-            "bastion", "haven", "outpost",
+            "bastion", "haven", "outpost", "fortress",
         )
         checked = 0
         for ship in ships:

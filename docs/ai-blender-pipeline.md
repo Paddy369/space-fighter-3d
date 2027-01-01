@@ -120,6 +120,9 @@ python3 tools/ship_pipeline.py --ship vesper --stage inspect
 
 ## Terran FBX Refinement Pipeline (`blender/refine_terran_ship.py`)
 
+Retired for the current fleet: all 15 Terran hulls are authored (next section).
+Keep it only for a future hull that starts from an AI mesh.
+
 Terran AI-generated FBX models (`build/ai_ships/models_fbx/*.fbx`) follow a
 dedicated non-destructive Blender 5.2 refinement and 4K PBR self-baking path
 that enforces the exact same Stage 4 QA and binary glTF gates:
@@ -136,14 +139,13 @@ Key behaviour:
 - **Orientation & scale:** Rotates source FBXs to `+X` forward / `+Z` up and scales to exact `fleet/catalog.py` length.
 - **Symmetry mirroring (`--mirror-side`):** Asymmetric source meshes (`bulwark`, `haven`) are bisected cleanly at `Y = 0` keeping the cleaner starboard (`-Y`) side and mirrored across `Y` before UV unwrap and baking.
 - **4K PBR baking & LODs:** Cleans non-manifold geometry, generates `LOD0` + `LOD1` (`ratio <= 0.45`), chart-clusters UVs (`coverage >= 55%`, `islands <= 500`), bakes 4K `BaseColor`, `ORM`, and `Normal` maps with explicit `UVMap` links and glTF `occlusionTexture`, transfers catalog sockets and convex `UCX_*` hulls, and writes `build/published/<key>/`.
-- **Automated regression gate:** `tests/test_ai_pipeline_gates.py` (`test_built_terran_ships_pass_qa_and_glb_gates`) validates all 14 catalog Terran FBX ships (`hornet` through `outpost`).
+- **Automated regression gate:** `tests/test_ai_pipeline_gates.py` (`test_built_terran_ships_pass_qa_and_glb_gates`) validates every built Terran hull, whichever route made it.
 
 ---
 
 ## Authored Terran hulls (`blender/terran_hull.py`)
 
-This is the preferred route for Terran quality upgrades. Twinboom, Kestrel,
-Hornet, Dart and Petrel use it. It replaces decimated FBX meshes with modelled parts:
+All 15 Terran hulls use this route. It replaces decimated FBX meshes with modelled parts:
 
 - `blender/hardsurface.py` is the modelling kit: thin engraved skins, slabs,
   canopies, vents, pipes, lofts and turned parts. Every part unfolds exactly,
@@ -174,19 +176,26 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | --- | --- | --- | --- |
 | Twinboom | 135,408 | 50,920 | 139 px/m |
 | Kestrel | 41,788 | 18,680 | 226 px/m |
-| Hornet | 58,728 | 22,248 | 242 px/m |
-| Dart | 70,752 | 28,164 | 220 px/m |
+| Hornet | 58,728 | 22,248 | 243 px/m |
+| Dart | 70,752 | 28,164 | 218 px/m |
 | Petrel | 58,904 | 25,476 | 248 px/m |
 | Corsair | 54,676 | 22,136 | 141 px/m |
 | Anvil | 60,624 | 23,544 | 143 px/m |
 | Bulwark | 65,928 | 28,052 | 141 px/m |
 | Atlas | 52,476 | 21,488 | 112 px/m |
+| Halberd | 76,288 | 32,816 | 62 px/m |
+| Lancer | 94,596 | 39,300 | 56 px/m |
+| Bastion | 99,048 | 37,904 | 31 px/m |
+| Haven | 112,836 | 47,680 | 20 px/m |
+| Outpost | 85,636 | 37,872 | 21 px/m |
+| Fortress | 130,624 | 52,736 | 15 px/m |
 
-QA skips
-the 500-island limit for these hulls, since each panel owns one clean chart.
+QA skips the 500-island limit for these hulls, since each panel owns one clean
+chart. It also skips the Stage 1 image check for the Fortress, which has no
+concept painting; its design follows the Outpost and the catalogue silhouette.
 `ship.json` marks them `authored`. The importer then keeps their textures
 resident (about 55 MB per ship) and raises lamp brightness. Review memory
-before moving the whole fleet to this route. Clean imports also reject stale
+when adding more hulls. Clean imports also reject stale
 textures. Do not run `refine_terran_ship.py` for a ship in `AUTHORED`: it would
 publish the old FBX model over the authored one.
 
@@ -221,11 +230,19 @@ The kit does most of this on its own:
 | `canopy(nodes, panes, inside)` | Panes in flat frames. `tint` adds edge-lit glass |
 | `band(body, points)`, `strip(frame, points)` | Slim strip laid over a curve or a flat deck |
 | `fluted(exit, r)`, `flood(frame, u, v)` | Petalled drive nozzle; round floodlight |
+| `turret(o, s, aim=...)` | Gun turret. Its muzzles end `4.4 * s` ahead and `.95 * s` up, so place it from the socket |
+| `tier(x, profile)` | Ring of flat decks round a vertical axis, for dishes and stations |
 
 These calls draw their own seams (`layout`) and service marks (`dress`). Add
 `decals` for details the concept shows: `hatch`, `slots`, `field`, `mark`, `print`,
-`screw` and `text`. Pass `busy` to change the amount and `Kit(g=...)` to scale the
+`screw`, `text`, `flag` and `banner`. Pass `busy` to change the amount and `Kit(g=...)` to scale the
 marks on larger ships. Lettering needs `unique=True`.
+
+Capital ships use the same rules with larger numbers: `h` of .05 to .14 m, panels
+4 to 10 m long and `g` from 3 (Halberd) to 9 (Fortress). At `g >= 3` the kit gives
+bellies and buried cores less atlas space, so decks stay sharp. A test checks that
+no curved skin dips below its core at either detail level; if it fails, raise the
+core inset or end the core earlier at a pointed bow.
 
 ### Workflow for the next ship
 
@@ -267,12 +284,18 @@ four drives at Y 5.47 and 7.67 m on the Twinboom, where the game sockets sit.
 
 Never cram a 146 m carrier into a single unique 2K texture. Capitals combine their ship-specific macro `BaseColor`/`ORM`/`Normal` maps with seamless tileable `1024×1024` hard-surface detail maps (`T_HullDetail_Normal.png`, `T_HullDetail_Roughness.png` from `tools/make_hull_detail_textures.py`) via `/Game/Materials/M_CapitalHull_Master`.
 
+The importer turns Nanite off, since it replaces the authored LODs with a reduced
+mesh. It stops with an error if an authored hull misses the shared shader, which
+carries damage, hit flashes, warp and lamp brightness. `self_review.py` must report
+zero Nanite warnings. All 15 authored hulls run the campaign captures at 60 FPS
+(16.6 ms at 1600×900 on the Mac).
+
 The published fleet importer binds `M_CapitalHull_Master` to painted hulls
 with an ORM map, preserving emissive maps where present. The instance name
 is `MI_<Ship>_CapitalHull`. Detail tiling scales as `max(8.0, length_m / 6.0)`
-with reduced normal strength below 50 m. The master shares `HullState.ush`
+with reduced normal strength below 50 m and on every authored hull. The master shares `HullState.ush`
 with `M_FleetHull` so small craft can display hit flashes and charge effects.
-After a material rebuild, reapply all 26 instances with
+After a material rebuild, reapply all 27 instances with
 `python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/painted.log`.
 The Windows published build runs the same pass.
 
@@ -280,4 +303,4 @@ The Windows published build runs the same pass.
 
 ## Vertical Slice Rule
 
-Always complete and visually approve one representative hero ship end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch refinement on a new faction set. Both the 12 Katuri non-starbase ships and the 14 Terran FBX ships have completed this pipeline and are published under `build/published/`.
+Always complete and visually approve one representative hero ship end-to-end — side-by-side against the concept render in both Blender Cycles (`qa/contact_sheet.png`) and UE 5.9 — before running batch refinement on a new faction set. Both the 12 Katuri non-starbase ships and the 15 authored Terran hulls are complete and are published under `build/published/`.

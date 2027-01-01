@@ -23,7 +23,7 @@ with **[ / ]** and press **Left Click** or **Space**.
 
 The fleet includes 15 Terran and 13 Katuri vessels. Open the
 [Blender masters](art/ships/) or use the [4K PBR pipeline](docs/ai-blender-pipeline.md),
-which also covers the nine authored small Terran hulls.
+which also covers the 15 authored Terran hulls.
 The [original fleet sheet](docs/fleet.jpg) shows 25 of the designs.
 
 ## Inspect the fleet

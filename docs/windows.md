@@ -83,21 +83,15 @@ WIN_UE="F:\Program Files\Epic Games\UE_5.9"
 WIN_HTTPS="https://github.com/Paddy369/space-fighter-3d.git"
 ```
 
-### Step 1 — Pull new FBX models from Windows to macOS (if generated on Windows)
+### Step 1 — Build and publish the Terran hulls on macOS
+
+Bake the 4K PBR maps, publish GLBs, and run QA with binary glTF verification.
+One ship takes about a minute and a half; two can run at once.
 
 ```sh
-scp -O -r "$WIN_HOST:$WIN_REPO/build/ai_ships/models_fbx" build/ai_ships/
-```
-
-Refine, optimize, bake 4K PBR maps, publish GLBs, and run Stage 4 QA + binary
-glTF verification on macOS:
-
-```sh
-for ship in twinboom kestrel hornet dart petrel corsair anvil bulwark atlas; do
-  blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship "$ship" --publish || break
-done
-for ship in halberd lancer bastion haven outpost; do
-  blender -b --factory-startup --python-exit-code 1 --python blender/refine_terran_ship.py -- --ship "$ship" &&
+for ship in twinboom kestrel hornet dart petrel corsair anvil bulwark atlas \
+    halberd lancer bastion haven outpost fortress; do
+  blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship "$ship" --publish &&
   blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py -- \
     --blend "build/ai_ships/$ship/$ship.blend" \
     --out "build/ai_ships/$ship/qa" \

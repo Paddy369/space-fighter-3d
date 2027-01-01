@@ -102,6 +102,11 @@ def import_ship(record):
     if MESHES.get_convex_collision_count(mesh) < len(info["collision_cm"]):
         raise RuntimeError(f"{name} lost UCX hulls. Enable collision by mesh name in Interchange.")
     distant = import_mesh(lod, folder + "/SourceLOD")
+    for item in (mesh, distant):
+        # Interchange turns Nanite on, which hides the authored LODs and the hull shader.
+        nanite = item.get_editor_property("nanite_settings")
+        nanite.set_editor_property("enabled", False)
+        MESHES.set_nanite_settings(item, nanite, apply_changes=True)
     bind_lod(mesh, distant)
     bind_sockets(mesh, info["sockets"])
     ASSETS.set_metadata_tag(mesh, "FleetRole", info["role"])
@@ -111,7 +116,9 @@ def import_ship(record):
     if not ASSETS.save_loaded_asset(mesh, only_if_is_dirty=False):
         raise RuntimeError(f"Failed to save {name}")
     # Preserve the individual PBR maps while adding the same damage and warp state as portable hulls.
-    if (len(mesh.get_editor_property("static_materials")) == 1
+    # A reimport keeps empty slots from the previous mesh, so count only the filled ones.
+    filled = [slot for slot in mesh.get_editor_property("static_materials") if slot.material_interface]
+    if (len(filled) == 1
             and ASSETS.does_asset_exist("/Game/Materials/M_CapitalHull_Master")
             and ASSETS.does_directory_exist(f"{folder}/{name}/Textures")
             and any(path.lower().split(".")[0].endswith("_orm")
@@ -122,6 +129,8 @@ def import_ship(record):
             apply_to_ship(record.parent.name)
         finally:
             sys.path.pop(0)
+    elif info.get("authored"):
+        raise RuntimeError(f"{name} did not get the shared hull shader. Run unreal/build_materials.py first")
     if info.get("authored"):
         # Small charts lose stencils and lamps in streamed mips, so these maps stay resident.
         for path in ASSETS.list_assets(f"{folder}/{name}/Textures", recursive=True):

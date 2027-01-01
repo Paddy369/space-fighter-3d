@@ -330,7 +330,7 @@ def paint(parts, maps, atlas, livery, log=print):
                     stripe = (np.floor((dv / h + .5) * 6).astype(int) % 2)[:, None]
                     quad = np.where(stripe == 0, FLAG[0], FLAG[1])
                     star = np.zeros(A.shape, dtype=bool)
-                    for sx, sy, sr in ((-.30, -.08, .20), (-.40, .30, .09), (-.25, .34, .09), (-.12, .24, .10), (-.10, -.32, .08)):
+                    for sx, sy, sr in ((-.30, 0, .20), (-.42, .32, .09), (-.25, .34, .09), (-.12, .24, .10), (-.10, -.32, .08)):
                         q, a = np.hypot(du - sx * w, dv - sy * h) / (sr * h), np.arctan2(dv - sy * h, du - sx * w)
                         wedge = abs(np.mod(a, tau / 5) - tau / 10) / (tau / 10)
                         star |= q < .40 + .60 * np.clip(wedge, 0, 1) ** 1.8
@@ -643,6 +643,10 @@ def paint(parts, maps, atlas, livery, log=print):
     rgb = np.clip(rgb, .004, .85)
     out = {"BaseColor": fill(canvas(rgb), solid), "ORM": fill(canvas(orm), solid),
            "Normal": fill(n * .5 + .5, solid), "Emissive": canvas(glow)}
+    # Buried faces share one swatch. Keep it dark and unlit in case one shows.
+    hx, hy = (int(v) for v in spots["hidden"][:2])
+    for name, value in (("BaseColor", (.03, .031, .034)), ("Emissive", (0, 0, 0)), ("ORM", (.5, .7, .3)), ("Normal", (.5, .5, 1))):
+        out[name][max(0, hy - 3):hy + 6, max(0, hx - 3):hx + 6] = value
     for name in ("BaseColor", "Emissive"):
         out[name] = srgb(out[name])
     log("Maps composed")

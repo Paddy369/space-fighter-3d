@@ -3,9 +3,8 @@
 Start with [the fleet sheet](fleet.jpg) and [the reference map](art-direction.md).
 All 28 [Blender masters](../art/ships/) are ready to edit. For the current
 checkpoint and remaining work, see [next steps](game-plan.md). For converting
-2D concept renders or Terran FBX models into refined 4K PBR hero ships
-(Stage 1–4 AI + Blender modelling, `blender/refine_terran_ship.py`, PBR baking
-and 7-view QA), see the [hybrid AI + Blender pipeline](ai-blender-pipeline.md).
+2D concept renders into 4K PBR hero ships, and for the authored Terran hulls
+(`blender/terran_hull.py`), see the [hybrid AI + Blender pipeline](ai-blender-pipeline.md).
 
 Run the commands below from the repository root. The portable builder needs
 Python 3.11 or newer and no additional packages. The native scenes were
