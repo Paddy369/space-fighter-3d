@@ -197,7 +197,7 @@ $env:UE_EDITOR = "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 # 1. Build all 28 portable GLB ship packages (stdlib-only)
 python -m fleet
 
-# 2. Run unit tests (expect 28/28 OK)
+# 2. Run unit tests (31 tests, WAV checks require local audio masters)
 python -m unittest discover -s tests -v
 
 # 3. Compile SpaceFighterEditor (Win64 Development)
@@ -226,6 +226,7 @@ python tools\self_review.py --suite campaign --tag win64_campaign --app "build\w
 
 ## 5. Troubleshooting
 
+- **MSVC C2397 in particle initializers** — UE 5.9's `FRandomStream::FRandRange` returns a double. Explicitly convert size and lifetime to `float` before initializing debris particles in `BattleVFX.cpp`.
 - **PowerShell blocks scripts:** Always invoke with `-ExecutionPolicy Bypass` as shown above, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 - **UE 5.9 not found:** Set `$env:UE_ROOT` or pass `-UeRoot "D:\Your\UE_5.9\Path"`. Both `tools\run_unreal.py` and `tools\self_review.py` automatically respect `UE_ROOT` and `UE_EDITOR`.
 - **Slow first shader compile / cook:** The very first launch or cook compiles D3D12 SM6 shaders and fills `DerivedDataCache`. Subsequent builds are much faster.

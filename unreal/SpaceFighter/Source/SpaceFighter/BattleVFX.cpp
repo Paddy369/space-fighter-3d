@@ -546,8 +546,10 @@ void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bE
             for (int32 I=0; I<Count; ++I)
             {
                 const bool Ember = I%4 == 0;
-                Parts.Add({Origin, Rng.VRand()*(Ember ? 940.f : Rng.FRandRange(3500,11500)),
-                    FLinearColor(1,.32f,.04f), Rng.FRandRange(25,84), Ember ? Rng.FRandRange(2.2f,3.4f) : 1.6f, EFlash::Debris});
+                const FVector Velocity = Rng.VRand() * (Ember ? 940.0 : Rng.FRandRange(3500, 11500));
+                const float Size = static_cast<float>(Rng.FRandRange(25, 84));
+                const float Lifetime = Ember ? static_cast<float>(Rng.FRandRange(2.2, 3.4)) : 1.6f;
+                Parts.Add({Origin, Velocity, FLinearColor(1, .32f, .04f), Size, Lifetime, EFlash::Debris});
             }
         }
     }
