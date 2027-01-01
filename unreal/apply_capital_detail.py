@@ -88,7 +88,10 @@ def apply_to_ship(key: str):
     tiling = max(8.0, round(length_m / 6.0, 1))
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailTiling", tiling)
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailNormalStrength", .80 if length_m >= 50 else .18)
-    MEL.set_material_instance_scalar_parameter_value(mi, "HasEmissive", float("Emissive" in tex_map))
+    # Authored hulls store lamps at display brightness. Lift them into bloom range.
+    authored = ASSETS.get_metadata_tag(mesh, "FleetAuthored") == "1"
+    glow = (5. if authored else 1.) if "Emissive" in tex_map else 0.
+    MEL.set_material_instance_scalar_parameter_value(mi, "HasEmissive", glow)
     if "Emissive" in tex_map:
         MEL.set_material_instance_texture_parameter_value(mi, "MacroEmissive", tex_map["Emissive"])
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailRoughnessStrength", 0.25)

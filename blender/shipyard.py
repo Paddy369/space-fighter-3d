@@ -254,6 +254,8 @@ def publish(key, output):
     info = {"asset": name, "name": key.title(), "faction": design.faction, "role": design.role,
             "size_cm": size, "triangles": [close, distant], "sockets": mounts,
             "collision_cm": [[unreal_cm(p) for p in points] for points, _ in hulls]}
+    if scene.get("authored_hull"):
+        info["authored"] = True
     (output / "ship.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
 
 

@@ -140,10 +140,43 @@ Key behaviour:
 
 ---
 
-The former `terran_twinboom` concept is registered as `twinboom`.
-Publish `art/ships/twinboom.blend` with `--from-blend` for the packed 4K
-version. Both builds use `Weapon_Arm_L` and `Weapon_Arm_R`. The refined
-model places the tips 6.57 m either side of centre and has four drive sockets.
+## Authored Terran hulls (`blender/terran_hull.py`)
+
+This is the preferred route for Terran quality upgrades. The Twinboom is the
+first ship on it. It replaces decimated FBX meshes with modelled parts:
+
+- `blender/hardsurface.py` is the modelling kit: armour plates with real gaps,
+  louvres, hatches, pistons, pipes, lofts and turned parts. Every part unfolds
+  exactly, and both detail levels share one atlas.
+- `blender/twinboom_design.py` holds the ship. Model the port half; the kit
+  mirrors it. Parts marked `unique` get starboard texture space for lettering.
+- `blender/hull_paint.py` paints 4K BaseColor, ORM, Normal and Emissive maps
+  from baked position, occlusion and part IDs. Edit `FINISHES` for colours.
+
+```sh
+# Shape review without baking (seconds)
+blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- \
+  --ship twinboom --preview build/hero/preview --shots hero,nose
+# Bake, save art/ships/twinboom.blend and publish. Add --repaint after paint-only edits.
+blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship twinboom --publish
+# Render the saved build. Several of these can run at once.
+blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- \
+  --ship twinboom --look build/hero/final --shots hero,rear
+SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
+  python3 tools/run_unreal.py unreal/import_fleet.py --log build/ue-import.log
+```
+
+The Twinboom has about 154,000 triangles at LOD0 and 66,000 at LOD1. QA skips
+the 500-island limit for these hulls, since each plate owns one clean chart.
+`ship.json` marks them `authored`. The importer then keeps their textures
+resident (about 55 MB per ship) and raises lamp brightness. Review memory
+before moving the whole fleet to this route. Clean imports also reject stale
+textures. Do not run `refine_terran_ship.py --ship twinboom`: it would publish
+the old FBX model over this one.
+
+To add a ship, write `<ship>_design.py` with `build()`, `SOCKETS` and
+`COLLISION`, then register it in `AUTHORED`. Keep muzzles at Y 6.57 m and the
+four drives at Y 5.47 and 7.67 m on the Twinboom, where the game sockets sit.
 
 ## Painted hull material layering in UE 5.9
 

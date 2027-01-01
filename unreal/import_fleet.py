@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 
 import unreal as ue
 
@@ -64,6 +65,19 @@ def _clear_stale_subfolders(folder: str, name: str):
     for sub in (f"{folder}/{name}/Textures", f"{folder}/{name}/Materials", f"{folder}/SourceLOD"):
         if ASSETS.does_directory_exist(sub):
             ASSETS.delete_directory(sub)
+        # Interchange can leave a deleted package on disk and then skip saving its replacement.
+        disk = ROOT / "unreal/SpaceFighter/Content" / sub.removeprefix("/Game/")
+        for stale in disk.glob("*.uasset") if disk.is_dir() else ():
+            stale.unlink()
+
+
+def _save_textures(folder: str, started: float):
+    """Save every imported texture and reject one left over from an earlier layout."""
+    ASSETS.save_directory(folder, only_if_is_dirty=False, recursive=True)
+    disk = ROOT / "unreal/SpaceFighter/Content" / folder.removeprefix("/Game/")
+    for path in disk.rglob("Textures/*.uasset"):
+        if path.stat().st_mtime < started - 1:
+            raise RuntimeError(f"Stale texture after import: {path}")
 
 
 def import_ship(record):
@@ -78,6 +92,7 @@ def import_ship(record):
         raise FileNotFoundError(f"Rebuild {record.parent.name} before importing")
     if os.getenv("SF_CLEAN_IMPORT", "0") == "1":
         _clear_stale_subfolders(folder, name)
+    started = time.time()
     mesh = import_mesh(main, folder)
     box = mesh.get_bounding_box()
     sizes = box.max - box.min
@@ -92,6 +107,7 @@ def import_ship(record):
     ASSETS.set_metadata_tag(mesh, "FleetRole", info["role"])
     ASSETS.set_metadata_tag(mesh, "FleetFaction", info["faction"])
     ASSETS.set_metadata_tag(mesh, "FleetName", info["name"])
+    ASSETS.set_metadata_tag(mesh, "FleetAuthored", "1" if info.get("authored") else "")
     if not ASSETS.save_loaded_asset(mesh, only_if_is_dirty=False):
         raise RuntimeError(f"Failed to save {name}")
     # Preserve the individual PBR maps while adding the same damage and warp state as portable hulls.
@@ -106,6 +122,13 @@ def import_ship(record):
             apply_to_ship(record.parent.name)
         finally:
             sys.path.pop(0)
+    if info.get("authored"):
+        # Small charts lose stencils and lamps in streamed mips, so these maps stay resident.
+        for path in ASSETS.list_assets(f"{folder}/{name}/Textures", recursive=True):
+            texture = ASSETS.load_asset(path)
+            if isinstance(texture, ue.Texture2D):
+                texture.set_editor_property("never_stream", True)
+    _save_textures(folder, started)
     ue.log(f"Fleet imported {mesh.get_path_name()} with {len(info['sockets'])} sockets")
 
 

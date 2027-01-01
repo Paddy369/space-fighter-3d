@@ -1,0 +1,392 @@
+"""Procedural PBR paint for hardsurface.Kit parts, evaluated per texel in numpy."""
+
+from typing import NamedTuple
+
+import numpy as np
+
+
+class Finish(NamedTuple):
+    rgb: tuple          # linear base colour
+    metal: float
+    rough: float
+    glow: float = 0.
+    wear: float = 1.    # edge chipping strength
+    vary: float = .05   # brightness spread between separate parts
+
+
+FINISHES = {
+    "hull": Finish((.285, .293, .298), .30, .44, vary=.13),
+    "hull_light": Finish((.385, .393, .398), .28, .41, vary=.09),
+    "hull_dark": Finish((.145, .152, .160), .38, .45, vary=.14),
+    "hull_blue": Finish((.150, .188, .232), .30, .42, vary=.12),
+    "gun": Finish((.072, .074, .078), .55, .44, wear=.55, vary=.18),
+    "dark": Finish((.044, .045, .048), .50, .50, wear=.45, vary=.2),
+    "under": Finish((.022, .023, .025), .45, .62, wear=.3),
+    "black": Finish((.010, .010, .011), .15, .72, wear=.1),
+    "steel": Finish((.42, .41, .40), .95, .33, vary=.12),
+    "chrome": Finish((.68, .68, .69), 1., .14, wear=0.),
+    "copper": Finish((.36, .185, .095), .95, .40, vary=.15),
+    "pipe": Finish((.115, .112, .108), .8, .40, vary=.25),
+    "rubber": Finish((.018, .018, .019), 0., .74, wear=.1),
+    "nozzle": Finish((.085, .075, .07), .9, .42, vary=.0),
+    "glass": Finish((.012, .017, .021), .0, .06, wear=0., vary=0.),
+    "laser": Finish((1., .045, .02), 0., .1, 3., wear=0., vary=0.),
+    "drive_glow": Finish((1., .36, .10), 0., .5, 3., wear=0., vary=0.),
+    "lamp_green": Finish((.16, 1., .22), 0., .2, 2.5, wear=0., vary=0.),
+    "lamp_amber": Finish((1., .42, .05), 0., .2, 2.5, wear=0., vary=0.),
+    "lamp_red": Finish((1., .05, .03), 0., .2, 2.5, wear=0., vary=0.),
+    "lamp_blue": Finish((.30, .62, 1.), 0., .1, 1.6, wear=0., vary=0.),
+}
+
+
+SOLAR = np.array((.62, .33, .035), dtype=np.float32)
+BARE = np.array((.56, .55, .535), dtype=np.float32)
+SOOT = np.array((.022, .019, .017), dtype=np.float32)
+DUST = np.array((.085, .070, .055), dtype=np.float32)
+INKS = {"dark": (.035, .038, .042), "red": (.42, .035, .02), "solar": tuple(SOLAR), "white": (.62, .63, .63)}
+
+# Stroke lettering on a 4 by 6 grid. Pairs of points make bars.
+GLYPHS = {
+    "A": "0006 0626 2646 4640 0343", "B": "0006 0636 3645 4544 4433 3303 3342 4241 4130 3000", "E": "0006 0646 0333 0040",
+    "F": "0006 0646 0333", "L": "0600 0040", "R": "0006 0646 4643 4303 2340", "S": "4606 0603 0343 4340 4000",
+    "T": "0646 2620", "U": "0600 0040 4046", "0": "0006 0646 4640 4000", "2": "0646 4643 4303 0300 0040",
+    "4": "0603 0343 4640", "7": "0646 4620", "-": "0333",
+}
+
+
+def atlas_group(mat):
+    """Rank finishes for packing: bright paint, then dark machinery. Lights stay apart."""
+    fin = FINISHES[mat]
+    return "glow" if fin.glow else 0 if fin.rgb[1] > .12 else 1
+
+
+def step(lo, hi, x):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def noise(p, seed):
+    """Trilinear value noise in [0, 1] for float32 points."""
+    cell = np.floor(p)
+    f = (p - cell).astype(np.float32)
+    f = f * f * (3 - 2 * f)
+    c = cell.astype(np.int32)
+
+    def corner(dx, dy, dz):
+        h = ((c[:, 0] + dx) * 374761393 + (c[:, 1] + dy) * 668265263 + (c[:, 2] + dz) * 1274126177 + seed * 974711)
+        h = h.astype(np.uint32)
+        h = (h ^ (h >> 13)) * np.uint32(1274126177)
+        return ((h ^ (h >> 16)) & 0xFFFF).astype(np.float32) / 65535
+    x, y, z = f.T
+    low = [corner(0, j, k) * (1 - x) + corner(1, j, k) * x for k in (0, 1) for j in (0, 1)]
+    return (low[0] * (1 - y) + low[1] * y) * (1 - z) + (low[2] * (1 - y) + low[3] * y) * z
+
+
+def fbm(p, freq, seed, octaves=3):
+    total, amp, norm = 0., 1., 0.
+    for o in range(octaves):
+        total = total + noise(p * np.float32(freq * 2.03 ** o) + o * 17.3, seed + o) * amp
+        norm += amp
+        amp *= .55
+    return total / norm
+
+
+def edge_distance(u, v, outline):
+    """Signed distance inside a convex outline, plus the coordinate along the nearest edge."""
+    best = np.full(u.shape, 1e9, dtype=np.float32)
+    along = np.zeros_like(best)
+    length = np.ones_like(best)
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        size = float(np.hypot(bx - ax, by - ay))
+        dx, dy = (bx - ax) / size, (by - ay) / size
+        d = (u - ax) * -dy + (v - ay) * dx
+        near = d < best
+        best = np.where(near, d, best)
+        along = np.where(near, (u - ax) * dx + (v - ay) * dy, along)
+        length = np.where(near, size, length)
+    return best, along, length
+
+
+def lettering(x, y, text, height):
+    """Coverage of stencil text centred on the origin."""
+    unit = height / 6
+    stroke = unit * .62
+    advance = unit * 5.6
+    left = -(len(text) * advance - unit * 1.6) / 2
+    ink = np.full(x.shape, 1e9, dtype=np.float32)
+    for i, char in enumerate(text):
+        px, py = x - left - i * advance, y + height / 2
+        for bar in GLYPHS.get(char, "").split():
+            ax, ay, bx, by = (int(c) * unit for c in bar)
+            dx, dy = bx - ax, by - ay
+            t = np.clip(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1)
+            # Square caps read better than round ones in a stencil face.
+            ink = np.minimum(ink, np.maximum(abs(px - ax - dx * t), abs(py - ay - dy * t)) - stroke)
+    return ink
+
+
+def box_distance(u, v, cu, cv, w, h):
+    return np.maximum(abs(u - cu) - w / 2, abs(v - cv) - h / 2)
+
+
+def paint(parts, maps, scale, log=print):
+    """Turn bake maps into display-ready BaseColor, ORM, Normal and Emissive images."""
+    from concurrent.futures import ThreadPoolExecutor
+    size = maps["part"].shape[0]
+    ids_img = np.rint(maps["part"][..., 0]).astype(np.int32)
+    where = np.flatnonzero(ids_img.ravel())
+    ids = ids_img.ravel()[where] - 1
+    order = np.argsort(ids, kind="stable")
+    where, ids = where[order], ids[order]
+    take = lambda name, ch=slice(None): maps[name].reshape(-1, 3)[where][:, ch].astype(np.float32)
+    P, N = take("pos"), take("nrm")
+    ao, crevice = take("ao", 0), take("crevice", 0)
+    bend = take("bevel") * 2 - 1
+    count = len(where)
+    log(f"Painting {count / size ** 2:.0%} of the atlas")
+
+    flatness = step(.35, .8, abs(N[:, 2]))[:, None]
+    drip = P * np.array((11., 11., .9), dtype=np.float32) * (1 - flatness) + P * np.array((.9, 11., 11.), dtype=np.float32) * flatness
+    jobs = {"broad": (P, .8, 1, 3), "cloud": (P, 3.1, 11, 4), "fine": (P, 15., 23, 3), "grain": (P, 52., 31, 1),
+            "streak": (drip, 1., 41, 3), "chips": (P, 11., 53, 4), "nick": (P, 34., 67, 2)}
+    with ThreadPoolExecutor(6) as pool:
+        field = dict(zip(jobs, pool.map(lambda a: fbm(*a).astype(np.float32), jobs.values())))
+    broad, cloud, fine, grain, streak, chips, nick = (field[k] for k in jobs)
+    log("Noise fields ready")
+
+    rgb = np.zeros((count, 3), dtype=np.float32)
+    metal, rough, wear = (np.zeros(count, dtype=np.float32) for _ in range(3))
+    glow = np.zeros((count, 3), dtype=np.float32)
+    height = np.zeros(count, dtype=np.float32)
+    edge = np.zeros(count, dtype=np.float32)
+    painted = np.zeros(count, dtype=np.float32)   # 1 where a paint film can chip
+    density = np.ones(count, dtype=np.float32)
+    px = 1. / scale
+    starts = np.searchsorted(ids, np.arange(len(parts) + 1))
+
+    def one(i):
+        a, b = starts[i], starts[i + 1]
+        if a == b:
+            return
+        s = slice(a, b)
+        part, fin = parts[i], FINISHES[parts[i].mat]
+        rng = np.random.default_rng(9173 + i * 31)
+        tone = 1 + rng.uniform(-1, 1) * fin.vary
+        tint = 1 + np.array((1, .2, -1.), dtype=np.float32) * rng.uniform(-.022, .022)
+        rgb[s] = np.array(fin.rgb, dtype=np.float32) * tone * tint
+        metal[s], rough[s], wear[s] = fin.metal, fin.rough + rng.uniform(-.05, .05) * min(1, fin.vary * 10), fin.wear
+        density[s] = part.density
+        hull = part.mat.startswith("hull")
+        painted[s] = 1. if hull or part.mat in ("gun", "dark") else 0.
+        if fin.glow:
+            glow[s] = np.minimum(1, np.array(fin.rgb) * 1.0)
+            rgb[s] = np.array(fin.rgb) * .25
+        aa = px / part.density * .75
+        if part.frame is None or part.kind != "plate":
+            return
+        rel = P[s] - part.frame.o.astype(np.float32)
+        u, v = rel @ part.frame.u.astype(np.float32), rel @ part.frame.v.astype(np.float32)
+        tall = rel @ part.frame.n.astype(np.float32)
+        face = (N[s] @ part.frame.n.astype(np.float32)) > .85
+        outline = part.outline
+        d, along, length = edge_distance(u, v, outline)
+        edge[s] = np.where(face, 1 - step(.0, min(.022, min(part.height, .2) * .4), d - part.chamfer), step(part.height - part.chamfer - .022, part.height - part.chamfer, tall)) * (1 if min(part.height, .1) > .012 else .4)
+        us, vs = [p[0] for p in outline], [p[1] for p in outline]
+        w, h = max(us) - min(us), max(vs) - min(vs)
+        if part.style.get("pane"):
+            # Dim instrument glow low behind the glass.
+            z = P[s, 2]
+            z = (z - z.min()) / max(1e-3, z.max() - z.min())
+            rgb[s] += np.array((.010, .024, .030), dtype=np.float32) * ((1 - z) ** 2 * (.5 + cloud[s]))[:, None]
+            gu, gv = u / .052, v / .040
+            cell = np.stack((np.floor(gu), np.floor(gv), np.full_like(gu, i)), 1) + .5
+            lit = (noise(cell, 77) > .66) & (abs(gu - np.floor(gu) - .5) < .30) & (abs(gv - np.floor(gv) - .5) < .24) & face
+            band = (z < .42) & (d > .05) & (cloud[s] > .47)
+            hue = noise(cell, 91)[:, None]
+            glow[s] = np.where((lit & band)[:, None], np.where(hue < .6, (.05, .42, .30), (.50, .22, .04)), glow[s])
+            return
+        ink = np.zeros(b - a, dtype=np.float32)
+        line = np.zeros(b - a, dtype=np.float32)
+
+        def groove(dist, width=.009, depth=.0035):
+            k = 1 - step(width * .5 - aa * .5, width * .5 + aa, abs(dist))
+            np.maximum(line, k, out=line)
+            height[s] -= k * depth * face
+
+        def rivets(dist, pos, span, spacing, r=.0125):
+            n = np.maximum(1, np.rint(span / spacing))
+            pitch = span / n
+            t = (np.mod(pos, pitch) - pitch / 2)
+            q = np.hypot(t, dist)
+            dome = 1 - step(r - aa * .4, r + aa * .8, q)
+            height[s] += dome * .0035 * face
+            ring = (1 - step(r + aa, r + aa * 2.4, q)) * (1 - dome)
+            np.maximum(line, ring * .55, out=line)
+        if text := part.style.get("text"):
+            n = part.frame.n
+            up = np.array((0, 1., 0)) if abs(n[2]) > .7 else np.array((0, 0, 1.))
+            right = np.cross(up, n)
+            size_ = min(h * .58, w * .9 / (len(text) * .95))
+            cover = 1 - step(-aa * .6, aa * .6, lettering(rel @ right.astype(np.float32), rel @ up.astype(np.float32), text, size_))
+            cover *= face * step(.30, .40, chips[s] + .12)
+            rgb[s] = rgb[s] * (1 - cover[:, None]) + np.array(INKS[part.style["ink"]], dtype=np.float32) * cover[:, None]
+            groove(d - .035, .007, .0015)
+            return
+        if part.name.split("_")[1] in ("Bolt", "Louvre", "Fin") or min(w, h) < .2 or not (hull or part.mat in ("gun", "dark")):
+            return
+        # Secondary detail scales with plate size. Lower-level marks stay sparse to keep armour calm.
+        small = min(w, h)
+        roll = rng.random(6)
+        if part.style.get("hatch"):
+            groove(d - .05, .008, .002)
+        elif roll[0] < .50 and small > .3:
+            rivets(d - .042, along, length, rng.choice((.11, .15, .2)))
+        elif roll[0] < .72:
+            rivets(d - .05, along, length, 9., .017)
+        if roll[1] < .28 and small > .45:
+            groove(d - .088, .008, .0025)
+        elif roll[1] < .42 and w > .7 and small > .4:
+            # Staggered joint: two parallel seams linked by a short step.
+            k, j = rng.uniform(.3, .45), rng.uniform(.55, .7)
+            a_, b_ = min(vs) + h * k, min(vs) + h * j
+            turn = min(us) + w * rng.uniform(.3, .7)
+            safe = d > .02
+            groove(np.where(safe & (u < turn), v - a_, 1.), .008, .003)
+            groove(np.where(safe & (u > turn), v - b_, 1.), .008, .003)
+            groove(np.where(safe & (v > a_) & (v < b_), u - turn, 1.), .008, .003)
+        elif roll[1] < .56 and small > .35:
+            # Row of recessed cooling slots.
+            count_ = int(rng.integers(3, 6))
+            cu, cv = min(us) + w * rng.uniform(.35, .65), min(vs) + h * rng.uniform(.4, .6)
+            for j in range(count_):
+                q = box_distance(u, v, cu + (j - (count_ - 1) / 2) * .06, cv, .022, min(.2, h * .35))
+                k = (1 - step(-aa * .6, aa * .6, q)) * face * (d > .06)
+                height[s] -= k * .005
+                np.maximum(line, k, out=line)
+        elif roll[1] < .74 and small > .4:
+            cu, cv = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+            bw, bh = min(.55, w * rng.uniform(.22, .6)), min(.45, h * rng.uniform(.2, .45))
+            cu, cv = cu + rng.choice((-1, 1)) * rng.uniform(.1, .2) * w, cv + rng.choice((-1, 1)) * rng.uniform(.06, .2) * h
+            q = box_distance(u, v, cu, cv, bw, bh)
+            safe = d > .07
+            groove(np.where(safe, q, 1.), .010, .0035)
+            inside = (1 - step(-aa, aa, q)) * safe * face
+            rgb[s] *= (1 + inside * rng.uniform(-.16, .10))[:, None]
+            q2 = np.maximum(abs(abs(u - cu) - bw / 2 + .035), abs(abs(v - cv) - bh / 2 + .035))
+            height[s] += (1 - step(.011, .011 + aa, q2)) * .003 * face * safe
+        if roll[2] < .3 and max(w, h) > .8:
+            k = rng.uniform(.3, .7)
+            groove(np.where(d > .01, u - (min(us) + w * k) if w > h else v - (min(vs) + h * k), 1.), .008, .003)
+        if roll[3] < .10 and hull and small > .35:
+            # Short service stencil: a coloured key square and two lines of fine print.
+            cu, cv = min(us) + w * rng.uniform(.25, .6), min(vs) + h * rng.uniform(.25, .6)
+            key = box_distance(u, v, cu, cv, .05, .05)
+            rows = np.minimum(box_distance(u, v, cu + .13, cv + .014, .16, .012), box_distance(u, v, cu + .11, cv - .014, .12, .012))
+            k = (1 - step(-aa * .5, aa * .5, key)) * face
+            rgb[s] = rgb[s] * (1 - k[:, None]) + SOLAR * k[:, None]
+            ink = (1 - step(-aa * .5, aa * .5, rows)) * face * .8
+            rgb[s] *= (1 - ink * .8)[:, None]
+        rgb[s] *= (1 - line * face * .62)[:, None]
+        rough[s] += line * face * .15
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(one, range(len(parts))))
+    log("Plate detail painted")
+
+    mats = np.array([p.mat for p in parts])[ids]
+    names = np.array([p.name for p in parts])[ids]
+    hull = np.char.startswith(mats, "hull")
+    yb = abs(P[:, 1])
+    # Service colours: a worn muzzle warning band and slim bands around the drive cowls.
+    def band(mask, color, strength=.95):
+        k = (mask * step(.30, .37, chips * .5 + nick * .5) * strength)[:, None].astype(np.float32)
+        rgb[:] = rgb * (1 - k) + color * k
+    boom = hull & (yb > 4.4)
+    band(boom & (P[:, 0] > 10.98) & (P[:, 0] < 11.3) & (P[:, 2] > -.2), SOLAR)
+    band(boom & (P[:, 0] > 10.82) & (P[:, 0] < 10.90) & (P[:, 2] > -.2), SOLAR)
+    band(np.char.startswith(names, "Drive") & hull & (P[:, 0] > -9.66) & (P[:, 0] < -9.56), SOLAR)
+
+    # Exposed metal on convex edges. Plates use their outline, everything else the rounded normal.
+    bent = step(.10, .45, np.hypot(bend[:, 0], bend[:, 1]))
+    convex = np.maximum(edge, bent * step(.55, .85, crevice))
+    rub = convex * step(.56, .70, chips * .35 + nick * .65 + convex * .06) * wear
+    pits = step(.70, .76, chips * .5 + nick * .5) * painted * hull * .55
+    bare = np.clip(np.maximum(rub, pits), 0, 1) * painted
+    halo = convex * .10 * painted * wear
+    rgb *= (1 + halo)[:, None]
+    rgb = rgb * (1 - bare[:, None]) + BARE * (.8 + .3 * fine[:, None]) * bare[:, None]
+    metal = metal * (1 - bare) + .72 * bare
+    rough = rough * (1 - bare) + .38 * bare
+
+    # Weather: broad fading, run-off streaks, packed grime in crevices, then soot by the hot ends.
+    clean = np.isin(mats, ("glass", "chrome")) | np.char.startswith(mats, "lamp") | np.isin(mats, ("laser", "drive_glow"))
+    dirty = (~clean).astype(np.float32)
+    rgb *= (1 + dirty * ((broad - .5) * .26 + (cloud - .5) * .22 + (grain - .5) * .07))[:, None]
+    runs = step(.54, .80, streak) * (.35 + .65 * step(.35, .65, broad)) * dirty * np.where(hull, 1., .4)
+    rgb = rgb * (1 - .42 * runs[:, None]) + DUST * .30 * runs[:, None]
+    grime = np.clip((1 - crevice) * 1.35 - .12 + (cloud - .5) * .35, 0, 1) * step(.0, .25, 1 - crevice) * dirty
+    rgb = rgb * (1 - .72 * grime[:, None]) + SOOT * .55 * grime[:, None]
+    metal *= 1 - .6 * np.maximum(grime, runs * .5)
+    hot = np.zeros(count, dtype=np.float32)
+    rear = (yb > 4.2) & (P[:, 0] < -9.6)
+    hot[rear] = step(-10.3, -11.3, P[rear, 0]) * step(.2, .75, cloud[rear] + .25) * .55
+    front = (yb > 4.2) & (P[:, 0] > 11.4)
+    hot[front] = step(11.5, 12.0, P[front, 0]) * step(.3, .7, cloud[front] + .1) * .6
+    hot *= dirty
+    rgb = rgb * (1 - .75 * hot[:, None]) + SOOT * hot[:, None] * .5
+    # Heat tint on nozzle metal, straw through violet to blue toward the exit.
+    nozzle = mats == "nozzle"
+    t = np.clip((-10.9 - P[nozzle, 0]) / 1.1 + (fine[nozzle] - .5) * .25, 0, 1)[:, None]
+    straw, violet, blue = (np.array(c, dtype=np.float32) for c in ((.23, .135, .055), (.13, .060, .085), (.055, .068, .10)))
+    temper = np.where(t < .5, straw * (1 - t * 2) + violet * t * 2, violet * (2 - t * 2) + blue * (t * 2 - 1))
+    rgb[nozzle] = rgb[nozzle] * .45 + temper * .55
+    rough += dirty * ((cloud - .5) * .22 + (fine - .5) * .12 + grime * .22 + runs * .16 + hot * .2)
+    smudge = (mats == "glass")
+    rough[smudge] += step(.5, .8, cloud[smudge]) * .10
+
+    def canvas(values, fill=0.):
+        out = np.full((size * size,) + values.shape[1:], fill, dtype=np.float32)
+        out[where] = values
+        return out.reshape((size, size) + values.shape[1:])
+    solid = ids_img > 0
+    # Height to tangent slope, ignoring steps between neighbouring islands.
+    hmap, rho = canvas(height), canvas(density * scale)
+    slope = []
+    for axis in (1, 0):
+        fwd, back = np.roll(hmap, -1, axis), np.roll(hmap, 1, axis)
+        same_f = np.roll(ids_img, -1, axis) == ids_img
+        same_b = np.roll(ids_img, 1, axis) == ids_img
+        rise = np.where(same_f, fwd - hmap, 0) + np.where(same_b, hmap - back, 0)
+        slope.append(rise / np.maximum(1, same_f.astype(np.int8) + same_b) * rho)
+    flat = canvas(bend, 0.)
+    flat[~solid] = (0, 0, 1)
+    z = np.maximum(flat[..., 2], .25)
+    n = np.stack((flat[..., 0] / z - slope[0], flat[..., 1] / z - slope[1], np.ones_like(z)), -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    shade = np.clip(ao ** .9 * (.45 + .55 * crevice), .04, 1)
+    orm = np.stack((shade, np.clip(rough, .05, .96), np.clip(metal, 0, 1)), 1)
+    srgb = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
+    rgb = np.clip(rgb, .004, .85)
+    out = {"BaseColor": fill(canvas(rgb), solid), "ORM": fill(canvas(orm), solid),
+           "Normal": fill(n * .5 + .5, solid), "Emissive": canvas(glow)}
+    for name in ("BaseColor", "Emissive"):
+        out[name] = srgb(out[name])
+    log("Maps composed")
+    return {k: np.clip(v, 0, 1).astype(np.float32) for k, v in out.items()}
+
+
+def fill(img, solid):
+    """Push-pull fill of unused texels so mipmaps never bleed a background colour."""
+    levels = [(img * solid[..., None], solid.astype(np.float32))]
+    while levels[-1][1].shape[0] > 4:
+        c, w = levels[-1]
+        half = lambda a: a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]
+        c, w = half(c), half(w)
+        k = np.maximum(w, 1e-6)
+        levels.append((c / k[..., None] * (w > 0)[..., None], (w > 0).astype(np.float32)))
+    c, w = levels[-1]
+    c = np.where(w[..., None] > 0, c, c.sum((0, 1)) / max(1, w.sum()))
+    for fc, fw in levels[-2::-1]:
+        up = c.repeat(2, 0).repeat(2, 1)
+        c = np.where(fw[..., None] > 0, fc, up)
+    return c

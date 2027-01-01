@@ -6,7 +6,10 @@
 in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `fleet/geometry.py` and finishes in `fleet/model.py`. Blender scripts live in
 `blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
-`blender/refine_terran_ship.py`, and `blender/qa_render.py`). The Unreal
+`blender/refine_terran_ship.py`, and `blender/qa_render.py`). Authored Terran
+hulls use `blender/terran_hull.py` with the `hardsurface.py` kit, `hull_paint.py`
+finishes and one `<ship>_design.py` each. Twinboom is the first; never rebuild
+it with `refine_terran_ship.py`. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
 the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue.
@@ -47,7 +50,8 @@ a stable, descriptive name such as `Engine_Wing_L`.
 ## Testing
 
 Run `python3 -m unittest discover -s tests -v`. Put regression cases in
-`tests/test_*.py` using `unittest`. Every catalogue entry must pass mesh,
+`tests/test_*.py` using `unittest`. `tests/test_hardsurface.py` needs
+numpy and skips without it. Every catalogue entry must pass mesh,
 scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
