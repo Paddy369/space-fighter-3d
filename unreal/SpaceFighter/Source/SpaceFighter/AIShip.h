@@ -157,7 +157,9 @@ private:
     bool bWingForming = false;
     float WingPace = 1.f;
     float FallBackTimer = 0.f, FallBackCooldown = 0.f;
+    float PushTimer = 0.f, PushCooldown = 0.f;
     void SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
+    void PushAttack(const FVector& To, float Dist, float Dt, FVector& Heading, float& Speed);
     void SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     AAIShip* ScreenAnchor() const;
     FShipSpec Spec;

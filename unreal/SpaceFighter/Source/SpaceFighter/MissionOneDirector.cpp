@@ -30,6 +30,14 @@
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
 
+namespace
+{
+	// Mission 3 corners: outpost northwest, picket southeast, assault group just short of it.
+	const FVector M3Outpost(50000.f, -50000.f, 0.f);
+	const FVector M3Picket(-36000.f, 62000.f, 0.f);
+	const FVector M3Assault(-48000.f, 14000.f, 0.f);
+}
+
 AMissionOneDirector::AMissionOneDirector()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -421,15 +429,16 @@ void AMissionOneDirector::DeployVeterans()
 	const int32 PerRank = CurrentMission >= 11 ? 8 : 5;
 	const float SideStep = CurrentMission >= 11 ? 5600.f : 7300.f;
 	const float RankStep = CurrentMission >= 11 ? 4800.f : 7600.f;
-	const float Rear = CurrentMission >= 11 ? -10500.f : (CurrentMission >= 7 ? -15500.f : (CurrentMission == 3 ? 2300.f : -7200.f));
+	const float Rear = CurrentMission >= 11 ? -10500.f : (CurrentMission >= 7 ? -15500.f : -7200.f);
 	for (int32 I = 0; I < ReturningHulls.Num(); ++I)
 	{
 		const int32 Rank = I / PerRank;
 		const int32 Count = FMath::Min(PerRank, ReturningHulls.Num() - Rank * PerRank);
 		const float Side = (I % PerRank - (Count - 1) * 0.5f) * SideStep;
-		const FVector Position = BaseLocation + FVector(Rear - Rank * RankStep, Side, 0.f);
+		const FRotator Facing(0.f, CurrentMission == 3 ? (M3Picket - BaseLocation).Rotation().Yaw : 0.f, 0.f);
+		const FVector Position = BaseLocation + Facing.RotateVector(FVector(Rear - Rank * RankStep, Side, 0.f));
 		AAIShip* Ship = SpawnFleetShip(ReturningHulls[I], EShipFaction::Katuri, Position,
-			FRotator(0, CurrentMission == 2 ? 26 : 18, 0), false, true);
+			FRotator(0, CurrentMission == 2 ? 26 : CurrentMission == 3 ? Facing.Yaw : 18, 0), false, true);
 		if (!Ship) continue;
 		Ship->HomeLocation = Position;
 		Ship->Behavior = CurrentMission == 2 ? EAIBehavior::HoldBase : EAIBehavior::Combat;
@@ -600,7 +609,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		CaptionBody = TEXT("Additional reinforcements arriving at Sirius Prime");
 		break;
 	case 3:
-		BaseLocation = RS2SectorPos(0.50f, 0.60f);
+		BaseLocation = M3Assault;
 		CaptionBody = TEXT("United Fleet border outpost detected");
 		break;
 	case 4:
@@ -822,13 +831,10 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 	}
 	else if (MissionNumber == 3)
 	{
-		// Exact RS2 Mission 3 coordinates (gamemission.java:952-1125):
-		//   Outpost + garrison:     (0.22, 0.22) -> (+26880, -26880)
-		//   Reinforcement Group A:  (0.90, 0.70) -> (-19200, +38400)  [Corsair, Lancer, Anvil, Kestrel, Hornet]
-		//   Reinforcement Group B:  (0.20, 0.90) -> (-38400, -28800)  [Corsair, Lancer, Bulwark, Hornet]
-		//   Reinforcement Group C:  (0.90, 0.20) -> (+28800, +38400)  [Corsair, Lancer, Bulwark, Anvil, Hornet]
-		//   Katuri Assault Group:   (0.50, 0.60) -> ( -9600,      0)
-		const FVector OutpostPos = RS2SectorPos(0.22f, 0.22f);
+		// The four Terran groups hold the corners of a 1.3 km sector, out of reach of each other.
+		// The assault group arrives 490 m short of the southeast picket, its natural first fight.
+		// The other two squads run along the edges meanwhile to regroup at the Outpost.
+		const FVector OutpostPos = M3Outpost;
 		const TArray<FVector> OutpostLoop = {
 			OutpostPos + FVector(-9000.f,  9000.f, 0.f),
 			OutpostPos + FVector( 7500.f, 13500.f, 0.f),
@@ -863,8 +869,8 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		               FRotator(0.f, 135.f, 0.f), false);
 		SpawnGarrison(FName(TEXT("corsair")), FVector(-2800.f,  9400.f, 0.f));
 
-		// Three separate Terran reinforcement battle groups converging to regroup at the Outpost!
-		auto SpawnRegroupSquad = [&](const FVector& Center, const TArray<TPair<FName, FVector>>& Members)
+		// Two squads converge on the Outpost. The picket circles its own corner until engaged.
+		auto SpawnSquad = [&](const FVector& Center, const TArray<TPair<FName, FVector>>& Members, bool bRegroup = true)
 		{
 			const FRotator TowardOutpost(0.f, (OutpostPos - Center).Rotation().Yaw, 0.f);
 			for (const auto& Member : Members)
@@ -872,30 +878,31 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 				if (AAIShip* Ship = SpawnFleetShip(Member.Key, EShipFaction::Terran, Center + Member.Value,
 				                                   TowardOutpost, false))
 				{
-					Ship->Behavior = EAIBehavior::RegroupAtOutpost;
-					Ship->HomeLocation = OutpostPos;
-					Ship->PatrolWaypoints = OutpostLoop;
+					Ship->Behavior = bRegroup ? EAIBehavior::RegroupAtOutpost : EAIBehavior::Patrol;
+					Ship->HomeLocation = bRegroup ? OutpostPos : Center;
+					Ship->PatrolWaypoints = bRegroup ? OutpostLoop : TArray<FVector>{
+						Center + FVector(6000.f, 2000.f, 0.f), Center + FVector(-5000.f, 7000.f, 0.f), Center + FVector(-4000.f, -5000.f, 0.f) };
 				}
 			}
 		};
 
-		// Group A (0.90, 0.70): Corsair, Lancer, Anvil, Kestrel, Hornet
-		SpawnRegroupSquad(RS2SectorPos(0.90f, 0.70f), {
+		// Southeast picket
+		SpawnSquad(M3Picket, {
 			{ FName(TEXT("corsair")), FVector(    0.f,     0.f, 0.f) },
 			{ FName(TEXT("lancer")),  FVector( 4000.f,     0.f, 0.f) },
 			{ FName(TEXT("anvil")),   FVector(    0.f, -4000.f, 0.f) },
 			{ FName(TEXT("kestrel")), FVector(    0.f,  4000.f, 0.f) },
 			{ FName(TEXT("hornet")),  FVector(-3600.f,     0.f, 0.f) },
-		});
-		// Group B (0.20, 0.90): Corsair, Lancer, Bulwark, Hornet
-		SpawnRegroupSquad(RS2SectorPos(0.20f, 0.90f), {
+		}, false);
+		// Southwest squad
+		SpawnSquad(FVector(-66000.f, -56000.f, 0.f), {
 			{ FName(TEXT("corsair")), FVector(    0.f,     0.f, 0.f) },
 			{ FName(TEXT("lancer")),  FVector( 4000.f,     0.f, 0.f) },
 			{ FName(TEXT("bulwark")), FVector(    0.f, -4000.f, 0.f) },
 			{ FName(TEXT("hornet")),  FVector(-3600.f,     0.f, 0.f) },
 		});
-		// Group C (0.90, 0.20): Corsair, Lancer, Bulwark, Anvil, Hornet
-		SpawnRegroupSquad(RS2SectorPos(0.90f, 0.20f), {
+		// Northeast squad
+		SpawnSquad(FVector(56000.f, 66000.f, 0.f), {
 			{ FName(TEXT("corsair")), FVector(    0.f,     0.f, 0.f) },
 			{ FName(TEXT("lancer")),  FVector( 4000.f,     0.f, 0.f) },
 			{ FName(TEXT("bulwark")), FVector(    0.f, -4000.f, 0.f) },
@@ -903,19 +910,19 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 			{ FName(TEXT("hornet")),  FVector(-3600.f,     0.f, 0.f) },
 		});
 
-		// Katuri Assault Group at RS2 (0.50, 0.60) facing northwest toward the Outpost.
-		const FRotator TowardOutpost(0.f, (OutpostPos - BaseLocation).Rotation().Yaw, 0.f);
+		// Katuri assault group, drawn up facing the southeast picket.
+		const FRotator TowardPicket(0.f, (M3Picket - BaseLocation).Rotation().Yaw, 0.f);
 		const TArray<TPair<FName, FVector>> Assault = {
-			{ FName(TEXT("manta")),    BaseLocation + FVector(-2000.f, -4600.f, 0.f) },
-			{ FName(TEXT("nautilus")), BaseLocation + FVector( 2400.f,  4200.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector( 5600.f, -3800.f, 0.f) },
-			{ FName(TEXT("sickle")),   BaseLocation + FVector( 6400.f,  2600.f, 0.f) },
-			{ FName(TEXT("scarab")),   BaseLocation + FVector( 6200.f,  -600.f, 0.f) },
+			{ FName(TEXT("manta")),    FVector(-2000.f, -4600.f, 0.f) },
+			{ FName(TEXT("nautilus")), FVector( 2400.f,  4200.f, 0.f) },
+			{ FName(TEXT("sickle")),   FVector( 5600.f, -3800.f, 0.f) },
+			{ FName(TEXT("sickle")),   FVector( 6400.f,  2600.f, 0.f) },
+			{ FName(TEXT("scarab")),   FVector( 6200.f,  -600.f, 0.f) },
 		};
 		InitialAllies = Assault.Num();
 		for (const auto& Entry : Assault)
 		{
-			if (AAIShip* Ally = SpawnFleetShip(Entry.Key, EShipFaction::Katuri, Entry.Value, TowardOutpost, false, true))
+			if (AAIShip* Ally = SpawnFleetShip(Entry.Key, EShipFaction::Katuri, BaseLocation + TowardPicket.RotateVector(Entry.Value), TowardPicket, false, true))
 			{
 				Ally->Behavior = EAIBehavior::Combat;
 			}
@@ -923,17 +930,17 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		DeployVeterans();
 		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 		{
-			const FVector Loc = BaseLocation + FVector(4800.f, -1800.f, 0.f);
-			Player->ResetFlightState(FTransform(TowardOutpost, Loc));
+			const FVector Loc = BaseLocation + TowardPicket.RotateVector(FVector(4800.f, -1800.f, 0.f));
+			Player->ResetFlightState(FTransform(TowardPicket, Loc));
 			Player->HullMesh->SetVisibility(true, true);
 		}
 		if (bStartCombatPhase) Phase = EMissionPhase::CombatWave1;
 		WaveTime = 0.f;
 		CaptionTitle = TEXT("SYSTEM'S EDGE");
 		CombatTitle = CaptionTitle;
-		CaptionBody = TEXT("Twinboom on the approach. Its beams follow you, so boost or loop [X] clear before the three patrols regroup.");
+		CaptionBody = TEXT("Break the picket ahead. Two more squads are regrouping at the outpost, where a Twinboom stands guard.");
 		CombatBody = CaptionBody;
-		ObjectiveText = TEXT("Intercept reinforcements & destroy the Outpost · Keep one ally alive");
+		ObjectiveText = TEXT("Break the picket, then destroy the Outpost · Keep one ally alive");
 	}
 	else if (MissionNumber == 4)
 	{
@@ -2102,8 +2109,8 @@ void AMissionOneDirector::UpdateM2Intro(float Dt)
 void AMissionOneDirector::UpdateM3Intro(float Dt)
 {
 	PhaseTime += Dt;
-	const FVector OutpostPos = RS2SectorPos(0.22f, 0.22f);
-	const FVector GroupAPos = RS2SectorPos(0.90f, 0.70f);
+	const FVector OutpostPos = M3Outpost;
+	const FVector GroupAPos = M3Picket;
 
 	if (!bFlagA)
 	{
@@ -2120,7 +2127,7 @@ void AMissionOneDirector::UpdateM3Intro(float Dt)
 	if (PhaseTime < 10.5f)
 	{
 		CaptionTitle = TEXT("JUMP SIGNATURES DETECTED");
-		CaptionBody = TEXT("Three patrols are closing. A Twinboom guards the near approach.");
+		CaptionBody = TEXT("Two squads are falling back on the outpost. A picket holds the near corner.");
 		const float Pan = FMath::SmoothStep(6.f, 10.5f, PhaseTime);
 		SetOverheadCamera(FMath::Lerp(OutpostPos, GroupAPos, Pan), 42000.f + 26000.f * FMath::Sin(PI * Pan));
 		return;
@@ -2128,9 +2135,9 @@ void AMissionOneDirector::UpdateM3Intro(float Dt)
 	if (PhaseTime < 15.f)
 	{
 		CaptionTitle = TEXT("KATURI ASSAULT GROUP");
-		CaptionBody = FString::Printf(TEXT("%d veterans join five fresh ships. Cut off the patrols and bring down the outpost."), ReturningHulls.Num());
+		CaptionBody = FString::Printf(TEXT("%d veterans join five fresh ships. Break the picket, then bring down the outpost."), ReturningHulls.Num());
 		const float Pan = FMath::SmoothStep(10.5f, 15.f, PhaseTime);
-		SetOverheadCamera(FMath::Lerp(GroupAPos, BaseLocation + FVector(4800.f, -1800.f, 0.f), Pan), 72000.f - 32000.f * Pan);
+		SetOverheadCamera(FMath::Lerp(GroupAPos, BaseLocation, Pan), 72000.f - 32000.f * Pan);
 		return;
 	}
 	FinishIntroIntoCombat();
@@ -2599,7 +2606,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 			// Once the Outpost falls, any regrouping Terran groups switch immediately to full combat.
 			for (const auto& Ptr : HostileShips)
 			{
-				if (AAIShip* H = Ptr.Get(); H && !H->bDestroyed && H->Behavior == EAIBehavior::RegroupAtOutpost)
+				if (AAIShip* H = Ptr.Get(); H && !H->bDestroyed && (H->Behavior == EAIBehavior::RegroupAtOutpost || H->Behavior == EAIBehavior::Patrol))
 				{
 					H->PatrolWaypoints.Reset();
 					H->Behavior = EAIBehavior::Combat;

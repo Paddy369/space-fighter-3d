@@ -95,7 +95,7 @@ keeping navigation and objectives easy to follow in both cameras.
 | --- | --- |
 | 01 Defilers | Defend Sirius Prime through a shorter three-stage attack. Practise strafing against Darts before bombers arrive. |
 | 02 The Gathering | Cover departing pairs across the doubled escort corridor. Get at least one ship through and clear the remaining raiders. |
-| 03 System’s Edge | A single Twinboom screens the outpost while three patrols regroup. Boost or loop clear of its tracking beams. |
+| 03 System’s Edge | Four Terran groups hold the corners of a wide sector. You arrive 490 m from the southeast picket, the fleet’s first fight, while two squads regroup at the outpost under Twinboom cover. |
 | 04 Transport Alley | Stop every Atlas. A western Kestrel and eastern Corsair cover successive convoys. Destroy the escorts too. |
 | 05 Siege Lines | Break a two-sided Twinboom ambush, then face rocket wings and Lancers. A standalone start provides a five-ship wing. |
 | 06 Desperate Times | Keep at least one of two Citadels alive. Bombers give way to Lancers, Halberds and Bastions. |

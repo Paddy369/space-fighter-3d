@@ -256,6 +256,28 @@ float AAIShip::RingBearing(float Dist, float Ring)
     return FMath::Clamp(90.f - 150.f*(Dist-Ring)/Ring, 8.f, 145.f);
 }
 
+// Large warships light their afterburners for the last stretch into weapon range, so a
+// line of capitals lands as one shove instead of a slow drift.
+void AAIShip::PushAttack(const FVector& To, float Dist, float Dt, FVector& Heading, float& Speed)
+{
+    const auto& Cfg = FSpaceGameConfig::Get();
+    PushTimer -= Dt;
+    PushCooldown -= Dt;
+    if (PushTimer <= 0 && PushCooldown <= 0 && Cfg.CapitalPushDuration > 0 && CurrentShield > .3f*MaxShield &&
+        Dist > Spec.WeaponRange*.8f && Dist < Spec.WeaponRange*1.45f && FVector::DotProduct(To, GetActorForwardVector()) > .8f)
+    {
+        PushTimer = Cfg.CapitalPushDuration;
+        PushCooldown = PushTimer + Cfg.CapitalPushCooldown*FMath::FRandRange(.8f, 1.2f);
+        UBattleAudio::Play(GetWorld(), TEXT("Boost"), GetActorLocation(), .34f, .2f);
+    }
+    if (PushTimer <= 0) return;
+    // Ease off inside the ring rather than ramming the target.
+    if (Dist < Spec.WeaponRange*.45f) { PushTimer = 0; return; }
+    Heading = To;
+    Speed = Spec.MaxSpeed*Cfg.CapitalPushSpeed;
+    bSprint = true;
+}
+
 void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe)
 {
     using Role = EAITacticalRole;
@@ -370,11 +392,13 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
             Heading = Angle(RingBearing(Dist, Spec.WeaponRange*.5f));
             Speed *= bFire ? .8f : 1.f;
         }
+        PushAttack(To, Dist, Dt, Heading, Speed);
         break;
     case Role::CapitalLine:
         TurnRate = FMath::Clamp(TurnRate,18.f,50.f);
         Heading = Angle(RingBearing(Dist, Spec.WeaponRange*.6f));
         Speed *= bFire ? .65f : 1.f;
+        PushAttack(To, Dist, Dt, Heading, Speed);
         break;
     case Role::Carrier:
         TurnRate = FMath::Clamp(TurnRate,18.f,24.f);
@@ -394,7 +418,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
     default: break;
     }
     // Flank on the way in, closing the angle near weapon range.
-    if (Dist > Spec.WeaponRange && !bBreakaway && Spec.Role != Role::Carrier && Spec.Role != Role::EscortScreen)
+    if (Dist > Spec.WeaponRange && !bBreakaway && PushTimer <= 0 && Spec.Role != Role::Carrier && Spec.Role != Role::EscortScreen)
         Heading = Heading.RotateAngleAxis(FlankAngle * FMath::Clamp((Dist-Spec.WeaponRange)/12000.f, 0.f, 1.f), FVector::UpVector);
     if (bFire && FireCooldown <= 0 && Spec.Role != Role::Bomber && Spec.Role != Role::Interceptor)
     {

@@ -334,7 +334,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (AlliedShips.Num() < 2 || HostileShips.Num() < 6) return Fail(TEXT("fleet tactics fixture lost ships"));
         static float Contact = 0.f;
         static int32 Most = 0, InRange = 0, Samples = 0;
-        if (ReviewTimeSum <= Dt*1.5f) { Contact = 0.f; Most = InRange = Samples = 0; }
+        static float TopSpeed = 0.f;
+        if (ReviewTimeSum <= Dt*1.5f) { Contact = TopSpeed = 0.f; Most = InRange = Samples = 0; }
+        TopSpeed = FMath::Max(TopSpeed, float(AlliedShips[1]->GetVelocityVector().Size2D()/AlliedShips[1]->Spec.MaxSpeed));
         int32 Close = 0;
         for (int32 I = 1; I < 6; ++I)
             Close += FVector::Dist2D(HostileShips[I]->GetActorLocation(), AlliedShips[0]->GetActorLocation()) < HostileShips[I]->Spec.WeaponRange;
@@ -353,7 +355,8 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Most < 4) return Fail(*FString::Printf(TEXT("wing attacked piecemeal, %d of 5 together"), Most));
         if (InRange < Samples*.9f || HostileShips[0]->CurrentHull >= HostileShips[0]->MaxHull)
             return Fail(*FString::Printf(TEXT("capital drifted out of its fight, %d of %d samples in range"), InRange, Samples));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck fleet tactics passed, %d of 5 attacked together, capital in range %d of %d"), Most, InRange, Samples);
+        if (TopSpeed < 1.6f) return Fail(*FString::Printf(TEXT("capital never pushed in (%.2f of its top speed)"), TopSpeed));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck fleet tactics passed, %d of 5 attacked together, capital in range %d of %d, push at %.1f times its speed"), Most, InRange, Samples, TopSpeed);
         ClearAllShips();
         if (bFixturesOnly)
         {
@@ -530,14 +533,18 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
             if (CurrentMission == 3)
             {
-                // Verify Mission 3 has 14 regrouping Terran reinforcements across 3 squads heading toward the Outpost.
+                // Nine ships regroup at the Outpost. The picket is nearest, but nobody starts within reach.
                 int32 Regroupers = 0;
                 for (const auto& Entry : HostileShips)
                 {
                     if (Entry.IsValid() && Entry->Behavior == EAIBehavior::RegroupAtOutpost && Entry->PatrolWaypoints.Num() == 3)
                         Regroupers++;
                 }
-                if (Regroupers != 14) return Fail(TEXT("M3 missing 3 regrouping reinforcement squads"));
+                if (Regroupers != 9) return Fail(TEXT("M3 missing 2 regrouping reinforcement squads"));
+                for (const auto& Ally : AlliedShips)
+                    for (const auto& Foe : HostileShips)
+                        if (FVector::Dist2D(Ally->GetActorLocation(), Foe->GetActorLocation()) < Foe->Spec.WeaponRange)
+                            return Fail(TEXT("M3 opens with ships already in weapon range"));
             }
             UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d fleet=%d veterans=%d hostiles=%d"),
                 CurrentMission, InitialAllies, ExpectedVeterans, GetAliveHostilesCount());
@@ -774,9 +781,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
     Player->WorldAimPoint = Lead;
     Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), FRotator(0, Delta.Rotation().Yaw, 0), Dt, Player->YawRateDeg));
     const float Dist2D = Delta.Size2D();
+    // Mission 3 is wide enough that the pilot reaches the outpost before the fleet does.
+    const bool bStandOff = CurrentMission >= 6 || CurrentMission == 3;
     // Orbit outside capital hulls in the late battles, widening standoff when
     // shields dip so heavy Bastion/Lancer/Twinboom crossfire does not focus down the pilot.
-    if (CurrentMission >= 6)
+    if (bStandOff)
     {
         const bool bLowShield = Player->CurrentShield < Player->MaxShield * 0.45f;
         const float BaseStandoff = Target->IsStationary() ? 33000.f : (CurrentMission >= 11 ? 30500.f : 23000.f);
@@ -790,7 +799,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->Velocity += Player->GetActorForwardVector() * (Player->ThrustAcceleration * Dt);
     else if (Dist2D < 8500.f)
         Player->Velocity += (Player->GetActorRightVector() * 0.7f - Player->GetActorForwardVector() * 0.6f) * (Player->StrafeAcceleration * Dt);
-    if (Dist2D > (CurrentMission >= 6 ? 42000.f : 20500.f)) return;
+    if (Dist2D > (bStandOff ? 42000.f : 20500.f)) return;
     if (Player->FireTimer <= 0.f)
     {
         Player->FirePrimary();

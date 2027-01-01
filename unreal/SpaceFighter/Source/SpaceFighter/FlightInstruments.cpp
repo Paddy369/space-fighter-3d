@@ -22,7 +22,7 @@ namespace FlightDisplay
             default:
                 if (!M) return 62000.f;
                 if (M->CurrentMission >= 11) return 160000.f;
-                if (M->CurrentMission == 2 || M->CurrentMission >= 6) return 120000.f;
+                if (M->CurrentMission == 2 || M->CurrentMission == 3 || M->CurrentMission >= 6) return 120000.f;
                 return 62000.f;
         }
     }

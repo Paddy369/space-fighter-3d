@@ -22,7 +22,7 @@ namespace MissionMenu
          TEXT("Ships depart in pairs. Only ships that jump can join the next assault.")},
         {TEXT("SYSTEM'S EDGE"), TEXT("BORDER OUTPOST"), TEXT("ASSAULT"),
          TEXT("Destroy the outpost and its fleet. Keep one ally alive."),
-         TEXT("A Twinboom guards the approach. Its paired red lasers follow you. Boost close or loop away.")},
+         TEXT("Hit the picket in the corner first. Two squads regroup at the outpost under Twinboom cover.")},
         {TEXT("TRANSPORT ALLEY"), TEXT("WOLF 359"), TEXT("INTERDICTION"),
          TEXT("Stop every Atlas before it jumps. Clear the escorts and keep one ally alive."),
          TEXT("Watch the southern lane. Stay near the gate when the convoy splits.")},

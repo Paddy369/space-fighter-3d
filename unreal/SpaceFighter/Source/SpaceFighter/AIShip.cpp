@@ -115,6 +115,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
     bIsTransport = Spec.Role == EAITacticalRole::Transport;
     CarrierLaunchTimer = FMath::FRandRange(3.f, 5.f);
     CarrierLaunchRemaining = Spec.Carrier.Reserve;
+    PushCooldown = FMath::FRandRange(0.f, 2.f); // Stagger a line of capitals slightly.
     NextBayIndex = 0;
 
 	if (Spec.MaxSpeed <= 1.f)
@@ -770,7 +771,7 @@ void AAIShip::Tick(float DeltaTime)
 			return;
 		}
 		DesiredDir = ToJump.GetSafeNormal();
-		DesiredSpeed = bClearToJump ? 4000.f : FMath::Clamp(Spec.MaxSpeed, 1562.f, 2400.f);
+		DesiredSpeed = bClearToJump ? 4800.f : FMath::Clamp(Spec.MaxSpeed, 1875.f, 2880.f);
 
 		if (AActor* Threat = AcquireTarget())
 		{

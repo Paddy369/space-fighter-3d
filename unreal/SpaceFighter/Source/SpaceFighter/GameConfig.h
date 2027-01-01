@@ -100,6 +100,9 @@ struct SPACEFIGHTER_API FSpaceGameConfig
     int32 PilotAttackerBudget = 10;
     float CarrierCraftSpeed = 1.25f;
     float CarrierCraftFireRate = 1.2f;
+    float CapitalPushSpeed = 2.2f;
+    float CapitalPushDuration = 2.5f;
+    float CapitalPushCooldown = 13.f;
     int32 FactionShipCap = 64;
 	float AIShieldRegenPerSec = 10.f;
 	float AIShieldRegenDelay = 5.5f;

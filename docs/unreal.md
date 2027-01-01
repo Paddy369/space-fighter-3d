@@ -170,6 +170,10 @@ returning fleet, and logs the lowest hull and mean pressure on the pilot.
 **Capitals.** `RingBearing` closes to a broadside orbit at 60% of weapon range (50%
 for Halberd and Lancer) and never drifts away. Escorts leave their anchor once a target
 is within 1.5× range. Mobile carriers still aim to hold 280–360 m.
+Manta, Nautilus, Bastion, Halberd and Lancer also light a short afterburner push
+(`PushAttack`) for the last stretch into range: 2.2× their top speed for 2.5 s, about
+every 13 s while their shield holds above 30%. Tune or disable it with
+`CapitalPushSpeed`, `CapitalPushDuration` and `CapitalPushCooldown` under `[AI]`.
 
 **Ships.** Patrols and regrouping groups break off to fight once an enemy comes within 90% of
 weapon range or hits them. Light base defenders dogfight inside their perimeter.
@@ -179,7 +183,7 @@ half peel back toward a friendly capital for 2–3 s when their shield breaks (3
 carrier craft), at most every 9 s. Wasps spiral into contact and transports jink.
 
 The `flight` check covers a head-on duel, a scattered wing that must attack together and
-a capital duel that must stay in range.
+a capital duel that must push in and stay in range.
 
 Each launch starts with a 0.70 s bay signal. Craft clear the hull for 0.75 s.
 One active escort stays near its carrier and engages threats within 300 m of it.
