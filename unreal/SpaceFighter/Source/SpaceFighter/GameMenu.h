@@ -81,7 +81,7 @@ namespace PauseMenuLayout
 	// All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
 	inline constexpr int32 MainItemCount = 6;
 	inline constexpr int32 BindingCount = static_cast<int32>(EFlightAction::Count);
-	inline constexpr int32 OptionCount = 9;
+	inline constexpr int32 OptionCount = 10;
 
 	inline FBox2D MainButton(int32 Index)
 	{
@@ -100,25 +100,25 @@ namespace PauseMenuLayout
 
 	inline FBox2D OptionRow(int32 Index)
 	{
-		const float Top = -218.f + Index * 51.f;
+		const float Top = -218.f + Index * 45.f;
 		return FBox2D({-560.f, Top}, {560.f, Top + 44.f});
 	}
 
 	inline FBox2D OptionMinus(int32 Index)
 	{
-		const float Top = -218.f + Index * 51.f;
+		const float Top = -218.f + Index * 45.f;
 		return FBox2D({240.f, Top + 4.f}, {288.f, Top + 40.f});
 	}
 
 	inline FBox2D OptionPlus(int32 Index)
 	{
-		const float Top = -218.f + Index * 51.f;
+		const float Top = -218.f + Index * 45.f;
 		return FBox2D({500.f, Top + 4.f}, {548.f, Top + 40.f});
 	}
 
 	inline FBox2D OptionValue(int32 Index)
 	{
-		const float Top = -218.f + Index * 51.f;
+		const float Top = -218.f + Index * 45.f;
 		return FBox2D({294.f, Top + 4.f}, {494.f, Top + 40.f});
 	}
 
@@ -163,6 +163,7 @@ public:
 	void SaveSettings();
 	void LoadSettings();
 
+	float GetMusicVolume() const { return MusicVolume; }
 	float GetMasterVolume() const { return MasterVolume; }
 	float GetCameraShakeScale() const { return CameraShakeScale; }
 	float GetTacticalZoomScale() const { return TacticalZoomScale; }
@@ -195,6 +196,7 @@ private:
 	TStaticArray<FKey, static_cast<int32>(EFlightAction::Count)> SecondaryKeys;
 
 	float MasterVolume = 1.0f;
+	float MusicVolume = .65f;
 	float CameraShakeScale = 1.0f;
 	float TacticalZoomScale = 1.0f;
 	bool bDefaultChaseCamera = false;

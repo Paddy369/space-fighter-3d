@@ -95,10 +95,12 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	NextWeaponIndex = 0;
 	WeaponSockets.Empty();
 	BaySockets.Empty();
+    DamageSockets.Reset();
 	for (const FName SName : HullMesh->GetAllSocketNames())
 	{
 		const FString Label = SName.ToString();
-		if (Label.StartsWith(TEXT("Weapon_")))
+		if (Label.StartsWith(TEXT("Weapon_")) || Label.StartsWith(TEXT("Bay_")) || Label.StartsWith(TEXT("Engine_"))) DamageSockets.Add(SName);
+        if (Label.StartsWith(TEXT("Weapon_")))
 		{
 			WeaponSockets.Add(SName);
 		}
@@ -108,11 +110,11 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 		}
 	}
 
-	bIsCarrier = (InShipKey == FName(TEXT("chrysalis")) || InShipKey == FName(TEXT("calyx")) || InShipKey == FName(TEXT("haven")));
-	bIsTransport = (InShipKey == FName(TEXT("atlas")) || InShipKey == FName(TEXT("nymph")));
-	CarrierLaunchTimer = FMath::FRandRange(5.5f, 8.5f);
-	CarrierLaunchRemaining = (InShipKey == FName(TEXT("chrysalis")) || InShipKey == FName(TEXT("haven"))) ? 6 : 4;
-	NextBayIndex = 0;
+	bIsCarrier = Spec.Carrier.Burst > 0;
+    bIsTransport = Spec.Role == EAITacticalRole::Transport;
+    CarrierLaunchTimer = FMath::FRandRange(3.f, 5.f);
+    CarrierLaunchRemaining = Spec.Carrier.Reserve;
+    NextBayIndex = 0;
 
 	if (Spec.MaxSpeed <= 1.f)
 	{
@@ -169,24 +171,25 @@ void AAIShip::ForceExplode(bool bSplashEnemies)
 {
 	if (bDestroyed) return;
 	bDestroyed = true;
-	HullMesh->SetVisibility(false, true);
 	HullMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 	{
 		Reg->UnregisterShip(this);
 	}
-	ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), Spec.ExplosionScale);
-	// Capital ships and starbases emit dramatic offset secondary hull detonations.
-	if (ShipLengthCm > 4500.f)
-	{
-		const FVector Center = GetActorLocation();
-		const FVector Fwd = GetActorForwardVector();
-		const FVector Right = GetActorRightVector();
-		ASpaceEffectActor::SpawnHitSpark(GetWorld(), Center + Fwd * (ShipLengthCm * 0.28f), FLinearColor(1.f, 0.52f, 0.14f), 2.8f);
-		ASpaceEffectActor::SpawnHitSpark(GetWorld(), Center - Fwd * (ShipLengthCm * 0.25f) + Right * (HullHalfExtents.Y * 0.45f), FLinearColor(1.f, 0.36f, 0.08f), 2.4f);
-	}
+	if (ShipLengthCm > 4500.f || IsStationary() || bIsCarrier || Spec.Role == EAITacticalRole::EscortScreen)
+    {
+        DyingDuration = ShipLengthCm >= 6000.f || bIsCarrier || IsStationary() ? 2.3f : 1.4f;
+        DamageSmokeTimer = .05f;
+        HullMesh->SetCustomPrimitiveDataFloat(4, 1.f);
+        if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->Throttle(HullMesh, 0.f, false);
+    }
+    else
+    {
+        HullMesh->SetVisibility(false, true);
+        ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), Spec.ExplosionScale);
+    }
 
-	if (bSplashEnemies)
+    if (bSplashEnemies)
 	{
 		const FVector MyLoc = GetActorLocation();
 		constexpr float SplashRadius = 5000.f;
@@ -212,7 +215,7 @@ void AAIShip::ForceExplode(bool bSplashEnemies)
 	{
 		It->NotifyShipDestroyed(this);
 	}
-	SetLifeSpan(0.05f);
+	if (DyingDuration <= 0) SetLifeSpan(0.05f);
 }
 
 float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
@@ -221,7 +224,17 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	if (bDestroyed || DamageAmount <= 0.f) return 0.f;
 
-	TimeSinceHit = 0.f;
+	const auto* Shot = Cast<AFighterProjectile>(DamageCauser);
+    const bool Ion = Shot && Shot->IsPlayerOwned() && Shot->GetStyle() == EShotStyle::Ion;
+    TimeSinceHit = FMath::Min(TimeSinceHit, Ion ? -2.5f : 0.f);
+    if (ShipLengthCm < 3000 && EvasionTimer <= 0)
+    {
+        EvasionTimer = 1.6f;
+        const float Z = GetActorLocation().Z;
+        const float Side = DamageCauser && DamageCauser->GetActorLocation().Z < Z ? 1.f : -1.f;
+        EvadeZ = Z + Side*FMath::FRandRange(1400.f,2200.f);
+        if (FMath::Abs(EvadeZ) > FlightCombat::GetFormationAltitude()) EvadeZ = Z - Side*1600.f;
+    }
 	const float EffectiveDamage = DamageAmount * IncomingDamageMultiplier;
 	if (DamageCauser && (Cast<AFighterPawn>(DamageCauser) || Cast<AFighterPawn>(DamageCauser->GetOwner())))
 	{
@@ -233,13 +246,14 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 
 	if (CurrentShield > 0.f)
 	{
-		const float Absorbed = FMath::Min(CurrentShield, Remainder);
+		const float Bonus = Ion ? 1.55f : 1.f;
+        const float Absorbed = FMath::Min(CurrentShield, Remainder * Bonus);
 		CurrentShield -= Absorbed;
-		Remainder -= Absorbed;
+		Remainder = FMath::Max(0.f, Remainder - Absorbed/Bonus);
 		const float RippleScale = FMath::Clamp(ShipLengthCm / 1500.f, 0.8f, 5.2f);
 		if (CurrentShield <= 0.f)
 		{
-			// Bright shield-collapse burst so pilots immediately see exposed hull.
+			UBattleAudio::Play(GetWorld(), TEXT("ShieldBreak"), GetActorLocation(), .34f, .18f);
 			ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(),
 			                                     FLinearColor(0.82f, 0.96f, 1.0f),
 			                                     RippleScale * 1.25f, this, DamageCauser);
@@ -253,10 +267,12 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	}
 	if (Remainder > 0.f)
 	{
-		CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
+		HitFlash = 1.f;
+        CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
 		UBattleAudio::Play(GetWorld(), TEXT("HullHit"), GetActorLocation(), 0.22f, 0.12f);
 	}
-	if (CurrentHull <= 0.f)
+	CheckStationPhase();
+    if (CurrentHull <= 0.f)
 	{
 		ForceExplode(Spec.bIsRammer);
 	}
@@ -280,6 +296,7 @@ AActor* AAIShip::AcquireTarget()
 	};
 
 	AActor* Existing = CachedTarget.Get();
+	if (TwinState == ETwinboomState::Charging && IsTargetValid(Existing)) return Existing;
 	if (RetargetTimer > 0.f && IsTargetValid(Existing))
 	{
 		const float Dist = FVector::Dist2D(GetActorLocation(), Existing->GetActorLocation());
@@ -295,9 +312,12 @@ AActor* AAIShip::AcquireTarget()
 	const FVector MyLoc = GetActorLocation();
 	AActor* Best = nullptr;
 	float BestScore = TNumericLimits<float>::Max();
-	const bool bIsBomber = (ShipKey == TEXT("anvil") || ShipKey == TEXT("bulwark") || ShipKey == TEXT("talon"));
-	const bool bIsInterceptor = (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel") || ShipKey == TEXT("mite") || ShipKey == TEXT("scarab") || ShipKey == TEXT("hornet"));
-	const EShipFaction HostileSide = Faction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+	using Role = EAITacticalRole;
+    const bool bGuard = Order == ECarrierOrder::EscortCarrier && ParentCarrier.IsValid();
+    AActor* Focus = SquadFocusTarget.Get();
+    if (!IsTargetValid(Focus) && SquadLeader.IsValid() && !SquadLeader->bDestroyed && SquadLeader.Get() != this)
+        Focus = SquadLeader->CachedTarget.Get();
+    const EShipFaction HostileSide = Faction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 
 	auto ScoreShip = [&](AAIShip* Cand)
 	{
@@ -308,14 +328,35 @@ AActor* AAIShip::AcquireTarget()
 		if (Behavior == EAIBehavior::EscortToJump && Dist > 18000.f) return;
 		if (Behavior == EAIBehavior::TransportRun && Dist > Spec.WeaponRange * 0.72f) return;
 
-		if (Behavior == EAIBehavior::Rammer && Cand->GetShipLengthCm() > 5000.f) Dist *= 0.30f;
-		else if (Faction == EShipFaction::Terran && Cand->bIsTransport) Dist *= 0.80f;
-		else if (Faction == EShipFaction::Terran && Cand->bIsAlliedObjective) Dist *= 0.88f;
-		else if (bIsBomber && (Cand->GetShipLengthCm() > 4000.f || Cand->IsStationary())) Dist *= 0.72f;
-		else if (bIsInterceptor && Cand->GetShipLengthCm() < 3200.f) Dist *= 0.85f;
-		if (bInRange) Dist *= 0.5f;
-		if (Cand == Existing) Dist *= 0.82f; // Hysteresis prevents heading jitter on equidistant targets.
-		if (Dist < BestScore)
+		const bool Large = Cand->ShipLengthCm > 4000 || Cand->IsStationary() || Cand->bIsCarrier;
+        const bool Dangerous = Cand->Spec.Role == Role::Bomber || Cand->Spec.Role == Role::Rammer || Cand->Spec.Role == Role::LaserKiter;
+        const auto* Victim = Cast<AAIShip>(Cand->CachedTarget.Get());
+        const bool Threat = Victim && (Victim->bIsAlliedObjective || Victim->bIsCarrier || Victim->Spec.Role == Role::CapitalLine);
+        if (bGuard)
+        {
+            Dist = FVector::Dist2D(Cand->GetActorLocation(), ParentCarrier->GetActorLocation());
+            if (Dist > 22000) return;
+            if (Dangerous) Dist *= .42f;
+        }
+        if (Spec.Role != Role::Carrier)
+        {
+            switch (Spec.Role)
+            {
+            case Role::Rammer: if (Large) Dist *= .28f; break;
+            case Role::Bomber: Dist *= Large ? .55f : Cand->Spec.Role == Role::Interceptor ? 1.35f : 1.f; break;
+            case Role::Interceptor: Dist *= Threat ? .70f : Dangerous ? .78f : !Large ? .85f : 1.f; break;
+            case Role::StrikeFighter: if (Cand->CurrentHull < Cand->MaxHull || Cand->Spec.Role == Role::EscortScreen) Dist *= .85f; break;
+            case Role::LaserKiter: Dist *= Large ? .8f : Cand->ShipLengthCm > 2200 ? .9f : 1.f; break;
+            case Role::EscortScreen: Dist *= Dangerous && Threat ? .68f : Cand->Spec.Role == Role::EscortScreen ? .85f : 1.f; break;
+            case Role::CapitalLine: if (Large) Dist *= .72f; else if (bInRange) Dist *= .88f; break;
+            default: break;
+            }
+            if (Cand == Focus && (bInRange || Order == ECarrierOrder::StrikeWing)) Dist *= .82f;
+            if (Cand->CurrentShield <= 0) Dist *= .84f;
+            if (bInRange) Dist *= .5f;
+            if (Cand == Existing) Dist *= .82f;
+        }
+        if (Dist < BestScore)
 		{
 			BestScore = Dist;
 			Best = Cand;
@@ -342,7 +383,10 @@ AActor* AAIShip::AcquireTarget()
 			{
 				const float Range = FVector::Dist2D(MyLoc, Player->GetActorLocation());
 				float Dist = Range * (Range <= Spec.WeaponRange ? 0.55f : 1.1f);
-				if (Player == Existing) Dist *= 0.82f;
+				if (Spec.Role == Role::Carrier) Dist = Range;
+                else if (Player == Existing) Dist *= .82f;
+                if (Spec.Role == Role::LaserKiter) Dist *= .8f;
+                if (bGuard) Dist = FVector::Dist2D(ParentCarrier->GetActorLocation(), Player->GetActorLocation())*.45f;
 				if (Dist < BestScore)
 				{
 					BestScore = Dist;
@@ -432,7 +476,7 @@ void AAIShip::FireAt(AActor* Target)
 				? FLinearColor(0.06f, 0.28f, 1.0f)
 				: FLinearColor(1.0f, 0.08f, 0.02f);
 			OutSpeed = Cfg.CapitalTurretSpeed;
-			OutCue = TEXT("Ion");
+			OutCue = TEXT("CapitalTurret");
 		}
 	};
 
@@ -513,14 +557,17 @@ void AAIShip::FireAt(AActor* Target)
 			Bolt->InitProjectile(this, Dir * BoltSpeed, Color, Faction,
 			                     DamagePerShot,
 			                     ShipLengthCm > 4500.f ? 1.45f : 0.88f,
-			                     Cue == TEXT("Ion") ? EShotStyle::Ion : EShotStyle::Cannon);
+			                     Cue == TEXT("CapitalTurret") ? EShotStyle::Ion : EShotStyle::Cannon);
 			Bolt->ConfigureRound(Round, Target);
 		}
 	};
 
 	if (WeaponSockets.Num() > 0)
 	{
-		const int32 Idx = NextWeaponIndex;
+		if (StationPhase == 2)
+            for (int32 I=0; I<WeaponSockets.Num() && WeaponSockets[NextWeaponIndex].ToString().Contains(TEXT("Flank")); ++I)
+                NextWeaponIndex = (NextWeaponIndex+1)%WeaponSockets.Num();
+        const int32 Idx = NextWeaponIndex;
 		SpawnBolt(HullMesh->GetSocketTransform(WeaponSockets[Idx], RTS_World).GetLocation(), Idx);
 		NextWeaponIndex = (NextWeaponIndex + 1) % WeaponSockets.Num();
 	}
@@ -532,13 +579,20 @@ void AAIShip::FireAt(AActor* Target)
 
 float AAIShip::NextFireDelay(float Low, float High) const
 {
-	return ShipKey == TEXT("twinboom") ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High);
+	return ShipKey == TEXT("twinboom") ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High) / (StationPhase == 2 ? 1.15f : 1.f);
 }
 
 void AAIShip::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (bDestroyed || bEscaped || bArriving) return;
+	if (bDestroyed && DyingDuration > 0) return TickWreck(DeltaTime);
+    if (bDestroyed || bEscaped || bArriving) return;
+    TurnRate = Spec.TurnRateDeg;
+    TacticalHeight.Reset();
+    PhasePulse = FMath::Max(0.f, PhasePulse-DeltaTime);
+    HitFlash = FMath::Max(0.f, HitFlash-DeltaTime/.18f);
+    EvasionTimer -= DeltaTime;
+    bSprint = false;
 
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
 	TimeSinceHit += Dt;
@@ -615,47 +669,25 @@ void AAIShip::Tick(float DeltaTime)
 		CurrentShield = FMath::Min(MaxShield, CurrentShield + Cfg.AIShieldRegenPerSec * Dt);
 	}
 
-	// Active carriers periodically launch interceptors from Bay_* sockets (per-carrier wing cap
-	// so carriers stay active even in 50+ ship battles like M11-M12).
-	if (bIsCarrier && !bCutsceneShip && CarrierLaunchRemaining > 0 && Behavior != EAIBehavior::Retreat)
-	{
-		CarrierLaunchTimer -= Dt;
-		if (CarrierLaunchTimer <= 0.f)
-		{
-			CarrierLaunchTimer = Cfg.CarrierLaunchInterval;
-			LaunchedWing.RemoveAllSwap([](const TWeakObjectPtr<AAIShip>& Ptr)
-			{
-				const AAIShip* Craft = Ptr.Get();
-				return !Craft || Craft->bDestroyed || Craft->bEscaped;
-			});
-			const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld());
-			const int32 FactionAlive = Reg ? Reg->CountAliveFaction(Faction, true) : 0;
-			if (LaunchedWing.Num() < 4 && FactionAlive < 42)
-			{
-				FVector SpawnLoc = GetActorLocation() + GetActorRightVector() * (OrbitDir * 2400.f);
-				if (BaySockets.Num() > 0)
-				{
-					const FName BayName = BaySockets[NextBayIndex % BaySockets.Num()];
-					NextBayIndex++;
-					SpawnLoc = HullMesh->GetSocketTransform(BayName, RTS_World).GetLocation();
-				}
-				const FName CraftKey = (Faction == EShipFaction::Katuri)
-					? (FMath::RandBool() ? FName(TEXT("mite")) : FName(TEXT("scarab")))
-					: (FMath::RandBool() ? FName(TEXT("dart")) : FName(TEXT("kestrel")));
-				if (TActorIterator<AMissionOneDirector> DirIt(GetWorld()); DirIt)
-				{
-					if (AAIShip* Craft = DirIt->SpawnCarrierCraft(this, CraftKey, SpawnLoc, GetActorRotation()))
-					{
-						Craft->bIsCarrierCraft = true;
-						LaunchedWing.Add(Craft);
-						CarrierLaunchRemaining--;
-					}
-				}
-			}
-		}
-	}
+	TickHangar(Dt);
+    HullMesh->SetCustomPrimitiveDataVector4f(4, FVector4f(StationPhase >= 2 ? 1.f : 1.f-CurrentHull/FMath::Max(MaxHull,1.f), HitFlash, GlowPulse, 0.f));
+    GlowPulse = 0.f;
+    if (StationPhase == 2 && DamageSmokeTimer > .2f) DamageSmokeTimer = .2f;
+    if (LaunchClearTimer > 0)
+    {
+        LaunchClearTimer -= Dt;
+        HullMesh->SetRelativeRotation(FRotator(0,0,OrbitDir*26*FMath::Sin(LaunchClearTimer*4.18f)));
+        AddActorWorldOffset(Velocity*Dt);
+        return;
+    }
+    if (Order != ECarrierOrder::Free && (!ParentCarrier.IsValid() || ParentCarrier->bDestroyed))
+    {
+        Order = ECarrierOrder::Free;
+        SquadFocusTarget.Reset();
+        Behavior = EAIBehavior::Combat;
+    }
 
-	// Stationary outposts stay anchored and fire 360° defense volleys.
+    // Stationary outposts stay anchored and fire 360° defense volleys.
 	if (Behavior == EAIBehavior::StationaryOutpost || (bCutsceneShip && Behavior == EAIBehavior::Combat))
 	{
 		AActor* Target = AcquireTarget();
@@ -672,9 +704,13 @@ void AAIShip::Tick(float DeltaTime)
 	DesiredDir.Z = 0.f;
 	float DesiredSpeed = Spec.MaxSpeed;
 
-	if (Behavior == EAIBehavior::Retreat)
-	{
-		RetreatTimer += Dt;
+	if (Spec.Role == EAITacticalRole::LaserKiter && Behavior != EAIBehavior::Retreat)
+    {
+        SteerTwin(AcquireTarget(), Dt, DesiredDir, DesiredSpeed, StrafeSpeed);
+    }
+    else if (Behavior == EAIBehavior::Retreat)
+    {
+        RetreatTimer += Dt;
 		DesiredDir = FVector::ForwardVector;
 		DesiredSpeed = Spec.MaxSpeed * 2.2f;
 		if (RetreatTimer >= 4.2f && bWarpingOut)
@@ -859,68 +895,29 @@ void AAIShip::Tick(float DeltaTime)
 		}
 	}
 	else
-	{
-		AActor* Target = AcquireTarget();
-		if (Target)
-		{
-			const FVector ToTarget(Target->GetActorLocation().X - GetActorLocation().X,
-			                       Target->GetActorLocation().Y - GetActorLocation().Y, 0.f);
-			const float Dist = ToTarget.Size2D();
-			DesiredDir = ToTarget.GetSafeNormal();
+    {
+        SteerCombat(AcquireTarget(), Dt, DesiredDir, DesiredSpeed, StrafeSpeed);
+        if (bDestroyed) return;
+    }
+    if (bIsTransport && TimeSinceHit < 2.2f)
+    {
+        DesiredDir = DesiredDir.RotateAngleAxis(26.f*FMath::Sin(TimeSinceHit*6), FVector::UpVector);
+        TacticalHeight = -1200.f;
+        if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+            FX->BayFlare(GetActorLocation(), FLinearColor(1,.48f,.05f), .7f);
+    }
 
-			if (Behavior == EAIBehavior::Rammer)
-			{
-				DesiredSpeed = Spec.MaxSpeed * 1.4f;
-				const AAIShip* TargetShip = Cast<AAIShip>(Target);
-				const float TargetHalf = TargetShip ? TargetShip->GetShipLengthCm() * 0.45f : 700.f;
-				const bool bTouching = TargetShip && FlightCombat::HullsOverlap3D(
-					GetActorLocation(), static_cast<float>(GetActorRotation().Yaw), HullHalfExtents,
-					TargetShip->GetActorLocation(), TargetShip->GetHullHalfExtents());
-				if (bTouching || Dist < FMath::Max(1600.f, ShipLengthCm * 0.55f + TargetHalf))
-				{
-					ForceExplode(true);
-					return;
-				}
-			}
-			else
-			{
-				// Brake into firing range. Back away facing the opponent instead of
-				// repeatedly resetting a break-off timer while inside the turn circle.
-				const float Standoff = Spec.WeaponRange * (ShipLengthCm > 3500.f ? 0.58f : 0.34f);
-				DesiredSpeed *= FMath::Clamp((Dist - Standoff) / 5500.f, -0.55f, 1.f);
-
-				if (ShipLengthCm < 3500.f && Dist < Spec.WeaponRange)
-				{
-					const float SafeMaxSpeed = FMath::Max(1.f, Spec.MaxSpeed);
-					const float Blend = 1.f - FMath::Clamp(FMath::Abs(DesiredSpeed) / SafeMaxSpeed, 0.f, 1.f);
-					StrafeSpeed = OrbitDir * Spec.MaxSpeed * 0.55f * Blend;
-				}
-
-				const float Align = FVector::DotProduct(GetActorForwardVector(), ToTarget.GetSafeNormal());
-				if (FireCooldown <= 0.f && Dist < Spec.WeaponRange && (ShipLengthCm > 3500.f || Align > 0.87f))
-				{
-					FireAt(Target);
-					FireCooldown = NextFireDelay(0.85f, 1.3f);
-				}
-			}
-		}
-		else
-		{
-			DesiredDir = FVector(HomeLocation.X - GetActorLocation().X, HomeLocation.Y - GetActorLocation().Y, 0.f).GetSafeNormal();
-			DesiredSpeed = 0.f;
-		}
-	}
-
-	DesiredDir.Z = 0.f;
+    DesiredDir.Z = 0.f;
 	if (!DesiredDir.IsNearlyZero())
 	{
 		const FRotator CurrentRot(0.f, GetActorRotation().Yaw, 0.f);
 		const FRotator TargetRot(0.f, DesiredDir.Rotation().Yaw, 0.f);
 		const float TurnDiff = FMath::FindDeltaAngleDegrees(CurrentRot.Yaw, TargetRot.Yaw);
-		const FRotator NewRot = FMath::RInterpConstantTo(CurrentRot, TargetRot, Dt, Spec.TurnRateDeg);
+		const FRotator NewRot = FMath::RInterpConstantTo(CurrentRot, TargetRot, Dt, TurnRate);
 		SetActorRotation(FRotator(0.f, NewRot.Yaw, 0.f));
 
-		VisualBankDeg = FMath::FInterpTo(VisualBankDeg, FMath::Clamp(TurnDiff * 0.55f, -26.f, 26.f), Dt, 5.f);
+		const float BankLimit = Spec.Role == EAITacticalRole::Interceptor ? 42.f : ShipLengthCm > 4000 ? 9.f : 26.f;
+        VisualBankDeg = FMath::FInterpTo(VisualBankDeg, FMath::Clamp(TurnDiff * 0.55f, -BankLimit, BankLimit), Dt, 5.f);
 		HullMesh->SetRelativeRotation(FRotator(0.f, 0.f, VisualBankDeg));
 	}
 
@@ -962,7 +959,7 @@ void AAIShip::Tick(float DeltaTime)
 		const float SafeMax = FMath::Max(1.f, Spec.MaxSpeed);
 		const float Power = FMath::Clamp(Velocity.Size2D() / SafeMax, 0.12f, 1.0f);
 		const float NormStrafe = FMath::Clamp(StrafeSpeed / SafeMax, -1.f, 1.f);
-		const bool bSprint = (Behavior == EAIBehavior::Retreat || Behavior == EAIBehavior::Rammer || bClearToJump);
+		bSprint |= Behavior == EAIBehavior::Retreat || bClearToJump;
 		FX->Throttle(HullMesh, Power, bSprint, NormStrafe);
 	}
 	// Keep navigation in XY. Space friendly and hostile formations across natural
@@ -972,8 +969,28 @@ void AAIShip::Tick(float DeltaTime)
 	const float FactionBias = (Faction == EShipFaction::Katuri) ? Cfg.FriendlyElevationBias : Cfg.EnemyElevationBias;
 	const float Wave = 0.52f * FMath::Sin(FormationPhase)
 		+ 0.18f * FMath::Sin(FormationPhase * 3.f + FormationTime * 0.43f);
-	const float Height = bCutsceneShip ? 0.f : FMath::Clamp(Span * (FactionBias + Wave), -Span, Span);
-	const double MaxVertSpeed = static_cast<double>(Cfg.AIVerticalMaxSpeed);
-	Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 1.8, -MaxVertSpeed, MaxVertSpeed);
-	AddActorWorldOffset(Velocity * Dt, false);
+	float Height = TacticalHeight.Get(Span*(FactionBias+Wave));
+    using Role = EAITacticalRole;
+    if ((ShipLengthCm < 3000 || bIsTransport) && Spec.Role != Role::LaserKiter && !bSprint)
+    {
+        if (auto* Registry = UCombatRegistrySubsystem::Get(GetWorld()))
+            for (const auto& Ref : Registry->GetBeams())
+            {
+                if (!Ref.IsValid() || Ref->SourceFaction == Faction) continue;
+                const FVector Closest = FMath::ClosestPointOnSegment(GetActorLocation(), Ref->GetActorLocation(), Ref->GetBeamEnd());
+                if (FVector::Dist2D(Closest,GetActorLocation()) < 3800 && FMath::Abs(Closest.Z-GetActorLocation().Z) < 450)
+                {
+                    if (EvasionTimer <= 0) EvadeZ = Closest.Z + (Closest.Z > 0 ? -1600 : 1600);
+                    EvasionTimer = 1.6f;
+                    break;
+                }
+            }
+        if (EvasionTimer > 0) Height = EvadeZ;
+    }
+    Height = bCutsceneShip ? 0.f : FMath::Clamp(Height,-Span,Span);
+    const double MaxVertSpeed = Cfg.AIVerticalMaxSpeed/1100. *
+        (Spec.Role == Role::CapitalLine || bIsCarrier ? 650 : Spec.Role == Role::Bomber || Spec.Role == Role::LaserKiter ? 1500 : 2200);
+    Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 2.8, -MaxVertSpeed, MaxVertSpeed);
+    HullMesh->SetRelativeRotation(FRotator(Velocity.Z*.004, 0, VisualBankDeg));
+    AddActorWorldOffset(Velocity * Dt, false);
 }

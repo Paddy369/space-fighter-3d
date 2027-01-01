@@ -13,7 +13,7 @@
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
 
-// Run the real timelines and weapon sweeps across Missions 1-10 plus C1-C10 unit/physics fixtures.
+// Run the real timelines and weapon sweeps across Missions 1-12 plus C1-C10 unit/physics fixtures.
 void AMissionOneDirector::CheckFlight(float Dt)
 {
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
@@ -37,7 +37,17 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
         }
     }
-    if (!Player || ReviewTimeSum > 240.f) return Fail(TEXT("missing player or stalled mission"));
+    // M12 adds two Fortress reserves and multiple Haven waves. Allow the extra
+    // combat time only while the pilot and fleet are still making progress.
+    if (Phase == EMissionPhase::IntroCutscene || Kills != LastReviewKills)
+    {
+        LastReviewKillTime = ReviewTimeSum;
+        LastReviewKills = Kills;
+    }
+    const bool bArmada = CurrentMission == 12 && ReviewStage == 0;
+    if (!Player || ReviewTimeSum > (bArmada ? 360.f : 240.f) ||
+        (bArmada && ReviewTimeSum-LastReviewKillTime > 60.f))
+        return Fail(TEXT("missing player or stalled mission"));
 
     if (ReviewStage == 3)
     {
@@ -304,6 +314,20 @@ void AMissionOneDirector::CheckFlight(float Dt)
         }
         return;
     }
+    if (CurrentMission >= 11)
+    {
+        // Cross the beam plane between strafing passes. Release both keys before
+        // entering the collision fixtures or moving to the next mission.
+        APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        const int32 Lift = IsCutsceneActive() ? 0 : FMath::Sin(ReviewTimeSum*2.f) > 0 ? 1 : -1;
+        auto SetKey = [PC](FKey Key, bool Down)
+        {
+            if (PC->IsInputKeyDown(Key) != Down)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        SetKey(EKeys::R, Lift > 0);
+        SetKey(EKeys::F, Lift < 0);
+    }
     if (Phase == EMissionPhase::Defeat) return Fail(TEXT("pilot or objective lost"));
     if (Phase == EMissionPhase::Victory)
     {
@@ -348,6 +372,20 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return;
         }
 
+        // Mid-climb input release must converge to the same height even away from the bounds.
+        if (!FlightCombat::GetAutoReturnToPlane())
+        {
+            auto Coast = [](int32 Hz)
+            {
+                float Height = 0, Velocity = 0;
+                for (int32 I=0; I<Hz/3; ++I) Height = FlightCombat::StepAltitude(Height,Velocity,1,1.f/Hz);
+                const float Release = Height;
+                for (int32 I=0; I<Hz; ++I) Height = FlightCombat::StepAltitude(Height,Velocity,0,1.f/Hz);
+                return Height > Release && Velocity == 0 && FlightCombat::StepAltitude(Height,Velocity,0,1.f/Hz) == Height ? Height : -1.f;
+            };
+            const float At30 = Coast(30);
+            if (At30 <= 0 || !FMath::IsNearlyEqual(At30,Coast(60),.1f)) return Fail(TEXT("vertical coast differs across tick rates"));
+        }
         // C4: Direct unit checks on RS2 80% straight-shot intercept before Stage 1 flight fixture.
         {
             const FVector SideFull = FlightCombat::Intercept(FVector::ZeroVector, FVector(10000, 0, 0), FVector(0, 2000, 0), 8050.f);
@@ -459,6 +497,22 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
         }
     }
+    // Prefer nearby hangars without bypassing the fighter screen.
+    if (CurrentMission >= 8)
+    {
+        float Best = TNumericLimits<float>::Max();
+        for (const auto& Ref : HostileShips)
+        {
+            AAIShip* Ship = Ref.Get();
+            if (!Ship || Ship->bDestroyed || Ship->bEscaped || Ship->bArriving) continue;
+            const float Range = FVector::Dist2D(Ship->GetActorLocation(),Player->GetActorLocation());
+            const float Priority = Range < 18500.f ? .45f : Ship->bIsCarrier ? .72f :
+                Ship->IsStationary() ? .84f : Ship->bIsCarrierCraft ? 1.08f : 1.f;
+            const float Cost = (Range+9000.f)*Priority*(Ship == Player->GetLockedTarget() ? .90f : 1.f);
+            if (Cost < Best) { Target = Ship; Best = Cost; }
+        }
+        Player->LockedTarget = Target;
+    }
     if (!Target)
     {
         Player->LockedTarget.Reset();
@@ -477,7 +531,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     if (CurrentMission >= 6)
     {
         const bool bLowShield = Player->CurrentShield < Player->MaxShield * 0.45f;
-        const float BaseStandoff = Target->IsStationary() ? 33000.f : (CurrentMission >= 11 ? 28000.f : 23000.f);
+        const float BaseStandoff = Target->IsStationary() ? 33000.f : (CurrentMission >= 11 ? 30500.f : 23000.f);
         const float Standoff = bLowShield ? (BaseStandoff + 11000.f) : BaseStandoff;
         const float Closing = FMath::Clamp((Dist2D - Standoff) / 4500.f, -.85f, 1.f);
         Player->Velocity += Player->GetActorForwardVector() * (Closing * Player->ThrustAcceleration * Dt);

@@ -11,9 +11,9 @@ if (boost > 1.5)
     float falloff = pow(saturate(1-u),1.69)*smoothstep(0,.13,u);
     float contour = y / (.55+.45*u);
     float jet = exp2(-contour*contour*5.2)*(.57+.69*noise.r);
-    float spine = exp2(-contour*contour*141)*.73;
+    float spine = exp2(-contour*contour*141)*(.73+.32*cos(u*34-Clock*14));
     float3 trail = lerp(Hue, float3(.26,.018,1),u);
-    return float4((trail*jet + float3(.05,.46,1)*spine)*falloff*(1-smoothstep(.72,1.0,y)),1);
+    return float4((trail*jet + float3(.05,.46,1)*spine)*falloff*Shape.y*(1-smoothstep(.72,1.0,y)),1);
 }
 float taper = (1-.76*u) * (.88 + .21*noise.r);
 float width = y / max(.1,taper);

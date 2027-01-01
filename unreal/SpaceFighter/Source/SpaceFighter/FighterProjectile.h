@@ -24,7 +24,8 @@ public:
 	AFighterProjectile();
 	void InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, FVector Direction, FLinearColor Color, float DamagePerSecond);
 	void SetBeamAudio(UAudioComponent* InAudio);
-	FVector GetBeamEnd() const { return BeamEnd; }
+	bool bBeamHitting = false;
+    FVector GetBeamEnd() const { return BeamEnd; }
 	void ConfigureRound(EFlightRound InRound, AActor* Target);
 	bool Tracks(const AActor* Actor) const
 	{
@@ -75,7 +76,9 @@ private:
 	FName BeamSocket;
 	FVector LocalBeamDir = FVector::ForwardVector;
 	FVector BeamEnd = FVector::ZeroVector;
-	float BeamTime = 0.f;
+	float SparkTimer = 0.f;
+    bool bPierced = false;
+    float BeamTime = 0.f;
 	float BeamDamageTime = 0.f;
 	TWeakObjectPtr<AActor> BeamVictim;
 	TWeakObjectPtr<UAudioComponent> BeamAudio;

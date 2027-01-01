@@ -142,7 +142,7 @@ namespace
         TArray<TArray<FDriveSample>> Wakes;
     };
 
-    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast };
+    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core };
 
     struct FParticle
     {
@@ -284,7 +284,8 @@ struct FBattleVisuals
             // Use the hot part of the laser shader for the entire unbroken strand.
             Ribbons.Quad(Start,End,Axis*Width,Axis*EndWidth,Trace.Color,float(Style),Power,.54f,0.f);
             Flare(Start,Halo*1.14f,Trace.Color,EFlash::Muzzle,Power,1.55f);
-            Flare(End,EndWidth*1.6f,Trace.Color,EFlash::Glint,Power,2.1f);
+            const bool Hit = Trace.Source->bBeamHitting;
+            Flare(End,EndWidth*(Hit ? 2.6f : .8f),Hit ? FLinearColor(1,.48f,.1f) : Trace.Color,EFlash::Glint,Power,2.1f);
             return;
         }
         if (bAlive)
@@ -323,12 +324,12 @@ struct FBattleVisuals
         if (!bAlive) Trace.Fade -= Dt * (bGuided ? 5.0f : 19.0f);
     }
 
-    void DrawWake(TArray<FDriveSample>& Path, bool bBoost, FVector Nozzle, FVector Ejection, float Width, float Dt)
+    void DrawWake(TArray<FDriveSample>& Path, const FThrusterSet& Drive, FVector Nozzle, FVector Ejection, float Width, float Dt)
     {
-        constexpr float Life = .56f;
+        const float Life = Drive.bBoost ? .64f : .34f;
         for (FDriveSample& Sample : Path) Sample.Age += Dt;
-        Path.RemoveAll([](const FDriveSample& Sample) { return Sample.Age >= Life; });
-        if (bBoost)
+        Path.RemoveAll([Life](const FDriveSample& Sample) { return Sample.Age >= Life; });
+        if (Drive.bBoost || (Drive.Scale <= 1.65f && Drive.Throttle > .35f))
         {
             // Discard the path on a camera reset or teleport. Sample by
             // distance to avoid piling overlapping segments on a slow ship.
@@ -347,8 +348,8 @@ struct FBattleVisuals
             const FVector Next = I>1 ? Path[I-2].Drift() : B;
             FVector LeftB = Side(B,A-Next)*Width;
             if (FVector::DotProduct(LeftB,LeftA) < 0.f) LeftB *= -1.;
-            Jets.Quad(A,B,LeftA,LeftB,FLinearColor(.033f,.215f,1.f),
-                      2.f,1.f,Path[I].Age/Life,Path[I-1].Age/Life);
+            Jets.Quad(A,B,LeftA,LeftB,Drive.bBoost ? FLinearColor(.18f,.55f,1.f) : Drive.Color,
+                      2.f,Drive.bBoost ? 1.f : .38f*Drive.Throttle*Drive.Throttle,Path[I].Age/Life,Path[I-1].Age/Life);
             LeftA = LeftB;
             A = B;
             B = Next;
@@ -357,12 +358,12 @@ struct FBattleVisuals
 
     void DrawDrive(FThrusterSet& Drive, const UStaticMeshComponent* Hull, float Dt)
     {
-        if (!Hull->IsVisible() || !Hull->GetOwner() || Hull->GetOwner()->IsHidden())
+        if (Drive.Throttle <= 0 || !Hull->IsVisible() || !Hull->GetOwner() || Hull->GetOwner()->IsHidden())
         {
             Drive.Wakes.Reset();
             return;
         }
-        if (Drive.bBoost && !Drive.Wakes.Num()) Drive.Wakes.SetNum(Drive.Sockets.Num());
+        if ((Drive.bBoost || Drive.Scale <= 1.65f) && !Drive.Wakes.Num()) Drive.Wakes.SetNum(Drive.Sockets.Num());
         const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
         const float StrafeMag = FMath::Abs(Drive.Strafe);
         const float PushDirSign = StrafeMag > 0.05f ? -FMath::Sign(Drive.Strafe) : 0.f;
@@ -393,8 +394,8 @@ struct FBattleVisuals
             Flare(Origin, Diameter*1.58f, Color, EFlash::Engine, PowerGlow, 1.28f);
             if (Drive.Wakes.Num())
             {
-                DrawWake(Drive.Wakes[I],Drive.bBoost,Origin + Direction*Scale*360.f,
-                         Direction*Scale*670.f, Scale*186.f, Dt);
+                DrawWake(Drive.Wakes[I],Drive,Origin + Direction*Scale*360.f,
+                         Direction*Scale*670.f, Scale*(Drive.bBoost ? 195.f : 72.f), Dt);
             }
         }
     }
@@ -403,17 +404,30 @@ struct FBattleVisuals
     {
         const float T = Particle.Age/Particle.Lifetime;
         const float Glow = (1.f-T)*(1.f-T);
-        if (Particle.Type == EFlash::Spark)
+        if (Particle.Type == EFlash::Guide)
+        {
+            const FVector SideAxis = Side(Particle.Origin, Particle.Velocity)*26;
+            Ribbons.Quad(Particle.Origin, Particle.Origin+Particle.Velocity, SideAxis, SideAxis, Particle.Color, 8.f, .12f);
+            return;
+        }
+        if (Particle.Type == EFlash::Aperture || Particle.Type == EFlash::Core)
+        {
+            Flare(Particle.Origin, Particle.Size, Particle.Color, EFlash::Glint, 2.4f*Glow, Particle.Type == EFlash::Core ? 1.f : 4.2f);
+            return;
+        }
+        const bool Debris = Particle.Type == EFlash::Debris;
+        if (Particle.Type == EFlash::Spark || Debris)
         {
             // Fragments shed speed in the expanding cloud. Both ends are
             // points on the same trajectory, so streaks align with motion.
-            const float Front = (1.f-FMath::Exp(-2.2f*Particle.Age))/2.2f;
-            const float Back = (1.f-FMath::Exp(-2.2f*FMath::Max(Particle.Age-.047f,0.f)))/2.2f;
+            const float Drag = Debris ? .55f : 2.2f;
+            const float Front = (1.f-FMath::Exp(-Drag*Particle.Age))/Drag;
+            const float Back = (1.f-FMath::Exp(-Drag*FMath::Max(Particle.Age-.047f,0.f)))/Drag;
             const FVector A = Particle.Origin + Particle.Velocity*Front;
             const FVector B = Particle.Origin + Particle.Velocity*Back;
             const FVector Axis = Side(A,Particle.Velocity);
             const float W = FMath::Max(Particle.Size*(1-.55f*T),float(FVector::Distance(A,Eye)/Focal)*2.0f);
-            Flares.Quad(A+Particle.Velocity.GetSafeNormal()*W,B,Axis*W,Axis*W,Particle.Color,float(Particle.Type),1-T);
+            Flares.Quad(A+Particle.Velocity.GetSafeNormal()*W,B,Axis*W,Axis*W,Particle.Color,float(EFlash::Spark),(1-T)*(Debris ? .5f+.5f*FMath::Abs(FMath::Sin(Particle.Age*18+Particle.Size)) : 1.f));
         }
         else
         {
@@ -523,6 +537,20 @@ void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bE
     constexpr int32 MaxParticles = 1200;
     Parts.Add({Origin,FVector::ZeroVector,Color,(bExplosion ? 1550.f : 710.f)*Scale,
                bExplosion ? .23f : .19f, bExplosion ? EFlash::Blast : EFlash::Hit});
+    if (bExplosion)
+    {
+        Parts.Add({Origin, FVector::ZeroVector, FLinearColor(1,.87f,.62f), 2100.f*Scale, .09f, EFlash::Core});
+        if (Scale >= 2.5f)
+        {
+            const int32 Count = FMath::Min(Rng.RandRange(45,90), MaxParticles-Parts.Num());
+            for (int32 I=0; I<Count; ++I)
+            {
+                const bool Ember = I%4 == 0;
+                Parts.Add({Origin, Rng.VRand()*(Ember ? 940.f : Rng.FRandRange(3500,11500)),
+                    FLinearColor(1,.32f,.04f), Rng.FRandRange(25,84), Ember ? Rng.FRandRange(2.2f,3.4f) : 1.6f, EFlash::Debris});
+            }
+        }
+    }
     const int32 Budget = FMath::Max(0, MaxParticles - Parts.Num());
     const int32 Wanted = bExplosion ? FMath::Clamp(FMath::RoundToInt(45.f*Scale),32,115) : 11;
     const int32 Count = FMath::Min(Wanted, Budget);
@@ -580,4 +608,35 @@ void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
     FX.Flares.Flush();
     FX.Jets.Flush();
     FX.Missiles.Flush();
+}
+
+void UBattleVFX::BayFlare(FVector Origin, FLinearColor Color, float Alpha)
+{
+    if (State) State->Particles.Add({Origin,{},Color,220.f+350.f*Alpha*(.8f+.2f*FMath::Sin(Alpha*20)),.015f,EFlash::Seeker});
+}
+
+void UBattleVFX::BeamCharge(FVector Origin, FVector Aim, float Alpha)
+{
+    if (!State) return;
+    const FLinearColor Red(1,.035f,.015f);
+    State->Particles.Add({Origin,{},Red,FMath::Lerp(620.f,180.f,Alpha),.016f,EFlash::Seeker});
+    State->Particles.Add({Origin,{},FLinearColor::White,125.f*Alpha,.016f,EFlash::Glint});
+    if (Alpha > .5833f) State->Particles.Add({Origin,Aim-Origin,Red,1.f,.012f,EFlash::Guide});
+}
+
+void UBattleVFX::EmitRcsJet(FVector Origin, FVector Direction, float Scale)
+{
+    if (State) State->Particles.Add({Origin,Direction,FLinearColor(.64f,.9f,1),480.f*Scale,.12f,EFlash::Muzzle});
+}
+
+void UBattleVFX::WarpFlare(FVector Origin, FLinearColor Color)
+{
+    if (State) State->Particles.Add({Origin,{},Color,1250.f,.22f,EFlash::Aperture});
+}
+
+void UBattleVFX::BeamSparks(FVector Origin, FVector Normal)
+{
+    if (!State) return;
+    for (int32 I=0; I<5 && State->Particles.Num()<1200; ++I)
+        State->Particles.Add({Origin,(Normal+State->Random.VRand()*.85)*4200,FLinearColor(1,.45f,.08f),42.f,.28f,EFlash::Spark});
 }

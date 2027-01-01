@@ -1,7 +1,7 @@
 # Building & Testing on Windows 11
 
-All 28 vessels, all 12 campaign missions, 21 authored materials (plus 16 hull
-finish instances), 6 Webb sky fields, 7 textured worlds, 41 PCM SFX assets,
+All 28 vessels, all 12 campaign missions, 22 authored materials (plus 16 hull
+finish instances), 6 Webb sky fields, 7 textured worlds, 57 PCM sounds including three music stems,
 both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
 natively on Windows 11.
@@ -169,9 +169,9 @@ What `-Published -Package` runs automatically on the Windows host:
    `Content\Generated\Ships\{Katuri_*,Terran_*}` and runs `import_fleet.py`
    (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all 28 vessels.
 3. Disables Nanite on all 28 ship meshes (`fix_ship_materials.py`).
-4. Applies `M_CapitalHull_Master` detail instances to all 10 capital ships
-   (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
-5. Verifies `MissionOne`, 21 parent materials, 41 PCM sounds, and all 28 vessels
+4. Applies `M_CapitalHull_Master` detail instances to all 26 painted ships
+   (`SF_CAPITAL_SHIP=painted`).
+5. Verifies `MissionOne`, 22 parent materials, 57 PCM sounds, and all 28 vessels
    (`verify_mission_one.py`).
 6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
    `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.
@@ -208,9 +208,9 @@ python -m unittest discover -s tests -v
 python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete for 28 ships"
 python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
 
-# 5. Verify MissionOne map, 21 materials, and 28-vessel catalog
+# 5. Verify MissionOne map, 22 materials, and 28-vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
-    --expect "MissionOne map, 21 materials and 28-vessel catalog verified"
+    --expect "MissionOne map, 22 materials and 28-vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `

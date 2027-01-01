@@ -109,11 +109,13 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 			RingMesh->SetMaterial(0, MID);
 		}
 	}
-	else if (EffectType == ESpaceEffectType::ShipExplosion)
+	else if (EffectType == ESpaceEffectType::ShipExplosion || EffectType == ESpaceEffectType::PickupRing)
 	{
-		PeakIntensity = ClaimCombatLightSlot(this) ? 120000.f * BaseScale : 0.f;
+		const bool bPickup = EffectType == ESpaceEffectType::PickupRing;
+        PeakIntensity = !bPickup && ClaimCombatLightSlot(this) ? 120000.f * BaseScale : 0.f;
 		FlashLight->SetAttenuationRadius(8500.f * BaseScale);
 		CoreMesh->SetStaticMesh(RingMesh->GetStaticMesh());
+        CoreMesh->SetVisibility(!bPickup);
 		CoreMesh->SetTranslucentSortPriority(1);
 		CoreMesh->SetRelativeScale3D(FVector(26.f * BaseScale, 26.f * BaseScale, 1.f));
 		BlastRoll = FRandomStream(GetUniqueID()).FRandRange(-PI, PI);
@@ -127,6 +129,19 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 		{
 			UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(RingMat, RingMesh);
 			RingMesh->SetMaterial(0, RingMID);
+            if (bPickup) RingMID->SetVectorParameterValue(TEXT("RingTint"),Color);
+            else
+            {
+                PressureRing = NewObject<UStaticMeshComponent>(this);
+                PressureRing->SetupAttachment(RootComponent);
+                PressureRing->SetStaticMesh(RingMesh->GetStaticMesh());
+                PressureRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                PressureRing->SetCastShadow(false);
+                auto* Outer = UMaterialInstanceDynamic::Create(RingMat, PressureRing);
+                Outer->SetScalarParameterValue(TEXT("Gain"),.42f);
+                PressureRing->SetMaterial(0,Outer);
+                PressureRing->RegisterComponent();
+            }
 		}
 	}
 	else if (EffectType == ESpaceEffectType::ShieldRipple)
@@ -185,13 +200,19 @@ void ASpaceEffectActor::Tick(float DeltaTime)
 		SetActorLocationAndRotation(Ship->GetActorLocation() - Ship->GetActorForwardVector() * Distance,
 			Ship->GetActorRotation());
 		Ship->HullMesh->SetRelativeLocation(FVector(-Distance * (1.f - Travel), 0, 0));
-		Ship->HullMesh->SetRelativeScale3D(NormalScale * (0.32f + 0.68f * Reveal));
+		const float Pinch = FMath::Lerp(.42f,1.f,Reveal);
+        Ship->HullMesh->SetRelativeScale3D(NormalScale*FVector(FMath::Lerp(2.85f,1.f,Reveal),Pinch,Pinch));
+        Ship->HullMesh->SetCustomPrimitiveDataFloat(7, Travel);
+        if (Elapsed >= .30f && Elapsed-DeltaTime < .30f)
+            if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+                FX->WarpFlare(GetActorLocation(), FShipCatalog::FactionAccent(Ship->Faction));
 		if (Elapsed >= 0.28f && Ship->IsHidden()) Ship->SetActorHiddenInGame(false);
 		if (Elapsed >= 0.95f)
 		{
 			Ship->HullMesh->SetRelativeScale3D(NormalScale);
 			Ship->HullMesh->SetRelativeLocation(FVector::ZeroVector);
-			Ship->bArriving = false;
+			Ship->HullMesh->SetCustomPrimitiveDataFloat(7, 0.f);
+            Ship->bArriving = false;
 			Ship->SetActorEnableCollision(true);
 			Arrival.Reset();
 		}
@@ -243,6 +264,15 @@ void ASpaceEffectActor::UpdateVisuals(float T)
 		const float Diameter = (5.f + 48.f * FMath::Sqrt(FMath::Min(1.f, T / .61f))) * BaseScale;
 		RingMesh->SetRelativeScale3D(FVector(Diameter, Diameter, 1.f));
 		RingMesh->SetVisibility(T < .61f);
+        RingMesh->SetWorldRotation(FRotationMatrix::MakeFromZ(FMath::Lerp(FVector::UpVector,ToEye,.35)).ToQuat());
+        if (PressureRing)
+        {
+            PressureRing->SetWorldRotation(Facing);
+            PressureRing->SetRelativeScale3D(FVector(Diameter*.72f,Diameter*.72f,1));
+            PressureRing->SetVisibility(T < .61f);
+            if (auto* Outer = Cast<UMaterialInstanceDynamic>(PressureRing->GetMaterial(0)))
+                Outer->SetScalarParameterValue(TEXT("Life"), T);
+        }
 		if (Ring) Ring->SetScalarParameterValue(TEXT("Life"), T);
 		FlashLight->SetIntensity(PeakIntensity * FMath::Square(1.f - FMath::Min(1.f, T * 1.9f)));
 	}
@@ -310,16 +340,21 @@ void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location
 	if (Axis.IsNearlyZero() && DamageCauser) Axis = -DamageCauser->GetActorForwardVector();
 	Axis = (Axis.GetSafeNormal2D() + FVector::UpVector * .32).GetSafeNormal();
 
-	if (ShieldOwner)
-	{
-		// Coalesce repeated hits onto one active ripple per ship instead of stacking actors/lights.
+	const auto* Ship = Cast<AAIShip>(ShieldOwner);
+    const auto* Pilot = Cast<AFighterPawn>(ShieldOwner);
+    const bool Collapse = (Ship && Ship->CurrentShield <= 0) || (Pilot && Pilot->CurrentShield <= 0);
+    if (ShieldOwner)
+    {
+        // Coalesce repeated hits onto one active ripple per ship instead of stacking actors/lights.
 		if (TWeakObjectPtr<ASpaceEffectActor>* Existing = ActiveShieldRipples.Find(ShieldOwner))
 		{
 			if (ASpaceEffectActor* Live = Existing->Get(); IsValid(Live))
 			{
 				Live->SetActorLocation(ShieldOwner->GetActorLocation());
 				Live->RefreshShieldRipple(Color, Scale, Axis);
-				UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+                if (auto* MID = Cast<UMaterialInstanceDynamic>(Live->CoreMesh->GetMaterial(0)))
+                    MID->SetScalarParameterValue(TEXT("Collapse"),Collapse ? 1.f : 0.f);
+				if (!Collapse) UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
 				return;
 			}
 			ActiveShieldRipples.Remove(ShieldOwner);
@@ -345,9 +380,15 @@ void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location
 		if (auto* MID = Cast<UMaterialInstanceDynamic>(Ripple->CoreMesh->GetMaterial(0)))
 		{
 			MID->SetVectorParameterValue(TEXT("Contact"), FLinearColor(Axis));
+            MID->SetScalarParameterValue(TEXT("Collapse"),Collapse ? 1.f : 0.f);
 		}
 	}
-	UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+	if (!Collapse) UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+}
+
+void ASpaceEffectActor::SpawnPickupRing(UWorld* World, FVector Location, FLinearColor Color)
+{
+    SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::PickupRing, Color, .75f, .68f);
 }
 
 void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, float Scale)

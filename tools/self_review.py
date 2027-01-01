@@ -36,7 +36,7 @@ SUITES = {
         "05_m8_carrier_battle.png",
         "06_m9_god_of_war.png",
         "07_m10_apocalypse_now.png",
-        "08_starbases_closeup.png",
+        "08_starbases_closeup.png", "09_m11_armada.png", "10_m12_fortresses.png",
     ),
     "fleet": tuple(
         f"fleet_{page}_lod{lod}_{view}.png"
@@ -356,11 +356,22 @@ def main():
         if not laser or laser["projectiles"] != 2:
             print("FAIL: expected one projectile from each Twinboom arm", file=sys.stderr)
             failed = True
+    if args.suite == "campaign":
+        for line in log_text.splitlines():
+            if "Armada review M" in line:
+                print("  " + line.split("Display: ")[-1])
+        for mission in (11, 12):
+            if not any(shot["mission"] == mission and shot["alive_allies"] >= 40 and shot["alive_hostiles"] > 0
+                       for shot in data["shots"]):
+                print(f"FAIL: missing veteran fleet battle in M{mission}", file=sys.stderr)
+                failed = True
     if args.suite == "instruments":
         heights = {shot["file"]: shot.get("altitude_cm", 0) for shot in data.get("shots", [])}
+        settled = heights.get("08_level.png", 9999)
+        expected = 0.0 if data["auto_return_to_plane"] else heights.get("07_dive.png", 0)
         if (heights.get("06_climb.png", 0) < 3400 or heights.get("07_dive.png", 0) > -3400
-                or abs(heights.get("08_level.png", 99)) > 0.1):
-            print("FAIL: missing climb, dive or level return in altitude captures", file=sys.stderr)
+                or abs(settled - expected) > 0.1):
+            print("FAIL: incorrect climb, dive or release behavior in altitude captures", file=sys.stderr)
             failed = True
     if data.get("altitude_excess_cm", 0) >= 1.0:
         failed = True

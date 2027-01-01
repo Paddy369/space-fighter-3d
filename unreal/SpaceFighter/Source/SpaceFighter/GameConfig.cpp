@@ -140,8 +140,8 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 		}
 		else if (Section.Equals(TEXT("Weapons"), ESearchCase::IgnoreCase))
 		{
-			if (ReadFloat(TEXT("TwinLaserDuration"), TwinLaserDuration, 0.5f, 15.f)) continue;
-			if (ReadFloat(TEXT("TwinLaserCooldown"), TwinLaserCooldown, 0.2f, 15.f)) continue;
+			if (ReadFloat(TEXT("TwinLaserDuration"), TwinLaserDuration, 4.f, 4.f)) continue;
+			if (ReadFloat(TEXT("TwinLaserCooldown"), TwinLaserCooldown, 0.6f, 15.f)) continue;
 			if (ReadFloat(TEXT("TwinLaserRange"), TwinLaserRange, 5000.f, 80000.f)) continue;
 			if (ReadFloat(TEXT("TwinLaserPilotDamage"), TwinLaserPilotDamage, 1.f, 500.f)) continue;
 			if (ReadFloat(TEXT("TerranPulseSpeed"), TerranPulseSpeed, 1500.f, 40000.f)) continue;
@@ -151,7 +151,11 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("KaturiRocketSpeed"), KaturiRocketSpeed, 1500.f, 40000.f)) continue;
 			if (ReadFloat(TEXT("CapitalTurretSpeed"), CapitalTurretSpeed, 2000.f, 50000.f)) continue;
 		}
-		else if (Section.Equals(TEXT("Scale"), ESearchCase::IgnoreCase))
+		else if (Section.Equals(TEXT("Camera"), ESearchCase::IgnoreCase))
+        {
+            if (ReadFloat(TEXT("TacticalLookAhead"), TacticalLookAhead, 0.f, 2.f)) continue;
+        }
+        else if (Section.Equals(TEXT("Scale"), ESearchCase::IgnoreCase))
 		{
 			if (ReadFloat(TEXT("CapitalCompressStart"), CapitalCompressStart, 500.f, 20000.f)) continue;
 			if (ReadFloat(TEXT("CapitalCompressSlope"), CapitalCompressSlope, 0.1f, 2.0f)) continue;
@@ -165,7 +169,9 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("AllyFireRateMultiplier"), AllyFireRateMultiplier, 0.1f, 10.f)) continue;
 			if (ReadFloat(TEXT("AllyDamageMultiplier"), AllyDamageMultiplier, 0.1f, 10.f)) continue;
 			if (ReadFloat(TEXT("AllySpeedMultiplier"), AllySpeedMultiplier, 0.1f, 5.f)) continue;
-			if (ReadFloat(TEXT("CarrierLaunchInterval"), CarrierLaunchInterval, 2.f, 60.f)) continue;
+			if (ReadInt(TEXT("CarrierCraftCap"), CarrierCraftCap, 0, 64)) continue;
+            if (ReadInt(TEXT("FactionShipCap"), FactionShipCap, 1, 128)) continue;
+            if (ReadFloat(TEXT("CarrierLaunchInterval"), CarrierLaunchInterval, 2.f, 60.f)) continue;
 			if (ReadFloat(TEXT("AIShieldRegenPerSec"), AIShieldRegenPerSec, 0.f, 200.f)) continue;
 			if (ReadFloat(TEXT("AIShieldRegenDelay"), AIShieldRegenDelay, 0.f, 30.f)) continue;
 		}
@@ -201,7 +207,12 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			else if (Key.Equals(TEXT("WeaponRange"), ESearchCase::IgnoreCase)) Ov.WeaponRange = FMath::Clamp(Parsed, 1000.f, 150000.f);
 			else if (Key.Equals(TEXT("ExplosionScale"), ESearchCase::IgnoreCase)) Ov.ExplosionScale = FMath::Clamp(Parsed, 0.1f, 20.f);
 			else if (Key.Equals(TEXT("ContactDamage"), ESearchCase::IgnoreCase)) Ov.ContactDamage = FMath::Clamp(Parsed, 0.f, 5000.f);
-			else if (Key.Equals(TEXT("ModelScale"), ESearchCase::IgnoreCase)) Ov.ModelScale = FMath::Clamp(Parsed, 0.15f, 4.0f);
+			else if (Key.Equals(TEXT("CarrierReserve"), ESearchCase::IgnoreCase)) Ov.CarrierReserve = FMath::Clamp(Parsed, 0.0f, 100.0f);
+            else if (Key.Equals(TEXT("CarrierBurst"), ESearchCase::IgnoreCase)) Ov.CarrierBurst = FMath::Clamp(Parsed, 1.0f, 8.0f);
+            else if (Key.Equals(TEXT("CarrierActiveCap"), ESearchCase::IgnoreCase)) Ov.CarrierActiveCap = FMath::Clamp(Parsed, 1.0f, 24.0f);
+            else if (Key.Equals(TEXT("CarrierStagger"), ESearchCase::IgnoreCase)) Ov.CarrierStagger = FMath::Clamp(Parsed, 0.1f, 2.0f);
+            else if (Key.Equals(TEXT("CarrierCooldown"), ESearchCase::IgnoreCase)) Ov.CarrierCooldown = FMath::Clamp(Parsed, 2.0f, 60.0f);
+            else if (Key.Equals(TEXT("ModelScale"), ESearchCase::IgnoreCase)) Ov.ModelScale = FMath::Clamp(Parsed, 0.15f, 4.0f);
 			else
 			{
 				UE_LOG(LogTemp, Warning, TEXT("SpaceFighterConfig: unknown key [%s] %s in %s"), *Section, *Key, *Path);
@@ -279,7 +290,12 @@ void FSpaceGameConfig::ApplyShipOverrides(TArray<FShipSpec>& Specs)
 			if (Ov->WeaponRange.IsSet()) Spec.WeaponRange = Ov->WeaponRange.GetValue();
 			if (Ov->ExplosionScale.IsSet()) Spec.ExplosionScale = Ov->ExplosionScale.GetValue();
 			if (Ov->ContactDamage.IsSet()) Spec.ContactDamage = Ov->ContactDamage.GetValue();
-			if (Ov->ModelScale.IsSet()) Spec.ModelScale = Ov->ModelScale.GetValue();
+			if (Ov->CarrierReserve.IsSet()) Spec.Carrier.Reserve = Ov->CarrierReserve.GetValue();
+            if (Ov->CarrierBurst.IsSet()) Spec.Carrier.Burst = Ov->CarrierBurst.GetValue();
+            if (Ov->CarrierActiveCap.IsSet()) Spec.Carrier.ActiveCap = Ov->CarrierActiveCap.GetValue();
+            if (Ov->CarrierStagger.IsSet()) Spec.Carrier.Stagger = Ov->CarrierStagger.GetValue();
+            if (Ov->CarrierCooldown.IsSet()) Spec.Carrier.Cooldown = Ov->CarrierCooldown.GetValue();
+            if (Ov->ModelScale.IsSet()) Spec.ModelScale = Ov->ModelScale.GetValue();
 		}
 	}
 }

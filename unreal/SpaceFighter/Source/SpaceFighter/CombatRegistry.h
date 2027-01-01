@@ -25,7 +25,9 @@ public:
 	void RegisterShip(AAIShip* Ship);
 	void UnregisterShip(AAIShip* Ship);
 
-	void RegisterHostileRound(AFighterProjectile* Round);
+	const TArray<TWeakObjectPtr<AFighterProjectile>>& GetBeams() const { return Beams; }
+    void RegisterBeam(AFighterProjectile* Beam);
+    void RegisterHostileRound(AFighterProjectile* Round);
 	void UnregisterHostileRound(AFighterProjectile* Round);
 
 	void RegisterPowerup(ASpacePowerup* Pickup);
@@ -61,6 +63,7 @@ private:
 	TArray<TWeakObjectPtr<AAIShip>> KaturiShips;
 	TArray<TWeakObjectPtr<AAIShip>> TerranShips;
 	TArray<TWeakObjectPtr<AFighterProjectile>> HostileRounds;
+    TArray<TWeakObjectPtr<AFighterProjectile>> Beams;
 	TArray<TWeakObjectPtr<ASpacePowerup>> Powerups;
 
 	TMap<int64, TArray<AAIShip*>> ShipGrid;

@@ -158,12 +158,16 @@ if (type <= 2 && HullRadius > 1800)
     float glass = pane.x*pane.y*band*running*step(.18,port)*step(.28,row);
     float3 light = lerp(float3(.17,.8,1),float3(1,.54,.19),step(.79,port));
     if (type == 2) light = float3(.04,.77,.94)*.74;
+    glass *= step(.70*ShipState.x,port)*(1-.32*ShipState.x*(1+sin(Clock*23+row*71+port*5)));
     lights += light*glass*1.35;
     tint *= 1-.34*band*running*(1-smoothstep(.11,.18,f.y));
 }
 
+float bevel = saturate(length(slopes)*2.2);
+float grain = saturate(plate.g+deckMask*.22);
+#include "HullState.ush"
 HullNormal = normalize(n + depth*slopes);
 HullGlow = lights + tint*coat;
 HullMetal = saturate(metal*.82);
-HullRough = clamp(rough,.14,.71);
+HullRough = clamp(rough,.14,.88);
 return float4(saturate(tint),1);

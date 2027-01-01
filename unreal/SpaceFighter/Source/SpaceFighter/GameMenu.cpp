@@ -10,12 +10,19 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Paths.h"
 #include "MissionOneDirector.h"
 #include "SpaceFighterGameMode.h"
 
 namespace
 {
 	const FString SettingsSlotName = TEXT("SpaceFighterUserSettings");
+	FString AudioSettingsPath()
+	{
+		return FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectSavedDir() / TEXT("Config/SpaceFighterSettings.ini"));
+	}
+
 	constexpr int32 CurrentBindingSchemaVersion = 2;
 
 	struct FActionMeta
@@ -101,6 +108,7 @@ void USpaceMenuSubsystem::InitDefaults()
 		SecondaryKeys[I] = Meta.DefaultSecondary;
 	}
 	MasterVolume = 1.0f;
+	MusicVolume = .65f;
 	CameraShakeScale = 1.0f;
 	TacticalZoomScale = 1.0f;
 	bDefaultChaseCamera = false;
@@ -284,6 +292,7 @@ void USpaceMenuSubsystem::ResetDefaultBindings()
 void USpaceMenuSubsystem::ResetDefaultOptions()
 {
 	MasterVolume = 1.0f;
+	MusicVolume = .65f;
 	CameraShakeScale = 1.0f;
 	TacticalZoomScale = 1.0f;
 	bDefaultChaseCamera = false;
@@ -342,6 +351,9 @@ void USpaceMenuSubsystem::SaveSettings()
 		Save->SecondaryBindings.Add(Id, SecondaryKeys[I]);
 	}
 	Save->MasterVolume = MasterVolume;
+	const FString Ini = AudioSettingsPath();
+	GConfig->SetFloat(TEXT("Audio"), TEXT("MusicVolume"), MusicVolume, Ini);
+	GConfig->Flush(false, Ini);
 	Save->CameraShakeScale = CameraShakeScale;
 	Save->TacticalZoomScale = TacticalZoomScale;
 	Save->bDefaultChaseCamera = bDefaultChaseCamera;
@@ -355,6 +367,8 @@ void USpaceMenuSubsystem::SaveSettings()
 
 void USpaceMenuSubsystem::LoadSettings()
 {
+	GConfig->GetFloat(TEXT("Audio"), TEXT("MusicVolume"), MusicVolume, AudioSettingsPath());
+	MusicVolume = FMath::Clamp(MusicVolume, 0.f, 1.f);
 	if (!UGameplayStatics::DoesSaveGameExist(SettingsSlotName, 0)) return;
 	const USpaceSettingsSave* Save = Cast<USpaceSettingsSave>(
 		UGameplayStatics::LoadGameFromSlot(SettingsSlotName, 0));
@@ -402,6 +416,7 @@ const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)
 {
 	static const TCHAR* Titles[] = {
 		TEXT("MASTER AUDIO VOLUME"),
+		TEXT("MUSIC VOLUME"),
 		TEXT("CAMERA MODE"),
 		TEXT("TACTICAL CAMERA ZOOM"),
 		TEXT("CAMERA SHAKE"),
@@ -418,7 +433,8 @@ const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)
 const TCHAR* USpaceMenuSubsystem::GetOptionDescription(int32 OptionIndex)
 {
 	static const TCHAR* Descriptions[] = {
-		TEXT("Scales combat effects, explosions, weapons, and engine drive volume."),
+		TEXT("Scales music, combat effects and engine volume."),
+		TEXT("Adjust the adaptive score independently of combat sounds."),
 		TEXT("Switch between overhead Tactical 2.5D and over-the-shoulder Action Chase."),
 		TEXT("Default zoom distance for Tactical 2.5D view (also adjustable with mouse wheel)."),
 		TEXT("Controls screen shake intensity during hits, salvos, and explosions."),
@@ -439,6 +455,8 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 	case 0:
 		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MasterVolume * 100.f));
 	case 1:
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MusicVolume * 100.f));
+	case 2:
 	{
 		ECameraStyle Style = GetPreferredCameraStyle();
 		if (const UWorld* World = GetWorld())
@@ -453,15 +471,15 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 		}
 		return Style == ECameraStyle::ActionChase ? TEXT("ACTION CHASE") : TEXT("TACTICAL 2.5D");
 	}
-	case 2:
-		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(TacticalZoomScale * 100.f));
 	case 3:
-		return CameraShakeScale <= 0.01f ? TEXT("OFF") : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(CameraShakeScale * 100.f));
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(TacticalZoomScale * 100.f));
 	case 4:
-		return bMouseAimEnabled ? TEXT("ON") : TEXT("OFF");
+		return CameraShakeScale <= 0.01f ? TEXT("OFF") : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(CameraShakeScale * 100.f));
 	case 5:
-		return bInvertElevation ? TEXT("INVERTED") : TEXT("STANDARD");
+		return bMouseAimEnabled ? TEXT("ON") : TEXT("OFF");
 	case 6:
+		return bInvertElevation ? TEXT("INVERTED") : TEXT("STANDARD");
+	case 7:
 		if (GEngine)
 		{
 			if (const UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -475,7 +493,7 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 			}
 		}
 		return TEXT("BORDERLESS");
-	case 7:
+	case 8:
 		if (GEngine)
 		{
 			if (const UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -484,7 +502,7 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 			}
 		}
 		return TEXT("ON");
-	case 8:
+	case 9:
 		return bShowFps ? TEXT("ON") : TEXT("OFF");
 	default:
 		return TEXT("—");
@@ -500,6 +518,9 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 		MasterVolume = FMath::Clamp(FMath::RoundToFloat((MasterVolume + Step * 0.10f) * 10.f) * 0.1f, 0.0f, 1.0f);
 		break;
 	case 1:
+		MusicVolume = FMath::Clamp(MusicVolume + Step * .05f, 0.f, 1.f);
+		break;
+	case 2:
 	{
 		ECameraStyle Current = GetPreferredCameraStyle();
 		AFighterPawn* LivePawn = nullptr;
@@ -518,20 +539,20 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 		}
 		break;
 	}
-	case 2:
+	case 3:
 		TacticalZoomScale = FMath::Clamp(FMath::RoundToFloat((TacticalZoomScale + Step * 0.10f) * 20.f) * 0.05f, 0.65f, 2.20f);
 		ApplyLiveSettingsToPawn();
 		break;
-	case 3:
+	case 4:
 		CameraShakeScale = FMath::Clamp(FMath::RoundToFloat((CameraShakeScale + Step * 0.25f) * 4.f) * 0.25f, 0.0f, 1.0f);
 		break;
-	case 4:
+	case 5:
 		bMouseAimEnabled = !bMouseAimEnabled;
 		break;
-	case 5:
+	case 6:
 		bInvertElevation = !bInvertElevation;
 		break;
-	case 6:
+	case 7:
 		if (GEngine)
 		{
 			if (UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -551,7 +572,7 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 			}
 		}
 		break;
-	case 7:
+	case 8:
 		if (GEngine)
 		{
 			if (UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -561,7 +582,7 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 			}
 		}
 		break;
-	case 8:
+	case 9:
 		bShowFps = !bShowFps;
 		break;
 	default:

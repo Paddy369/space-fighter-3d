@@ -2,6 +2,8 @@
 
 from array import array
 import ast
+import configparser
+import math
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -18,13 +20,14 @@ from tools import fetch_media_assets
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "unreal/SpaceFighter/Content"
 WAVS = ROOT / "build/audio"
-LOOPS = {"Engine", "Afterburner", "AmbientSpace"}
+LOOPS = {"Engine", "Afterburner", "AmbientSpace", "Music_Calm", "Music_Skirmish", "Music_Armada"}
 VARIANTS = {
     "Cannon", "PlasmaFire", "Pulse", "Ion", "SalvoFire", "Seeker", "Rocket",
-    "ShieldHit", "HullHit", "Explosion", "Detonation", "Intercept",
+    "ShieldHit", "HullHit", "Explosion", "Detonation", "Intercept", "CapitalTurret", "StrafePuff",
 }
 BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
-    "TwinLaser", "Cannon_C", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
+    "TwinLaserCharge", "TwinLaserCool", "CarrierLaunch", "AltitudeShift", "BoostEmpty",
+    "HitTickShield", "HitTickHull", "KillConfirm", "LowHullWarn", "TwinLaser", "Cannon_C", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
     "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory",
 }
 
@@ -87,6 +90,27 @@ class SpaceMediaTests(unittest.TestCase):
         self.assertCountEqual(authored, editor)
         self.assertCountEqual(editor, runtime)
 
+    def test_painted_and_standard_hulls_share_sector_and_damage_inputs(self):
+        self.assertTrue((CONTENT / "Materials/MPC_SectorAtmosphere.uasset").is_file())
+        for name in ("Hull", "Capital"):
+            shader = (ROOT / f"unreal/shaders/{name}.ush").read_text()
+            self.assertIn('#include "HullState.ush"', shader)
+        self.assertTrue((CONTENT / "Materials/M_Asteroid.uasset").is_file())
+
+    def test_carrier_defaults_match_catalog(self):
+        config = configparser.ConfigParser()
+        config.read(CONTENT.parent / "Config/SpaceFighterConfig.ini")
+        catalog = (CONTENT.parent / "Source/SpaceFighter/ShipCatalog.cpp").read_text()
+        bays = dict(re.findall(r'if \(K == "(\w+)"\) S.Carrier = \{([^}]+)\}', catalog))
+        self.assertEqual(set(bays), {"calyx", "chrysalis", "haven", "fortress"})
+        for key, fields in bays.items():
+            section = config[f"Ship.{key}"]
+            for field, literal in zip(("Reserve", "Burst", "ActiveCap", "Stagger", "Cooldown"), fields.split(",")):
+                self.assertEqual(section.getfloat("Carrier" + field), float(literal.rstrip("f")), (key, field))
+            self.assertLessEqual(section.getint("CarrierBurst"), section.getint("CarrierActiveCap"))
+            self.assertLessEqual(section.getint("CarrierActiveCap"), config.getint("AI", "CarrierCraftCap"))
+        self.assertEqual(config.getfloat("Weapons", "TwinLaserDuration"), 4.0)
+
     def test_hud_typefaces(self):
         for name in ("ChakraPetch-Bold", "BarlowSemiCondensed-SemiBold"):
             folder = CONTENT / "Fonts"
@@ -129,6 +153,17 @@ class AudioTests(unittest.TestCase):
         self.assertEqual(names, {"SFX_" + name for name in BANK})
 
     @unittest.skipUnless(WAVS.exists(), "run tools/master_audio.py to check WAVs")
+    def test_adaptive_mix(self):
+        for stem, target_db in (("Calm", -22), ("Skirmish", -19), ("Armada", -17)):
+            with self.subTest(stem=stem), wave.open(str(WAVS / f"SFX_Music_{stem}.wav")) as wav:
+                data = array("h", wav.readframes(wav.getnframes()))
+                if sys.byteorder == "big":
+                    data.byteswap()
+                self.assertNotEqual(data[::2], data[1::2])
+                rms = math.sqrt(sum(x * x for x in data) / len(data)) / 32768
+                self.assertAlmostEqual(20 * math.log10(rms), target_db, delta=.1)
+
+    @unittest.skipUnless(WAVS.exists(), "run tools/master_audio.py to check WAVs")
     def test_playback_format_and_boundaries(self):
         takes = set()
         for cue in sorted(BANK):
@@ -137,7 +172,12 @@ class AudioTests(unittest.TestCase):
                 self.assertEqual(wav.getnchannels(), channels)
                 self.assertEqual(wav.getsampwidth(), 2)
                 self.assertEqual(wav.getframerate(), 48000)
-                self.assertGreater(wav.getnframes(), 4800)
+                lengths = {"HitTickShield": .08, "HitTickHull": .09, "TwinLaser": 4,
+                           "TwinLaserCharge": .6, "TwinLaserCool": .75, "LowHullWarn": .9}
+                if cue.startswith("Music_") or cue in lengths:
+                    self.assertEqual(wav.getnframes(), round(48000 * lengths.get(cue, 16)))
+                else:
+                    self.assertGreater(wav.getnframes(), 4800)
                 pcm = wav.readframes(wav.getnframes())
                 self.assertNotIn(pcm[:4096], takes, "duplicate attack")
                 takes.add(pcm[:4096])

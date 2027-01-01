@@ -6,6 +6,7 @@
 #include "FighterPawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace
 {
@@ -59,13 +60,16 @@ namespace
 void ASpaceEnvironment::BuildDebris()
 {
     FRandomStream Random(785314);
+    auto* Rock = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/M_Asteroid.M_Asteroid"));
+    auto* Deep = Rock ? UMaterialInstanceDynamic::Create(Rock,this) : nullptr;
+    if (Deep) Deep->SetScalarParameterValue(TEXT("DepthFade"),1.f);
     for (int32 I=0; I<20; ++I)
     {
         const FVector Centre((I/5-1.5)*30000. + Random.FRandRange(-9000,9000),
                              (I%5-2)*24000. + Random.FRandRange(-7200,7200),
-                             Random.FRandRange(-17100,-9600));
+                             I < 12 ? Random.FRandRange(-15000,-9000) : Random.FRandRange(-32000,-21000));
         const FVector Drift(Random.FRandRange(-340,120),Random.FRandRange(240,680),0);
-        const float Size = Random.FRandRange(850,2160);
+        const float Size = Random.FRandRange(850,2160)*(I<12 ? 1.f : 1.4f);
 
         // Batch all 5 rocks of each asteroid cluster into a single procedural mesh component.
         auto* Cluster = NewObject<UProceduralMeshComponent>(this);
@@ -73,7 +77,7 @@ void ASpaceEnvironment::BuildDebris()
         Cluster->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Cluster->SetGenerateOverlapEvents(false);
         Cluster->SetCastShadow(false);
-        Cluster->SetMaterial(0,MoonMesh->GetMaterial(0));
+        Cluster->SetMaterial(0,I < 12 ? Rock : Deep);
 
         TArray<FVector> Vertices, Normals;
         TArray<int32> Indices;
@@ -104,6 +108,12 @@ void ASpaceEnvironment::UpdateDebris(float Dt, const APlayerCameraManager& Eye)
     if (!Pilot) return;
     DebrisTime += Dt;
     const FVector Origin = Pilot->GetActorLocation();
+    const FVector Parallax(Wrap(Origin.X*.08,180000),Wrap(Origin.Y*.08,180000),0);
+    if (StarLayers.IsValidIndex(2)) StarLayers[2]->SetRelativeLocation(-Parallax);
+    for (int32 I=0; I<Wisps.Num(); ++I)
+        Wisps[I]->SetWorldLocation(FVector(Origin.X+Wrap((I-1)*52000.-Parallax.X*2+DebrisTime*85,180000),
+            Origin.Y+Wrap((1-I)*31000.-Parallax.Y*2,180000),-28000.-13000*I));
+    if (GrainsMID) GrainsMID->SetVectorParameterValue(TEXT("StarColor"), GrainColor*(Pilot->IsBoosting() ? 1.45f : 1.f));
     const float Bearing = 37.f * Sector;
     for (int32 I=0; I<Belt.Num(); ++I)
     {
@@ -121,7 +131,7 @@ void ASpaceEnvironment::UpdateDebris(float Dt, const APlayerCameraManager& Eye)
     const FVector Travel = Pilot->GetVelocityVector();
     const FVector Drift = FVector(90.,-135.,0.).RotateAngleAxis(Bearing,FVector::UpVector);
     const FVector Along = Travel.IsNearlyZero() ? Drift : Travel;
-    const double Stretch = 1. + FMath::Min(6.,Travel.Size()*.00048);
+    const double Stretch = 1. + FMath::Min(6.5,Travel.Size()*.00052)+(Pilot->IsBoosting() ? 6.5 : 0.);
     for (int32 I=0; I<DustSeeds.Num(); ++I)
     {
         const FVector D = DustSeeds[I] + Drift*DebrisTime - Origin;

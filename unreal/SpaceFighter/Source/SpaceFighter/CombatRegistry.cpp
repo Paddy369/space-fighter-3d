@@ -32,6 +32,11 @@ void UCombatRegistrySubsystem::UnregisterShip(AAIShip* Ship)
 	ShipGridFrame = 0;
 }
 
+void UCombatRegistrySubsystem::RegisterBeam(AFighterProjectile* Beam)
+{
+    Beams.AddUnique(Beam);
+}
+
 void UCombatRegistrySubsystem::RegisterHostileRound(AFighterProjectile* Round)
 {
 	if (!Round) return;
@@ -43,6 +48,7 @@ void UCombatRegistrySubsystem::UnregisterHostileRound(AFighterProjectile* Round)
 {
 	if (!Round) return;
 	HostileRounds.RemoveSingleSwap(Round);
+    Beams.RemoveSingleSwap(Round);
 	RoundGridFrame = 0;
 }
 

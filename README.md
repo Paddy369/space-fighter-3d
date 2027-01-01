@@ -3,8 +3,8 @@
 Fly the twelve-mission campaign or inspect 28 ships in the offline hangar.
 
 Hold **R** to climb or **F** to dive up to 36 m away from the flight plane.
-Your altitude holds when you release (or re-enable automatic plane return in
-`SpaceFighterConfig.ini`). True 3D hull collision lets you fly cleanly under or
+Vertical speed eases off on release, then you hold altitude. Set
+`AutoReturnToPlane=1` in `SpaceFighterConfig.ini` for automatic return. True 3D hull collision lets you fly cleanly under or
 over capital ships without phantom snags. Let a Twinboom fire, then change height
 to slip past its lasers. Watch for guided weapons that can follow you. The
 [chase view](docs/renders/vertical-flight.png) shows nearby dust, drifting
@@ -12,7 +12,9 @@ asteroid clusters and the altitude gauge.
 
 The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
 each arm. A trigger pull starts two continuous beams for four seconds,
-followed by two seconds of cooling. Its first encounter is in
+followed by two seconds of cooling. AI pilots try to stay 240–335 m away.
+Their arms light up 0.6 seconds before the shot. Change altitude as they
+charge, then close in during their breakaway. The first encounter is in
 **System’s Edge**. To fly it yourself, cycle to the Twinboom in FlightRange
 with **[ / ]** and press **Left Click** or **Space**.
 
@@ -80,7 +82,7 @@ for the full fleet, rendering, validation and adding ships.
 
 The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
 runtime C++ module (`SpaceFighter`), space materials and planetary textures,
-and 41 [sample-based effects](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
+and 57 [sounds and music stems](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
 into the [mission chooser](docs/renders/mission-selection.png) in
 `/Game/Maps/MissionOne` with the furthest saved mission highlighted. Click a
 row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
@@ -88,9 +90,20 @@ press **Enter** to start its briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the twelve operations.
 
+Watch the glowing bays on Calyx, Chrysalis, Haven and Fortress. The first
+two fighters defend their parent while strike wings flank their target.
+Stations change tactics at 66% and 33% combined shield and hull strength.
+The debrief grades fleet survival, objective integrity and time.
+
+Use Beam to pierce a light ship, Ion Bolt to break shields and delay their
+recharge, and guided Rockets against tight groups. Tactical view looks
+ahead as you fly. Chase view banks and pulls back under boost. In **Esc →
+Options**, **Music Volume** adjusts the adaptive score independently of
+effects and defaults to 65%.
+
 - **Mouse / A / D** aim or turn with visual bank
-- **R / F** hold to climb or dive (holds altitude on release; optional auto-return in config)
-- **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe with vectored rear thrusters
+- **R / F** hold to climb or dive, then coast to a stop
+- **W / S** thrust & retro-brake, **Q / E** tap for a lateral impulse or hold to strafe
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view, **N** cycle radar zoom (`Auto / 620 m / 1.2 km / 1.6 km`)
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)

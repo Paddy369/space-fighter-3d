@@ -1,4 +1,5 @@
 #include "FighterProjectile.h"
+#include "TimerManager.h"
 #include "FlightCombat.h"
 
 #include "AIShip.h"
@@ -185,6 +186,7 @@ void AFighterProjectile::InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, 
                                       FLinearColor Color, float DamagePerSecond)
 {
 	BeamHull = &Hull;
+    if (auto* Reg = UCombatRegistrySubsystem::Get(GetWorld())) Reg->RegisterBeam(this);
 	BeamSocket = Socket;
 	AActor* Shooter = GetOwner();
 	EShipFaction BeamFaction = EShipFaction::Terran;
@@ -192,10 +194,11 @@ void AFighterProjectile::InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, 
 	else if (const AAIShip* Ship = Cast<AAIShip>(Shooter)) BeamFaction = Ship->Faction;
 	LocalBeamDir = Shooter->GetActorQuat().UnrotateVector(Direction);
 	AddTickPrerequisiteActor(Shooter);
-	SetLifeSpan(0.f);
 	InitProjectile(Shooter, Direction, Color, BeamFaction, DamagePerSecond, 1.25f, EShotStyle::TwinLaser);
+    SetLifeSpan(0.f); // Override the short pilot projectile lifetime after initialization.
 	Movement->StopMovementImmediately();
 	Movement->Deactivate();
+    SetActorTickEnabled(true);
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	UpdateTwinBeam(0.f);
 }
@@ -230,6 +233,7 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	GetWorld()->SweepSingleByObjectType(Hit, Tip, BeamEnd, FQuat::Identity, Objects,
 	                                    FCollisionShape::MakeSphere(75.f), Query);
 	AActor* Victim = Hit.GetActor();
+    bBeamHitting = Victim != nullptr;
 	if (Victim != BeamVictim.Get())
 	{
 		BeamVictim = Victim;
@@ -240,11 +244,18 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	if (Victim)
 	{
 		BeamEnd = Hit.Location;
+        if ((SparkTimer -= Dt) <= 0)
+        {
+            SparkTimer += .045f;
+            if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->BeamSparks(BeamEnd, Hit.ImpactNormal);
+        }
 		BeamDamageTime += Step;
 		// Batch hit feedback so damage and spark counts are independent of frame rate.
 		if (BeamDamageTime >= .1f || BeamTime >= BeamDuration)
 		{
-			const float Applied = UGameplayStatics::ApplyDamage(Victim, Damage * BeamDamageTime,
+			const auto* VictimShip = Cast<AAIShip>(Victim);
+            const bool Shield = VictimShip && VictimShip->CurrentShield > 0;
+            const float Applied = UGameplayStatics::ApplyDamage(Victim, Damage * BeamDamageTime,
 				GetInstigatorController(), this, UDamageType::StaticClass());
 			BeamDamageTime = 0.f;
 			if (Applied > 0.f)
@@ -253,7 +264,7 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 				if (AFighterPawn* Pawn = Cast<AFighterPawn>(Shooter))
 				{
 					const AAIShip* Ship = Cast<AAIShip>(Victim);
-					Pawn->NotifyHitConfirmed(Ship && Ship->bDestroyed);
+					Pawn->NotifyHitConfirmed(Ship && Ship->bDestroyed, Shield, Shield && Ship->CurrentShield <= 0);
 				}
 			}
 		}
@@ -342,7 +353,7 @@ void AFighterProjectile::Tick(float Dt)
 					if (Range < 3800.f)
 					{
 						bPassedPlayer = true;
-						UBattleAudio::Play(GetWorld(), TEXT("Flyby"), CurLocation,
+						UBattleAudio::Play(GetWorld(), TEXT("Flyby"), CurLocation - FVector::VectorPlaneProject(Offset, Travel.GetSafeNormal()).GetSafeNormal()*1200,
 						                   0.22f * (1.f - Range / 4100.f), 0.26f);
 					}
 				}
@@ -387,9 +398,10 @@ void AFighterProjectile::Tick(float Dt)
 				if (!ToTarget.IsNearlyZero())
 				{
 					const float DesiredYaw = ToTarget.Rotation().Yaw;
-					Pitch = FMath::FInterpConstantTo(Pitch, float(ToTarget.Rotation().Pitch), Dt, 225.f);
+					const float Turn = bPlayerOwned ? 95.f : 225.f;
+                    Pitch = FMath::FInterpConstantTo(Pitch, float(ToTarget.Rotation().Pitch), Dt, Turn);
 					const float DeltaYaw = FMath::FindDeltaAngleDegrees(RocketYawDeg, DesiredYaw);
-					RocketYawDeg += FMath::Clamp(DeltaYaw, -225.f * Dt, 225.f * Dt);
+					RocketYawDeg += FMath::Clamp(DeltaYaw, -Turn * Dt, Turn * Dt);
 				}
 			}
 			const FVector ThrustDir = FRotator(Pitch, RocketYawDeg, 0.f).Vector();
@@ -441,20 +453,63 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
 	if (Collision) Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	const FVector ImpactLoc = Hit.ImpactPoint.IsZero() ? GetActorLocation() : FVector(Hit.ImpactPoint);
-	const float Applied = UGameplayStatics::ApplyDamage(
-		OtherActor, Damage, GetInstigatorController(), this, UDamageType::StaticClass());
+	const auto* Ship = Cast<AAIShip>(OtherActor);
+    const bool Shield = Ship && Ship->CurrentShield > 0;
+    const bool Lance = bPlayerOwned && Style == EShotStyle::Beam;
+    const float Applied = UGameplayStatics::ApplyDamage(
+        OtherActor, Lance && !Shield ? Damage*1.15f : Damage, GetInstigatorController(), this, UDamageType::StaticClass());
 	if (Applied > 0.f)
 	{
 		if (AFighterPawn* OwnerPawn = Cast<AFighterPawn>(GetOwner()))
 		{
 			const bool bKill = Cast<AAIShip>(OtherActor) && Cast<AAIShip>(OtherActor)->bDestroyed;
-			OwnerPawn->NotifyHitConfirmed(bKill);
+			OwnerPawn->NotifyHitConfirmed(bKill, Shield, Shield && Ship->CurrentShield <= 0);
+            if (bKill && Style == EShotStyle::Salvo && Ship->GetShipLengthCm() > 4500 &&
+                FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(this),1.f))
+            {
+                UWorld* World = GetWorld();
+                UGameplayStatics::SetGlobalTimeDilation(World,.82f);
+                FTimerHandle Restore;
+                World->GetTimerManager().SetTimer(Restore, FTimerDelegate::CreateWeakLambda(World, [World]()
+                {
+                    if (FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World),.82f))
+                        UGameplayStatics::SetGlobalTimeDilation(World,1.f);
+                }), .06f*.82f, false);
+            }
+            // A blocking hit stops projectile movement. Continue with a fresh, single-use round.
+            if (Lance && !bPierced && Ship && Ship->GetShipLengthCm() <= 2000)
+            {
+                FActorSpawnParameters Params;
+                Params.Owner = OwnerPawn;
+                Params.Instigator = OwnerPawn;
+                Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+                const FVector Dir = GetActorForwardVector();
+                if (auto* Next = GetWorld()->SpawnActor<AFighterProjectile>(GetActorLocation()+Dir*20.f,Dir.Rotation(),Params))
+                {
+                    Next->bPierced = true;
+                    Next->Collision->IgnoreActorWhenMoving(OtherActor,true);
+                    Next->InitProjectile(OwnerPawn,Dir*NominalSpeed,ActiveColor,SourceFaction,Damage*.65f,1.f,Style);
+                    Next->SetLifeSpan(FMath::Max(.01f,GetLifeSpan()));
+                    ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, FLinearColor(.45f,.85f,1), 2.f);
+                }
+            }
 		}
 	}
 
 	if (Round == EFlightRound::Rocket)
 	{
-		ASpaceEffectActor::SpawnExplosion(GetWorld(), ImpactLoc, 0.92f);
+		if (bPlayerOwned)
+        {
+            TArray<AAIShip*> Nearby;
+            if (auto* Reg = UCombatRegistrySubsystem::Get(GetWorld())) Reg->QueryShipsNear(ImpactLoc,1150.f,Nearby);
+            for (auto* Other : Nearby)
+            {
+                if (!IsValid(Other) || Other == Ship || Other->Faction == SourceFaction || Other->bDestroyed || Other->bArriving) continue;
+                const float Falloff = 1.f - FVector::Dist(ImpactLoc, Other->GetActorLocation())/1150.f;
+                if (Falloff > 0) UGameplayStatics::ApplyDamage(Other, Damage*.5f*Falloff, GetInstigatorController(),this, UDamageType::StaticClass());
+            }
+        }
+        ASpaceEffectActor::SpawnExplosion(GetWorld(), ImpactLoc, 0.92f);
 	}
 	else
 	{

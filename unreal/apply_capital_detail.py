@@ -1,6 +1,5 @@
-"""Create & assign a MaterialInstanceConstant using M_CapitalHull_Master for a capital ship (>= 50 m)."""
+"""Bind the shared PBR master and per-ship maps to painted hulls."""
 
-import json
 import os
 from pathlib import Path
 import sys
@@ -9,7 +8,10 @@ import unreal as ue
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from fleet.catalog import DESIGNS
+try:
+    from fleet.catalog import DESIGNS
+finally:
+    sys.path.pop(0)
 
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 MEL = ue.MaterialEditingLibrary
@@ -29,7 +31,9 @@ def _find_ship_textures(ship_folder: str):
         found_paths.append(path)
         name = asset.get_name()
         low = name.lower()
-        if "normal" in low or low.endswith("_n"):
+        if "emissive" in low:
+            tex_map["Emissive"] = asset
+        elif "normal" in low or low.endswith("_n"):
             tex_map["Normal"] = asset
         elif "orm" in low or "metallicroughness" in low:
             tex_map["ORM"] = asset
@@ -83,7 +87,10 @@ def apply_to_ship(key: str):
     MEL.set_material_instance_parent(mi, parent)
     tiling = max(8.0, round(length_m / 6.0, 1))
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailTiling", tiling)
-    MEL.set_material_instance_scalar_parameter_value(mi, "DetailNormalStrength", 0.65)
+    MEL.set_material_instance_scalar_parameter_value(mi, "DetailNormalStrength", .80 if length_m >= 50 else .18)
+    MEL.set_material_instance_scalar_parameter_value(mi, "HasEmissive", float("Emissive" in tex_map))
+    if "Emissive" in tex_map:
+        MEL.set_material_instance_texture_parameter_value(mi, "MacroEmissive", tex_map["Emissive"])
     MEL.set_material_instance_scalar_parameter_value(mi, "DetailRoughnessStrength", 0.25)
 
     MEL.set_material_instance_texture_parameter_value(mi, "MacroBaseColor", tex_map["BaseColor"])
@@ -106,11 +113,18 @@ def main():
     if not raw and len(sys.argv) > 1:
         raw = sys.argv[1].strip()
     keys = [item.strip() for item in raw.split(",") if item.strip()]
+    if raw == "painted":
+        keys = [key for key, design in DESIGNS.items()
+                if any(path.lower().split(".")[0].endswith("_orm") and "/SourceLOD/" not in path
+                       for path in ASSETS.list_assets(f"/Game/Generated/Ships/{design.faction}_{key.title()}", recursive=True))]
     if not keys:
         raise RuntimeError("Set SF_CAPITAL_SHIP=<ship_key>[,<ship_key>...]")
     for key in keys:
         apply_to_ship(key)
-    ue.log(f"Applied capital detail shader to {len(keys)} capital ships")
+    if raw == "painted":
+        ue.log(f"Applied shared hull shader to {len(keys)} painted ships")
+    else:
+        ue.log(f"Applied capital detail shader to {len(keys)} capital ships")
 
 
 if __name__ == "__main__":

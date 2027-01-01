@@ -16,17 +16,22 @@ struct FShipConfigOverride
 	TOptional<float> ExplosionScale;
 	TOptional<float> ContactDamage;
 	TOptional<float> ModelScale;
+    TOptional<float> CarrierReserve;
+    TOptional<float> CarrierBurst;
+    TOptional<float> CarrierActiveCap;
+    TOptional<float> CarrierStagger;
+    TOptional<float> CarrierCooldown;
 };
 
 struct SPACEFIGHTER_API FSpaceGameConfig
 {
 	// [Player] flight dynamics
 	float PlayerMaxSpeed = 7200.f;
-	float PlayerThrustAcceleration = 21600.f;
-	float PlayerStrafeAcceleration = 21600.f;
+	float PlayerThrustAcceleration = 22800.0f;
+	float PlayerStrafeAcceleration = 18800.0f;
 	float PlayerBoostMultiplier = 1.60f;
-	float PlayerPassiveDrag = 2.4f;
-	float PlayerBrakeDrag = 7.0f;
+	float PlayerPassiveDrag = 2.15f;
+	float PlayerBrakeDrag = 7.20f;
 	float PlayerYawRateDeg = 165.f;
 	float PlayerBoostDrainPerSec = 30.f;
 	float PlayerBoostRegenPerSec = 26.f;
@@ -84,7 +89,10 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float AllyFireRateMultiplier = 1.0f;
 	float AllyDamageMultiplier = 1.0f;
 	float AllySpeedMultiplier = 1.0f;
-	float CarrierLaunchInterval = 11.5f;
+	float TacticalLookAhead = 1.f;
+    float CarrierLaunchInterval = 0.f;
+    int32 CarrierCraftCap = 24;
+    int32 FactionShipCap = 64;
 	float AIShieldRegenPerSec = 10.f;
 	float AIShieldRegenDelay = 5.5f;
 

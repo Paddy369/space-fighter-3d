@@ -225,7 +225,9 @@ namespace FlightDisplay
             Line(C+Y,C-X,Color,Weight);
         }
 
-        void Meter(float X, float Y, float Width, float Height, int32 Steps, float Fraction, FLinearColor Fill)
+        float ShieldTrail = 0.f, HullTrail = 0.f, LockShieldTrail = 0.f, LockHullTrail = 0.f;
+        void Meter(float X, float Y, float Width, float Height, int32 Steps, float Fraction, FLinearColor Fill,
+                   float Trail = 0.f, FLinearColor TrailColor = Ice)
         {
             const float Pitch = Width/Steps;
             const float Gap = Steps > 1 ? 2.f : 0.f;
@@ -233,7 +235,9 @@ namespace FlightDisplay
             {
                 const float Origin = X + I*Pitch;
                 const float Amount = FMath::Clamp(Fraction*Steps-I,0.f,1.f);
-                Box(Origin,Y,Pitch-Gap,Height,Track);
+                Box(Origin,Y,Pitch-Gap,Height,Alpha(Track, Track.A*Fill.A));
+                if (Trail > Fraction)
+                    Box(Origin,Y,(Pitch-Gap)*FMath::Clamp(Trail*Steps-I,0.f,1.f),Height,TrailColor);
                 if (Amount > 0.f) Box(Origin,Y,(Pitch-Gap)*Amount,Height,Fill);
             }
         }

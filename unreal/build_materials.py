@@ -1,4 +1,4 @@
-"""Author 21 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
+"""Author 22 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
 
 import os
 import sys
@@ -82,10 +82,25 @@ BLEND = ue.BlendMode.BLEND_TRANSLUCENT
 ADD = ue.BlendMode.BLEND_ADDITIVE
 
 
+def atmosphere():
+    path = f"{DEST}/MPC_SectorAtmosphere"
+    if ASSETS.does_asset_exist(path):
+        return ASSETS.load_asset(path)
+    collection = TOOLS.create_asset("MPC_SectorAtmosphere", DEST, ue.MaterialParameterCollection,
+                                    ue.MaterialParameterCollectionFactoryNew())
+    rim = ue.CollectionVectorParameter()
+    rim.set_editor_property("parameter_name", "RimTint")
+    rim.set_editor_property("default_value", ue.LinearColor(.26, .62, 1, 1))
+    collection.set_editor_property("vector_parameters", [rim])
+    ASSETS.save_loaded_asset(collection, only_if_is_dirty=False)
+    return collection
+
+
 def custom_expression(mat, name, shader, inputs, extra=None):
     node = expr(mat, ue.MaterialExpressionCustom, -400, 0)
     node.set_editor_property("description", shader)
     code = (SHADERS / f"{shader}.ush").read_text(encoding="utf-8")
+    code = code.replace('#include "HullState.ush"', (SHADERS / "HullState.ush").read_text(encoding="utf-8"))
     if '#include "Orbit.ush"' in code:
         code = code.replace('#include "Orbit.ush"', (SHADERS / "Orbit.ush").read_text(encoding="utf-8"))
     node.set_editor_property("code", code)
@@ -108,12 +123,26 @@ def custom_expression(mat, name, shader, inputs, extra=None):
 
     for i, (key, value) in enumerate(inputs.items()):
         x, y = -900, i*200
-        if isinstance(value, tuple):
+        if key == "RimTint":
+            source = expr(mat, ue.MaterialExpressionCollectionParameter, x, y)
+            source.set_editor_property("collection", atmosphere())
+            source.set_editor_property("parameter_name", key)
+        elif isinstance(value, list):
+            source, output = value
+            if not MEL.connect_material_expressions(source, output, node, key):
+                raise RuntimeError(f"Unable to link {name}.{key}")
+            continue
+        elif isinstance(value, tuple):
             source = vec_param(mat, key, *value, x, y)
-            if key == "Station":
+            if key in ("Station", "ShipState"):
                 # Set per component by FShipCatalog::ApplyFinishes.
                 source.set_editor_property("use_custom_primitive_data", True)
-                source.set_editor_property("primitive_data_index", 0)
+                source.set_editor_property("primitive_data_index", 4 if key == "ShipState" else 0)
+                if key == "ShipState":
+                    rgba = expr(mat, ue.MaterialExpressionAppendVector, x+200, y)
+                    connect(source, "", rgba, "A")
+                    connect(source, "A", rgba, "B")
+                    source = rgba
         elif isinstance(value, (int, float)):
             source = scalar_param(mat, key, value, x, y)
         elif isinstance(value, str):
@@ -129,7 +158,7 @@ def custom_expression(mat, name, shader, inputs, extra=None):
             source.set_editor_property("sampler_type", sampler)
         else:
             source = expr(mat, value, x, y)
-            if key == "LocalNormal":
+            if key == "LocalNormal" or value == ue.MaterialExpressionVertexNormalWS:
                 # Interpolate the original mesh normal without a dependency
                 # on the graph's own pixel normal output.
                 interp = expr(mat, ue.MaterialExpressionVertexInterpolator, x+210, y)
@@ -209,6 +238,7 @@ def build_sirius_prime():
         "HeightScale": 0.7,
         "NightTex": "T_Earth_Night",
         "NightStrength": 0.0,
+        "NightColor": (2.5, 1.31, .46),
         "OceanGloss": 0.55,
         "RingTex": "T_Saturn_Rings",
         "RingStrength": 0.0,
@@ -228,6 +258,18 @@ def build_saturn_rings():
         "BodyRadius": 15000.0,
         "RingOffset": ue.MaterialExpressionSubtract,
     }, BLEND, two_sided=True)
+
+
+def build_asteroid():
+    shader_material("M_Asteroid", "Asteroid", {
+        "LocalPoint": ue.MaterialExpressionLocalPosition,
+        "WorldNormal": ue.MaterialExpressionVertexNormalWS,
+        "WorldPoint": ue.MaterialExpressionWorldPosition,
+        "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "RimTint": None, "SunDirection": (.44, -.82, .35),
+        "AlbedoTex": "T_Moon_Color", "TerrainTex": "T_Moon_Normal",
+        "DepthFade": 0.,
+    })
 
 
 def build_moon():
@@ -336,6 +378,7 @@ def build_explosion_core():
 
 def build_shockwave_ring():
     shader_material("M_ShockwaveRing", "Pressure", {
+        "RingTint": (1., .41, .035), "Gain": 1.,
         "Coords": ue.MaterialExpressionTextureCoordinate,
         "NoiseMap": "T_PlasmaNoise",
         "Life": 0.12,
@@ -347,6 +390,7 @@ def build_shield_hit():
         "SurfaceNormal": ue.MaterialExpressionPixelNormalWS,
         "ToEye": ue.MaterialExpressionCameraVectorWS,
         "GridTex": "T_HexShield",
+        "Collapse": 0.0,
         "ShieldColor": (0.08,0.68,1.0),
         "Contact": (1.0,0.0,0.36),
         "Life": 0.15,
@@ -368,6 +412,9 @@ def build_fleet_hull():
         "Finish": (.34, .34, 0.),
         "PanelType": 0.0,
         "Station": (0., 0., 0.),
+        "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "WorldNormal": ue.MaterialExpressionVertexNormalWS,
+        "RimTint": None, "ShipState": (0., 0., 0.),
         "PaintMap": "T_Hull_Panel_Color",
         "DetailMap": "T_Hull_Panel_Normal",
         "FinishMap": "T_Hull_Panel_Roughness",
@@ -438,7 +485,7 @@ def build_capital_hull_master():
     detail_rgh_tex = load_tex("T_HullDetail_Roughness")
 
     tiling = scalar_param(mat, "DetailTiling", 14.0, -1100, 180)
-    nrm_strength = scalar_param(mat, "DetailNormalStrength", 0.65, -720, 420)
+    nrm_strength = scalar_param(mat, "DetailNormalStrength", 0.80, -720, 420)
     rgh_strength = scalar_param(mat, "DetailRoughnessStrength", 0.25, -720, 560)
     emi_boost = scalar_param(mat, "EmissiveBoost", 0.0, -240, 620)
 
@@ -448,9 +495,8 @@ def build_capital_hull_master():
 
     s_col = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, -340)
     s_col.set_editor_property("parameter_name", "MacroBaseColor")
-    s_col.set_editor_property("texture", detail_rgh_tex)
+    s_col.set_editor_property("texture", load_tex("T_Hull_Panel_Color"))
     connect(uv, "", s_col, "UVs")
-    MEL.connect_material_property(s_col, "RGB", ue.MaterialProperty.MP_BASE_COLOR)
 
     s_orm = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, -80)
     s_orm.set_editor_property("parameter_name", "MacroORM")
@@ -477,7 +523,6 @@ def build_capital_hull_master():
     connect(drgh_scaled, "", rgh_add, "B")
     rgh_sat = expr(mat, ue.MaterialExpressionSaturate, 160, 120)
     connect(rgh_add, "", rgh_sat, "")
-    MEL.connect_material_property(rgh_sat, "", ue.MaterialProperty.MP_ROUGHNESS)
 
     s_mnrm = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, 160)
     s_mnrm.set_editor_property("parameter_name", "MacroNormal")
@@ -504,10 +549,24 @@ def build_capital_hull_master():
     connect(nrm_sum, "", nrm_out, "")
     MEL.connect_material_property(nrm_out, "", ue.MaterialProperty.MP_NORMAL)
 
-    emi = expr(mat, ue.MaterialExpressionMultiply, -20, 560)
-    connect(s_col, "RGB", emi, "A")
-    connect(emi_boost, "", emi, "B")
-    MEL.connect_material_property(emi, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
+    s_windows = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -640, -620)
+    s_windows.set_editor_property("parameter_name", "MacroEmissive")
+    s_windows.set_editor_property("texture", load_tex("T_Hull_Panel_Color"))
+    connect(uv, "", s_windows, "UVs")
+    windows = scalar_param(mat, "HasEmissive", 0.0, -340, -600)
+    surface = custom_expression(mat, "M_CapitalHull_Master", "Capital", {
+        "Windows": [s_windows, "RGB"], "HasWindows": [windows, ""],
+        "Albedo": [s_col, "RGB"], "Rough": [rgh_sat, ""], "Metal": [s_orm, "B"],
+        "Boost": [emi_boost, ""], "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "WorldNormal": ue.MaterialExpressionPixelNormalWS,
+        "LocalPoint": ue.MaterialExpressionLocalPosition,
+        "HalfSize": ue.MaterialExpressionPreSkinnedLocalBounds,
+        "Clock": ue.MaterialExpressionTime, "ShipState": (0., 0., 0.), "RimTint": None,
+    }, {"Glow": ue.CustomMaterialOutputType.CMOT_FLOAT3, "Wear": ue.CustomMaterialOutputType.CMOT_FLOAT1})
+    for pin, dest in (("", ue.MaterialProperty.MP_BASE_COLOR), ("Glow", ue.MaterialProperty.MP_EMISSIVE_COLOR),
+                      ("Wear", ue.MaterialProperty.MP_ROUGHNESS)):
+        if not MEL.connect_material_property(surface, pin, dest):
+            raise RuntimeError(f"Failed to connect capital output {pin}")
     finalize(mat)
 
 
@@ -518,6 +577,7 @@ def main():
         build_planet_clouds,
         build_saturn_rings,
         build_moon,
+        build_asteroid,
         build_star_point,
         build_planet_atmosphere,
         build_nebula_cloud,

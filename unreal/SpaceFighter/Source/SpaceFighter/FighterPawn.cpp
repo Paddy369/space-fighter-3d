@@ -194,11 +194,14 @@ void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 	if (bCutsceneControl)
 	{
 		Velocity = FVector::ZeroVector;
+        VerticalVelocity = LastStrafe = StrafeTapTimer = BoostKick = SalvoPrep = CameraRollDeg = HullFlash = 0.f;
+        LastLift = 0;
+        bBoostEmpty = false;
 		bBoosting = false;
 		CurrentStrafe = 0.f;
 		VisualBankDeg = 0.f;
-	VisualPitchDeg = 0.f;
-	CameraBoom->TargetOffset = FVector::ZeroVector;
+        VisualPitchDeg = 0.f;
+        CameraBoom->TargetOffset = FVector::ZeroVector;
 		HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	}
 }
@@ -232,6 +235,9 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
 
 	Velocity = FVector::ZeroVector;
+    VerticalVelocity = LastStrafe = StrafeTapTimer = BoostKick = SalvoPrep = CameraRollDeg = HullFlash = 0.f;
+    LastLift = 0;
+    bBoostEmpty = false;
 	VisualBankDeg = 0.f;
 	VisualPitchDeg = 0.f;
 	CameraBoom->TargetOffset = FVector::ZeroVector;
@@ -394,7 +400,10 @@ void AFighterPawn::UpdateDriveAudio(float Dt)
 	const float Volume = bActive ? (0.036f + 0.12f * Power) * Master : 0.001f * Master;
 	DriveGain = FMath::FInterpTo(DriveGain, Volume, Dt, 8.f);
 	EngineAudio->SetVolumeMultiplier(DriveGain);
-	EngineAudio->SetPitchMultiplier(0.79f + 0.42f * Power + (bBurn ? 0.12f : 0.f));
+	EngineAudio->SetPitchMultiplier(.78f + .38f*Power + (bBurn ? .14f : 0.f) + .06f*FMath::Abs(CurrentStrafe)
+        + .05f*FMath::Clamp(VerticalVelocity/6600.f,-1.f,1.f));
+    EngineAudio->SetLowPassFilterEnabled(true);
+    EngineAudio->SetLowPassFilterFrequency(FMath::Lerp(1800.f,9500.f,FMath::Clamp(Power+(bBurn ? .35f : 0.f),0.f,1.f)));
 }
 
 void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive, float Strafe)
@@ -426,8 +435,12 @@ void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive, float
 	}
 }
 
-void AFighterPawn::NotifyHitConfirmed(bool bKilled)
+void AFighterPawn::NotifyHitConfirmed(bool bKilled, bool bShield, bool bBreak)
 {
+    bShieldMarker = bShield;
+    if (bBreak) BreakMarker = .34f;
+    if (bKilled) UBattleAudio::PlayLocal(GetWorld(), TEXT("KillConfirm"), .26f, .12f);
+    else UBattleAudio::PlayLocal(GetWorld(), bShield ? TEXT("HitTickShield") : TEXT("HitTickHull"), .15f, .065f);
 	HitMarkerTimer = 0.16f;
 	if (bKilled) KillMarkerTimer = 0.55f;
 }
@@ -465,7 +478,8 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 	}
 	if (Remainder > 0.f)
 	{
-		CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
+		HullFlash = 1.f;
+        CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
 		ASpaceEffectActor::SpawnHitSpark(GetWorld(), GetActorLocation(), FLinearColor(1.0f, 0.46f, 0.20f), 1.6f);
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("HullHit"), 0.33f, 0.1f);
 	}
@@ -789,7 +803,9 @@ void AFighterPawn::FirePrimary()
 		FlightCombat::FireTwinLaser(*HullMesh, ConvPoint, DoubleFireTimer > 0.f ? LaserDmg * 2.f : LaserDmg, true);
 		return;
 	}
-	const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
+	ReticleBloom = FMath::Min(15.f,ReticleBloom+5.f);
+    AddCameraShake(Style == EShotStyle::Cannon ? 14.f : Style == EShotStyle::Beam ? 26.f : Style == EShotStyle::Ion ? 42.f : 36.f);
+    const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
 
 	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, Style, TandemCount](const FVector& Origin, const FVector& FallbackDir)
 	{
@@ -812,8 +828,10 @@ void AFighterPawn::FirePrimary()
 				Bolt->InitProjectile(this, Dir * ShotSpeed, BoltColor, CurrentFaction, ShotDamage, BoltScale, Style);
 				if (Style == EShotStyle::Rocket)
 				{
-					// RS2 pilot rockets fly straight with smoke trail and impact explosion.
-					Bolt->ConfigureRound(EFlightRound::Rocket, nullptr);
+					AAIShip* Lock = LockedTarget.Get();
+                    if (Lock && (Lock->bDestroyed || Lock->bArriving || FVector::DotProduct(GetActorForwardVector(),
+                        (Lock->GetActorLocation()-Origin).GetSafeNormal()) < .9063078)) Lock = nullptr;
+                    Bolt->ConfigureRound(EFlightRound::Rocket, Lock);
 				}
 			}
 		}
@@ -883,7 +901,8 @@ void AFighterPawn::FireSalvo()
 	{
 		SpawnHeavy(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.62f), GetActorForwardVector());
 	}
-	AddCameraShake(160.f);
+	AddCameraShake(195.f);
+    ReticleBloom = 12.f;
 	UBattleAudio::PlayLocal(GetWorld(), TEXT("SalvoFire"), 0.46f);
 }
 
@@ -901,6 +920,15 @@ void AFighterPawn::Tick(float DeltaTime)
 	PickupBannerTimer = FMath::Max(0.f, PickupBannerTimer - Dt);
 	TimeSinceHit += Dt;
 	TimeSinceBoost += Dt;
+    StrafeTapTimer -= Dt;
+    BoostKick -= Dt;
+    LockAcquireTimer = FMath::Max(0.f,LockAcquireTimer-Dt);
+    if (LockedTarget.IsValid() && LastLock != LockedTarget) LockAcquireTimer = .18f;
+    LastLock = LockedTarget;
+    BreakMarker = FMath::Max(0.f,BreakMarker-Dt);
+    ReticleBloom = FMath::Max(0.f,ReticleBloom-18.f*Dt);
+    HullFlash = FMath::Max(0.f,HullFlash-Dt/.18f);
+    HullMesh->SetCustomPrimitiveDataVector4f(4,FVector4f(1.f-CurrentHull/FMath::Max(1.f,MaxHull),HullFlash,0.f,0.f));
 
 	if (bCutsceneControl || bDestroyed)
 	{
@@ -909,7 +937,9 @@ void AFighterPawn::Tick(float DeltaTime)
 		return;
 	}
 
-	// Damaged-hull smoke/fire sparks when below 65% hull (RS2 P1).
+	if (CurrentHull < MaxHull*.3f) UBattleAudio::PlayLocal(GetWorld(), TEXT("LowHullWarn"), .18f, .90f);
+    if (SalvoPrep > 0 && (SalvoPrep -= Dt) <= 0) FireSalvo();
+    // Damaged-hull smoke/fire sparks when below 65% hull (RS2 P1).
 	if (MaxHull > 0.f && CurrentHull < MaxHull * 0.65f)
 	{
 		DamageSmokeTimer -= Dt;
@@ -1088,15 +1118,44 @@ void AFighterPawn::Tick(float DeltaTime)
 	int32 Lift = int32(ActionDown(EFlightAction::Climb, EKeys::R)) - int32(ActionDown(EFlightAction::Dive, EKeys::F));
 	if (Menu && Menu->IsElevationInverted()) Lift = -Lift;
 	const float Height = GetActorLocation().Z;
-	const float NextHeight = FlightCombat::NextAltitude(Height, Lift, Dt);
-	const float Rise = (NextHeight - Height) / FMath::Max(.001f, Dt);
-	VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, Rise * .0024f, Dt, 8.f);
+	const float NextHeight = FlightCombat::StepAltitude(Height, VerticalVelocity, Lift, Dt);
+    VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, FMath::Clamp(VerticalVelocity*.0028f,-19.f,19.f), Dt, 10.f);
+    if (Lift && Lift != LastLift)
+    {
+        UBattleAudio::PlayLocal(GetWorld(), TEXT("AltitudeShift"), .12f, .35f, Lift > 0 ? 1.12f : .86f);
+        if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+            FX->EmitRcsJet(GetActorLocation()-FVector::UpVector*Lift*HullHalfExtents.Z, -FVector::UpVector*Lift, 1.f);
+    }
+    if (Strafe && LastStrafe != Strafe && StrafeTapTimer <= 0)
+    {
+        StrafeTapTimer = .55f;
+        const FVector Side = GetActorRightVector()*Strafe;
+        Velocity += Side*1350.f;
+        UBattleAudio::PlayLocal(GetWorld(), TEXT("StrafePuff"), .14f, .24f);
+        if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+            FX->EmitRcsJet(GetActorLocation()-Side*HullHalfExtents.Y, -Side, 1.25f);
+    }
+    LastLift = Lift;
+    LastStrafe = Strafe;
 	const float TargetBank = FMath::Clamp(TurnVisualSign * 28.f + CurrentStrafe * Cfg.StrafeBankDeg, -34.f, 34.f);
 	VisualBankDeg = FMath::FInterpTo(VisualBankDeg, TargetBank, Dt, 8.f);
 	HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
 
 	const bool bWantsBoost = ActionDown(EFlightAction::Boost, EKeys::LeftShift, EKeys::RightShift);
-	bBoosting = bWantsBoost && CurrentBoost > 2.f;
+	if (!bWantsBoost || CurrentBoost >= MaxBoost*.2f) bBoostEmpty = false;
+    if (bWantsBoost && !bBoostEmpty && CurrentBoost <= 2.f)
+    {
+        bBoostEmpty = true;
+        UBattleAudio::PlayLocal(GetWorld(), TEXT("BoostEmpty"), .18f);
+    }
+    const bool bIgnite = !bBoosting && bWantsBoost && CurrentBoost > 2.f && !bBoostEmpty;
+    bBoosting = bWantsBoost && CurrentBoost > 2.f && !bBoostEmpty;
+    if (bIgnite)
+    {
+        Velocity += GetActorForwardVector()*1650.f;
+        AddCameraShake(45.f);
+        BoostKick = .22f;
+    }
 	if (bBoosting)
 	{
 		CurrentBoost = FMath::Max(0.f, CurrentBoost - Cfg.PlayerBoostDrainPerSec * Dt);
@@ -1139,11 +1198,19 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (Camera)
 	{
 		const float BaseFOV = CameraStyle == ECameraStyle::Tactical25D ? 62.f : 74.f;
-		Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, bBoosting ? BaseFOV + 7.f : BaseFOV, Dt, 6.f));
+		Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, BaseFOV + (bBoosting ? BoostKick > 0 ? 9.f : 6.5f : 0.f), Dt, bBoosting ? 11.f : 5.5f));
 	}
 	if (CameraBoom)
 	{
-		// Follow part of the displacement so the deck visibly recedes.
+		const bool bChase = CameraStyle == ECameraStyle::ActionChase;
+        FVector Lead = Velocity*.26f + (bHasMouseAim ? (WorldAimPoint-GetActorLocation())*.14f : FVector::ZeroVector);
+        Lead.Z = 0;
+        CameraBoom->TargetOffset = bChase ? FVector::ZeroVector : FMath::VInterpTo(CameraBoom->TargetOffset,
+            (Lead*Cfg.TacticalLookAhead).GetClampedToMaxSize(5800), Dt, 4.2f);
+        CameraRollDeg = bChase ? FMath::FInterpTo(CameraRollDeg,FMath::Clamp(-VisualBankDeg*.13f,-4.2f,4.2f),Dt,6.f) : 0.f;
+        Camera->SetRelativeRotation(FRotator(0,0,CameraRollDeg));
+        if (bChase) CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength,
+            FMath::Max(6000.f,ShipLengthCm*3.5f)+(bBoosting ? 680.f : bBrake ? -320.f : 0.f),Dt,6.f);
 		CameraBoom->TargetOffset.Z = -GetActorLocation().Z * (CameraStyle == ECameraStyle::Tactical25D ? .55 : .06);
 		if (CameraStyle == ECameraStyle::ActionChase)
 		{
@@ -1177,7 +1244,13 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 	if (ActionDown(EFlightAction::FireSalvo, EKeys::RightMouseButton) && SalvoTimer <= 0.f)
 	{
-		FireSalvo();
-		SalvoTimer = SalvoCooldown;
+		SalvoPrep = .09f;
+        for (int32 I=0; I<2; ++I)
+        {
+            const FVector Tip = WeaponSockets.IsValidIndex(I) ? HullMesh->GetSocketLocation(WeaponSockets[I]) :
+                GetActorLocation()+GetActorForwardVector()*HullHalfExtents.X+GetActorRightVector()*(I ? 240.f : -240.f);
+            ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Tip, GetActorForwardVector(), FLinearColor(1,.08f,.53f), 1.4f);
+        }
+        SalvoTimer = SalvoCooldown;
 	}
 }

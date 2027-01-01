@@ -41,23 +41,23 @@ keeping navigation and objectives easy to follow in both cameras.
   and editable [Blender masters](../art/ships/). All 12 Katuri non-starbase
   vessels and 14 Terran FBX ships (`hornet`–`outpost`) have been refined and
   4K PBR-baked via [the AI + Blender pipeline](ai-blender-pipeline.md), with
-  `M_CapitalHull_Master` detail layering applied across all 10 Katuri and Terran
-  capitals (`unreal/apply_capital_detail.py`).
+  `M_CapitalHull_Master` shared across all 26 painted
+  hulls (`unreal/apply_capital_detail.py`).
 - **Portable, AI pipeline & media verification passed.**
-  `python3 -m unittest discover -s tests -v` passes all **28 tests** (closed
+  `python3 -m unittest discover -s tests -v` passes all **31 tests** (closed
   meshes, connected parts, unobstructed firing/exhaust/bay rays, LOD ratios,
   material/triangle budgets, UCX hulls, carrier launch vectors, Katuri/Terran
   AI QA & glTF gates, shader/material/texture/font/audio bank contracts, and
   source checksums). `blender/verify.py` passes all 28 published ships.
 - **Audiovisual upgrade complete ([full log](av-upgrade-progress.md)).**
-  - **21 parent materials** (`unreal/build_materials.py`) + **16 LivePBR hull
+  - **22 parent materials** and a sector lighting collection (`unreal/build_materials.py`) + **16 LivePBR hull
     finish instances** (`MI_*` under `/Game/Materials/Hull/`), 6 Webb skies,
     **7 textured worlds** (`Earth`, `SiriusPrime`, `Tarymar`, `Centauri`,
     `Saturn`, `Moon`, `Mars`), moving clouds, Saturn's rings, night lights,
     64-frame ray-marched blast atlas (`T_BlastVolume`), and hexagonal shields.
-  - `tools/master_audio.py` and `unreal/import_audio.py` mix and import **41
+  - `tools/master_audio.py` and `unreal/import_audio.py` mix and import **57
     inline 48 kHz PCM sounds** (including 3 cannon takes, spatialized weapons,
-    flybys, and stereo `Engine`, `Afterburner`, and `AmbientSpace` loops).
+    flybys, three stereo drive and ambience loops and three adaptive music stems).
   - `unreal/fix_ship_materials.py` disables Nanite on all 28 imported ship
     meshes (`0` Nanite usage warnings).
   - Bundled `Chakra Petch` and `Barlow Semi Condensed` HUD typefaces staged as
@@ -69,15 +69,21 @@ keeping navigation and objectives easy to follow in both cameras.
     5 drifting/bouncing powerups, hull contact damage, and Missions 1–12 fleet
     carry-over (`FleetForMission2`–`FleetForMission12`).
   - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 12 and tests both dodge directions, altitude hold, 3D fly-under collision clearance, Tab target cycling, altitude separation and paused menu input.
+- **Mission grades.** The debrief weights friendly survival at 45%, objective
+  integrity at 35% and pace at 20%. The time bonus falls to zero after 180 s
+  (300 s for M11–M12). Victory earns S at 86%, A at 72%, B at 55%, otherwise C.
+  A defeat receives C. The grade does not affect the saved fleet.
 - **Visual review and packaging.** The five review suites capture 7 core,
-  8 campaign, 13 effects, 8 instrument and 44 fleet views. Earlier macOS
+  10 campaign, 13 effects, 8 instrument and 44 fleet views. Earlier macOS
   and Windows Shipping builds predate these changes. Rebuild them with the
   updated 28-ship import before standalone testing.
 - **Crisp 2.5D flight, carrier launches & station clearance.** `AFighterPawn`
   and `AAIShip` fly at varying heights with horizontal navigation,
   station-clearance steering around colossal starbases/outposts, outer-ring
-  docking for Katuri supply transports (`9,200 cm`), and periodic `Bay_*`
-  fighter launches from `Chrysalis`, `Calyx`, and `Haven` carriers. Toggle
+  docking for Katuri supply transports (`9,200 cm`), and staggered
+  fighter launches from `Chrysalis`, `Calyx`, `Haven` and `Fortress`. Mobile
+  carriers stay behind the line while escorts intercept threats and strike
+  wings flank priority ships. M8–M12 reinforcements warp in by size. Toggle
   between `Tactical 2.5D` (`-66°`, `40,500 cm` arm, scroll zoom `0.65×–2.20×`)
   and `Action Chase` (`-19°` at level flight, tilting up to 8°) with `C`.
 
@@ -118,13 +124,13 @@ advance with Space or Enter. **R** retries and **M** opens mission selection.
 
 1. **Remaining Realspace 2 parity items ([gap audit](rs2-gap-audit.md)).**
    Finish open P0/P1 items: independent per-mount AI timers & durability tuning
-   (`C7`/`C8`), destructible station mounts & exact carrier launch quotas
+   (`C7`/`C8`), individually destructible station mounts
    (`C11`), destructible planets (`M1`), meteor hazards (`M2`), Missions 7–10
    waypoint scripting (`M3`), difficulty tiers (`M4`), high scores (`M5`), and
    optional debug commands (`M6`).
-2. **Interactive playtest & balance pass.** Play Missions 1–10 end-to-end on
+2. **Interactive playtest & balance pass.** Play Missions 1–12 end-to-end on
    both macOS and Windows `SpaceFighter.exe` and tune wave pacing, transport
    speed/HP in M4/M7, and colossal starbase shield pools.
-3. **Presentation polish & fleet sheet refresh.** Optionally add background
-   music sequencing (`P3`), classic radar polish (`P2`), and regenerate
+3. **Presentation polish & fleet sheet refresh.** Review the adaptive score
+   transitions and classic radar polish, then regenerate
    `docs/fleet.jpg` to show all 28 current hulls (current sheet shows 25).

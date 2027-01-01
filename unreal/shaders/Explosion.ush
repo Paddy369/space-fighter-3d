@@ -15,4 +15,5 @@ float radial = dot(centre,centre);
 float flare = exp2(-34*radial) * (1-smoothstep(.018,.19,Life));
 float envelope = (1-smoothstep(.81,1.0,radial))*(1-smoothstep(.76,1.0,Life));
 float3 radiance = light*float3(1,.92,.79) + float3(4.0,1.42,.27)*flare;
+radiance += float3(1,.16,.012)*smoothstep(.55,.78,Life)*cover*exp2(-abs(radial-.46)*8);
 return float4(radiance*envelope,cover*envelope);

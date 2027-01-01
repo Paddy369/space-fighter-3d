@@ -18,20 +18,29 @@ namespace FlightCombat
     float GetTwinLaserCycle();
     float GetTwinLaserRange();
 
-    // Hold chosen altitude when R/F is released (unless AutoReturnToPlane is enabled in config).
-    inline float NextAltitude(float Height, int32 Direction, float Dt)
+    // Integrate the exponential exactly so identical inputs coast the same distance at 30 and 60 Hz.
+    inline float StepAltitude(float Height, float& Velocity, int32 Direction, float Dt)
     {
         const float Limit = GetPilotAltitude();
-        if (Direction == 0 && !GetAutoReturnToPlane())
+        if (!Direction && GetAutoReturnToPlane())
         {
-            return FMath::Clamp(Height, -Limit, Limit);
+            const float Next = Height * FMath::Exp(-2.15f * Dt);
+            Velocity = (Next - Height) / FMath::Max(.001f, Dt);
+            if (FMath::Abs(Next) < 10.f) { Velocity = 0; return 0; }
+            return Next;
         }
-        const float Target = Limit * Direction;
-        const float Error = Target - Height;
-        const float Blend = 1.f - FMath::Exp(-(Direction ? 6.f : 2.15f) * Dt);
-        const float Step = GetPilotClimbRate() * Dt;
-        const float Next = Height + FMath::Clamp(Error * Blend, -Step, Step);
-        return FMath::Abs(Next - Target) < 10.f ? Target : Next;
+        const float Goal = Direction * GetPilotClimbRate();
+        const float Rate = Direction ? 12.f : 11.5f;
+        const float Blend = 1.f - FMath::Exp(-Rate*Dt);
+        float Next = Height + Goal*Dt + (Velocity-Goal)*Blend/Rate;
+        Velocity += (Goal-Velocity)*Blend;
+        if (!Direction && FMath::Abs(Velocity) < 25.f)
+        {
+            Next += Velocity/Rate;
+            Velocity = 0;
+        }
+        if (FMath::Abs(Next) >= Limit) Velocity = 0;
+        return FMath::Clamp(Next,-Limit,Limit);
     }
 
     constexpr float TwinLaserDuration = 4.f;

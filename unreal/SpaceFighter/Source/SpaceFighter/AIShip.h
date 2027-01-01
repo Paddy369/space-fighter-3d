@@ -6,6 +6,8 @@
 #include "AIShip.generated.h"
 
 class UStaticMeshComponent;
+enum class ETwinboomState : uint8 { Positioning, Charging, Sweeping, PeelOffCool };
+enum class ECarrierOrder : uint8 { Free, EscortCarrier, StrikeWing };
 
 UENUM(BlueprintType)
 enum class EAIBehavior : uint8
@@ -111,6 +113,11 @@ public:
 	void ConfigureShip(FName InShipKey, EShipFaction InFaction, const FString& Callsign = TEXT(""));
 
 	void TriggerWarpOut();
+    int32 SquadId = 0;
+    float FlankAngle = 0.f;
+    TWeakObjectPtr<AAIShip> SquadLeader;
+    float PhasePulse = 0.f;
+    int32 StationPhase = 0;
 	void ForceExplode(bool bSplashEnemies = false);
 	FVector GetVelocityVector() const { return Velocity; }
 	FVector GetHullHalfExtents() const { return HullHalfExtents; }
@@ -133,7 +140,27 @@ private:
 	float NextFireDelay(float Low, float High) const;
 	void FireAt(AActor* Target);
 
-	FShipSpec Spec;
+	void TickHangar(float Dt);
+    FVector BayLocation(int32 Index) const;
+    void TickWreck(float Dt);
+    void CheckStationPhase();
+    void SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
+    void SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
+    AAIShip* ScreenAnchor() const;
+    FShipSpec Spec;
+    TWeakObjectPtr<AAIShip> ParentCarrier;
+    TWeakObjectPtr<AActor> SquadFocusTarget;
+    TWeakObjectPtr<AAIShip> BurstLeader;
+    ECarrierOrder Order = ECarrierOrder::Free;
+    ETwinboomState TwinState = ETwinboomState::Positioning;
+    float TurnRate = 0.f, StateTime = 0.f, LockedZ = 0.f, PeelZ = 0.f;
+    float HitFlash = 0.f, GlowPulse = 0.f, BayPrepTimer = 0.f, LaunchClearTimer = 0.f;
+    float EvasionTimer = 0.f, EvadeZ = 0.f, AttackTime = 0.f;
+    bool bBreakaway = false, bSecondShot = false, bSprint = false;
+    TOptional<float> TacticalHeight;
+    int32 BurstLeft = 0, BurstSize = 0, EmergencyCraft = 0;
+    float DyingTime = 0.f, DyingDuration = 0.f;
+    TArray<FName> DamageSockets;
 	TArray<FName> WeaponSockets;
 	TArray<FName> BaySockets;
 	TArray<TWeakObjectPtr<AAIShip>> LaunchedWing;

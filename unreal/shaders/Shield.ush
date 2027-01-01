@@ -19,4 +19,9 @@ float3 tint = pow(saturate(ShieldColor),1.63);
 float3 ribbon = tint * (rim*.73 + .33*inside + .08 + .68*pulse);
 float3 cells = (2.1*grid.r+.74*grid.g+.12*grid.b) * (inside + .31 + .92*pulse) * tint;
 float3 color = ribbon + cells + wave*(.32 + tint*(1.17+grid.r));
+if (Collapse > .5)
+{
+    float arc = pow(abs(sin(atan2(n.y,n.x)*9+Life*22)),18);
+    color = color*step(Life*1.15,grid.b) + float3(.65,1,1)*arc*(wave*4+grid.g);
+}
 return float4(color, profile * (.39+.61*smoothstep(-.8,.34,dot(n,axis))));

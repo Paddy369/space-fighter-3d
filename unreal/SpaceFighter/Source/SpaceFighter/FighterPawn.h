@@ -59,19 +59,19 @@ public:
 	ECameraStyle CameraStyle = ECameraStyle::Tactical25D;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float ThrustAcceleration = 21600.f;
+	float ThrustAcceleration = 22800.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float StrafeAcceleration = 21600.f;
+	float StrafeAcceleration = 18800.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float BoostMultiplier = 1.60f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float PassiveDrag = 2.4f;
+	float PassiveDrag = 2.15f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float BrakeDrag = 7.0f;
+	float BrakeDrag = 7.20f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float MaxSpeed = 7200.f;
@@ -167,7 +167,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Fleet")
 	void CycleShip(int32 Direction);
 
-	void NotifyHitConfirmed(bool bKilled);
+	void NotifyHitConfirmed(bool bKilled, bool bShield = false, bool bBreak = false);
+    bool bShieldMarker = false;
+    float BreakMarker = 0.f, LockAcquireTimer = 0.f, ReticleBloom = 0.f;
 
 	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	                         AController* EventInstigator, AActor* DamageCauser) override;
@@ -234,6 +236,11 @@ private:
 	int32 RadarZoomMode = 0;
 	float VisualBankDeg = 0.f;
 	float VisualPitchDeg = 0.f;
+    float VerticalVelocity = 0.f, LastStrafe = 0.f, StrafeTapTimer = 0.f, BoostKick = 0.f;
+    float SalvoPrep = 0.f, CameraRollDeg = 0.f, HullFlash = 0.f;
+    int32 LastLift = 0;
+    bool bBoostEmpty = false;
+    TWeakObjectPtr<AAIShip> LastLock;
 	float FireTimer = 0.f;
 	float SalvoTimer = 0.f;
 	float CurrentThrottle = 0.3f;

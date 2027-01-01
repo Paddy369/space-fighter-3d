@@ -108,6 +108,11 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> Rocks;
 
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> GrainsMID;
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMeshComponent>> Wisps;
+    FLinearColor GrainColor = FLinearColor::White;
     struct FRock
     {
         FVector Centre;

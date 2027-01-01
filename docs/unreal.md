@@ -34,7 +34,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceEnvironment` — a Milky Way panorama, six Webb fields, instanced
   stars, seven textured worlds, a separate moving cloud deck, night lighting,
   atmosphere scattering, Saturn ring shadows and a pulsing jump gate.
-  `SpaceDebris.cpp` uses the moon material on 20 clusters of procedurally
+  `SpaceDebris.cpp` uses the triplanar `M_Asteroid` shader on 20 clusters of procedurally
   shaped, tumbling asteroids and the star material on 720 near-field dust
   grains. The rocks stay below the flight area with collision disabled.
 - `UBattleVFX` — batches engine exhaust, curved trails, missile bodies,
@@ -44,7 +44,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceEffectActor` — warp apertures, hit-directed hexagonal shields, and
   explosions with an expanding pressure wave and a 64-frame fire and smoke
   sequence. `ASpacePowerup` draws five camera-facing acquisition symbols.
-- `UBattleAudio` — a bank of 41 sample-based cues with alternate takes,
+- `UBattleAudio` — a bank of 57 PCM sounds with alternate takes,
   spatial placement, distance filtering and close-pass flybys. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `AFighterPawn` — 2.5D fighter with vertical dodging, pitch and turn
@@ -59,8 +59,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   avoidance, supporting `Patrol`, `HoldBase`, `EscortToJump`, `TransportRun`
   (with Starbase 69 outer-ring docking), `StationaryOutpost` (360°
   multi-socket firing), `Combat`, `Rammer` (`Wasp`), and `Retreat` behaviors,
-  plus periodic carrier `Bay_*` fighter launches (`Chrysalis`, `Calyx`,
-  `Haven`).
+  plus coordinated escort and strike launches. See `FleetTactics.cpp` for
+  formation steering, targeting support, hangar timing and capital wrecks.
 - `AMissionOneDirector` — orchestrates the **12-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
   *Crimson Armada* and M12 *Apocalypse Outpost*) with overhead 2D-style
@@ -115,13 +115,14 @@ c++ -O3 -std=c++17 tools/bake_explosion.cpp -o build/bake_explosion
 build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -frames:v 1 -y build/textures/T_BlastVolume.png
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
-python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 41 SpaceFighter audio assets"
-python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 21 SpaceFighter materials"
+python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 57 SpaceFighter audio assets"
+python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 22 SpaceFighter materials"
+python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/ue-painted.log --expect "Applied shared hull shader to 26 painted ships"
 python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 28 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
 python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 28 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 21 materials and 28-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 22 materials and 28-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
@@ -142,12 +143,45 @@ Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
 the new 48 kHz master use `--env SF_AUDIO=SFX_TwinLaser` with the audio
 importer after preparing the bank.
 
+### Fleet tactics and weapons
+
+The AI Twinboom seeks a 240–335 m firing band. Its 0.6 s charge locks the
+target's altitude before the four-second sweep. It then peels away for 1.4 s.
+The charge and peel share the two-second cooldown. The beam duration stays
+fixed to the shared audio master. A pilot in FlightRange fires immediately.
+
+Interceptors make passes, bombers dive on large ships, capital ships turn
+broadside and escorts screen their formation. Wasps spiral into contact and
+transports jink. Mobile carriers aim to hold 280–360 m from threats. Each
+launch starts with a 0.70 s bay signal. Craft clear the hull for 0.75 s.
+The first two active escorts stay near their carrier and subsequent strikes
+share a target. Fortress uses four radial offsets at 72% of its hull extent.
+
+| Hangar | Reserve | Burst | Active | Stagger | Cooldown |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calyx | 12 | 2 | 6 | 0.35 s | 9.5 s |
+| Chrysalis | 24 | 4 | 8 | 0.28 s | 10.5 s |
+| Haven | 18 | 3 | 7 | 0.45 s | 10 s |
+| Fortress | 24 | 4 | 8 | 0.30 s | 12 s |
+
+The `[Ship.<key>]` sections in `SpaceFighterConfig.ini` control these defaults.
+The `[AI]` limits block launches at 24 active bay craft or 64 living faction
+ships. Missions can still spawn scripted waves. Stations signal breaches at
+66% and 33% combined health. Fortress scrambles up to four reserve craft
+at the first breach, subject to the same caps.
+
+Beam can pass through one ship up to 20 m long at 65% remaining damage.
+Ion Bolt deals 1.55× shield damage and delays recharge. Rockets tighten their
+turn on approach and splash hostile ships within 11.5 m. The HUD highlights
+locks, limits ordinary fighter bars to the eight closest damaged craft within 420 m and briefly retains lost health
+on its gauges. See [campaign grading](game-plan.md) for debrief scoring.
+
 ### Vertical evasion & 3D hull collision
 
 Hold **R** to climb or **F** to dive (rebindable in the Key Bindings menu). The
 pilot moves at up to 66 m/s vertically, easing into a limit of ±36 m. By default
 (`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`), releasing **R** or **F**
-holds your current altitude so you can stay above or below enemy firing lines
+briefly coasts before holding the resulting altitude
 (set `AutoReturnToPlane=1` to restore automatic return to `Z = 0`). Ship-to-ship
 contact uses 3D oriented ellipsoid bounds (`FlightCombat::HullsOverlap3D`) with
 real per-ship vertical thickness, while hull collision channels ignore each
@@ -169,18 +203,24 @@ altitude. `FlightCombat.h` defines the limits and 3D intercept calculations.
 ## Self-review pipeline
 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
-The `campaign` suite covers missions 4–10 and the starbases. The `effects`
+The ten `campaign` frames cover missions 4–12 and the starbases. M11 and M12
+each start with a synthetic 40-ship veteran fleet. The runner reports the
+first nine seconds of frame times separately for each battle. Use real-time
+runs for timings and fixed-step audio runs for the mix. The `effects`
 suite takes thirteen shots of the actual weapons, incoming rounds, shield,
 blast, cooling cloud, warp arrival, pickups, afterburners and the paired Twinboom lasers. The `instruments`
 suite checks the incoming warning, pause guide, victory, defeat and mission
-selection screens, plus a tactical climb, a chase-camera dive and automatic return.
+selection screens, a tactical climb, a chase dive and release at the configured
+hold or return setting. The headless `flight` check also exercises a mid-climb
+release and late-battle R/F dodges. Its M12 watchdog allows 360 s and checks
+for 60 s without a kill. These limits apply only to the automated pilot.
 The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
-the mix for silence and clipped samples. Audio and effects captures use a
+the mix for silence and clipped samples. Audio, instrument and effects captures use a
 fixed 30 Hz clock. Use `core` or `campaign` without audio for frame timing.
 
 ```sh
@@ -189,13 +229,13 @@ python3 tools/self_review.py --tag hull_review --suite fleet --res 1920x1080
 python3 tools/self_review.py --tag ordnance --suite effects --audio
 python3 tools/self_review.py --tag core_final --suite core
 python3 tools/self_review.py --tag campaign_pass2 --suite campaign
-python3 tools/self_review.py --tag desktop_core_10m --suite core --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
-python3 tools/self_review.py --tag desktop_campaign_10m --suite campaign --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
+python3 tools/self_review.py --tag desktop_core_12m --suite core --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
+python3 tools/self_review.py --tag desktop_campaign_12m --suite campaign --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
 ```
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
 and non-black, prints `telemetry.json` (average FPS, frame time, altitude and excess above flight limits,
-loaded materials `21/21`, entity counts, player pixel size, cutscene phase
+loaded materials `22/22`, entity counts, player pixel size, cutscene phase
 check), and flags any `Failed to compile Material` errors or
 `missing usage flag Nanite` warnings in `unreal.log`.
 
@@ -213,8 +253,10 @@ folder is ignored by Git.
   directly into the assets. To rebuild an individual material, pass
   `--env SF_MATERIALS=space_backdrop` to the material build command.
   `unreal/apply_capital_detail.py` applies `M_CapitalHull_Master` detail
-  instances to all 10 Katuri and Terran capitals
-  (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
+  instances to 26 painted ships in the published fleet. Both hull masters
+  embed `HullState.ush` and sample `MPC_SectorAtmosphere` for rim color.
+  Custom primitive data 4–7 controls damage, impact flash, bay or coil glow
+  and warp progress. Rebuild both masters after changing that include.
 - **`/Game/Materials/Hull/`** contains 16 instances of `M_FleetHull`.
   Rebuild these with `--env SF_MATERIALS=fleet_hull`. The catalog applies
   the instances to the standard finish slots defined in `fleet/model.py`.
@@ -226,7 +268,12 @@ folder is ignored by Git.
   and effect masks.
   See [source credits](../ASSETS_CREDITS.md). The importer accepts a comma-
   separated list such as `--env SF_TEXTURES=T_Sky_SolDeep,T_MilkyWay`.
-- **`/Game/Audio/`** contains 41 inline 48 kHz samples. See the [credits](../ASSETS_CREDITS.md)
+- **`/Game/Audio/`** contains 57 inline 48 kHz samples. Six loop,
+  including three synchronized 16 s stereo layers. `UBattleAudio` checks
+  hostiles and pilot health every 0.25 s to blend Calm, Skirmish and Armada.
+  Options saves Music Volume (default 65%) to `[Audio]` in
+  `Saved/Config/SpaceFighterSettings.ini`. The 24-voice world budget prioritizes
+  major events and ducks background effects under cockpit cues. See the [credits](../ASSETS_CREDITS.md)
   for field recordings and CC0 libraries. Rebuilding the masters needs FFmpeg,
   NumPy and SciPy. Run `python3 tools/self_review.py --suite campaign --audio --tag mix`
   to capture the stereo output in `build/review/mix/combat.wav` and check for
@@ -235,7 +282,7 @@ folder is ignored by Git.
 - **`/Game/Maps/MissionOne`** — default startup map (`MissionOneGameMode`).
   Stages `ASpaceEnvironment`, `AMissionOneDirector`, unbound
   `PostProcessVolume` (locked exposure + bloom + subtle vignette), orbital
-  four light sources, and `PlayerStart` for all 10 campaign missions.
+  four light sources, and `PlayerStart` for all 12 campaign missions.
 - **`/Game/Maps/FlightRange`** — quick target-practice range
   (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
   destructible `Katuri Vesper` at `(10000, 0, 0)`.
@@ -258,11 +305,11 @@ folder is ignored by Git.
 | --- | --- |
 | `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
 | `R` / `F` | Hold to climb / dive (holds altitude on release; `AutoReturnToPlane=1` restores auto-return) |
-| `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `21600 cm/s²` thrust) |
-| `Q` / `E` | High-thrust lateral strafe left / right (`21600 cm/s²`) with gimballed/vectored rear thruster exhaust |
-| `Shift` | Afterburner boost (FOV kick & plasma plumes) |
+| `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `22800 cm/s²` thrust) |
+| `Q` / `E` | Lateral tap impulse or sustained strafe (`18800 cm/s²`) with gimballed/vectored rear thruster exhaust |
+| `Shift` | Afterburner boost with FOV kick, chase pullback and speed dust |
 | `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
-| `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
+| `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |

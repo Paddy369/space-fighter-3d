@@ -9,7 +9,15 @@ in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `blender/refine_terran_ship.py`, and `blender/qa_render.py`). The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
-the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue. Cross-platform build, review,
+the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue.
+`FleetTactics.cpp` implements role steering, Twinboom phases, bay launches,
+station thresholds and capital wrecks. Keep carrier defaults in `ShipCatalog.cpp`
+and `SpaceFighterConfig.ini` aligned. Fortress uses four radial launch offsets.
+Hull CPD 0–3 holds station geometry and 4–7 holds damage, hit, bay/coil and
+warp state. Rebuild both hull shaders when editing `HullState.ush`, then use
+`SF_CAPITAL_SHIP=painted` to rebind the shared material on painted meshes.
+
+Cross-platform build, review,
 and sync tools live in `tools/`. See `docs/art-direction.md` before designing
 a new silhouette, `docs/ai-blender-pipeline.md` for refined 4K PBR ships, and
 `docs/windows.md` for remote Windows builds.
@@ -44,6 +52,10 @@ scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
+Review `core`, `fleet` and the ten `campaign` captures through M12. Run
+`python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 57 PCM sounds including
+six loops. Keep music layers synchronized at zero gain and persist Music Volume
+in `Saved/Config/SpaceFighterSettings.ini`.
 Keep horizontal navigation independent of R/F evasion (R/F holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, altitude hold, 3D fly-under collision clearance, Tab target cycling and the held-altitude control hit.

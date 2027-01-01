@@ -8,6 +8,12 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameMenu.h"
+#include "EngineUtils.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundBase.h"
@@ -165,7 +171,7 @@ void ASpaceEnvironment::BuildStarfield()
         }
         // Depth-tested planes, all behind even the most distant mission planet.
         // A sparse long tail of large stars breaks up the pinprick field.
-        const int32 Count = Layer == 0 ? 4900 : 1850;
+        const int32 Count = Layer == 0 ? 4900 : Layer == 1 ? 1600 : 800;
         TArray<FTransform> Instances;
         Instances.Reserve(Count);
         for (int32 Index = 0; Index < Count; ++Index)
@@ -194,8 +200,21 @@ void ASpaceEnvironment::BeginPlay()
     BuildStarfield();
     if (FApp::CanEverRender())
     {
-        if (auto* Grains = SetMaterial(Dust, TEXT("StarPoint")))
-            Grains->SetVectorParameterValue(TEXT("StarColor"), FLinearColor(.29f,.49f,.64f));
+        GrainsMID = SetMaterial(Dust, TEXT("StarPoint"));
+        for (int32 I=0; I<3; ++I)
+        {
+            auto* Wisp = NewObject<UStaticMeshComponent>(this);
+            Wisp->SetupAttachment(Root);
+            Wisp->SetStaticMesh(FarDust->GetStaticMesh());
+            Wisp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Wisp->SetCastShadow(false);
+            Wisp->SetTranslucentSortPriority(-94);
+            Wisp->SetWorldScale3D(FVector(1280,920,1));
+            Wisp->SetWorldRotation(FRotator(0,37*I,0));
+            Wisp->RegisterComponent();
+            SetMaterial(Wisp, TEXT("NebulaCloud"));
+            Wisps.Add(Wisp);
+        }
         BuildDebris();
     }
     SetSectorVisuals(Sector);
@@ -220,6 +239,47 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         Eye->SetGameCameraCutThisFrame();
     }
     const FSectorSky& Sky = Skies[Sector-1];
+    struct FGrade { FLinearColor Key, Rim; FVector4 Gain; float Bloom; };
+    static const FGrade Grades[] = {
+        {{1,.94f,.86f},{.26f,.62f,1},FVector4(.98,1,1.04,1),.68f},
+        {{.90f,.95f,1},{.30f,.50f,1},FVector4(.97,.99,1.05,1),.72f},
+        {{1,.80f,.62f},{.78f,.34f,.42f},FVector4(1.04,.98,.95,1),.72f},
+        {{.90f,1,.96f},{.14f,.82f,.72f},FVector4(.95,1.03,1.01,1),.70f},
+        {{1,.88f,.68f},{.62f,.58f,.92f},FVector4(1.03,1.01,.96,1),.75f},
+        {{1,.96f,.90f},{.20f,.64f,1},FVector4(1,1,1.03,1),.74f},
+        {{1,.72f,.58f},{.96f,.24f,.28f},FVector4(1.06,.95,.96,1),.80f},
+        {{.86f,.96f,1},{.16f,.90f,.84f},FVector4(.95,1.02,1.06,1),.82f}
+    };
+    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7};
+    const auto& Grade = Grades[GradeIndex[Sector-1]];
+    if (auto* MPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_SectorAtmosphere.MPC_SectorAtmosphere")))
+        UKismetMaterialLibrary::SetVectorParameterValue(this,MPC,TEXT("RimTint"),Grade.Rim);
+    for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+    {
+        auto* Light = It->FindComponentByClass<UDirectionalLightComponent>();
+        if (!Light) continue;
+        // The original cooked maps have no actor labels. Their authored headings are stable.
+        const float Yaw = Light->GetComponentRotation().Yaw;
+        if (It->ActorHasTag("Key") || FMath::Abs(Yaw-118.f)<1.f) Light->SetLightColor(Grade.Key,false);
+        if (It->ActorHasTag("Rim") || FMath::Abs(Yaw+42.f)<1.f) Light->SetLightColor(Grade.Rim,false);
+    }
+    for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It)
+    {
+        if (!It->bUnbound) continue;
+        It->Settings.bOverride_ColorGain = true;
+        It->Settings.ColorGain = Grade.Gain;
+        It->Settings.bOverride_BloomIntensity = true;
+        It->Settings.BloomIntensity = Grade.Bloom;
+    }
+    GrainColor = FLinearColor::LerpUsingHSV(FLinearColor(.32f,.56f,.78f),Sky.Tint,.45f);
+    for (int32 I=0; I<Wisps.Num(); ++I)
+        if (auto* MID = Cast<UMaterialInstanceDynamic>(Wisps[I]->GetMaterial(0)))
+            MID->SetVectorParameterValue(TEXT("CloudColor"), Sky.Tint*(.08f+.03f*I));
+    const FVector Sun = Sector == 11 ? FVector(125000,85000,-138000) : FVector(212000,-136000,-34000);
+    SunCoronaMesh->SetRelativeLocation(Sun);
+    SunCoronaMesh->SetRelativeRotation(FRotationMatrix::MakeFromZ(-Sun).Rotator());
+    const float SunScale = Sector == 11 ? 1320.f : Sector == 12 ? 540.f : 910.f;
+    SunCoronaMesh->SetRelativeScale3D(FVector(SunScale,SunScale,1));
     Texture(SkyMID, TEXT("SkyTex"), Sky.Image);
     Texture(SkyMID, TEXT("HorizonTex"), Sky.Horizon);
     const float Angle = FMath::DegreesToRadians(Sky.Tilt);
@@ -283,7 +343,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     {
         // Apocalypse Outpost: dark eclipsed Outer Rim world with eerie emerald-cyan atmosphere.
         Body = {TEXT("Centauri"), nullptr, {86000, -52000, -46000}, .96f, {-.72,.52,.45}, .82f,
-                {.06f,.72f,.82f}, 0, 0, 0, .24f, {-34000,28000,-6000}};
+                {.06f,.85f,.92f}, 0, 0, 0, .24f, {-34000,28000,-6000}};
     }
 
     const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
@@ -293,7 +353,9 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     Texture(PlanetMID, TEXT("AlbedoTex"), FString(Body.Surface) + TEXT("_Color"));
     if (Body.Relief) Texture(PlanetMID, TEXT("TerrainTex"), FString(Body.Relief) + TEXT("_Normal"));
     PlanetMID->SetScalarParameterValue(TEXT("HeightScale"), Body.HeightScale);
-    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : 0.f);
+    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : Sector <= 2 || Sector == 6 ? .85f : 0.f);
+    PlanetMID->SetVectorParameterValue(TEXT("NightColor"), Sector == 10 ? FLinearColor(2.5f,1.31f,.46f) :
+        Sector == 6 ? FLinearColor(.45f,2.15f,1.25f) : FLinearColor(.28f,1.85f,2.25f));
     PlanetMID->SetScalarParameterValue(TEXT("OceanGloss"), Body.Ocean);
     PlanetMID->SetScalarParameterValue(TEXT("RingStrength"), bHasRings ? 1.f : 0.f);
     CloudMesh->SetVisibility(Body.Clouds > 0);
@@ -349,6 +411,13 @@ void ASpaceEnvironment::Tick(float DeltaTime)
     if (const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0))
     {
         CelestialFrame->SetWorldLocation(Eye->GetCameraLocation());
+        if (Sector == 12)
+        {
+            const FVector View = PlanetMesh->GetComponentLocation()-Eye->GetCameraLocation();
+            const FVector Lip = View + View.GetSafeNormal2D().RotateAngleAxis(90,FVector::UpVector)*PlanetRadiusCm*.91;
+            SunCoronaMesh->SetRelativeLocation(Lip*1.6);
+            SunCoronaMesh->SetRelativeRotation(FRotationMatrix::MakeFromZ(-Lip).Rotator());
+        }
         if (!Belt.IsEmpty()) UpdateDebris(DeltaTime, *Eye);
     }
     if (JumpPointDisc->IsVisible() && JumpPointMID)

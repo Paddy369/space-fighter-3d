@@ -278,7 +278,8 @@ namespace FlightDisplay
             const float X = CX + (I<2 ? -281 : 77);
             const float Row = Y+1+(I%2)*28;
             D.Label(Gauge.Name,X,Row,15,Gauge.Hue);
-            D.Meter(X+54,Row-4,106,8,10,Gauge.Ratio,Gauge.Hue);
+            D.Meter(X+54,Row-4,106,8,10,Gauge.Ratio,Gauge.Hue,
+                    I == 0 ? D.ShieldTrail : I == 1 ? D.HullTrail : 0.f, I == 1 ? Amber : Ice);
             const FString Units = I == 3 && Salvo >= .99f ? TEXT("RDY") :
                 I == 3 ? FString::Printf(TEXT("%.0f%%"),Gauge.Amount) : FString::Printf(TEXT("%.0f"),Gauge.Amount);
             D.Title(Units,X+204,Row,15,Ice,EAlign::Right,42);

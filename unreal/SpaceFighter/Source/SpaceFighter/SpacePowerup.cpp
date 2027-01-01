@@ -172,6 +172,7 @@ void ASpacePowerup::Tick(float DeltaTime)
 		if (Dist2DToPlayer <= 1850.f && FMath::Abs(PlayerLoc.Z - Loc.Z) <= 4200.f)
 		{
 			Player->ApplyPowerup(PowerupType);
+            ASpaceEffectActor::SpawnPickupRing(GetWorld(),Player->GetActorLocation(),ColorForType(PowerupType));
 			if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
 			{
 				It->AddPickupScore(500);

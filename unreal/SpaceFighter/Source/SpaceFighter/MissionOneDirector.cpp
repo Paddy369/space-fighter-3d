@@ -468,7 +468,7 @@ void AMissionOneDirector::ClearAllShips()
 
 AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, const FVector& Location,
                                              const FRotator& Rotation, bool bCutscene,
-                                             bool bAlliedObjective, const FString& Callsign)
+                                             bool bAlliedObjective, const FString& Callsign, bool bFromBay)
 {
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -482,7 +482,28 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	Ship->JumpPointLocation = JumpPointLocation;
 	Ship->ConfigureShip(Key, Faction, Callsign);
 	const bool bStoryboard = bSelfReviewMode && ReviewSuite != TEXT("flight");
-	if (CurrentMission <= 3 && !Ship->IsStationary() && !bStoryboard && Phase != EMissionPhase::Defeat)
+	if (!bCutscene && !bFromBay && !Ship->IsStationary())
+    {
+        const auto& Line = Faction == EShipFaction::Katuri ? AlliedShips : HostileShips;
+        const int32 Slot = Line.Num() % 3;
+        AAIShip* Leader = Slot ? Line[Line.Num()-Slot].Get() : nullptr;
+        if (!Leader || Leader->bDestroyed || Leader->IsStationary()) Leader = Ship;
+        Ship->SquadLeader = Leader;
+        Ship->SquadId = Leader->GetUniqueID();
+        Ship->FlankAngle = Leader == Ship ? 0.f : Slot == 1 ? -30.f : 30.f;
+    }
+    if (bFromBay)
+    {
+        Ship->SetActorLocation(Location);
+    }
+    else if (CurrentMission >= 8 && MissionElapsedSec > 0.f && !bCutscene && !bStoryboard && !Ship->IsStationary() &&
+             Phase != EMissionPhase::IntroCutscene && !IsCutsceneActive())
+    {
+        const float GroupDelay = Ship->bIsCarrier || Ship->GetShipLengthCm() > 6000.f ? .8f :
+            Ship->GetShipLengthCm() > 3000.f ? .5f : 0.f;
+        ASpaceEffectActor::WarpIn(Ship, GroupDelay + .25f * (HostileShips.Num() % 3));
+    }
+    else if (CurrentMission <= 3 && !Ship->IsStationary() && !bStoryboard && Phase != EMissionPhase::Defeat)
 	{
 		const bool bFriendly = Faction == EShipFaction::Katuri;
 		const int32 Index = bCutscene ? CutsceneShips.Num() : (bFriendly ? AlliedShips.Num() : HostileShips.Num());
@@ -517,7 +538,7 @@ AAIShip* AMissionOneDirector::SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey
 {
 	if (!Carrier || Carrier->bDestroyed || Carrier->bCutsceneShip) return nullptr;
 	AAIShip* Craft = SpawnFleetShip(CraftKey, Carrier->Faction, Location, Rotation, false,
-	                                Carrier->Faction == EShipFaction::Katuri);
+	                                false, TEXT(""), true);
 	if (Craft)
 	{
 		Craft->Behavior = EAIBehavior::Combat;
@@ -548,6 +569,9 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	PhaseTime = 0.f;
 	WaveTime = 0.f;
 	MissionElapsedSec = 0.f;
+    StationAlertUntil = 0.f;
+    StartKills = Kills;
+    StartPlayerKills = PlayerKills;
 	DispatchTimer = 0.f;
 	FinaleExplosionTimer = 0.f;
 	DispatchedCount = 0;
@@ -2718,7 +2742,7 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 {
 	bTrickleActive = false;
 	PendingArrivals.Reset();
-	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) It->SetActorTickEnabled(false);
+	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) if (!It->bDestroyed) It->SetActorTickEnabled(false);
 	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It) It->Destroy();
 	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count)
 	{
@@ -2729,14 +2753,40 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 	PhaseTime = 0.f;
 	CaptionTitle = Title;
 	CaptionBody = Body;
-	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count && Checkpoints.Contains(CurrentMission + 1))
-	{
-		const int32 Survivors = Checkpoints.FindChecked(CurrentMission + 1).Num();
-		const FString RosterNote = FString::Printf(TEXT("%d allied ships ready for Mission %d  ·  %d pilot kills  ·  %.0fs"),
-			Survivors, CurrentMission + 1, PlayerKills, MissionElapsedSec);
-		CaptionBody = Body.IsEmpty() ? RosterNote : (Body + TEXT("\n") + RosterNote);
-	}
-	ObjectiveText = EndPhase == EMissionPhase::Victory ? TEXT("Mission Complete") : TEXT("Mission Failed");
+	TMap<FName,int32> Roster;
+    for (FName Key : JumpedHulls) Roster.FindOrAdd(Key)++;
+    int32 Saved = JumpedHulls.Num();
+    float ProtectedHP = 0, ProtectedMax = 0;
+    for (const auto& Ref : AlliedShips)
+    {
+        if (!Ref.IsValid() || Ref->bDestroyed || Ref->bEscaped) continue;
+        if (Ref->IsStationary())
+        {
+            ProtectedHP += Ref->CurrentHull + Ref->CurrentShield;
+            ProtectedMax += Ref->MaxHull + Ref->MaxShield;
+        }
+        else if (!Ref->bIsCarrierCraft)
+        {
+            Roster.FindOrAdd(Ref->ShipKey)++;
+            ++Saved;
+        }
+    }
+    TArray<FString> Parts;
+    for (const auto& Entry : Roster)
+    {
+        FString Name = Entry.Key.ToString();
+        Parts.Add(FString::Printf(TEXT("%d× %s"),Entry.Value,*Name.ToUpper()));
+    }
+    DebriefFleet = FString::Printf(TEXT("SURVIVING FLEET   %d     /     %s"), Saved, *FString::Join(Parts,TEXT("    ")));
+    const float Survival = FMath::Clamp(float(GetAliveAlliesCount()+EscapedAllies)/FMath::Max(1,InitialAllies),0.f,1.f);
+    float Objective = ProtectedMax > 0 ? ProtectedHP/ProtectedMax : 1.f;
+    if (CurrentMission == 7) Objective *= 1.f-float(SuppliesLost)/FMath::Max(1,SuppliesTotal);
+    if (CurrentMission == 4) Objective = float(TransportsDestroyed)/FMath::Max(1,TransportsDestroyed+TransportsEscaped);
+    const float Pace = FMath::Clamp(1.f-MissionElapsedSec/(CurrentMission >= 11 ? 300.f : 180.f),0.f,1.f);
+    const float Grade = .45f*Survival+.35f*Objective+.20f*Pace;
+    MissionGrade = EndPhase == EMissionPhase::Defeat ? TEXT("C") : Grade >= .86f ? TEXT("S") :
+        Grade >= .72f ? TEXT("A") : Grade >= .55f ? TEXT("B") : TEXT("C");
+    ObjectiveText = EndPhase == EMissionPhase::Victory ? TEXT("Mission Complete") : TEXT("Mission Failed");
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
 		Player->SetCutsceneControl(true);
@@ -2944,7 +2994,7 @@ void AMissionOneDirector::WriteReviewTelemetry()
 		TEXT("M_SiriusPrime"),
 		TEXT("M_PlanetClouds"),
 		TEXT("M_SaturnRings"),
-		TEXT("M_Moon"),
+		TEXT("M_Moon"), TEXT("M_Asteroid"),
 		TEXT("M_StarPoint"),
 		TEXT("M_PlanetAtmosphere"),
 		TEXT("M_NebulaCloud"),
@@ -2971,8 +3021,9 @@ void AMissionOneDirector::WriteReviewTelemetry()
 	}
 
 	const FString Json = FString::Printf(
-		TEXT("{\n  \"avg_fps\": %.2f,\n  \"avg_frame_ms\": %.2f,\n  \"viewport_w\": %d,\n  \"viewport_h\": %d,\n  \"altitude_excess_cm\": %.3f,\n  \"cutscene_phase_bug_check\": %s,\n  \"materials_loaded\": {%s},\n  \"shots\": [\n    %s\n  ]\n}\n"),
+		TEXT("{\n  \"avg_fps\": %.2f,\n  \"avg_frame_ms\": %.2f,\n  \"viewport_w\": %d,\n  \"viewport_h\": %d,\n  \"altitude_excess_cm\": %.3f,\n  \"auto_return_to_plane\": %s,\n  \"cutscene_phase_bug_check\": %s,\n  \"materials_loaded\": {%s},\n  \"shots\": [\n    %s\n  ]\n}\n"),
 		AvgFps, AvgFrameMs, VPW, VPH, ReviewAltitudeExcessCm,
+        FSpaceGameConfig::Get().bAutoReturnToPlane ? TEXT("true") : TEXT("false"),
 		bCutscenePhaseBugDetected ? TEXT("true") : TEXT("false"),
 		*FString::Join(MatEntries, TEXT(", ")),
 		*FString::Join(ReviewShotJsonEntries, TEXT(",\n    ")));
@@ -3244,7 +3295,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 	ReviewTimeSum += Dt;
 	ReviewFrameCount++;
 
-	static const TCHAR* ShotNames[8] = {
+	static const TCHAR* ShotNames[] = {
 		TEXT("01_m4_transport_alley.png"),
 		TEXT("02_m5_siege_lines.png"),
 		TEXT("03_m6_desperate_times.png"),
@@ -3253,8 +3304,10 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		TEXT("06_m9_god_of_war.png"),
 		TEXT("07_m10_apocalypse_now.png"),
 		TEXT("08_starbases_closeup.png"),
+        TEXT("09_m11_armada.png"),
+        TEXT("10_m12_fortresses.png"),
 	};
-	static const TCHAR* ShotCameras[8] = {
+	static const TCHAR* ShotCameras[] = {
 		TEXT("Tactical25D"),
 		TEXT("Tactical25D"),
 		TEXT("Tactical25D"),
@@ -3263,9 +3316,11 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		TEXT("Tactical25D"),
 		TEXT("Tactical25D"),
 		TEXT("HeroCloseup"),
-	};
+        TEXT("Tactical25D"), TEXT("Tactical25D"),
+    };
+    static_assert(UE_ARRAY_COUNT(ShotNames) == UE_ARRAY_COUNT(ShotCameras));
 
-	if (ReviewStep >= 8)
+    if (ReviewStep >= UE_ARRAY_COUNT(ShotNames))
 	{
 		FinishSelfReview();
 		return;
@@ -3558,13 +3613,48 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 			}
 			ReviewFramesLeft = 24;
 		}
-		ReviewStage = 1;
+		else
+        {
+            // Reproduce a late campaign's veteran fleet without reading the user's saves.
+            const int32 Mission = ReviewStep == 8 ? 11 : 12;
+            auto& Fleet = Checkpoints.FindOrAdd(Mission);
+            Fleet.Reset();
+            for (int32 Rank = 0; Rank < 5; ++Rank)
+            {
+                Fleet.Append({TEXT("mite"), TEXT("scarab"), TEXT("sickle"), TEXT("manta"),
+                              TEXT("talon"), TEXT("nautilus"), TEXT("scarab"), TEXT("mite")});
+            }
+            StartMission(Mission);
+            SkipIntro();
+            if (Player)
+            {
+                Player->SetCameraStyle(ECameraStyle::Tactical25D);
+                Player->SetTacticalZoomScale(2.f);
+                if (PC) PC->SetViewTargetWithBlend(Player,0.f);
+            }
+            ArmadaReviewFrames = 0;
+            ReviewFramesLeft = 9;
+        }
+        ReviewStage = 1;
 		return;
 	}
 
 	if (ReviewStage == 1)
 	{
-		if (ReviewStep < 7 && ReviewFramesLeft == 8)
+        if (ReviewStep >= 8)
+        {
+            UpdateCombat(Dt);
+            ++ArmadaReviewFrames;
+            // Allow time for the first bay launches at any rendering frame rate.
+            if (MissionElapsedSec < 9.f) return;
+            if (ReviewFramesLeft == 9)
+            {
+                UE_LOG(LogTemp, Display, TEXT("Armada review M%d: %d ships, %.2f ms/frame over %d frames"),
+                    CurrentMission, GetAliveAlliesCount() + GetAliveHostilesCount(),
+                    MissionElapsedSec * 1000.f / ArmadaReviewFrames, ArmadaReviewFrames);
+            }
+        }
+        if (ReviewStep != 7 && ReviewFramesLeft == 8)
 		{
 			if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 			{

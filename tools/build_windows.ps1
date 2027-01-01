@@ -173,17 +173,17 @@ try {
             }
             Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
                 "tools\run_unreal.py", "unreal\apply_capital_detail.py",
-                "--env", "SF_CAPITAL_SHIP=manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost",
-                "--expect", "Applied capital detail shader to 10 capital ships"
-            )) -Label "Apply capital hull detail shader to 10 Katuri and Terran capitals"
+                "--env", "SF_CAPITAL_SHIP=painted",
+                "--expect", "Applied shared hull shader to 26 painted ships"
+            )) -Label "Apply shared hull shader to 26 painted ships"
         }
     }
 
-    # 4. Verify MissionOne map, 21 materials, and 28-vessel catalog
+    # 4. Verify MissionOne map, 22 materials, and 28-vessel catalog
     Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
         "tools\run_unreal.py", "unreal\verify_mission_one.py",
-        "--expect", "MissionOne map, 21 materials and 28-vessel catalog verified"
-    )) -Label "Verify MissionOne map, 21 materials, and 28-vessel catalog"
+        "--expect", "MissionOne map, 22 materials and 28-vessel catalog verified"
+    )) -Label "Verify MissionOne map, 22 materials, and 28-vessel catalog"
 
     # 5. Optional standalone Win64 Shipping package
     $PackagedExe = $null

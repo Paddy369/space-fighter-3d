@@ -1,0 +1,21 @@
+// Shared across triplanar and UV-painted hulls. CPD 4..7 is per component.
+float damage = saturate(ShipState.x);
+float3 wn = normalize(WorldNormal);
+float fresnel = pow(1-saturate(dot(wn,normalize(ToEye))),3.15);
+float keyAlign = saturate(dot(wn,float3(.44,-.82,.35))*.55+.45);
+float3 rim = lerp(RimTint.rgb*.45,float3(.72,.86,1),keyAlign);
+lights += rim*fresnel*(.24+.48*metal+.35*bevel);
+float alongHull = LocalPoint.x/max(1., HalfSize.x);
+float pattern = .5+.5*sin(dot(LocalPoint,float3(.013,.026,.008))+8*grain);
+float scorchNoise = saturate(.48*pattern+.36*grain+.27*bevel);
+float scorch = smoothstep(.96-damage*.66,1.18-damage*.66,scorchNoise)*damage;
+tint *= 1-.62*scorch;
+rough = lerp(rough,.88,scorch);
+float crack = smoothstep(.62,.86,scorchNoise)*smoothstep(.32,.95,damage);
+lights += float3(1,.24,.025)*4.2*crack*(.75+.25*sin(Clock*11+LocalPoint.x*.02));
+lights += float3(1,.65,.32)*ShipState.y*.45;
+float coil = smoothstep(.25,.75,alongHull);
+float vent = smoothstep(.35,.8,abs(alongHull)) + bevel*.48;
+lights += ShipState.z*(length(HalfSize)<2000 ? float3(3,.1,.05)*coil : float3(.12,.83,1.4)*vent);
+float scan = exp2(-abs(alongHull-(ShipState.w*2.2-1.1))*28);
+lights += float3(.32,1.4,2.8)*scan*step(.001,ShipState.w);

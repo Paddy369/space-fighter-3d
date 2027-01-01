@@ -1,0 +1,25 @@
+// Fixed object-space projections keep the regolith attached while the cluster tumbles.
+float3 p = LocalPoint*.00038;
+// Procedural clusters have no skin stream. Reconstruct the local face for UV weights.
+float3 face = cross(ddx(LocalPoint),ddy(LocalPoint));
+float3 w = pow(abs(face)/max(.0001,length(face)),5);
+w /= max(.001,w.x+w.y+w.z);
+float3 rock = Texture2DSample(AlbedoTex,AlbedoTexSampler,p.yz).rgb*w.x
+            + Texture2DSample(AlbedoTex,AlbedoTexSampler,p.xz).rgb*w.y
+            + Texture2DSample(AlbedoTex,AlbedoTexSampler,p.xy).rgb*w.z;
+float2 slope = Texture2DSample(TerrainTex,TerrainTexSampler,p.yz).rg*w.x
+             + Texture2DSample(TerrainTex,TerrainTexSampler,p.xz).rg*w.y
+             + Texture2DSample(TerrainTex,TerrainTexSampler,p.xy).rg*w.z;
+float3 v = normalize(ToEye);
+float3 facet = normalize(cross(ddx(WorldPoint), ddy(WorldPoint)));
+facet *= dot(facet,v)<0 ? -1 : 1;
+float3 smoothN = dot(WorldNormal,v)<0 ? -WorldNormal : WorldNormal;
+float3 n = normalize(lerp(facet,smoothN,.42) + float3(slope*2-1,0)*.24);
+float3 s = normalize(SunDirection);
+float mu = saturate(dot(n,v));
+float sun = saturate(dot(n,s));
+float scatter = sun/max(.05,mu+sun);
+float3 lit = float3(.006,.008,.013) + (.025+rock)*(.075+scatter*.86);
+lit += pow(1-mu,4)*RimTint.rgb*.075;
+lit += pow(saturate(dot(n,normalize(s+v))),75)*sun*rock;
+return float4(lerp(lit,lit*.52+RimTint.rgb*.006,DepthFade),1);

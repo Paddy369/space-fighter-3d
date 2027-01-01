@@ -24,6 +24,11 @@ public:
     void AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, float Scale);
     void Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, float Strafe = 0.f);
     void Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale);
+    void BayFlare(FVector Origin, FLinearColor Color, float Alpha);
+    void BeamCharge(FVector Origin, FVector Aim, float Alpha);
+    void EmitRcsJet(FVector Origin, FVector Direction, float Scale);
+    void WarpFlare(FVector Origin, FLinearColor Color);
+    void BeamSparks(FVector Origin, FVector Normal);
     void Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion = false);
 
 private:

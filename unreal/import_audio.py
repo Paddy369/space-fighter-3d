@@ -10,13 +10,14 @@ SRC_DIR = ROOT / "build" / "audio"
 DEST = "/Game/Audio"
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
-LOOPS = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner"}
+LOOPS = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner", "SFX_Music_Calm",
+             "SFX_Music_Skirmish", "SFX_Music_Armada"}
 
 
 def main():
     wavs = sorted(SRC_DIR.glob("SFX_*.wav"))
-    if len(wavs) != 41:
-        raise RuntimeError(f"Expected 41 WAVs in {SRC_DIR}. Run tools/master_audio.py first.")
+    if len(wavs) != 57:
+        raise RuntimeError(f"Expected 57 WAVs in {SRC_DIR}. Run tools/master_audio.py first.")
 
     if cue := os.getenv("SF_AUDIO"):
         wavs = [wav for wav in wavs if wav.stem == cue]
@@ -43,7 +44,10 @@ def main():
         if not isinstance(asset, ue.SoundWave):
             raise RuntimeError(f"Failed to import SoundWave: {asset_path}")
         asset.set_editor_property("looping", wav.stem in LOOPS)
-        # The complete bank fits in 7 MB. Avoid codec padding at the loop
+        if wav.stem.startswith("SFX_Music_"):
+            # Keep all three stems on the same timeline even at zero volume.
+            asset.set_editor_property("virtualization_mode", ue.VirtualizationMode.PLAY_WHEN_SILENT)
+        # Avoid codec padding at the loop
         # boundary and streaming latency on the first trigger pull.
         asset.set_sound_asset_compression_type(ue.SoundAssetCompressionType.PCM)
         asset.set_editor_property("loading_behavior", ue.SoundWaveLoadingBehavior.FORCE_INLINE)

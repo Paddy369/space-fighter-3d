@@ -94,6 +94,18 @@ def import_ship(record):
     ASSETS.set_metadata_tag(mesh, "FleetName", info["name"])
     if not ASSETS.save_loaded_asset(mesh, only_if_is_dirty=False):
         raise RuntimeError(f"Failed to save {name}")
+    # Preserve the individual PBR maps while adding the same damage and warp state as portable hulls.
+    if (len(mesh.get_editor_property("static_materials")) == 1
+            and ASSETS.does_asset_exist("/Game/Materials/M_CapitalHull_Master")
+            and ASSETS.does_directory_exist(f"{folder}/{name}/Textures")
+            and any(path.lower().split(".")[0].endswith("_orm")
+                    for path in ASSETS.list_assets(f"{folder}/{name}/Textures", recursive=True))):
+        sys.path.insert(0, str(ROOT / "unreal"))
+        try:
+            from apply_capital_detail import apply_to_ship
+            apply_to_ship(record.parent.name)
+        finally:
+            sys.path.pop(0)
     ue.log(f"Fleet imported {mesh.get_path_name()} with {len(info['sockets'])} sockets")
 
 

@@ -150,7 +150,7 @@ namespace FlightDisplay
         const bool Intro = M.Phase == EMissionPhase::IntroCutscene;
         const bool Won = M.Phase == EMissionPhase::Victory;
         const float Bar = FMath::Max(88.f,D.H*.094f);
-        const float Lower = D.H - (Intro ? Bar : Bar+34.f);
+        const float Lower = D.H - (Intro ? Bar : Bar+108.f);
         const FLinearColor Hue = Intro ? Cyan : Won ? Mint : Coral;
         D.Box(0,0,D.W,Bar,Alpha(Ink,.97f));
         D.Box(0,Lower,D.W,D.H-Lower,Alpha(Ink,.97f));
@@ -192,6 +192,12 @@ namespace FlightDisplay
         }
         if (!Intro)
         {
+            const int32 Seconds = FMath::FloorToInt(M.MissionElapsedSec);
+            const int32 PilotKills = M.PlayerKills-M.StartPlayerKills;
+            D.Title(FString::Printf(TEXT("GRADE   %s       /       PLAYER KILLS   %02d       /       FLEET KILLS   %02d       /       MISSION TIME   %02d:%02d"),
+                *M.MissionGrade,PilotKills,M.Kills-M.StartKills-PilotKills,Seconds/60,Seconds%60),
+                D.W*.5f,D.H-100,20,Hue,EAlign::Center,D.W-120);
+            D.Label(M.DebriefFleet,D.W*.5f,D.H-69,17,Ice,EAlign::Center,D.W-120);
             D.Label(Won && M.CurrentMission < MissionMenu::Count ? TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS") :
                     TEXT("R   RETRY          M   MISSIONS"),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
         }
@@ -204,6 +210,21 @@ namespace FlightDisplay
         FString Station;
         M.GetObjectiveStationSummary(Alive,Total,Integrity,Station);
         const bool StationActive = Alive > 0 && Total > 0;
+        if (const auto* Boss = M.GetBossOutpost())
+        {
+            const float X = D.W*.5f;
+            const auto Hue = Boss->PhasePulse > 0 ? Amber : Ice;
+            D.Box(X-182,9,364,42,Alpha(Ink,.81f));
+            D.Title(Boss->DisplayName.ToUpper(),X,23,16,Hue,EAlign::Center,340);
+            D.Meter(X-170,36,170,6,10,Boss->CurrentShield/FMath::Max(1.f,Boss->MaxShield),Cyan);
+            D.Meter(X+2,36,170,6,10,Boss->CurrentHull/FMath::Max(1.f,Boss->MaxHull),
+                    Boss->PhasePulse > 0 ? Amber : Boss->Faction == EShipFaction::Katuri ? Mint : Coral);
+        }
+        if (M.StationAlertUntil > M.GetWorld()->GetTimeSeconds())
+        {
+            D.Box(D.W-504,235,476,34,Alpha(Ink,.86f));
+            D.Title(M.StationAlert,D.W-44,252,16,Amber,EAlign::Right,446);
+        }
         TArray<FString> Goals;
         D.Wrap(M.ObjectiveText,18.f,391.f,Goals);
         const float Shift = 21.f*FMath::Max(0,Goals.Num()-1);
@@ -567,6 +588,21 @@ void ASpaceFighterHUD::DrawHUD()
     {
         if (APlayerController* PC = GetOwningPlayerController())
         {
+            auto Smooth = [this](float& Previous,float Value,float Max)
+            {
+                const float Actual = Value/FMath::Max(1.f,Max);
+                Previous = FMath::Max(Actual,FMath::FInterpTo(Previous,Actual,GetWorld()->GetDeltaSeconds(),3.5f));
+                return Previous;
+            };
+            Display.ShieldTrail = Smooth(DisplayedShield,Pawn->CurrentShield,Pawn->MaxShield);
+            Display.HullTrail = Smooth(DisplayedHull,Pawn->CurrentHull,Pawn->MaxHull);
+            if (auto* Target = Pawn->GetLockedTarget())
+            {
+                if (PreviousTarget.Get() != Target) TargetShield = TargetHull = 0;
+                Display.LockShieldTrail = Smooth(TargetShield,Target->CurrentShield,Target->MaxShield);
+                Display.LockHullTrail = Smooth(TargetHull,Target->CurrentHull,Target->MaxHull);
+            }
+            PreviousTarget = Pawn->GetLockedTarget();
             FlightDisplay::DrawContacts(Display,*Pawn,*PC);
             Display.Flush();
         }

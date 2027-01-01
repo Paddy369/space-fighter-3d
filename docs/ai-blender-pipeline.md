@@ -145,11 +145,18 @@ Publish `art/ships/twinboom.blend` with `--from-blend` for the packed 4K
 version. Both builds use `Weapon_Arm_L` and `Weapon_Arm_R`. The refined
 model places the tips 6.57 m either side of centre and has four drive sockets.
 
-## Capital-Ship Material Layering (58–155 m) in UE 5.9
+## Painted hull material layering in UE 5.9
 
 Never cram a 146 m carrier into a single unique 2K texture. Capitals combine their ship-specific macro `BaseColor`/`ORM`/`Normal` maps with seamless tileable `1024×1024` hard-surface detail maps (`T_HullDetail_Normal.png`, `T_HullDetail_Roughness.png` from `tools/make_hull_detail_textures.py`) via `/Game/Materials/M_CapitalHull_Master`.
 
-After importing capital ships, `unreal/apply_capital_detail.py` (invoked automatically by `tools/ship_pipeline.py --stage ue` and `tools/build_windows.ps1 -Published`) creates `MI_<Ship>_CapitalHull` with `DetailTiling = max(8.0, length_m / 6.0)` across all **10 Katuri and Terran capitals** (`manta,nautilus,calyx,citadel,chrysalis,halberd,lancer,bastion,haven,outpost`).
+The published fleet importer binds `M_CapitalHull_Master` to painted hulls
+with an ORM map, preserving emissive maps where present. The instance name
+is `MI_<Ship>_CapitalHull`. Detail tiling scales as `max(8.0, length_m / 6.0)`
+with reduced normal strength below 50 m. The master shares `HullState.ush`
+with `M_FleetHull` so small craft can display hit flashes and charge effects.
+After a material rebuild, reapply all 26 instances with
+`python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/painted.log`.
+The Windows published build runs the same pass.
 
 ---
 

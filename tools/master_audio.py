@@ -1,4 +1,4 @@
-"""Mix the downloaded field recordings and CC0 effects into game-ready SoundWaves.
+"""Master original music, field recordings and CC0 effects into game-ready SoundWaves.
 
 Run tools/fetch_media_assets.py sfx first. Requires ffmpeg, numpy and scipy.
 All samples are decoded as floating point to retain inter-sample peaks until
@@ -129,6 +129,83 @@ def loop(name, *layers, rms=-20):
     write(name, data)
 
 
+def sweep(length, start, end, db, rise=False):
+    t = np.arange(samples(length)) / RATE
+    envelope = (t / length) ** 2 if rise else np.exp(-4 * t / length)
+    edge = np.minimum(1, np.minimum(t, t[-1] - t) * 500)
+    return gain(db) * envelope * edge * signal.chirp(t, start, length, end, phi=-90)
+
+
+def jet(length, low, high, seed):
+    t = np.arange(samples(length)) / RATE
+    noise = np.random.default_rng(seed).standard_normal(len(t))
+    band = signal.butter(3, (low, high), btype="bandpass", fs=RATE, output="sos")
+    return signal.sosfilt(band, noise) * np.sin(np.linspace(0, np.pi, len(t))) ** .6
+
+
+def bend(layer, length, start, end):
+    pos = np.cumsum(np.linspace(start, end, samples(length)))
+    return np.interp(pos, np.arange(len(layer)), layer, right=0) * np.hanning(len(pos)) ** .35
+
+
+def build_feedback():
+    effect("TwinLaserCharge", sweep(.6, 180, 920, -8, True),
+           bend(take("digital/phaserUp6", .65), .6, .72, 1.35),
+           take("ship/forceField_000", .6, -5, low=600, attack=.48, release=.01))
+    effect("TwinLaserCool", jet(.75, 1400, 6800, 31), sweep(.75, 520, 140, -9),
+           take("field/gear", .7, -6, reverse=True))
+    for i, suffix in enumerate(("", "_B")):
+        effect("CapitalTurret" + suffix,
+               take(f"bang/cannon_0{1+3*i}", .95, 0, .52, low=38, high=220),
+               take("field/heavy", .95, -2, .68, start=.146),
+               take("hit/impactMetal_heavy_003", .33, -5, delay=.015))
+        effect("StrafePuff" + suffix, jet(.22, 1200, 5500, i),
+               take("hit/impactMetal_heavy_002", .05, -12, 1.45 + .22*i))
+    effect("CarrierLaunch", take("hit/impactMetal_heavy_002", .17, -3, .8),
+           take("field/ship_pass", .64, 0, 2.2, start=2, delay=.04),
+           take("ship/thrusterFire_001", .58, -4, start=.9, delay=.1))
+    effect("AltitudeShift", jet(.28, 310, 2700, 20), sweep(.28, 290, 620, -9, True))
+    effect("BoostEmpty", sweep(.28, 530, 98, -6), jet(.24, 680, 3300, 39))
+    effect("HitTickShield", sweep(.08, 2400, 2620, 0), jet(.028, 3200, 6500, 7))
+    effect("HitTickHull", sweep(.09, 1100, 720, 0), jet(.035, 800, 3700, 19))
+    effect("KillConfirm", take("digital/phaseJump3", .32, -8),
+           sweep(.16, 880, 880, 1), np.pad(sweep(.21, 1320, 1320, 1), (samples(.11), 0)))
+    effect("LowHullWarn", sweep(.9, 120, 110, 0), sweep(.18, 680, 680, -12),
+           np.pad(sweep(.32, 130, 105, -4), (samples(.22), 0)))
+
+
+def build_music():
+    """Original, sample-aligned 16 s loops. Integer cycles keep the drone phase continuous."""
+    t = np.arange(samples(16)) / RATE
+    def tone(hz):
+        return np.sin(2 * np.pi * round(16 * hz) * t / 16)
+    air = bed("space/loop_ambient_01", 17, -16, .6, high=950)
+    air = np.resize(air, len(t)) * np.sin(np.pi*t/16)**2
+    pad = tone(55) + .42*tone(82.5) + .32*tone(164.8)*tone(.125) + .22*tone(246.94)
+    # Leave a short rest at the turnaround to preserve 112 BPM inside the phrase.
+    beat = t * 112 / 60
+    bass = np.sin(np.pi*(beat % 1))**2 * (tone(110) + .55*tone(55))
+    tick = np.random.default_rng(59).normal(size=len(t)) * np.exp(-42*(beat % .5))
+    tom = np.exp(-10*(beat % .5)) * (tone(73.4) + .5*tone(146.8))
+    brass = sum(tone(f*n)/n for f in (110, 130.81, 164.81, 220) for n in range(1, 7))
+    swell = .5 - .5*tone(.25)
+    gate = np.clip(np.minimum(t, 16-t)*6, 0, 1)
+    for name, db, rhythm, color in (
+        ("Calm", -22, 0, .3*tone(329.6)*swell),
+        ("Skirmish", -19, bass + .27*tick, .38*tone(220)*swell),
+        ("Armada", -17, bass + 1.5*tom + .36*tick, .55*brass*swell + .12*tone(987.75)*tone(2)),
+    ):
+        center = pad + rhythm*gate
+        sides = air + color
+        stereo = np.column_stack((center+sides, center+np.roll(sides, 1024)))
+        # Smooth the final few samples into the exact initial stereo frame.
+        blend = np.linspace(0, 1, 96)[:, None] ** 2
+        stereo[-96:] += blend * (stereo[0] - stereo[-1])
+        stereo *= gain(db)/stereo.std()
+        assert abs(stereo).max() < .96
+        write("Music_" + name, stereo)
+
+
 def build_weapons():
     # Three individual range reports. The first 100 ms give the coil a physical
     # attack. Keep the low-mid body clear before the next 140 ms trigger pull.
@@ -147,12 +224,14 @@ def build_weapons():
                take(f"ship/laserSmall_00{3*i}", .24, -8, 1.08, high=7000),
                take(f"ship/laserLarge_00{3+i}", .24, -3, 1.6, high=5200))
         effect("PlasmaFire" + suffix,
-               take("field/megacannon", .58, 0, 1.52 + .08*i, start=4.905, high=11900),
+               take("fx/glass_02", .08, 3, low=3500, high=9000, attack=.0005),
+               take("field/megacannon", .52, 0, 1.52 + .08*i, start=4.905, high=11900),
                take("field/rail", .39, -3, 2.35, start=.055, high=4300),
                take(f"ship/laserLarge_00{4-i}", .42, -4, 1.38, high=8200),
                take("field/gear", .32, -8, 1.8, start=.64, low=1100, delay=.014))
         effect("Ion" + suffix,
-               take("field/rail", .73, 0, 1.68 + .13*i, start=.08),
+               sweep(.14, 62, 34, -4), take("shield/1", .38, -7, low=2000, high=7000, delay=.38),
+               take("field/rail", .76, 0, 1.68 + .13*i, start=.08),
                take("field/heavy", .63, -1, .96, start=.146, high=8800),
                take(f"bang/cannon_0{[1, 4][i]}", .61, -5, .72, start=.014, high=5200),
                take("field/blaster", .41, -6, .76, start=12+3*i, low=210))
@@ -169,13 +248,14 @@ def build_weapons():
                take("digital/phaserUp6", .36, -12, .81, start=.018, delay=.015),
                take("ship/thrusterFire_001", .52, -4, 1.22, start=.85))
         effect("Rocket" + suffix,
+               take("hit/impactMetal_heavy_001", .025, high=900),
                take("field/qubodup", .25, -2, .86, start=2.998 + 2*i),
                take("field/gear", .5, -4, 1.32, start=.72, low=550, high=7600),
-               take("field/launch", .88, -3, 1.44, start=3.2 + 5*i, attack=.012),
-               take(f"ship/thrusterFire_00{i}", .83, -4, 1.14, start=1.03, attack=.012),
+               take("field/launch", .89, -3, 1.44, delay=.03, start=3.2 + 5*i, attack=.012),
+               take(f"ship/thrusterFire_00{i}", .83, -4, 1.14, start=1.03, delay=.03, attack=.012),
                take("space/rocket_01", .68, -6, 1.2, start=.18, attack=.025))
     effect("Flyby",
-           take("field/ship_pass", .41, 0, 3.95, start=1.66, attack=.045),
+           bend(take("field/ship_pass", .41, 0, 3.95, start=1.66, attack=.045), .36, 1.35, .72),
            take("field/gear", .32, -3, 2.7, start=.33, attack=.035, high=5800))
 
 
@@ -230,13 +310,13 @@ def build_flight():
            take("ship/lowFrequency_explosion_001", 1.24, -3, .75, delay=.31),
            take("field/launch", 1.55, -9, .88, start=1.6, attack=.35, high=2200),
            take("space/teleport_01", .63, -6, .72, delay=.15, high=5600))
-    effect("Boost",
+    effect("Boost", sweep(.18, 55, 28, -2),
            take("field/ship_pass", .82, -4, 1.33, start=1.88, attack=.054),
            take("field/gear", .65, -3, 1.47, start=.25, high=6400),
            take("field/launch", 1.06, -2, 1.05, start=2.9, attack=.04),
            take("ship/thrusterFire_003", .89, -4, 1.25, start=.92),
            take("digital/phaserUp5", .3, -9, .7, start=.034))
-    # No music or generated oscillators. Each bed crossfades field and engine takes.
+
     loop("Engine",
          bed("ship/spaceEngineLow_004", 5., 0, .92, start=.1, high=740),
          bed("ship/spaceEngineSmall_003", 5., -6, .91, start=.1, high=1350),
@@ -274,3 +354,5 @@ if __name__ == "__main__":
     build_hits()
     build_flight()
     build_instruments()
+    build_feedback()
+    build_music()

@@ -16,7 +16,7 @@ MATERIALS = (
     "M_SiriusPrime",
     "M_PlanetClouds",
     "M_SaturnRings",
-    "M_Moon",
+    "M_Moon", "M_Asteroid",
     "M_StarPoint",
     "M_PlanetAtmosphere",
     "M_NebulaCloud",
@@ -59,16 +59,23 @@ def main():
         if not isinstance(mat, ue.Material):
             raise RuntimeError(f"Missing material: {path}")
 
-    loops = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner"}
+    collection = ASSETS.load_asset("/Game/Materials/MPC_SectorAtmosphere")
+    if not isinstance(collection, ue.MaterialParameterCollection):
+        raise RuntimeError("Missing sector lighting collection")
+    loops = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner", "SFX_Music_Calm",
+             "SFX_Music_Skirmish", "SFX_Music_Armada"}
     bank = ASSETS.list_assets("/Game/Audio", recursive=False)
-    if len(bank) != 41:
-        raise RuntimeError(f"Expected 41 combat and flight sounds, found {len(bank)}")
+    if len(bank) != 57:
+        raise RuntimeError(f"Expected 57 combat and flight sounds, found {len(bank)}")
     for path in bank:
         sound = ASSETS.load_asset(path)
         if not isinstance(sound, ue.SoundWave):
             raise RuntimeError(f"Expected SoundWave at {path}")
         if sound.get_editor_property("looping") != (sound.get_name() in loops):
             raise RuntimeError(f"Incorrect loop setting at {path}")
+        if sound.get_name().startswith("SFX_Music_") and (
+                sound.get_editor_property("virtualization_mode") != ue.VirtualizationMode.PLAY_WHEN_SILENT):
+            raise RuntimeError(f"Muted music stem will lose synchronization at {path}")
         if sound.get_sound_asset_compression_type() != ue.SoundAssetCompressionType.PCM:
             raise RuntimeError(f"Expected PCM at {path}")
         if sound.get_editor_property("loading_behavior") != ue.SoundWaveLoadingBehavior.FORCE_INLINE:

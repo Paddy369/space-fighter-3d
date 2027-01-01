@@ -1,6 +1,20 @@
 # Space Fighter 3D audiovisual upgrade
 
-## Current phase
+## Fleet combat review on 1 January 2027
+
+UE 5.9 on macOS completed the 12-mission flight check at 30 and 60 Hz. The
+five rendered suites produced 82 views (7 core, 10 campaign, 13 effects,
+8 instruments and 44 fleet). They loaded all 22 materials without shader
+compilation errors or Nanite usage warnings.
+
+The 1600×900 campaign review injected 40 veterans into each late battle.
+Across the first nine seconds, M11 and M12 each averaged 16.67 ms per frame.
+At the sampling point M11 had 92 live ships and M12 had 104. The separate
+fixed-step stereo capture ran 28.63 s, peaked at −10.1 dBFS and had zero
+clipped samples. These measurements cover the opening engagements in
+editor game mode. The packaged builds below predate this milestone.
+
+## December 2026 release
 
 **Audiovisual upgrade complete (Steps 1–4 finished).** As of 31 December 2026 at 23:18 UTC, all four remaining milestones from the original checkpoint are complete: hull and station finishes applied and inspected, Step 3 combined game review passed (with two `FlightRange` bugs fixed and re-verified), and Step 4 delivered a separate standalone Mac Shipping package (`build/mac-package-av/Space Fighter 3D.app`) plus a 30.93-second 1600×900 30 FPS gameplay preview with synchronized 48 kHz stereo game audio (`build/preview/space_fighter_3d_preview.mp4`). The existing Desktop build remains untouched.
 
@@ -89,6 +103,9 @@ The local imports live in `unreal/SpaceFighter/Content/Generated/Ships/` and the
 
 ### 3.2 Build and verify the assets
 
+The commands below track the current project. Counts in the dated results
+record the assets and missions available at the time of those runs.
+
 Run these commands in order. Check the exit status and log after each one. Investigate failures before relying on subsequent results.
 
 ```sh
@@ -97,8 +114,8 @@ python3 -m unittest discover -s tests -v 2>&1 | tee "$logs/tests.log"
 
 python3 tools/run_unreal.py unreal/verify_mission_one.py \
     --log "$logs/mission.log" \
-    --expect "Verified 41 SoundWaves including 3 loops" \
-    --expect "MissionOne map, 21 materials and 28-vessel catalog verified"
+    --expect "Verified 57 SoundWaves including 6 loops" \
+    --expect "MissionOne map, 22 materials and 28-vessel catalog verified"
 python3 tools/run_unreal.py unreal/verify_prototype.py \
     --log "$logs/range.log" --expect "FlightRange prototype verified"
 python3 tools/run_unreal.py unreal/verify_fleet.py \
@@ -106,7 +123,7 @@ python3 tools/run_unreal.py unreal/verify_fleet.py \
 ```
 
 - Report all test failures and skips. The WAV boundary test requires the local masters under `build/audio/`. The prior 22-test count predates the new hull tests.
-- MissionOne must load the correct game mode, mission director, lighting, 28 meshes with sockets and collision, **21** parent materials including `M_FleetHull`, and 41 inline PCM sounds. The looping sounds are engine, afterburner and space ambience. The 16 hull instances are separate from the 21 materials.
+- MissionOne must load the correct game mode, mission director, lighting, 28 meshes with sockets and collision, **22** parent materials including `M_FleetHull`, the sector parameter collection and 57 inline PCM sounds. Engine, afterburner, space ambience and the three music stems loop. The 16 hull instances are counted separately.
 - FlightRange must have a clear Kestrel firing line to the Vesper and 24 non-colliding decorative parts across eight buoys. The fleet verifier also checks both LODs, bounds, sockets, collision and the generated comparison map. It defaults to `build/published/`. Pass `--env "SF_IMPORT_SOURCE=$PWD/build/ships"` only when those manifests match the actual import.
 - These editor scripts normally run without rendering. A loaded material still needs the rendered checks below. The launcher can recover from a Python shutdown stall after logging all expected markers. Read the log for earlier exceptions.
 
@@ -126,7 +143,7 @@ do
 done
 ```
 
-Require ten mission wins, `FlightCheck round mask 15`, `FlightCheck climb, dive, release and level hit passed`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all ten missions and exercises paused selection, cancellation and launch.
+Require twelve mission wins, `FlightCheck round mask 15`, `FlightCheck climb, hold, dive, fly-under collision and control hit passed`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all twelve missions and exercises paused selection, cancellation and launch.
 
 ### 3.4 Capture the game with the new finishes
 
@@ -153,14 +170,14 @@ Each `build/review/<run>_<label>/` should have PNGs, `telemetry.json` and `unrea
 | Suite | Images per run | Review at full resolution |
 | --- | ---: | --- |
 | `core` | 7 | Missions 1–3, opening arrival and clash, tactical and chase cameras, hero close-up. Look for misplaced engine jets, clipped wings and HUD elements covering the aim point. |
-| `campaign` | 8 | Missions 4–10 and both stations. Check convoy markers, jump gate, Citadels, Starbase 69, Saturn’s rings and shadows, Mars, Earth, Moon and Fortress. Look for sky seams, flat fallback textures, blown highlights and lost ship silhouettes. |
+| `campaign` | 10 | Missions 4–12 and both stations. Check convoy markers, jump gate, Citadels, Starbase 69, Saturn’s rings and shadows, Mars, Earth, Moon and Fortress. Look for sky seams, flat fallback textures, blown highlights and lost ship silhouettes. |
 | `effects` | 13 | Compare paired Twinboom lasers, cannon, beam, ion, rockets, salvo and inbound rounds. Check shield placement, blast and cooling debris, warp arrival, five distinct pickups and the curved afterburner trail. Look for floating flashes, detached trails or rectangular sprite edges. |
-| `instruments` | 8 | Incoming threat, paused guide, victory, defeat, chooser, climb, dive and return to level flight. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
+| `instruments` | 8 | Incoming threat, paused guide, victory, defeat, chooser, climb, dive and release. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
 | `fleet` | 44 | Confirm 28 distinct hulls with two LODs, all four views and six pairs at two distances. Compare with `fleet04` for unwanted finish overrides, checkerboard decking, repeated vent lights or window shimmer. |
 
 Inspect the images and listen to all four WAVs. The runner checks for missing or black frames. Compare composition, timing and sound quality with the earlier examples in `build/review/`.
 
-- **Telemetry.** Match filenames and camera labels to the shots. Check the requested viewport, all 21 material flags including `M_FleetHull`, `cutscene_phase_bug_check` false and `altitude_excess_cm` below 1. Check that the climb and dive reach opposite heights of at least 34 m and the ship settles back to 0 m. Investigate a zero player size in a normal combat shot. Hidden players are expected in some staged views. The script prints some warnings without failing.
+- **Telemetry.** Match filenames and camera labels to the shots. Check the requested viewport, all 22 material flags including `M_FleetHull`, `cutscene_phase_bug_check` false and `altitude_excess_cm` below 1. Check that the climb and dive reach opposite heights of at least 34 m and the ship holds the dive altitude on release (0 m if auto-return is enabled). Investigate a zero player size in a normal combat shot. Hidden players are expected in some staged views. The script prints some warnings without failing.
 - **Logs.** Require zero material compilation errors, missing game assets, missing LODs, failed ensures and crashes. Check for texture streaming problems, Nanite usage warnings, audio errors and missing font or material fallbacks. An editor MCP listener warning on port 8000 has appeared on this Mac. Separate it from game errors and leave other processes alone.
 - **Performance.** Use only `core_rt` and `campaign_rt` for timing. Report `avg_fps` and `avg_frame_ms` alongside the earlier `fx03_core` (61.99 FPS) and `hud02_campaign` (60.69 FPS) results. Keep the Mac, viewport and graphics settings consistent. If performance falls, repeat the run after shader caches warm up and record both results. The historical numbers provide a baseline. Audio captures and the effects and instruments suites use a fixed clock.
 - **Mix.** Record duration, sample rate, channels, peak, RMS and clipped samples per file. Expect 48 kHz, stereo, 16-bit PCM. The runner requires over one second, linear RMS above 0.001 and zero clipped samples. Listen for cannon weight and variation, separation of player and distant fire, stereo flybys, clear warnings, engine loop seams and explosions drowning out other cues. Check any cue absent from the recordings in live play.

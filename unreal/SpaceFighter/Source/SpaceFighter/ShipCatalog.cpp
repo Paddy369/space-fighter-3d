@@ -43,6 +43,22 @@ namespace
 		S.ContactDamage = ContactDamage;
 		S.bIsRammer = bIsRammer;
 		S.ModelScale = ModelScale;
+        using Role = EAITacticalRole;
+        const FName K = S.Key;
+        if (MaxSpeed <= 1.f) S.Role = Role::Station;
+        else if (bIsRammer) S.Role = Role::Rammer;
+        else if (K == "nymph" || K == "petrel" || K == "atlas") S.Role = Role::Transport;
+        else if (K == "corsair" || K == "sickle") S.Role = Role::StrikeFighter;
+        else if (K == "anvil" || K == "talon" || K == "bulwark") S.Role = Role::Bomber;
+        else if (K == "halberd" || K == "lancer") S.Role = Role::EscortScreen;
+        else if (K == "twinboom") S.Role = Role::LaserKiter;
+        else if (K == "bastion" || K == "nautilus" || K == "manta") S.Role = Role::CapitalLine;
+        else if (K == "calyx" || K == "chrysalis" || K == "haven") S.Role = Role::Carrier;
+
+        if (K == "calyx") S.Carrier = {12,2,6,.35f,9.5f,"mite","scarab","scarab",.65f,.35f};
+        if (K == "chrysalis") S.Carrier = {24,4,8,.28f,10.5f,"mite","scarab","talon",.50f,.35f};
+        if (K == "haven") S.Carrier = {18,3,7,.45f,10.f,"dart","kestrel","hornet",.45f,.35f};
+        if (K == "fortress") S.Carrier = {24,4,8,.30f,12.f,"hornet","corsair","anvil",.50f,.35f};
 		return S;
 	}
 }
@@ -173,6 +189,7 @@ void FShipCatalog::ApplyFinishes(UStaticMeshComponent* Hull)
     if (MeshName == TEXT("SM_Terran_Outpost")) Station = FVector4f(-989.5f,6630.f,12.f,0.f);
     if (MeshName == TEXT("SM_Terran_Fortress")) Station = FVector4f(90.3f,9074.f,16.f,0.f);
     Hull->SetCustomPrimitiveDataVector4f(0,Station);
+    Hull->SetCustomPrimitiveDataVector4f(4, FVector4f(0,0,0,0));
 
     static const TSet<FName> FinishNames = {
         TEXT("Ceramic"), TEXT("Alloy"), TEXT("Graphite"), TEXT("Titanium"),

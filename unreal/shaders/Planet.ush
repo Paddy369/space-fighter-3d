@@ -34,7 +34,7 @@ surface += sea * glint * light * float3(0.7,0.86,1.1);
 // Night illumination is geographically registered and falls away in daylight.
 float lights = Texture2DSampleGrad(NightTex, NightTexSampler, uv, dx, dy).r;
 float night = (1.0-smoothstep(-0.18,0.06,noon)) * (1.0-0.62*shadow) * NightStrength;
-surface += night * lights * float3(2.5,1.31,0.46);
+surface += night * lights * NightColor.rgb;
 float thickness = 0.022 + 0.11*pow(horizon,1.5) + 0.73*pow(horizon,6.0);
 float sunward = smoothstep(-0.25,0.5,noon);
 float3 air = AtmosphereColor * (0.023 + 1.5 * sunward) * thickness;

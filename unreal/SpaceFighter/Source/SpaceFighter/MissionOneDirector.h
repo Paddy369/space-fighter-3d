@@ -126,7 +126,11 @@ public:
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
 	int32 GetAliveEnemyTransportsCount() const;
-	AAIShip* GetBossOutpost() const;
+	FString DebriefFleet, MissionGrade;
+    int32 StartKills = 0, StartPlayerKills = 0;
+    FString StationAlert;
+    float StationAlertUntil = 0.f;
+    AAIShip* GetBossOutpost() const;
 	void GetObjectiveStationSummary(int32& OutAlive, int32& OutTotal, float& OutHealthPct, FString& OutLabel) const;
 
 protected:
@@ -201,7 +205,7 @@ private:
 	TArray<FName> JumpedHulls;
 	void ClearAllShips();
 	AAIShip* SpawnFleetShip(FName Key, EShipFaction Faction, const FVector& Location, const FRotator& Rotation,
-	                        bool bCutscene, bool bAlliedObjective = false, const FString& Callsign = TEXT(""));
+	                        bool bCutscene, bool bAlliedObjective = false, const FString& Callsign = TEXT(""), bool bFromBay = false);
 	void SpawnSupplyPair();
 	void SetupMissionCombat(int32 MissionNumber, bool bStartCombatPhase = true);
 	void FinishIntroIntoCombat();
@@ -238,6 +242,8 @@ private:
 	void CheckFlight(float Dt);
 	bool bSawEnemyFire = false;
 	bool bSawTwinLaser = false;
+    float LastReviewKillTime = 0.f;
+    int32 LastReviewKills = 0;
 	uint8 ElevatedFactions = 0;
 	uint8 RoundMask = 0;
 	int32 ExpectedVeterans = 0;
@@ -307,6 +313,7 @@ private:
 	int32 ReviewFramesLeft = 0;
 	float ReviewTimeSum = 0.f;
 	int32 ReviewFrameCount = 0;
+	int32 ArmadaReviewFrames = 0;
 	float ReviewAltitudeExcessCm = 0.f;
 	bool bCutscenePhaseBugDetected = false;
 	TArray<FString> ReviewShotJsonEntries;

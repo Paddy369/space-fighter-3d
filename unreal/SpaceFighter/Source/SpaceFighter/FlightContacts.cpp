@@ -3,6 +3,7 @@
 #include "AIShip.h"
 #include "CombatRegistry.h"
 #include "FighterPawn.h"
+#include "SpacePowerup.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 
@@ -46,13 +47,17 @@ namespace FlightDisplay
     static void TargetLock(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC,
                            const AAIShip& Contact, FVector2D P, float Radius)
     {
+        const float Snap = Pawn.LockAcquireTimer/.18f;
+        Radius += 20.f*Snap;
         for (float Angle : {0.f,90.f,180.f,270.f})
         {
             D.Arc(P,Radius,Angle-20,Angle+20,Alpha(Ink,.76f),5.4f);
-            D.Arc(P,Radius,Angle-20,Angle+20,Amber,2.4f);
+            D.Arc(P,Radius,Angle-20,Angle+20,Snap > .45f ? Ice : Amber,2.4f);
             D.Line(P+Polar(Angle,Radius-2),P+Polar(Angle,Radius+4),Ice,1.9f);
         }
-        const float LabelY = P.Y + Radius + 38.f < D.H-120.f ? P.Y+Radius+26 : P.Y-Radius-29;
+        float LabelY = P.Y + Radius + 38.f < D.H-120.f ? P.Y+Radius+26 : P.Y-Radius-29;
+        if (P.X < 575 || P.X > D.W-610) LabelY = FMath::Max(214.f,LabelY);
+        else LabelY = FMath::Max(72.f,LabelY);
         const float LabelX = FMath::Clamp(float(P.X),124.f,D.W-124.f);
         const float Dist = FVector::Dist(Pawn.GetActorLocation(),Contact.GetActorLocation())*.01f;
         const float DeltaZM = (Contact.GetActorLocation().Z - Pawn.GetActorLocation().Z) * 0.01f;
@@ -67,8 +72,8 @@ namespace FlightDisplay
                     LabelX+HalfW-60.f,LabelY-2,14,ZColor,EAlign::Right,44);
         }
         D.Label(FString::Printf(TEXT("%.0f m"),Dist),LabelX+HalfW-10.f,LabelY-2,16,Ice,EAlign::Right,52);
-        D.Meter(LabelX-HalfW,LabelY+12,HalfW-2.f,4,1,Contact.CurrentShield/FMath::Max(1.f,Contact.MaxShield),Cyan);
-        D.Meter(LabelX+2.f,LabelY+12,HalfW-2.f,4,1,Contact.CurrentHull/FMath::Max(1.f,Contact.MaxHull),Coral);
+        D.Meter(LabelX-HalfW,LabelY+12,HalfW-2.f,4,1,Contact.CurrentShield/FMath::Max(1.f,Contact.MaxShield),Cyan,D.LockShieldTrail);
+        D.Meter(LabelX+2.f,LabelY+12,HalfW-2.f,4,1,Contact.CurrentHull/FMath::Max(1.f,Contact.MaxHull),Coral,D.LockHullTrail,Amber);
 
         FVector2D Lead;
         if (Project(D,PC,Pawn.ComputeLeadPoint(&Contact),Lead))
@@ -177,10 +182,14 @@ namespace FlightDisplay
         {
             D.Arc(P,12,Angle-23,Angle+23,Alpha(Ink,.74f),3.6f);
             D.Arc(P,12,Angle-23,Angle+23,Ice,1.5f);
-            D.Line(P+Polar(Angle,15),P+Polar(Angle,21),Alpha(Ink,.7f),3.8f);
-            D.Line(P+Polar(Angle,15),P+Polar(Angle,21),Cyan,1.8f);
-            if (Hit > 0) D.Line(P+Polar(Angle+45,10),P+Polar(Angle+45,24),Alpha(Amber,Hit),3);
+            D.Line(P+Polar(Angle,15+Pawn.ReticleBloom),P+Polar(Angle,21+Pawn.ReticleBloom),Alpha(Ink,.7f),3.8f);
+            D.Line(P+Polar(Angle,15+Pawn.ReticleBloom),P+Polar(Angle,21+Pawn.ReticleBloom),Cyan,1.8f);
+            if (Hit > 0) D.Line(P+Polar(Angle+45,10),P+Polar(Angle+45,24),Alpha(Pawn.bShieldMarker ? Cyan : Amber,Hit),3);
+            if (Pawn.GetKillMarkerTimer() > 0)
+                for (float R : {13.f,26.f})
+                    D.Line(P+Polar(Angle+45,R),P+Polar(Angle+45,R+9),Alpha(Amber,FMath::Min(1.f,Pawn.GetKillMarkerTimer()*5)),4);
         }
+        if (Pawn.BreakMarker > 0) D.Diamond(P,16+36*(1-Pawn.BreakMarker/.34f),Alpha(Cyan,Pawn.BreakMarker/.34f),2);
         D.Disc(P,2.2f,Ice,Cyan);
         if (Pawn.GetKillMarkerTimer() > 0)
         {
@@ -244,6 +253,17 @@ namespace FlightDisplay
             bool Locked = false;
         };
         FEdge Edges[36]{};
+        struct FBar { const AAIShip* Actor; FVector2D Pos; float Distance; };
+        TArray<FBar,TInlineAllocator<64>> Bars;
+        auto Bar = [&](const FBar& Item, float Width, float Fade)
+        {
+            const float X = Item.Pos.X-Width*.5f, Y = Item.Pos.Y;
+            const auto* S = Item.Actor;
+            D.Box(X-1,Y-1,Width+2,8,Alpha(Ink,.72f*Fade));
+            D.Meter(X,Y,Width,2.5f,1,S->CurrentShield/FMath::Max(1.f,S->MaxShield),Alpha(Cyan,Fade));
+            D.Meter(X,Y+3.5f,Width,2.5f,1,S->CurrentHull/FMath::Max(1.f,S->MaxHull),
+                    Alpha(S->Faction == Pawn.GetFaction() ? Mint : Coral,Fade));
+        };
         if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(Pawn.GetWorld()))
         {
             for (const TWeakObjectPtr<AAIShip>& WeakShip : Reg->GetAllShips())
@@ -272,22 +292,21 @@ namespace FlightDisplay
                     else
                     {
                         const FVector2D Mark = P-FVector2D(0,Radius+6.f);
-                        if (Enemy) Chevron(D,Mark,{0,1},8,Coral);
+                        const float Distance = FVector::Dist(Pilot, World);
+                        const bool Far = Distance > 45000 && S->GetShipLengthCm() <= 4000;
+                        if (Enemy) Chevron(D,Mark,{0,1},Far ? 5.5f : 8.f,Alpha(Coral,Far ? .62f : 1.f));
                         else D.Diamond(Mark,4.2f,Cyan,1.6f);
 
                         // Compact micro shield/hull bar on damaged or key/capital ships.
                         const bool bDamaged = (S->CurrentShield + S->CurrentHull) < (S->MaxShield + S->MaxHull - 0.5f);
-                        const bool bKeyShip = S->bIsTransport || S->bIsCarrier || S->IsStationary() || S->GetShipLengthCm() > 4000.f;
-                        if (bDamaged || bKeyShip)
-                        {
-                            const float BarW = bKeyShip ? 44.f : 34.f;
-                            const float BarX = P.X - BarW * 0.5f;
-                            const float BarY = P.Y + Radius + 4.f;
-                            D.Box(BarX - 1.f, BarY - 1.f, BarW + 2.f, 8.f, Alpha(Ink, 0.72f));
-                            D.Meter(BarX, BarY, BarW, 2.5f, 1, S->CurrentShield / FMath::Max(1.f, S->MaxShield), Cyan);
-                            D.Meter(BarX, BarY + 3.5f, BarW, 2.5f, 1, S->CurrentHull / FMath::Max(1.f, S->MaxHull),
-                                    Enemy ? Coral : Mint);
-                        }
+                        // The director also marks every returning veteran as an allied objective.
+                        // Only mission escorts and high-value hulls bypass the fighter bar budget.
+                        const bool Key = S->bIsTransport || S->bIsCarrier || S->IsStationary() ||
+                            S->bIsBossOutpost || S->GetShipLengthCm() > 4000.f ||
+                            (S->bIsAlliedObjective && S->Behavior == EAIBehavior::EscortToJump);
+                        const FBar Item{S,P+FVector2D(0,Radius+4),Distance};
+                        if (Key) Bar(Item,44.f,1.f);
+                        else if (bDamaged && Distance < 42000) Bars.Add(Item);
                     }
                 }
                 else if (Enemy || Locked)
@@ -301,6 +320,23 @@ namespace FlightDisplay
                     Edge.Count++;
                     Edge.Locked |= Locked;
                 }
+            }
+            Bars.Sort([](const FBar& A, const FBar& B){ return A.Distance < B.Distance; });
+            for (int32 I=0; I<FMath::Min(8,Bars.Num()); ++I)
+                Bar(Bars[I],34.f,1.f-FMath::SmoothStep(30000.f,42000.f,Bars[I].Distance));
+            for (const auto& Ref : Reg->GetPowerups())
+            {
+                if (!Ref.IsValid()) continue;
+                const FVector Loc = Ref->GetActorLocation();
+                FVector2D P,A,B;
+                if (!Project(D,PC,Loc,P) || P.X<20 || P.Y<30 || P.X>W-20 || P.Y>H-20) continue;
+                const auto Hue = ASpacePowerup::ColorForType(Ref->PowerupType);
+                if (FMath::Abs(Pilot.Z)>900 && Project(D,PC,FVector(Loc.X,Loc.Y,-2200),A) &&
+                    Project(D,PC,FVector(Loc.X,Loc.Y,2200),B)) D.Line(A,B,Alpha(Hue,.62f),1.6f);
+                if (FVector::Dist2D(Pilot,Loc)>38000) continue;
+                static const TCHAR* Labels[] = {TEXT("SHIELD"),TEXT("BEAM"),TEXT("ION"),TEXT("ROCKET"),TEXT("2X FIRE")};
+                D.Box(P.X-32,P.Y-32,64,16,Alpha(Ink,.76f));
+                D.Label(Labels[int32(Ref->PowerupType)],P.X,P.Y-24,13,Hue,EAlign::Center);
             }
         }
         for (const FEdge& Edge : Edges)

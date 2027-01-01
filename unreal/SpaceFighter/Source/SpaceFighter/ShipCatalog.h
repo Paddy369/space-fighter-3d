@@ -10,6 +10,24 @@ enum class EShipFaction : uint8
 	Terran UMETA(DisplayName = "United Fleet")
 };
 
+enum class EAITacticalRole : uint8
+{
+    Interceptor, StrikeFighter, Bomber, LaserKiter, EscortScreen,
+    CapitalLine, Carrier, Rammer, Transport, Station
+};
+
+struct FCarrierSpec
+{
+    int32 Reserve = 0;
+    int32 Burst = 0;
+    int32 ActiveCap = 0;
+    float Stagger = 0.f;
+    float Cooldown = 0.f;
+    FName Light, Medium, Heavy;
+    float LightChance = 0.f;
+    float MediumChance = 0.f;
+};
+
 USTRUCT(BlueprintType)
 struct SPACEFIGHTER_API FShipSpec
 {
@@ -59,6 +77,8 @@ struct SPACEFIGHTER_API FShipSpec
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float ModelScale = 1.0f;
+    EAITacticalRole Role = EAITacticalRole::Interceptor;
+    FCarrierSpec Carrier;
 };
 
 class UStaticMeshComponent;

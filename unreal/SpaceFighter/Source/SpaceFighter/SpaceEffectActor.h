@@ -13,7 +13,8 @@ enum class ESpaceEffectType : uint8
 {
 	WarpFlash,
 	ShieldRipple,
-	ShipExplosion
+	ShipExplosion,
+    PickupRing
 };
 
 UCLASS()
@@ -34,7 +35,8 @@ public:
 	static void SpawnHitSpark(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale = 1.f);
 	static void SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color,
 	                              float Scale = 1.f, AActor* ShieldOwner = nullptr, AActor* DamageCauser = nullptr);
-	static void SpawnExplosion(UWorld* World, const FVector& Location, float Scale = 1.f);
+	static void SpawnPickupRing(UWorld* World, FVector Location, FLinearColor Color);
+    static void SpawnExplosion(UWorld* World, const FVector& Location, float Scale = 1.f);
 
 protected:
 	virtual void Tick(float DeltaTime) override;
@@ -45,6 +47,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> RingMesh;
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> PressureRing;
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> FlashLight;

@@ -1,0 +1,12 @@
+float3 tint = Albedo.rgb;
+float metal = Metal;
+float rough = Rough;
+float grain = saturate(rough*.68+Albedo.g);
+float bevel = saturate(abs(ddx(grain))+abs(ddy(grain)))*2;
+float ports = saturate(tint.b-tint.r*1.4);
+float flicker = 1-ShipState.x*(.7+.23*sin(Clock*27+LocalPoint.y*.011));
+float3 lights = Windows.rgb*HasWindows*flicker+tint*Boost+float3(.28,.85,1.4)*ports*flicker;
+#include "HullState.ush"
+Glow = lights;
+Wear = rough;
+return float4(tint,1);
