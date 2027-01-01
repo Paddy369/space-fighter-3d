@@ -170,7 +170,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     static const TCHAR* Captures[] = {
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
-        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png")
+        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -229,23 +229,25 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         CloseMissionMenu(true);
         SkipIntro();
-        Fly(EKeys::R,true);
+        Fly(EKeys::E,true);
         Fly(EKeys::W,true);
     }
     if (Frame == 135)
     {
-        Fly(EKeys::R,false);
-        Fly(EKeys::F,true);
+        Fly(EKeys::E,false);
+        Fly(EKeys::Q,true);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
     }
     if (Frame == 179)
     {
-        Fly(EKeys::F,false);
+        Fly(EKeys::Q,false);
         Fly(EKeys::W,false);
         Fly(EKeys::SpaceBar,true);
     }
     if (Frame == 237) Fly(EKeys::SpaceBar,false);
-    static const int32 Frames[] = {27,36,71,87,97,131,178,276};
+    if (Frame == 280) Fly(EKeys::X,true);
+    if (Frame == 284) Fly(EKeys::X,false);
+    static const int32 Frames[] = {27,36,71,87,97,131,178,276,294};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

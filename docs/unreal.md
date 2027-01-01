@@ -49,7 +49,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `AFighterPawn` — 2.5D fighter with vertical dodging, pitch and turn
   banking, height-aware mouse aiming or `A`/`D` turn, `W`/`S` thrust/brake,
-  `Q`/`E` strafe, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
+  mouse slides, the `X` loop reversal, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
   camera toggle (`C`), scroll-wheel tactical zoom (`0.65×–2.20×`), decaying
   camera shake, dual-cannon convergence, Overcharged Twin Salvo, target lock
   cycling, `M_EnginePlume` exhausts, SFX playback, and 28-vessel hull cycling.
@@ -178,9 +178,9 @@ on its gauges. See [campaign grading](game-plan.md) for debrief scoring.
 
 ### Vertical evasion & 3D hull collision
 
-Hold **R** to climb or **F** to dive (rebindable in the Key Bindings menu). The
+Hold **E** to climb or **Q** to dive (rebindable in the Key Bindings menu). The
 pilot moves at up to 66 m/s vertically, easing into a limit of ±36 m. By default
-(`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`), releasing **R** or **F**
+(`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`), releasing **E** or **Q**
 briefly coasts before holding the resulting altitude
 (set `AutoReturnToPlane=1` to restore automatic return to `Z = 0`). Ship-to-ship
 contact uses 3D oriented ellipsoid bounds (`FlightCombat::HullsOverlap3D`) with
@@ -196,7 +196,7 @@ Mobile AI use faction-separated elevation bands and drift within ±24 m so
 friendly and hostile formations naturally space out vertically. Bigger hulls
 stay closer to the centre band. Stations and pickups stay level. Mouse aim
 uses the height of a nearby hull or lead point under the cursor. Keyboard and
-chase fire can converge on a target within 12° of the heading. Straight
+unaimed chase fire can converge on a target within 12° of the heading. Straight
 weapons commit at launch. Seekers and guided rockets steer through changes of
 altitude. `FlightCombat.h` defines the limits and 3D intercept calculations.
 
@@ -210,9 +210,9 @@ runs for timings and fixed-step audio runs for the mix. The `effects`
 suite takes thirteen shots of the actual weapons, incoming rounds, shield,
 blast, cooling cloud, warp arrival, pickups, afterburners and the paired Twinboom lasers. The `instruments`
 suite checks the incoming warning, pause guide, victory, defeat and mission
-selection screens, a tactical climb, a chase dive and release at the configured
-hold or return setting. The headless `flight` check also exercises a mid-climb
-release and late-battle R/F dodges. Its M12 watchdog allows 360 s and checks
+selection screens, a tactical climb, a chase dive, release at the configured
+hold or return setting and the top of a loop reversal. The headless `flight` check also exercises a mid-climb
+release and late-battle E/Q dodges and the loop reversal. Its M12 watchdog allows 360 s and checks
 for 60 s without a kill. These limits apply only to the automated pilot.
 The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
@@ -303,16 +303,17 @@ folder is ignored by Git.
 
 | Input | Action |
 | --- | --- |
-| `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
-| `R` / `F` | Hold to climb / dive (holds altitude on release; `AutoReturnToPlane=1` restores auto-return) |
+| `Mouse` | Swing the nose, slide into the turn (`MouseSlide` × `18800 cm/s²`) and aim at the cursor in both cameras |
+| `A` / `D` | Turn left/right without sliding |
+| `X` | Half loop onto the opposite heading (`FlipDuration`, `FlipCooldown`) |
+| `E` / `Q` | Hold to climb / dive (holds altitude on release; `AutoReturnToPlane=1` restores auto-return) |
 | `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `22800 cm/s²` thrust) |
-| `Q` / `E` | Lateral tap impulse or sustained strafe (`18800 cm/s²`) with gimballed/vectored rear thruster exhaust |
 | `Shift` | Afterburner boost with FOV kick, chase pullback and speed dust |
 | `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
 | `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-15°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |
-| `F1`–`F4` / `Z` / `X` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
+| `F1`–`F4` / `Z` / `F` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
 | `Tab` / `T` / `Middle Click` | Lock / cycle through nearest hostile targets |
 | `[` / `]` | Cycle all 28 hulls in FlightRange |
 | `M` | Open the chooser or return to the previous screen |

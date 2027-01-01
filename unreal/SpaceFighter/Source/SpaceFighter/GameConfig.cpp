@@ -101,6 +101,9 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("PassiveDrag"), PlayerPassiveDrag, 0.1f, 20.f)) continue;
 			if (ReadFloat(TEXT("BrakeDrag"), PlayerBrakeDrag, 0.5f, 30.f)) continue;
 			if (ReadFloat(TEXT("YawRateDeg"), PlayerYawRateDeg, 20.f, 720.f)) continue;
+			if (ReadFloat(TEXT("MouseSlide"), PlayerMouseSlide, 0.f, 1.f)) continue;
+			if (ReadFloat(TEXT("FlipDuration"), PlayerFlipDuration, 0.4f, 3.f)) continue;
+			if (ReadFloat(TEXT("FlipCooldown"), PlayerFlipCooldown, 0.f, 30.f)) continue;
 			if (ReadFloat(TEXT("BoostDrainPerSec"), PlayerBoostDrainPerSec, 0.f, 200.f)) continue;
 			if (ReadFloat(TEXT("BoostRegenPerSec"), PlayerBoostRegenPerSec, 0.f, 200.f)) continue;
 			if (ReadFloat(TEXT("BoostRegenDelay"), PlayerBoostRegenDelay, 0.f, 15.f)) continue;

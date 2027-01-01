@@ -23,7 +23,7 @@ namespace
 		return FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectSavedDir() / TEXT("Config/SpaceFighterSettings.ini"));
 	}
 
-	constexpr int32 CurrentBindingSchemaVersion = 2;
+	constexpr int32 CurrentBindingSchemaVersion = 3;
 
 	struct FActionMeta
 	{
@@ -40,18 +40,17 @@ namespace
 			{ TEXT("Brake"),           TEXT("Brake / Slow"),       EKeys::S,                 EKeys::Down },
 			{ TEXT("TurnLeft"),        TEXT("Turn Left"),          EKeys::A,                 EKeys::Left },
 			{ TEXT("TurnRight"),       TEXT("Turn Right"),         EKeys::D,                 EKeys::Right },
-			{ TEXT("StrafeLeft"),      TEXT("Strafe Left"),        EKeys::Q,                 EKeys::Invalid },
-			{ TEXT("StrafeRight"),     TEXT("Strafe Right"),       EKeys::E,                 EKeys::Invalid },
-			{ TEXT("Climb"),           TEXT("Climb (Evade Up)"),   EKeys::R,                 EKeys::Invalid },
-			{ TEXT("Dive"),            TEXT("Dive (Evade Down)"),  EKeys::F,                 EKeys::Invalid },
+			{ TEXT("Climb"),           TEXT("Climb (Evade Up)"),   EKeys::E,                 EKeys::Invalid },
+			{ TEXT("Dive"),            TEXT("Dive (Evade Down)"),  EKeys::Q,                 EKeys::Invalid },
 			{ TEXT("Boost"),           TEXT("Afterburner"),        EKeys::LeftShift,         EKeys::RightShift },
 			{ TEXT("FirePrimary"),     TEXT("Fire Primary"),       EKeys::LeftMouseButton,   EKeys::SpaceBar },
 			{ TEXT("FireSalvo"),       TEXT("Twin Salvo"),         EKeys::RightMouseButton,  EKeys::Invalid },
 			{ TEXT("TargetLock"),      TEXT("Cycle Target Lock"),  EKeys::Tab,               EKeys::T },
 			{ TEXT("ToggleCamera"),    TEXT("Toggle Camera"),      EKeys::C,                 EKeys::Invalid },
-			{ TEXT("CycleWeaponNext"), TEXT("Next Weapon"),        EKeys::X,                 EKeys::Invalid },
+			{ TEXT("CycleWeaponNext"), TEXT("Next Weapon"),        EKeys::F,                 EKeys::Invalid },
 			{ TEXT("CycleWeaponPrev"), TEXT("Previous Weapon"),    EKeys::Z,                 EKeys::Invalid },
 			{ TEXT("MissionMenu"),     TEXT("Mission Select"),     EKeys::M,                 EKeys::Invalid },
+			{ TEXT("Flip"),            TEXT("180 Loop Reversal"),  EKeys::X,                 EKeys::Invalid },
 		};
 		static_assert(UE_ARRAY_COUNT(Table) == static_cast<int32>(EFlightAction::Count));
 		const int32 Idx = FMath::Clamp(static_cast<int32>(Action), 0, static_cast<int32>(EFlightAction::Count) - 1);
@@ -399,6 +398,28 @@ void USpaceMenuSubsystem::LoadSettings()
 			SecondaryKeys[WeaponIdx] = EKeys::Invalid;
 		}
 	}
+	// v3 moved climb/dive to E/Q, retired the strafe keys and gave X to the loop.
+	// Only replace old defaults, and never take a key the pilot assigned elsewhere.
+	if (Save->BindingSchemaVersion < 3)
+	{
+		auto Move = [this](EFlightAction Action, const FKey& From, const FKey& To)
+		{
+			const int32 Idx = static_cast<int32>(Action);
+			if (PrimaryKeys[Idx] == From && !IsKeyBoundToAnyAction(To)) PrimaryKeys[Idx] = To;
+		};
+		// The loop has no saved key yet, so free its default before checking for clashes.
+		const int32 FlipIdx = static_cast<int32>(EFlightAction::Flip);
+		PrimaryKeys[FlipIdx] = EKeys::Invalid;
+		Move(EFlightAction::Climb, EKeys::R, EKeys::E);
+		Move(EFlightAction::Dive, EKeys::F, EKeys::Q);
+		Move(EFlightAction::CycleWeaponNext, EKeys::X, EKeys::F);
+		for (const FKey& Key : {EKeys::X, EKeys::V, EKeys::G, EKeys::B})
+		{
+			if (IsKeyBoundToAnyAction(Key)) continue;
+			PrimaryKeys[FlipIdx] = Key;
+			break;
+		}
+	}
 	MasterVolume = FMath::Clamp(Save->MasterVolume, 0.0f, 1.0f);
 	CameraShakeScale = FMath::Clamp(Save->CameraShakeScale, 0.0f, 1.0f);
 	TacticalZoomScale = FMath::Clamp(Save->TacticalZoomScale, 0.65f, 2.20f);
@@ -438,7 +459,7 @@ const TCHAR* USpaceMenuSubsystem::GetOptionDescription(int32 OptionIndex)
 		TEXT("Switch between overhead Tactical 2.5D and over-the-shoulder Action Chase."),
 		TEXT("Default zoom distance for Tactical 2.5D view (also adjustable with mouse wheel)."),
 		TEXT("Controls screen shake intensity during hits, salvos, and explosions."),
-		TEXT("Steer and converge weapons toward the mouse cursor in Tactical 2.5D."),
+		TEXT("Steer, slide sideways and aim weapons with the mouse in both cameras."),
 		TEXT("Swaps Climb and Dive directions for flight-stick style vertical evasion."),
 		TEXT("Select Fullscreen, Borderless Windowed, or Windowed display mode."),
 		TEXT("Synchronize frame pacing with display refresh rate to prevent tearing."),
@@ -751,11 +772,11 @@ void USpaceMenuSubsystem::UpdatePauseMenu(APlayerController& PC)
 		}
 		if (Pressed(EKeys::Right))
 		{
-			SelectedIndex = (SelectedIndex + 8) % BindingCount;
+			if (SelectedIndex < 8) SelectedIndex = FMath::Min(SelectedIndex + 8, BindingCount - 1);
 		}
 		if (Pressed(EKeys::Left))
 		{
-			SelectedIndex = (SelectedIndex + BindingCount - 8) % BindingCount;
+			if (SelectedIndex >= 8) SelectedIndex -= 8;
 		}
 		for (int32 I = 0; I < BindingCount; ++I)
 		{

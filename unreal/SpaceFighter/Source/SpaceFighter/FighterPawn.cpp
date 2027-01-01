@@ -202,6 +202,7 @@ void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 		VisualBankDeg = 0.f;
         VisualPitchDeg = 0.f;
         CameraBoom->TargetOffset = FVector::ZeroVector;
+		CancelFlip();
 		HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	}
 }
@@ -232,6 +233,8 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	Rot.Pitch = 0.f;
 	Rot.Roll = 0.f;
 	SetActorLocationAndRotation(Loc, Rot, false, nullptr, ETeleportType::ResetPhysics);
+	CancelFlip();
+	FlipCooldownTimer = 0.f;
 	HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
 
 	Velocity = FVector::ZeroVector;
@@ -628,6 +631,12 @@ FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
 	FVector Point = GetActorLocation() + Dir * 22000.f;
 	Point.Z = 0.f;
 
+	if (bHasMouseAim && CameraStyle == ECameraStyle::ActionChase)
+	{
+		Dir = (WorldAimPoint - GetActorLocation()).GetSafeNormal();
+		if (OutConvergencePoint) *OutConvergencePoint = WorldAimPoint;
+		return Dir;
+	}
 	if (bHasMouseAim && CameraStyle == ECameraStyle::Tactical25D)
 	{
 		const FVector ToMouse = WorldAimPoint - GetActorLocation();
@@ -906,6 +915,90 @@ void AFighterPawn::FireSalvo()
 	UBattleAudio::PlayLocal(GetWorld(), TEXT("SalvoFire"), 0.46f);
 }
 
+// Half loop with a roll back upright. The hull flies the loop while the actor
+// turns underneath it, so cameras, navigation and altitude limits stay level.
+void AFighterPawn::StartFlip()
+{
+	if (IsFlipping()) return;
+	if (FlipCooldownTimer > 0.f)
+	{
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("BoostEmpty"), .14f, .3f);
+		return;
+	}
+	FlipTime = 0.f;
+	FlipStartYaw = GetActorRotation().Yaw;
+	FlipStartVelocity = Velocity;
+	FlipSide = CurrentStrafe < 0.f ? -1.f : 1.f;
+	SalvoPrep = 0.f;
+	UBattleAudio::PlayLocal(GetWorld(), TEXT("Boost"), .30f, .4f, 1.12f);
+	UBattleAudio::PlayLocal(GetWorld(), TEXT("AltitudeShift"), .18f, .35f, 1.2f);
+	if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+		FX->EmitRcsJet(GetActorLocation()+GetActorForwardVector()*HullHalfExtents.X*.7f, -FVector::UpVector, 1.6f);
+	AddCameraShake(60.f);
+}
+
+void AFighterPawn::CancelFlip()
+{
+	FlipTime = -1.f;
+	HullMesh->SetRelativeLocation(FVector::ZeroVector);
+}
+
+void AFighterPawn::TickFlip(float Dt)
+{
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	FlipTime += Dt;
+	const float T = FMath::Clamp(FlipTime / Cfg.PlayerFlipDuration, 0.f, 1.f);
+	const FRotator Entry(0.f, FlipStartYaw, 0.f);
+	const FVector Ahead = Entry.Vector();
+
+	// Brake through the top of the loop and leave at full speed the other way.
+	Velocity = FMath::Lerp(FlipStartVelocity, -Ahead * MaxSpeed, FMath::SmoothStep(.15f, 1.f, T));
+	Velocity.Z = 0.f;
+	SetActorRotation(FRotator(0.f, FlipStartYaw + FlipSide * 180.f * FMath::SmoothStep(.35f, 1.f, T), 0.f));
+	if (T >= 1.f)
+	{
+		SetActorRotation(FRotator(0.f, FlipStartYaw + 180.f, 0.f));
+		CancelFlip();
+		FlipCooldownTimer = Cfg.PlayerFlipCooldown;
+		VisualBankDeg = VisualPitchDeg = CurrentStrafe = 0.f;
+		HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
+		MirrorCursorAhead();
+		return;
+	}
+
+	const float Loop = PI * FMath::SmoothStep(0.f, .82f, T);
+	const float Roll = FlipSide * PI * FMath::SmoothStep(.5f, 1.f, T);
+	const double Radius = FMath::Max(950.f, ShipLengthCm * .75f);
+	// Positive rotation about -Y lifts the nose. Roll about the hull's own axis.
+	const FQuat Pose = Entry.Quaternion() * FQuat(-FVector::RightVector, Loop) * FQuat(FVector::ForwardVector, Roll);
+	const FVector Offset = Ahead * (Radius * FMath::Sin(Loop)) + FVector::UpVector * (Radius * 1.5 * FMath::Sin(PI * T));
+	const FQuat ToActor = GetActorQuat().Inverse();
+	HullMesh->SetRelativeLocationAndRotation(ToActor.RotateVector(Offset), ToActor * Pose);
+}
+
+// Tactical steering follows an absolute point. Without this the ship would
+// swing straight back to a cursor left behind by the turn.
+void AFighterPawn::MirrorCursorAhead()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
+	if (!PC || CameraStyle != ECameraStyle::Tactical25D || (Menu && !Menu->IsMouseAimEnabled())) return;
+	FVector2D Ship;
+	float X = 0.f, Y = 0.f;
+	int32 W = 0, H = 0;
+	PC->GetViewportSize(W, H);
+	if (W < 100 || H < 100 || !PC->GetMousePosition(X, Y) ||
+	    !PC->ProjectWorldLocationToScreen(GetActorLocation(), Ship)) return;
+	FVector2D Reach = FVector2D(X, Y) - Ship;
+	// Tactical view is north-up: world +X is up the screen and +Y is right.
+	const FVector Nose = GetActorForwardVector();
+	const FVector2D Heading(Nose.Y, -Nose.X);
+	if (FVector2D::DotProduct(Reach, Heading) > 0.) return;
+	Reach = Heading * FMath::Max(Reach.Size(), H * .18);
+	const FVector2D Goal(FMath::Clamp(Ship.X + Reach.X, 24., W - 24.), FMath::Clamp(Ship.Y + Reach.Y, 24., H - 24.));
+	PC->SetMouseLocation(FMath::RoundToInt(Goal.X), FMath::RoundToInt(Goal.Y));
+}
+
 void AFighterPawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -918,6 +1011,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	DamageFlashTimer = FMath::Max(0.f, DamageFlashTimer - Dt);
 	DoubleFireTimer = FMath::Max(0.f, DoubleFireTimer - Dt);
 	PickupBannerTimer = FMath::Max(0.f, PickupBannerTimer - Dt);
+	FlipCooldownTimer = FMath::Max(0.f, FlipCooldownTimer - Dt);
 	TimeSinceHit += Dt;
 	TimeSinceBoost += Dt;
     StrafeTapTimer -= Dt;
@@ -985,7 +1079,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (PC->WasInputKeyJustPressed(EKeys::F2)) SelectWeaponMode(EPilotWeaponMode::Beam);
 	if (PC->WasInputKeyJustPressed(EKeys::F3)) SelectWeaponMode(EPilotWeaponMode::Bolt);
 	if (PC->WasInputKeyJustPressed(EKeys::F4)) SelectWeaponMode(EPilotWeaponMode::Rockets);
-	if (ActionPressed(EFlightAction::CycleWeaponNext, EKeys::X)) CycleWeaponMode(1);
+	if (ActionPressed(EFlightAction::CycleWeaponNext, EKeys::F)) CycleWeaponMode(1);
 	if (ActionPressed(EFlightAction::CycleWeaponPrev, EKeys::Z)) CycleWeaponMode(-1);
 	const bool bUnboundMiddleClick = PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton) &&
 		(!Menu || !Menu->IsKeyBoundToAnyAction(EKeys::MiddleMouseButton));
@@ -1012,12 +1106,15 @@ void AFighterPawn::Tick(float DeltaTime)
 		if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) CycleShip(1);
 	}
 
+	if (ActionPressed(EFlightAction::Flip, EKeys::X)) StartFlip();
+
 	// 2.5D turning: crisp keyboard yaw OR smooth mouse-on-plane cursor aiming.
 	float KeyYaw = 0.f;
 	if (ActionDown(EFlightAction::TurnRight, EKeys::D, EKeys::Right)) KeyYaw += 1.f;
 	if (ActionDown(EFlightAction::TurnLeft, EKeys::A, EKeys::Left)) KeyYaw -= 1.f;
 
 	float MouseX = 0.f, MouseY = 0.f;
+	float Slide = 0.f; // Cursor deflection also drives the lateral jets.
 	bHasMouseAim = false;
 	const bool bAllowMouseAim = !Menu || Menu->IsMouseAimEnabled();
 	if (bAllowMouseAim && CameraStyle == ECameraStyle::Tactical25D && PC->GetMousePosition(MouseX, MouseY))
@@ -1083,12 +1180,39 @@ void AFighterPawn::Tick(float DeltaTime)
 				const float Sign = FMath::Sign(NormX);
 				const float Mag = FMath::Clamp((FMath::Abs(NormX) - Deadzone) / (1.f - Deadzone), 0.f, 1.f);
 				KeyYaw = Sign * Mag;
+				Slide = KeyYaw;
+			}
+			FVector RayOrigin, RayDir;
+			if (PC->DeprojectScreenPositionToWorld(MouseX, MouseY, RayOrigin, RayDir))
+			{
+				// Fire where the cursor points. Converge on a hull or lead marker beneath it.
+				WorldAimPoint = RayOrigin + RayDir * 36000.;
+				double Best = FMath::Cos(FMath::DegreesToRadians(2.2));
+				auto Snap = [&](const FVector& Point)
+				{
+					const double Match = FVector::DotProduct(RayDir, (Point - RayOrigin).GetSafeNormal());
+					if (Match > Best && FVector::DotProduct(Point - GetActorLocation(), GetActorForwardVector()) > 0.)
+					{
+						Best = Match;
+						WorldAimPoint = Point;
+					}
+				};
+				const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+				if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+					for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+						if (const AAIShip* Ship = Ptr.Get(); Ship && !Ship->bDestroyed && !Ship->bArriving && !Ship->bEscaped)
+							Snap(ComputeLeadPoint(Ship));
+				bHasMouseAim = true;
 			}
 		}
 	}
 
 	float TurnVisualSign = KeyYaw;
-	if (!FMath::IsNearlyZero(KeyYaw))
+	if (IsFlipping())
+	{
+		TurnVisualSign = Slide = 0.f;
+	}
+	else if (!FMath::IsNearlyZero(KeyYaw))
 	{
 		AddActorWorldRotation(FRotator(0.f, KeyYaw * YawRateDeg * Dt, 0.f));
 	}
@@ -1101,6 +1225,7 @@ void AFighterPawn::Tick(float DeltaTime)
 			const FRotator Desired(0.f, ToAim.Rotation().Yaw, 0.f);
 			const float Diff = FMath::FindDeltaAngleDegrees(Cur.Yaw, Desired.Yaw);
 			TurnVisualSign = FMath::Clamp(Diff / 45.f, -1.f, 1.f);
+			Slide = FMath::Sign(Diff) * FMath::Clamp((FMath::Abs(Diff) - 5.f) / 40.f, 0.f, 1.f);
 			const FRotator Next = FMath::RInterpConstantTo(Cur, Desired, Dt, YawRateDeg * 1.45f);
 			SetActorRotation(FRotator(0.f, Next.Yaw, 0.f));
 		}
@@ -1109,37 +1234,37 @@ void AFighterPawn::Tick(float DeltaTime)
 	// Independent horizontal speed budget.
 	const bool bThrust = ActionDown(EFlightAction::Thrust, EKeys::W, EKeys::Up);
 	const bool bBrake = ActionDown(EFlightAction::Brake, EKeys::S, EKeys::Down);
-	float Strafe = 0.f;
-	if (ActionDown(EFlightAction::StrafeRight, EKeys::E)) Strafe += 1.f;
-	if (ActionDown(EFlightAction::StrafeLeft, EKeys::Q)) Strafe -= 1.f;
+	const float Strafe = Slide * Cfg.PlayerMouseSlide;
 	CurrentStrafe = FMath::FInterpTo(CurrentStrafe, Strafe, Dt, 12.f);
 
 	// Tilt the mesh, keeping thrust and steering horizontal.
-	int32 Lift = int32(ActionDown(EFlightAction::Climb, EKeys::R)) - int32(ActionDown(EFlightAction::Dive, EKeys::F));
+	int32 Lift = int32(ActionDown(EFlightAction::Climb, EKeys::E)) - int32(ActionDown(EFlightAction::Dive, EKeys::Q));
 	if (Menu && Menu->IsElevationInverted()) Lift = -Lift;
 	const float Height = GetActorLocation().Z;
 	const float NextHeight = FlightCombat::StepAltitude(Height, VerticalVelocity, Lift, Dt);
-    VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, FMath::Clamp(VerticalVelocity*.0028f,-19.f,19.f), Dt, 10.f);
+	// Chase view also tips the nose toward the cursor.
+	const float CursorPitch = bHasMouseAim && CameraStyle == ECameraStyle::ActionChase
+		? FMath::Clamp(static_cast<float>((WorldAimPoint - GetActorLocation()).Rotation().Pitch) * .6f, -14.f, 14.f) : 0.f;
+    VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, FMath::Clamp(VerticalVelocity*.0028f + CursorPitch,-24.f,24.f), Dt, 10.f);
     if (Lift && Lift != LastLift)
     {
         UBattleAudio::PlayLocal(GetWorld(), TEXT("AltitudeShift"), .12f, .35f, Lift > 0 ? 1.12f : .86f);
         if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
             FX->EmitRcsJet(GetActorLocation()-FVector::UpVector*Lift*HullHalfExtents.Z, -FVector::UpVector*Lift, 1.f);
     }
-    if (Strafe && LastStrafe != Strafe && StrafeTapTimer <= 0)
+    if (FMath::Abs(Slide) > .7f && FMath::Abs(LastStrafe) <= .7f && StrafeTapTimer <= 0)
     {
         StrafeTapTimer = .55f;
-        const FVector Side = GetActorRightVector()*Strafe;
-        Velocity += Side*1350.f;
+        const FVector Side = GetActorRightVector()*FMath::Sign(Slide);
         UBattleAudio::PlayLocal(GetWorld(), TEXT("StrafePuff"), .14f, .24f);
         if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
             FX->EmitRcsJet(GetActorLocation()-Side*HullHalfExtents.Y, -Side, 1.25f);
     }
     LastLift = Lift;
-    LastStrafe = Strafe;
+    LastStrafe = Slide;
 	const float TargetBank = FMath::Clamp(TurnVisualSign * 28.f + CurrentStrafe * Cfg.StrafeBankDeg, -34.f, 34.f);
 	VisualBankDeg = FMath::FInterpTo(VisualBankDeg, TargetBank, Dt, 8.f);
-	HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
+	if (!IsFlipping()) HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
 
 	const bool bWantsBoost = ActionDown(EFlightAction::Boost, EKeys::LeftShift, EKeys::RightShift);
 	if (!bWantsBoost || CurrentBoost >= MaxBoost*.2f) bBoostEmpty = false;
@@ -1185,6 +1310,8 @@ void AFighterPawn::Tick(float DeltaTime)
 	{
 		Velocity = Velocity.GetSafeNormal() * SpeedCap;
 	}
+
+	if (IsFlipping()) TickFlip(Dt);
 
 	FHitResult MoveHit;
 	AddActorWorldOffset(Velocity * Dt + FVector(0, 0, NextHeight - Height), true, &MoveHit);
@@ -1236,7 +1363,8 @@ void AFighterPawn::Tick(float DeltaTime)
 	const float TargetThrottle = FMath::Abs(Strafe) > 0.1f ? FMath::Max(BaseThrottle, 0.62f) : BaseThrottle;
 	CurrentThrottle = FMath::FInterpTo(CurrentThrottle, TargetThrottle, Dt, 8.f);
 	UpdateDriveAudio(Dt);
-	UpdateExhaustVisuals(CurrentThrottle, bBoosting, CurrentStrafe);
+	UpdateExhaustVisuals(IsFlipping() ? 1.f : CurrentThrottle, bBoosting || IsFlipping(), CurrentStrafe);
+	if (IsFlipping()) return; // Guns stay cold until the nose comes round.
 
 	if (ActionDown(EFlightAction::FirePrimary, EKeys::LeftMouseButton, EKeys::SpaceBar) && FireTimer <= 0.f)
 	{

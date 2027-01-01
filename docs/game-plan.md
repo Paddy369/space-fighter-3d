@@ -17,9 +17,11 @@ in FlightRange with **[ / ]** and use its F1 primary to fire both arms.
 **Goal** — Give pilots room to dodge above and below incoming fire while
 keeping navigation and objectives easy to follow in both cameras.
 
-- [x] Hold **R** or **F** to move up or down by up to 36 m. Altitude holds on
+- [x] Hold **E** or **Q** to move up or down by up to 36 m. Altitude holds on
   release (`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`) and true 3D hull
   bounds (`HullsOverlap3D`) let pilots fly cleanly under or over enemy hulls.
+- [x] Steer, slide sideways and aim with the mouse. Press **X** for a half loop
+  that reverses course (`FlipDuration`, `FlipCooldown`, `MouseSlide`).
 - [x] Aim from the actual gun sockets, sweep shots in 3D and let guided
   weapons follow changes in height. Straight rounds keep their course.
 - [x] Stagger both fleets by up to 24 m above or below the plane. Keep
@@ -74,7 +76,7 @@ keeping navigation and objectives easy to follow in both cameras.
   (300 s for M11–M12). Victory earns S at 86%, A at 72%, B at 55%, otherwise C.
   A defeat receives C. The grade does not affect the saved fleet.
 - **Visual review and packaging.** The five review suites capture 7 core,
-  10 campaign, 13 effects, 8 instrument and 44 fleet views. Earlier macOS
+  10 campaign, 13 effects, 9 instrument and 44 fleet views. Earlier macOS
   and Windows Shipping builds predate these changes. Rebuild them with the
   updated 28-ship import before standalone testing.
 - **Crisp 2.5D flight, carrier launches & station clearance.** `AFighterPawn`
@@ -93,7 +95,7 @@ keeping navigation and objectives easy to follow in both cameras.
 | --- | --- |
 | 01 Defilers | Defend Sirius Prime through a shorter three-stage attack. Practise strafing against Darts before bombers arrive. |
 | 02 The Gathering | Cover departing pairs across the doubled escort corridor. Get at least one ship through and clear the remaining raiders. |
-| 03 System’s Edge | A single Twinboom screens the outpost while three patrols regroup. Strafe across the paired red beams. |
+| 03 System’s Edge | A single Twinboom screens the outpost while three patrols regroup. Boost or loop clear of its tracking beams. |
 | 04 Transport Alley | Stop every Atlas. A western Kestrel and eastern Corsair cover successive convoys. Destroy the escorts too. |
 | 05 Siege Lines | Break a two-sided Twinboom ambush, then face rocket wings and Lancers. A standalone start provides a five-ship wing. |
 | 06 Desperate Times | Keep at least one of two Citadels alive. Bombers give way to Lancers, Halberds and Bastions. |

@@ -16,7 +16,7 @@ namespace MissionMenu
     inline constexpr FBrief Missions[] = {
         {TEXT("DEFILERS"), TEXT("SIRIUS PRIME"), TEXT("DEFENSE"),
          TEXT("Repel three assault waves. Keep at least one defender alive."),
-         TEXT("Hold R to climb or F to dive under fire. Altitude holds when you release.")},
+         TEXT("Hold E to climb or Q to dive under fire. Press X to loop around and reverse course.")},
         {TEXT("THE GATHERING"), TEXT("SIRIUS PRIME"), TEXT("EVACUATION"),
          TEXT("Escort at least one ally through the gate, then clear the raiders."),
          TEXT("Ships depart in pairs. Only ships that jump can join the next assault.")},

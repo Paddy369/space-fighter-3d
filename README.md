@@ -2,7 +2,7 @@
 
 Fly the twelve-mission campaign or inspect 28 ships in the offline hangar.
 
-Hold **R** to climb or **F** to dive up to 36 m away from the flight plane.
+Hold **E** to climb or **Q** to dive up to 36 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
 `AutoReturnToPlane=1` in `SpaceFighterConfig.ini` for automatic return. True 3D hull collision lets you fly cleanly under or
 over capital ships without phantom snags. Let a Twinboom fire, then change height
@@ -101,15 +101,17 @@ ahead as you fly. Chase view banks and pulls back under boost. In **Esc →
 Options**, **Music Volume** adjusts the adaptive score independently of
 effects and defaults to 65%.
 
-- **Mouse / A / D** aim or turn with visual bank
-- **R / F** hold to climb or dive, then coast to a stop
-- **W / S** thrust & retro-brake, **Q / E** tap for a lateral impulse or hold to strafe
+- **Mouse** swings the nose, slides the ship sideways into the turn and aims the guns in both cameras
+- **A / D** turn without sliding
+- **X** flies a half loop and leaves at full speed on the opposite heading (2.5 s cooldown, guns cold during the loop)
+- **E / Q** hold to climb or dive, then coast to a stop
+- **W / S** thrust & retro-brake
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view, **N** cycle radar zoom (`Auto / 620 m / 1.2 km / 1.6 km`)
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click** overcharged twin salvo
-- **F1–F4 / Z / X** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
+- **F1–F4 / Z / F** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **Tab / T / Middle Click** lock / cycle nearest hostile targets
 - **[ / ]** cycle all 28 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
@@ -119,8 +121,8 @@ effects and defaults to 65%.
 
 ### Campaign progression
 
-In Defilers, the first Darts arrive at least 445 m away. Use Q/E against
-the straight green pulses. A pink arrow warns when a seeker tracks your
+In Defilers, the first Darts arrive at least 445 m away. Slide with the mouse
+against the straight green pulses. A pink arrow warns when a seeker tracks your
 ship. Boost across its path to break the lock. Orange rockets accelerate
 in a straight line after launch. Destroying hostiles drops shield boosts,
 Double Fire, and Beam/Bolt/Rocket ammunition pickups.

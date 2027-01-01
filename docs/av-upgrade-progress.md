@@ -143,7 +143,7 @@ do
 done
 ```
 
-Require twelve mission wins, `FlightCheck round mask 15`, `FlightCheck climb, hold, dive, fly-under collision and control hit passed`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all twelve missions and exercises paused selection, cancellation and launch.
+Require twelve mission wins, `FlightCheck round mask 15`, `FlightCheck climb, hold, dive, fly-under collision, control hit and loop reversal passed`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all twelve missions and exercises paused selection, cancellation and launch.
 
 ### 3.4 Capture the game with the new finishes
 
@@ -172,7 +172,7 @@ Each `build/review/<run>_<label>/` should have PNGs, `telemetry.json` and `unrea
 | `core` | 7 | Missions 1–3, opening arrival and clash, tactical and chase cameras, hero close-up. Look for misplaced engine jets, clipped wings and HUD elements covering the aim point. |
 | `campaign` | 10 | Missions 4–12 and both stations. Check convoy markers, jump gate, Citadels, Starbase 69, Saturn’s rings and shadows, Mars, Earth, Moon and Fortress. Look for sky seams, flat fallback textures, blown highlights and lost ship silhouettes. |
 | `effects` | 13 | Compare paired Twinboom lasers, cannon, beam, ion, rockets, salvo and inbound rounds. Check shield placement, blast and cooling debris, warp arrival, five distinct pickups and the curved afterburner trail. Look for floating flashes, detached trails or rectangular sprite edges. |
-| `instruments` | 8 | Incoming threat, paused guide, victory, defeat, chooser, climb, dive and release. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
+| `instruments` | 9 | Incoming threat, paused guide, victory, defeat, chooser, climb, dive, release and loop. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
 | `fleet` | 44 | Confirm 28 distinct hulls with two LODs, all four views and six pairs at two distances. Compare with `fleet04` for unwanted finish overrides, checkerboard decking, repeated vent lights or window shimmer. |
 
 Inspect the images and listen to all four WAVs. The runner checks for missing or black frames. Compare composition, timing and sound quality with the earlier examples in `build/review/`.

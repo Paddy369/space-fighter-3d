@@ -931,7 +931,7 @@ void AMissionOneDirector::SetupMissionCombat(int32 MissionNumber, bool bStartCom
 		WaveTime = 0.f;
 		CaptionTitle = TEXT("SYSTEM'S EDGE");
 		CombatTitle = CaptionTitle;
-		CaptionBody = TEXT("Twinboom on the approach. Strafe across the paired red beams before the three patrols regroup.");
+		CaptionBody = TEXT("Twinboom on the approach. Its beams follow you, so boost or loop [X] clear before the three patrols regroup.");
 		CombatBody = CaptionBody;
 		ObjectiveText = TEXT("Intercept reinforcements & destroy the Outpost · Keep one ally alive");
 	}
@@ -1427,7 +1427,7 @@ void AMissionOneDirector::StartM1Wave(int32 WaveNumber, bool bSetPhase)
 		S1.AddedShips = { { FName(TEXT("dart")), 120 } };
 		S1.MinIntervalSec = 2.4f; S1.MaxIntervalSec = 3.2f; S1.MaxGroupSize = 1; S1.StageDurationSec = 10.f;
 		S1.BannerTitle = TEXT("DEFEND SIRIUS PRIME");
-		S1.BannerBody = TEXT("Darts inbound. Aim at the gold lead ring and strafe across green pulses.");
+		S1.BannerBody = TEXT("Darts inbound. Aim at the gold lead ring and slide across green pulses.");
 		S1.ObjectiveLabel = TEXT("Protect Sirius Prime defenders · Keep one ally alive");
 		Stages.Add(S1);
 

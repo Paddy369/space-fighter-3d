@@ -17,8 +17,6 @@ enum class EFlightAction : uint8
 	Brake,
 	TurnLeft,
 	TurnRight,
-	StrafeLeft,
-	StrafeRight,
 	Climb,
 	Dive,
 	Boost,
@@ -29,6 +27,7 @@ enum class EFlightAction : uint8
 	CycleWeaponNext,
 	CycleWeaponPrev,
 	MissionMenu,
+	Flip,
 	Count UMETA(Hidden)
 };
 

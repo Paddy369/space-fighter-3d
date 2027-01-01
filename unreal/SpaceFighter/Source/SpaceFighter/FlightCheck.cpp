@@ -78,7 +78,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
 
             Player->EnsureValidTarget();
             Key(EKeys::Tab, true);
-            Key(EKeys::R, true);
+            Key(EKeys::E, true);
             CrossPlane(0.f);
             ++ReviewFramesLeft;
         }
@@ -90,7 +90,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 return Fail(TEXT("Tab failed to cycle to next nearest enemy"));
             Key(EKeys::Tab, false);
             if (Height < 3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("climb dodge failed"));
-            Key(EKeys::R, false);
+            Key(EKeys::E, false);
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 2 && ReviewTimeSum > 1.85f)
@@ -103,7 +103,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             {
                 if (Height < 3400) return Fail(TEXT("pilot failed to hold climb altitude on release"));
             }
-            Key(EKeys::F, true);
+            Key(EKeys::Q, true);
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.2f)
@@ -115,7 +115,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (ReviewFramesLeft == 4 && ReviewTimeSum > 4.2f)
         {
             if (Height > -3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
-            Key(EKeys::F, false);
+            Key(EKeys::Q, false);
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 5 && ReviewTimeSum > 4.85f)
@@ -127,9 +127,31 @@ void AMissionOneDirector::CheckFlight(float Dt)
             CrossPlane(Height);
             ++ReviewFramesLeft;
         }
-        if (ReviewTimeSum < 5.9f) return;
-        if (Player->CurrentShield >= Player->MaxShield) return Fail(TEXT("held-altitude control shot missed"));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, hold, dive, fly-under collision and control hit passed"));
+        if (ReviewFramesLeft == 6)
+        {
+            if (ReviewTimeSum < 5.9f) return;
+            if (Player->CurrentShield >= Player->MaxShield) return Fail(TEXT("held-altitude control shot missed"));
+            Player->FlipStartYaw = Player->GetActorRotation().Yaw;
+            Key(EKeys::X, true);
+            ++ReviewFramesLeft;
+            return;
+        }
+        if (ReviewFramesLeft == 7)
+        {
+            // Inverted near the top of the loop, with the actor still inside its altitude band.
+            if (ReviewTimeSum < 6.45f) return;
+            if (!Player->IsFlipping() || Player->HullMesh->GetUpVector().Z > .3 || Player->HullMesh->GetRelativeLocation().Size() < 400)
+                return Fail(TEXT("loop reversal did not pitch the hull over"));
+            Key(EKeys::X, false);
+            ++ReviewFramesLeft;
+            return;
+        }
+        if (ReviewTimeSum < 7.2f) return;
+        if (Player->IsFlipping() || !Player->HullMesh->GetRelativeLocation().IsNearlyZero(.1) || Player->HullMesh->GetUpVector().Z < .8 ||
+            FMath::Abs(FMath::FindDeltaAngleDegrees(Player->FlipStartYaw + 180.f, float(Player->GetActorRotation().Yaw))) > 2.f ||
+            FVector::DotProduct(Player->Velocity, Player->GetActorForwardVector()) < 1500.)
+            return Fail(TEXT("loop reversal did not leave upright on the opposite heading"));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, hold, dive, fly-under collision, control hit and loop reversal passed"));
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);
@@ -325,8 +347,8 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (PC->IsInputKeyDown(Key) != Down)
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
         };
-        SetKey(EKeys::R, Lift > 0);
-        SetKey(EKeys::F, Lift < 0);
+        SetKey(EKeys::E, Lift > 0);
+        SetKey(EKeys::Q, Lift < 0);
     }
     if (Phase == EMissionPhase::Defeat) return Fail(TEXT("pilot or objective lost"));
     if (Phase == EMissionPhase::Victory)

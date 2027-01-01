@@ -56,9 +56,9 @@ Review `core`, `fleet` and the ten `campaign` captures through M12. Run
 `python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 57 PCM sounds including
 six loops. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
-Keep horizontal navigation independent of R/F evasion (R/F holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
+Keep horizontal navigation independent of E/Q evasion (E/Q holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
-for both dodges, altitude hold, 3D fly-under collision clearance, Tab target cycling and the held-altitude control hit.
+for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling and the held-altitude control hit.
 `CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m, `TwinLaserRange` 382.5 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds

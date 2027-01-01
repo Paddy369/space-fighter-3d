@@ -287,8 +287,8 @@ namespace FlightDisplay
         // Signed altitude with a centre detent and a marker for either side.
         const float Height = Pawn.GetActorLocation().Z;
         const FLinearColor LiftColor = Height < -1.f ? Amber : Cyan;
-        const FString UpKey = Menu ? Menu->GetKeyLabel(EFlightAction::Climb) : TEXT("R");
-        const FString DownKey = Menu ? Menu->GetKeyLabel(EFlightAction::Dive) : TEXT("F");
+        const FString UpKey = Menu ? Menu->GetKeyLabel(EFlightAction::Climb) : TEXT("E");
+        const FString DownKey = Menu ? Menu->GetKeyLabel(EFlightAction::Dive) : TEXT("Q");
         D.Box(CX-129,Y-81,258,30,Body);
         D.Label(FString::Printf(TEXT("%s  UP"), *UpKey),CX-117,Y-66,14,Height > 1.f ? Cyan : Muted);
         D.Label(FString::Printf(TEXT("%s  DOWN"), *DownKey),CX+117,Y-66,14,Height < -1.f ? Amber : Muted,EAlign::Right);

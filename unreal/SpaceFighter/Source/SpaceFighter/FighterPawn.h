@@ -184,6 +184,7 @@ public:
 	int32 GetEngineSocketCount() const { return EngineSockets.Num(); }
 	bool IsInCutscene() const { return bCutsceneControl; }
 	bool IsBoosting() const { return bBoosting; }
+	bool IsFlipping() const { return FlipTime >= 0.f; }
 	FVector GetWorldAimPoint() const { return WorldAimPoint; }
 	FVector2D GetAimCursorScreen() const { return AimCursorScreen; }
 	bool HasMouseAim() const { return bHasMouseAim; }
@@ -215,6 +216,10 @@ private:
 	void UpdateDriveAudio(float Dt);
 	void UpdateExhaustVisuals(float Throttle, bool bBoostActive, float Strafe = 0.f);
 	FVector GetAimDirection(FVector* OutConvergencePoint = nullptr) const;
+	void StartFlip();
+	void TickFlip(float Dt);
+	void CancelFlip();
+	void MirrorCursorAhead();
 
 	int32 CurrentShipIndex = 0;
 	FString CurrentShipName = TEXT("Katuri Vesper");
@@ -236,6 +241,8 @@ private:
 	int32 RadarZoomMode = 0;
 	float VisualBankDeg = 0.f;
 	float VisualPitchDeg = 0.f;
+	float FlipTime = -1.f, FlipCooldownTimer = 0.f, FlipStartYaw = 0.f, FlipSide = 1.f;
+	FVector FlipStartVelocity = FVector::ZeroVector;
     float VerticalVelocity = 0.f, LastStrafe = 0.f, StrafeTapTimer = 0.f, BoostKick = 0.f;
     float SalvoPrep = 0.f, CameraRollDeg = 0.f, HullFlash = 0.f;
     int32 LastLift = 0;
