@@ -54,6 +54,11 @@ public:
 	int32 Kills = 0;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
+	int32 PlayerKills = 0;
+
+	float MissionElapsedSec = 0.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
 	int32 InitialAllies = 5;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
@@ -116,6 +121,7 @@ public:
 	int32 GetMissionSelection() const { return MissionSelection; }
 	FVector2D GetMenuCursor() const { return MenuCursor; }
 	bool HasMissionSave(int32 Number) const { return SavedMissions.Contains(Number); }
+	FString GetMissionRosterSummary(int32 Number) const;
 	int32 GetReturningCount() const { return ReturningHulls.Num(); }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
@@ -135,6 +141,13 @@ private:
 	bool bOpeningMenu = false;
 	FVector2D MenuCursor = FVector2D(-2000, -2000);
 	TSet<int32> SavedMissions;
+	TMap<int32, FString> SavedRosterLabels;
+	int32 LastMenuClickMission = 0;
+	double LastMenuClickTime = 0.0;
+	bool bHasAmmoSnapshot = false;
+	int32 SavedBeamAmmo = 0;
+	int32 SavedBoltAmmo = 0;
+	int32 SavedRocketAmmo = 0;
 
 	struct FTricklePoolEntry
 	{

@@ -15,10 +15,15 @@ On macOS:
 
 The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 
+- `UCombatRegistrySubsystem` (`CombatRegistry.h/.cpp`) — per-world flat
+  faction ship/round/powerup registry with lazy once-per-frame 2D spatial hash
+  grids used by AI targeting, 3D separation, projectile interception, HUD, and
+  radar to avoid O(N²) `TActorIterator` scans in 50–90+ ship fleet battles.
 - `FSpaceGameConfig` (`GameConfig.h/.cpp`) — loads editable gameplay and
   balance parameters from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
   (plus optional overrides in `Saved/Config/SpaceFighterConfig.ini` and next
-  to `SpaceFighter.exe`) and reloads on mission start / arena reset without
+  to `SpaceFighter.exe`), logs unrecognized INI keys, and reloads on mission
+  start, arena reset, or the Options menu **RELOAD CONFIG** button without
   recompiling. Supports `[Player]`, `[Elevation]`, `[Weapons]`, `[Scale]`,
   `[AI]`, `[Campaign]`, `[Thrusters]`, and per-ship `[Ship.<key>]` overrides
   for all 28 vessels.
@@ -137,14 +142,21 @@ Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
 the new 48 kHz master use `--env SF_AUDIO=SFX_TwinLaser` with the audio
 importer after preparing the bank.
 
-### Vertical evasion
+### Vertical evasion & 3D hull collision
 
-Hold **R** to climb or **F** to dive (rebindable in the Key Bindings menu). The pilot moves at up to 66 m/s
-vertically, easing into a limit of ±36 m. Releasing both keys or pressing
-both together returns the ship to 0 m in about three seconds from full
-height. The speed dial reports horizontal speed. Cyan and amber show
-height above and below the normal plane. Tactical view marks the point
-on that plane directly above or below your ship. Chase view tilts toward it.
+Hold **R** to climb or **F** to dive (rebindable in the Key Bindings menu). The
+pilot moves at up to 66 m/s vertically, easing into a limit of ±36 m. By default
+(`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`), releasing **R** or **F**
+holds your current altitude so you can stay above or below enemy firing lines
+(set `AutoReturnToPlane=1` to restore automatic return to `Z = 0`). Ship-to-ship
+contact uses 3D oriented ellipsoid bounds (`FlightCombat::HullsOverlap3D`) with
+real per-ship vertical thickness, while hull collision channels ignore each
+other so pilots can fly cleanly underneath or over capital ships without
+invisible convex-hull snags. The speed dial reports horizontal speed. Cyan and
+amber show height above and below the normal plane, locked targets show signed
+`ΔZ`, and radar blips display `^`/`v` elevation ticks. Tactical view marks the
+normal plane beneath your ship, locked target, and Twinbooms. Chase view tilts
+toward it.
 
 Mobile AI use faction-separated elevation bands and drift within ±24 m so
 friendly and hostile formations naturally space out vertically. Bigger hulls
@@ -245,11 +257,11 @@ folder is ignored by Git.
 | Input | Action |
 | --- | --- |
 | `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
-| `R` / `F` | Hold to climb / dive, release to return to level flight |
-| `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `15200 cm/s²` thrust) |
+| `R` / `F` | Hold to climb / dive (holds altitude on release; `AutoReturnToPlane=1` restores auto-return) |
+| `W` / `S` | Forward thrust / retro-brake (`72 m/s` base speed cap, `21600 cm/s²` thrust) |
 | `Q` / `E` | High-thrust lateral strafe left / right (`21600 cm/s²`) with gimballed/vectored rear thruster exhaust |
 | `Shift` | Afterburner boost (FOV kick & plasma plumes) |
-| `Scroll` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) |
+| `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
 | `C` | Toggle camera (`Tactical 2.5D` `-66°` vs `Action Chase` `-19°`) |
 | `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
 | `Right Click` | Fire overcharged twin salvo |

@@ -9,6 +9,7 @@ enum class EFlightRound : uint8 { Plasma, Pulse, Seeker, Rocket };
 // Rendering is separate from the four gameplay and interception categories.
 enum class EShotStyle : uint8 { Cannon, Beam, Ion, Salvo, Pulse, Seeker, Rocket, TwinLaser = 8 }; // Shader slot 7 draws muzzle jets.
 
+class UAudioComponent;
 class UPointLightComponent;
 class UProjectileMovementComponent;
 class USphereComponent;
@@ -22,6 +23,7 @@ class SPACEFIGHTER_API AFighterProjectile : public AActor
 public:
 	AFighterProjectile();
 	void InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, FVector Direction, FLinearColor Color, float DamagePerSecond);
+	void SetBeamAudio(UAudioComponent* InAudio) { BeamAudio = InAudio; }
 	FVector GetBeamEnd() const { return BeamEnd; }
 	void ConfigureRound(EFlightRound InRound, AActor* Target);
 	bool Tracks(const AActor* Actor) const
@@ -37,6 +39,7 @@ public:
 	FVector GetVelocity2D() const;
 	FVector GetPrevLocation() const { return PrevLocation; }
 	virtual void Tick(float Dt) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	void InitProjectile(AActor* InOwner,
 	                    const FVector& InitialVelocity,
@@ -75,6 +78,7 @@ private:
 	float BeamTime = 0.f;
 	float BeamDamageTime = 0.f;
 	TWeakObjectPtr<AActor> BeamVictim;
+	TWeakObjectPtr<UAudioComponent> BeamAudio;
 
 	static bool IsGuidanceTargetAlive(const AActor* Target);
 	bool CanIntercept(const AFighterProjectile* Other) const;

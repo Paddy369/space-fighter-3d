@@ -197,7 +197,7 @@ $env:UE_EDITOR = "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 # 1. Build all 28 portable GLB ship packages (stdlib-only)
 python -m fleet
 
-# 2. Run unit tests (expect 27/27 OK)
+# 2. Run unit tests (expect 28/28 OK)
 python -m unittest discover -s tests -v
 
 # 3. Compile SpaceFighterEditor (Win64 Development)

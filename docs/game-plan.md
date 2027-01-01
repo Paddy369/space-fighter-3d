@@ -17,11 +17,12 @@ in FlightRange with **[ / ]** and use its F1 primary to fire both arms.
 **Goal** — Give pilots room to dodge above and below incoming fire while
 keeping navigation and objectives easy to follow in both cameras.
 
-- [x] Hold **V** or **B** to move up or down by up to 36 m. Release to
-  settle back onto the normal flight plane in about three seconds.
+- [x] Hold **R** or **F** to move up or down by up to 36 m. Altitude holds on
+  release (`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`) and true 3D hull
+  bounds (`HullsOverlap3D`) let pilots fly cleanly under or over enemy hulls.
 - [x] Aim from the actual gun sockets, sweep shots in 3D and let guided
   weapons follow changes in height. Straight rounds keep their course.
-- [x] Stagger both fleets by up to 9 m above or below the plane. Keep
+- [x] Stagger both fleets by up to 24 m above or below the plane. Keep
   stations steady and limit the vertical travel of larger hulls.
 - [x] Show signed height above the speed dial, mark the normal plane in
   tactical view and tilt the chase camera toward the battle.
@@ -67,7 +68,7 @@ keeping navigation and objectives easy to follow in both cameras.
     4 pilot weapon modes (`Pulse`, `Beam`, `Bolt`, `Rockets` + Double Fire),
     5 drifting/bouncing powerups, hull contact damage, and Missions 1–12 fleet
     carry-over (`FleetForMission2`–`FleetForMission12`).
-  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 12 and tests both dodge directions, automatic return, Tab target cycling, altitude separation and paused menu input.
+  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 12 and tests both dodge directions, altitude hold, 3D fly-under collision clearance, Tab target cycling, altitude separation and paused menu input.
 - **Visual review and packaging.** The five review suites capture 7 core,
   8 campaign, 13 effects, 8 instrument and 44 fleet views. Earlier macOS
   and Windows Shipping builds predate these changes. Rebuild them with the
@@ -104,9 +105,12 @@ advance with Space or Enter. **R** retries and **M** opens mission selection.
 ## Flight interface
 
 - **Upgraded combat HUD & corner radar.** `ASpaceFighterHUD` renders corner-framed
-  panels, the bottom-right `184×184 px` tactical radar (`620 m` range) with
-  rotating sweep, color-coded Jump Points (M2 gold, M4 crimson, M7 cyan-gold),
-  highlighted transport diamonds, station squares with outer rings, multi-station
+  panels, the bottom-right `184×184 px` tactical radar with adaptive/toggleable
+  range (`N`: `Auto / 620 m / 1.2 km / 1.6 km`), rotating sweep, class-distinct
+  blips (fighters, capitals, ringed carriers, stations, transports) with `^`/`v`
+  elevation ticks, color-coded Jump Points (M2 gold, M4 crimson, M7 cyan-gold),
+  micro shield/hull bars on damaged/capital ships, signed `ΔZ` on locked targets,
+  multi-threat incoming seeker warnings, directional hit flash, multi-station
   integrity bars, `TRANSPORTS` (M4) / `SUPPLIES & LOST` (M7) counters, 4-bar
   status panel (`SHD`, `HULL`, `BST`, `SLV`), and an `M` mission hint.
 

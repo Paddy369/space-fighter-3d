@@ -22,7 +22,7 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 {
 	// [Player] flight dynamics
 	float PlayerMaxSpeed = 7200.f;
-	float PlayerThrustAcceleration = 15200.f;
+	float PlayerThrustAcceleration = 21600.f;
 	float PlayerStrafeAcceleration = 21600.f;
 	float PlayerBoostMultiplier = 1.60f;
 	float PlayerPassiveDrag = 2.4f;
@@ -53,6 +53,7 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	// [Elevation] vertical evasion & formation Z-spacing
 	float PilotAltitude = 3600.f;
 	float PilotClimbRate = 6600.f;
+	bool bAutoReturnToPlane = false;
 	float FormationAltitude = 2400.f;
 	float FriendlyElevationBias = -0.30f;
 	float EnemyElevationBias = 0.30f;

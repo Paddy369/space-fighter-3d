@@ -1,7 +1,7 @@
 #include "FlightDisplay.h"
 
 #include "AIShip.h"
-#include "EngineUtils.h"
+#include "CombatRegistry.h"
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
@@ -25,6 +25,24 @@ namespace FlightDisplay
         }
     }
 
+    static void ElevationStem(FDisplay& D, const APlayerController& PC, const FVector& World,
+                              const FVector2D& ScreenPos, FLinearColor BaseHue, float Opacity)
+    {
+        if (FMath::Abs(World.Z) <= 250.0) return;
+        FVector2D Level;
+        if (!Project(D, PC, FVector(World.X, World.Y, 0.0), Level)) return;
+        const float Distance = FVector2D::Distance(ScreenPos, Level);
+        const float Visibility = FMath::Clamp((Distance - 10.f) / 22.f, 0.f, 1.f) * Opacity;
+        if (Visibility <= 0.02f) return;
+        const FLinearColor Hue = Alpha(BaseHue, Visibility);
+        const FVector2D Axis = (Level - ScreenPos).GetSafeNormal();
+        for (float T = 14.f; T < Distance - 7.f; T += 8.f)
+        {
+            D.Line(ScreenPos + Axis * T, ScreenPos + Axis * FMath::Min(Distance - 5.f, T + 3.5f), Hue, 1.25f);
+        }
+        D.Arc(Level, 4.5f, 0, 360, Hue, 1.2f);
+    }
+
     static void TargetLock(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC,
                            const AAIShip& Contact, FVector2D P, float Radius)
     {
@@ -35,13 +53,22 @@ namespace FlightDisplay
             D.Line(P+Polar(Angle,Radius-2),P+Polar(Angle,Radius+4),Ice,1.9f);
         }
         const float LabelY = P.Y + Radius + 38.f < D.H-120.f ? P.Y+Radius+26 : P.Y-Radius-29;
-        const float LabelX = FMath::Clamp(float(P.X),110.f,D.W-110.f);
+        const float LabelX = FMath::Clamp(float(P.X),124.f,D.W-124.f);
         const float Dist = FVector::Dist(Pawn.GetActorLocation(),Contact.GetActorLocation())*.01f;
-        D.Box(LabelX-96,LabelY-14,192,28,Alpha(Ink,.79f));
-        D.Label(Contact.DisplayName,LabelX-86,LabelY-2,16,Amber,EAlign::Left,113);
-        D.Label(FString::Printf(TEXT("%.0f m"),Dist),LabelX+86,LabelY-2,16,Ice,EAlign::Right,53);
-        D.Meter(LabelX-96,LabelY+12,94,4,1,Contact.CurrentShield/FMath::Max(1.f,Contact.MaxShield),Cyan);
-        D.Meter(LabelX+2,LabelY+12,94,4,1,Contact.CurrentHull/FMath::Max(1.f,Contact.MaxHull),Coral);
+        const float DeltaZM = (Contact.GetActorLocation().Z - Pawn.GetActorLocation().Z) * 0.01f;
+        const bool bShowDeltaZ = FMath::Abs(DeltaZM) >= 3.f;
+        const float HalfW = 114.f;
+        D.Box(LabelX-HalfW,LabelY-14,HalfW*2.f,28,Alpha(Ink,.80f));
+        D.Label(Contact.DisplayName,LabelX-HalfW+10.f,LabelY-2,16,Amber,EAlign::Left,106);
+        if (bShowDeltaZ)
+        {
+            const FLinearColor ZColor = DeltaZM > 0.f ? Cyan : Amber;
+            D.Label(FString::Printf(TEXT("%+d m"), FMath::RoundToInt(DeltaZM)),
+                    LabelX+HalfW-60.f,LabelY-2,14,ZColor,EAlign::Right,44);
+        }
+        D.Label(FString::Printf(TEXT("%.0f m"),Dist),LabelX+HalfW-10.f,LabelY-2,16,Ice,EAlign::Right,52);
+        D.Meter(LabelX-HalfW,LabelY+12,HalfW-2.f,4,1,Contact.CurrentShield/FMath::Max(1.f,Contact.MaxShield),Cyan);
+        D.Meter(LabelX+2.f,LabelY+12,HalfW-2.f,4,1,Contact.CurrentHull/FMath::Max(1.f,Contact.MaxHull),Coral);
 
         FVector2D Lead;
         if (Project(D,PC,Pawn.ComputeLeadPoint(&Contact),Lead))
@@ -64,38 +91,87 @@ namespace FlightDisplay
 
     static void Incoming(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const FRotator& View)
     {
-        const AFighterProjectile* Threat = nullptr;
-        float Nearest = 19000.f;
-        for (TActorIterator<AFighterProjectile> It(Pawn.GetWorld()); It; ++It)
+        struct FThreatEntry
         {
-            if (!It->Tracks(&Pawn)) continue;
-            const float Dist = FVector::Dist(Pawn.GetActorLocation(),It->GetActorLocation());
-            if (Dist < Nearest)
+            const AFighterProjectile* Round = nullptr;
+            float Dist = 19000.f;
+        };
+        FThreatEntry Top[3];
+        int32 Count = 0;
+
+        if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(Pawn.GetWorld()))
+        {
+            const FVector PilotLoc = Pawn.GetActorLocation();
+            for (const TWeakObjectPtr<AFighterProjectile>& WeakRound : Reg->GetHostileRounds())
             {
-                Threat = *It;
-                Nearest = Dist;
+                const AFighterProjectile* Round = WeakRound.Get();
+                if (!Round || !Round->Tracks(&Pawn)) continue;
+                const float Dist = FVector::Dist(PilotLoc, Round->GetActorLocation());
+                if (Dist >= 19000.f) continue;
+
+                // Maintain sorted top-3 closest threats.
+                int32 InsertAt = Count < 3 ? Count++ : -1;
+                if (InsertAt < 0 && Dist < Top[2].Dist)
+                {
+                    InsertAt = 2;
+                }
+                if (InsertAt >= 0)
+                {
+                    Top[InsertAt] = {Round, Dist};
+                    for (int32 K = InsertAt; K > 0 && Top[K].Dist < Top[K - 1].Dist; --K)
+                    {
+                        Swap(Top[K], Top[K - 1]);
+                    }
+                }
             }
         }
+
         FVector2D Center;
-        if (!Threat || !Project(D,PC,Pawn.GetActorLocation(),Center)) return;
-        const bool Rocket = Threat->GetRound() == EFlightRound::Rocket;
-        const FLinearColor Hue = Rocket ? Coral : Pink;
-        // A seeker can be behind the chase camera and still be closing.
-        const FVector Local = View.UnrotateVector(Threat->GetActorLocation()-Pawn.GetActorLocation());
-        const FVector2D Dir = FVector2D(Local.Y,-Local.Z).GetSafeNormal();
-        const float Bearing = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y,Dir.X));
+        if (Count == 0 || !Project(D,PC,Pawn.GetActorLocation(),Center)) return;
         const float Radius = Pawn.GetCameraStyle() == ECameraStyle::Tactical25D ? 62 : 92;
-        D.Arc(Center,Radius,Bearing-19,Bearing+19,Hue,3.f);
-        Chevron(D,Center+Dir*(Radius+15),Dir,13,Hue);
+
+        for (int32 I = Count - 1; I >= 0; --I)
+        {
+            const AFighterProjectile* Threat = Top[I].Round;
+            const bool Rocket = Threat->GetRound() == EFlightRound::Rocket;
+            const float AlphaScale = I == 0 ? 1.f : 0.70f;
+            const FLinearColor Hue = Alpha(Rocket ? Coral : Pink, AlphaScale);
+            // A seeker can be behind the chase camera and still be closing.
+            const FVector Local = View.UnrotateVector(Threat->GetActorLocation()-Pawn.GetActorLocation());
+            const FVector2D Dir = FVector2D(Local.Y,-Local.Z).GetSafeNormal();
+            const float Bearing = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y,Dir.X));
+            D.Arc(Center,Radius,Bearing-19,Bearing+19,Hue,I == 0 ? 3.f : 2.f);
+            Chevron(D,Center+Dir*(Radius+15),Dir,I == 0 ? 13.f : 10.f,Hue);
+        }
+
+        const bool PrimaryRocket = Top[0].Round->GetRound() == EFlightRound::Rocket;
+        const FLinearColor PrimaryHue = PrimaryRocket ? Coral : Pink;
         const float Y = FMath::Min(D.H-162.f,float(Center.Y)+Radius+36);
-        D.Box(Center.X-86,Y-14,172,28,Alpha(Ink,.86f));
-        D.Title(FString::Printf(TEXT("%s    %d m"),Rocket ? TEXT("ROCKET") : TEXT("SEEKER"),
-                FMath::RoundToInt(Nearest*.01f)),Center.X,Y,16,Hue,EAlign::Center);
+        D.Box(Center.X-92,Y-14,184,28,Alpha(Ink,.86f));
+        const FString Banner = Count > 1
+            ? FString::Printf(TEXT("%s x%d   %d m"), PrimaryRocket ? TEXT("ROCKET") : TEXT("SEEKER"),
+                              Count, FMath::RoundToInt(Top[0].Dist*.01f))
+            : FString::Printf(TEXT("%s    %d m"), PrimaryRocket ? TEXT("ROCKET") : TEXT("SEEKER"),
+                              FMath::RoundToInt(Top[0].Dist*.01f));
+        D.Title(Banner,Center.X,Y,16,PrimaryHue,EAlign::Center);
     }
 
-    static void Reticle(FDisplay& D, const AFighterPawn& Pawn)
+    static void Reticle(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC)
     {
-        const FVector2D P = Pawn.HasMouseAim() ? Pawn.GetAimCursorScreen()/D.Scale : FVector2D(D.W*.5f,D.H*.5f);
+        FVector2D P(D.W*.5f, D.H*.5f);
+        if (Pawn.HasMouseAim())
+        {
+            P = Pawn.GetAimCursorScreen() / D.Scale;
+        }
+        else
+        {
+            FVector2D Projected;
+            if (Project(D, PC, Pawn.GetAimWorldPointForHUD(), Projected))
+            {
+                P.X = FMath::Clamp(Projected.X, 40.0, double(D.W) - 40.0);
+                P.Y = FMath::Clamp(Projected.Y, 40.0, double(D.H) - 40.0);
+            }
+        }
         const float Hit = FMath::Clamp(Pawn.GetHitMarkerTimer()/.16f,0.f,1.f);
         for (float Angle : {0.f,90.f,180.f,270.f})
         {
@@ -119,20 +195,35 @@ namespace FlightDisplay
     {
         const float W = D.W, H = D.H;
         const FVector2D Center(W*.5f,H*.5f);
+        FVector Camera;
+        FRotator View;
+        PC.GetPlayerViewPoint(Camera,View);
+
         const float Flash = FMath::Clamp(Pawn.GetDamageFlashTimer()/.22f,0.f,1.f);
         if (Flash > 0)
         {
-            const FLinearColor Hot = Alpha(Coral,Flash*.46f);
+            float LeftW = 0.65f, RightW = 0.65f, TopW = 0.65f, BottomW = 0.65f;
+            const FVector HitDir = Pawn.GetLastDamageDirection();
+            if (!HitDir.IsNearlyZero())
+            {
+                const FVector Local = View.UnrotateVector(HitDir);
+                const FVector2D ScreenDir = FVector2D(Local.Y, -Local.Z).GetSafeNormal();
+                LeftW   = FMath::Lerp(0.28f, 1.15f, FMath::Clamp(-ScreenDir.X, 0.f, 1.f));
+                RightW  = FMath::Lerp(0.28f, 1.15f, FMath::Clamp( ScreenDir.X, 0.f, 1.f));
+                TopW    = FMath::Lerp(0.28f, 1.15f, FMath::Clamp(-ScreenDir.Y, 0.f, 1.f));
+                BottomW = FMath::Lerp(0.28f, 1.15f, FMath::Clamp( ScreenDir.Y, 0.f, 1.f));
+            }
             const FLinearColor Cold = Alpha(Coral,0.f);
-            D.Fade(0,0,102,H,Hot,Cold);
-            D.Fade(W-102,0,102,H,Cold,Hot);
-            D.Quad({0,0},{0,68},{W,68},{W,0},Hot,Cold);
-            D.Quad({0,H},{0,H-68},{W,H-68},{W,H},Hot,Cold);
+            D.Fade(0,0,108,H,Alpha(Coral,Flash*.46f*LeftW),Cold);
+            D.Fade(W-108,0,108,H,Cold,Alpha(Coral,Flash*.46f*RightW));
+            D.Quad({0,0},{0,72},{W,72},{W,0},Alpha(Coral,Flash*.46f*TopW),Cold);
+            D.Quad({0,H},{0,H-72},{W,H-72},{W,H},Alpha(Coral,Flash*.46f*BottomW),Cold);
         }
         // Mark the point directly below or above the pilot in tactical view.
+        const bool bTactical = Pawn.GetCameraStyle() == ECameraStyle::Tactical25D;
         const FVector Pilot = Pawn.GetActorLocation();
         FVector2D Level, Ship;
-        if (Pawn.GetCameraStyle() == ECameraStyle::Tactical25D && FMath::Abs(Pilot.Z) > 400.
+        if (bTactical && FMath::Abs(Pilot.Z) > 400.
             && Project(D,PC,Pilot,Ship) && Project(D,PC,FVector(Pilot.X,Pilot.Y,0.),Level))
         {
             const float Distance = FVector2D::Distance(Ship,Level);
@@ -145,9 +236,6 @@ namespace FlightDisplay
             D.Arc(Level,7,0,360,Hue,1.5f);
             D.Line(Level-FVector2D(14,0),Level+FVector2D(14,0),Hue,1.3f);
         }
-        FVector Camera;
-        FRotator View;
-        PC.GetPlayerViewPoint(Camera,View);
         const FVector Right = FRotationMatrix(View).GetUnitAxis(EAxis::Y);
         struct FEdge
         {
@@ -156,40 +244,63 @@ namespace FlightDisplay
             bool Locked = false;
         };
         FEdge Edges[36]{};
-        for (TActorIterator<AAIShip> It(Pawn.GetWorld()); It; ++It)
+        if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(Pawn.GetWorld()))
         {
-            if (It->bDestroyed || It->bArriving || It->bEscaped || It->bCutsceneShip) continue;
-            const bool Enemy = It->Faction != Pawn.GetFaction();
-            const bool Locked = *It == Pawn.GetLockedTarget();
-            const FVector World = It->GetActorLocation();
-            FVector2D P;
-            const bool Visible = Project(D,PC,World,P) && P.X > 26 && P.X < W-26 && P.Y > 26 && P.Y < H-26;
-            if (Visible)
+            for (const TWeakObjectPtr<AAIShip>& WeakShip : Reg->GetAllShips())
             {
-                FVector2D Extent;
-                const float Radius = Project(D,PC,World+Right*(It->GetShipLengthCm()*.53),Extent)
-                    ? FMath::Clamp(float(FVector2D::Distance(P,Extent))+6.f,16.f,98.f) : 25.f;
-                if (Locked)
+                const AAIShip* S = WeakShip.Get();
+                if (!S || S->bDestroyed || S->bArriving || S->bEscaped || S->bCutsceneShip) continue;
+                const bool Enemy = S->Faction != Pawn.GetFaction();
+                const bool Locked = S == Pawn.GetLockedTarget();
+                const FVector World = S->GetActorLocation();
+                FVector2D P;
+                const bool Visible = Project(D,PC,World,P) && P.X > 26 && P.X < W-26 && P.Y > 26 && P.Y < H-26;
+                if (Visible)
                 {
-                    TargetLock(D,Pawn,PC,**It,P,FMath::Max(23.f,Radius));
+                    FVector2D Extent;
+                    const float Radius = Project(D,PC,World+Right*(S->GetShipLengthCm()*.53),Extent)
+                        ? FMath::Clamp(float(FVector2D::Distance(P,Extent))+6.f,16.f,98.f) : 25.f;
+                    if (bTactical && (Locked || S->ShipKey == TEXT("twinboom")))
+                    {
+                        const FLinearColor StemHue = Locked ? Amber : Coral;
+                        ElevationStem(D, PC, World, P, StemHue, Locked ? 0.65f : 0.45f);
+                    }
+                    if (Locked)
+                    {
+                        TargetLock(D,Pawn,PC,*S,P,FMath::Max(23.f,Radius));
+                    }
+                    else
+                    {
+                        const FVector2D Mark = P-FVector2D(0,Radius+6.f);
+                        if (Enemy) Chevron(D,Mark,{0,1},8,Coral);
+                        else D.Diamond(Mark,4.2f,Cyan,1.6f);
+
+                        // Compact micro shield/hull bar on damaged or key/capital ships.
+                        const bool bDamaged = (S->CurrentShield + S->CurrentHull) < (S->MaxShield + S->MaxHull - 0.5f);
+                        const bool bKeyShip = S->bIsTransport || S->bIsCarrier || S->IsStationary() || S->GetShipLengthCm() > 4000.f;
+                        if (bDamaged || bKeyShip)
+                        {
+                            const float BarW = bKeyShip ? 44.f : 34.f;
+                            const float BarX = P.X - BarW * 0.5f;
+                            const float BarY = P.Y + Radius + 4.f;
+                            D.Box(BarX - 1.f, BarY - 1.f, BarW + 2.f, 8.f, Alpha(Ink, 0.72f));
+                            D.Meter(BarX, BarY, BarW, 2.5f, 1, S->CurrentShield / FMath::Max(1.f, S->MaxShield), Cyan);
+                            D.Meter(BarX, BarY + 3.5f, BarW, 2.5f, 1, S->CurrentHull / FMath::Max(1.f, S->MaxHull),
+                                    Enemy ? Coral : Mint);
+                        }
+                    }
                 }
-                else
+                else if (Enemy || Locked)
                 {
-                    const FVector2D Mark = P-FVector2D(0,Radius+6.f);
-                    if (Enemy) Chevron(D,Mark,{0,1},8,Coral);
-                    else D.Diamond(Mark,4.2f,Cyan,1.6f);
+                    const FVector Local = View.UnrotateVector(World-Camera);
+                    FVector2D Dir(Local.Y,-Local.Z);
+                    if (!Dir.Normalize()) Dir = FVector2D(0,1);
+                    const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y,Dir.X));
+                    FEdge& Edge = Edges[FMath::RoundToInt((Angle+180.f)/10.f)%36];
+                    if (!Edge.Count || Locked) Edge.Dir = Dir;
+                    Edge.Count++;
+                    Edge.Locked |= Locked;
                 }
-            }
-            else if (Enemy || Locked)
-            {
-                const FVector Local = View.UnrotateVector(World-Camera);
-                FVector2D Dir(Local.Y,-Local.Z);
-                if (!Dir.Normalize()) Dir = FVector2D(0,1);
-                const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y,Dir.X));
-                FEdge& Edge = Edges[FMath::RoundToInt((Angle+180.f)/10.f)%36];
-                if (!Edge.Count || Locked) Edge.Dir = Dir;
-                Edge.Count++;
-                Edge.Locked |= Locked;
             }
         }
         for (const FEdge& Edge : Edges)
@@ -204,6 +315,6 @@ namespace FlightDisplay
             if (Edge.Count > 1 || Edge.Locked) Chevron(D,P-V*9,V,10,Hue);
         }
         Incoming(D,Pawn,PC,View);
-        Reticle(D,Pawn);
+        Reticle(D,Pawn,PC);
     }
 }

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "SpaceEnvironment.generated.h"
 
+class UAudioComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
@@ -102,12 +103,14 @@ private:
     TObjectPtr<UInstancedStaticMeshComponent> Dust;
 
     UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> AmbientAudio;
+
+    UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> Rocks;
 
     struct FRock
     {
         FVector Centre;
-        FVector Offset;
         FVector Drift;
         FVector Spin;
         float SpinRate;

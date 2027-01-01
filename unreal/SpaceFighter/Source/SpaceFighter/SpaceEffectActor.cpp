@@ -14,6 +14,44 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+	TWeakObjectPtr<UMaterialInterface> CachedWarpMat;
+	TWeakObjectPtr<UMaterialInterface> CachedExpMat;
+	TWeakObjectPtr<UMaterialInterface> CachedRingMat;
+	TWeakObjectPtr<UMaterialInterface> CachedShieldMat;
+	TMap<TWeakObjectPtr<AActor>, TWeakObjectPtr<ASpaceEffectActor>> ActiveShieldRipples;
+	TArray<TWeakObjectPtr<ASpaceEffectActor>> ActiveLitEffects;
+
+	UMaterialInterface* GetCachedMaterial(TWeakObjectPtr<UMaterialInterface>& Slot, const TCHAR* Path)
+	{
+		if (UMaterialInterface* Existing = Slot.Get()) return Existing;
+		UMaterialInterface* Loaded = LoadObject<UMaterialInterface>(nullptr, Path);
+		Slot = Loaded;
+		return Loaded;
+	}
+
+	bool ClaimCombatLightSlot(ASpaceEffectActor* Effect)
+	{
+		if (!Effect || !Effect->GetWorld()) return false;
+		const UWorld* World = Effect->GetWorld();
+		int32 CountInWorld = 0;
+		for (int32 I = ActiveLitEffects.Num() - 1; I >= 0; --I)
+		{
+			ASpaceEffectActor* Item = ActiveLitEffects[I].Get();
+			if (!IsValid(Item))
+			{
+				ActiveLitEffects.RemoveAtSwap(I, 1, EAllowShrinking::No);
+				continue;
+			}
+			if (Item->GetWorld() == World) ++CountInWorld;
+		}
+		if (CountInWorld >= 10) return false;
+		ActiveLitEffects.Add(Effect);
+		return true;
+	}
+}
+
 ASpaceEffectActor::ASpaceEffectActor()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -60,11 +98,11 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 
 	if (EffectType == ESpaceEffectType::WarpFlash)
 	{
-		PeakIntensity = 150000.f * BaseScale;
+		PeakIntensity = ClaimCombatLightSlot(this) ? 150000.f * BaseScale : 0.f;
 		FlashLight->SetAttenuationRadius(9200.f * BaseScale);
 		CoreMesh->SetVisibility(false);
 		RingMesh->SetVisibility(true);
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WarpPortal.M_WarpPortal")))
+		if (UMaterialInterface* Mat = GetCachedMaterial(CachedWarpMat, TEXT("/Game/Materials/M_WarpPortal.M_WarpPortal")))
 		{
 			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, RingMesh);
 			MID->SetVectorParameterValue(TEXT("PortalColor"), Color);
@@ -73,19 +111,19 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 	}
 	else if (EffectType == ESpaceEffectType::ShipExplosion)
 	{
-		PeakIntensity = 120000.f * BaseScale;
+		PeakIntensity = ClaimCombatLightSlot(this) ? 120000.f * BaseScale : 0.f;
 		FlashLight->SetAttenuationRadius(8500.f * BaseScale);
 		CoreMesh->SetStaticMesh(RingMesh->GetStaticMesh());
 		CoreMesh->SetTranslucentSortPriority(1);
 		CoreMesh->SetRelativeScale3D(FVector(26.f * BaseScale, 26.f * BaseScale, 1.f));
 		BlastRoll = FRandomStream(GetUniqueID()).FRandRange(-PI, PI);
 		RingMesh->SetVisibility(true);
-		if (UMaterialInterface* ExpMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ExplosionCore.M_ExplosionCore")))
+		if (UMaterialInterface* ExpMat = GetCachedMaterial(CachedExpMat, TEXT("/Game/Materials/M_ExplosionCore.M_ExplosionCore")))
 		{
 			UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(ExpMat, CoreMesh);
 			CoreMesh->SetMaterial(0, CoreMID);
 		}
-		if (UMaterialInterface* RingMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ShockwaveRing.M_ShockwaveRing")))
+		if (UMaterialInterface* RingMat = GetCachedMaterial(CachedRingMat, TEXT("/Game/Materials/M_ShockwaveRing.M_ShockwaveRing")))
 		{
 			UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(RingMat, RingMesh);
 			RingMesh->SetMaterial(0, RingMID);
@@ -93,11 +131,11 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 	}
 	else if (EffectType == ESpaceEffectType::ShieldRipple)
 	{
-		PeakIntensity = 48000.f * BaseScale;
+		PeakIntensity = ClaimCombatLightSlot(this) ? 48000.f * BaseScale : 0.f;
 		FlashLight->SetAttenuationRadius(4200.f * BaseScale);
 		CoreMesh->SetRelativeScale3D(FVector(18.f * BaseScale));
 		RingMesh->SetVisibility(false);
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ShieldHit.M_ShieldHit")))
+		if (UMaterialInterface* Mat = GetCachedMaterial(CachedShieldMat, TEXT("/Game/Materials/M_ShieldHit.M_ShieldHit")))
 		{
 			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Mat, CoreMesh);
 			MID->SetVectorParameterValue(TEXT("ShieldColor"), Color);
@@ -107,6 +145,23 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 
 	UpdateVisuals(0.f);
 	SetLifeSpan(Duration + 0.08f);
+}
+
+void ASpaceEffectActor::RefreshShieldRipple(const FLinearColor& Color, float InScale, const FVector& ContactAxis)
+{
+	BaseScale = FMath::Max(0.25f, InScale);
+	Elapsed = 0.f;
+	Duration = 0.44f;
+	CoreMesh->SetRelativeScale3D(FVector(18.f * BaseScale));
+	FlashLight->SetLightColor(Color);
+	if (auto* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
+	{
+		MID->SetVectorParameterValue(TEXT("ShieldColor"), Color);
+		MID->SetVectorParameterValue(TEXT("Contact"), FLinearColor(ContactAxis));
+		MID->SetScalarParameterValue(TEXT("Life"), 0.f);
+	}
+	SetLifeSpan(Duration + 0.08f);
+	UpdateVisuals(0.f);
 }
 
 void ASpaceEffectActor::Tick(float DeltaTime)
@@ -251,14 +306,42 @@ void ASpaceEffectActor::SpawnHitSpark(UWorld* World, const FVector& Location, co
 void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color,
                                             float Scale, AActor* ShieldOwner, AActor* DamageCauser)
 {
+	FVector Axis = DamageCauser ? DamageCauser->GetActorLocation() - Location : FVector(.53, .81, 0);
+	if (Axis.IsNearlyZero() && DamageCauser) Axis = -DamageCauser->GetActorForwardVector();
+	Axis = (Axis.GetSafeNormal2D() + FVector::UpVector * .32).GetSafeNormal();
+
+	if (ShieldOwner)
+	{
+		// Coalesce repeated hits onto one active ripple per ship instead of stacking actors/lights.
+		if (TWeakObjectPtr<ASpaceEffectActor>* Existing = ActiveShieldRipples.Find(ShieldOwner))
+		{
+			if (ASpaceEffectActor* Live = Existing->Get(); IsValid(Live))
+			{
+				Live->SetActorLocation(ShieldOwner->GetActorLocation());
+				Live->RefreshShieldRipple(Color, Scale, Axis);
+				UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+				return;
+			}
+			ActiveShieldRipples.Remove(ShieldOwner);
+		}
+		if (ActiveShieldRipples.Num() > 64)
+		{
+			for (auto It = ActiveShieldRipples.CreateIterator(); It; ++It)
+			{
+				if (!It.Key().IsValid() || !It.Value().IsValid()) It.RemoveCurrent();
+			}
+		}
+	}
+
 	if (auto* Ripple = SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple,
 	                                      Color, Scale, .44f))
 	{
 		Ripple->ProtectedShip = ShieldOwner;
-		if (ShieldOwner) Ripple->AddTickPrerequisiteActor(ShieldOwner);
-		FVector Axis = DamageCauser ? DamageCauser->GetActorLocation() - Location : FVector(.53, .81, 0);
-		if (Axis.IsNearlyZero() && DamageCauser) Axis = -DamageCauser->GetActorForwardVector();
-		Axis = (Axis.GetSafeNormal2D() + FVector::UpVector * .32).GetSafeNormal();
+		if (ShieldOwner)
+		{
+			Ripple->AddTickPrerequisiteActor(ShieldOwner);
+			ActiveShieldRipples.Add(ShieldOwner, Ripple);
+		}
 		if (auto* MID = Cast<UMaterialInstanceDynamic>(Ripple->CoreMesh->GetMaterial(0)))
 		{
 			MID->SetVectorParameterValue(TEXT("Contact"), FLinearColor(Axis));

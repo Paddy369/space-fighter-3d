@@ -1,6 +1,7 @@
 #include "SpacePowerup.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "CombatRegistry.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -101,6 +102,24 @@ void ASpacePowerup::InitPowerup(EPowerupType InType, const FVector& VictimVeloci
 	GlowLight->SetLightColor(Color);
 }
 
+void ASpacePowerup::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+	{
+		Reg->RegisterPowerup(this);
+	}
+}
+
+void ASpacePowerup::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+	{
+		Reg->UnregisterPowerup(this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ASpacePowerup::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -114,16 +133,31 @@ void ASpacePowerup::Tick(float DeltaTime)
 
 	FVector Loc = GetActorLocation() + DriftVelocity * Dt;
 	Loc.Z = 0.f;
-	constexpr float Bound = 52000.f;
+	constexpr float Bound = 95000.f;
 	if (Loc.X < -Bound) { Loc.X = -Bound; DriftVelocity.X = FMath::Abs(DriftVelocity.X); }
 	else if (Loc.X > Bound) { Loc.X = Bound; DriftVelocity.X = -FMath::Abs(DriftVelocity.X); }
 	if (Loc.Y < -Bound) { Loc.Y = -Bound; DriftVelocity.Y = FMath::Abs(DriftVelocity.Y); }
 	else if (Loc.Y > Bound) { Loc.Y = Bound; DriftVelocity.Y = -FMath::Abs(DriftVelocity.Y); }
+
+	AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+	float Dist2DToPlayer = TNumericLimits<float>::Max();
+	if (Player && !Player->bDestroyed && !Player->IsInCutscene())
+	{
+		const FVector PlayerLoc = Player->GetActorLocation();
+		Dist2DToPlayer = FVector::Dist2D(Loc, PlayerLoc);
+		// Gentle magnetic pull when flying close, working across full R/F altitude range.
+		if (Dist2DToPlayer < 3200.f && Dist2DToPlayer > 10.f && FMath::Abs(PlayerLoc.Z - Loc.Z) <= 4200.f)
+		{
+			const FVector PullDir = FVector(PlayerLoc.X - Loc.X, PlayerLoc.Y - Loc.Y, 0.f).GetSafeNormal();
+			Loc += PullDir * (2600.f * Dt);
+			Dist2DToPlayer = FVector::Dist2D(Loc, PlayerLoc);
+		}
+	}
 	SetActorLocation(Loc);
 
 	const bool bVisible = (Age < MaxLifetime - 4.f) || (FMath::Fmod(Age, 0.24f) < 0.14f);
 	CoreMesh->SetVisibility(bVisible);
-	GlowLight->SetVisibility(bVisible);
+	GlowLight->SetVisibility(bVisible && Dist2DToPlayer < 26000.f);
 	if (const auto* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		const FRotationMatrix View(Camera->GetCameraRotation());
@@ -132,10 +166,10 @@ void ASpacePowerup::Tick(float DeltaTime)
 		CoreMesh->SetRelativeLocation(FVector(0, 0, 116.f + 56.f * FMath::Sin(Age * 3.8f)));
 	}
 
-	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+	if (Player && !Player->bDestroyed && !Player->IsInCutscene())
 	{
-		if (!Player->bDestroyed && !Player->IsInCutscene() &&
-		    FVector::Dist(Loc, Player->GetActorLocation()) <= 1850.f)
+		const FVector PlayerLoc = Player->GetActorLocation();
+		if (Dist2DToPlayer <= 1850.f && FMath::Abs(PlayerLoc.Z - Loc.Z) <= 4200.f)
 		{
 			Player->ApplyPowerup(PowerupType);
 			if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)

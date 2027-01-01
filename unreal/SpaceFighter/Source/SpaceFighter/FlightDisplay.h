@@ -97,24 +97,44 @@ namespace FlightDisplay
 
         void Wrap(const FString& Value, float Size, float Width, TArray<FString>& Lines) const
         {
-            Value.ParseIntoArrayLines(Lines,true);
-            for (int32 I=Lines.Num()-1; I>=0; --I)
+            Lines.Reset();
+            TArray<FString> Paragraphs;
+            Value.ParseIntoArrayLines(Paragraphs, true);
+            const FSlateFontInfo MeasureFont = Font(EFace::Body, Size);
+            const float MaxPx = Width * Scale;
+            for (const FString& Para : Paragraphs)
             {
-                const FString& Line = Lines[I];
-                const FLabel Measure(FVector2D::ZeroVector,FStringView(Line),Font(EFace::Body,Size),Ice);
-                if (Measure.GetTextSize(1.f).X <= Width*Scale) continue;
-                // Split long transmissions at the space closest to the middle.
-                const int32 Middle = Line.Len()/2;
-                int32 Cut = Middle;
-                for (int32 K=0; K<Middle; ++K)
+                if (Para.IsEmpty())
                 {
-                    if (Line[Middle-K] == ' ') { Cut = Middle-K; break; }
-                    if (Line[Middle+K] == ' ') { Cut = Middle+K; break; }
+                    Lines.Add(FString());
+                    continue;
                 }
-                if (Line[Cut] != ' ') continue;
-                const FString Tail = Line.Mid(Cut+1);
-                Lines[I].LeftInline(Cut);
-                Lines.Insert(Tail,I+1);
+                TArray<FString> Words;
+                Para.ParseIntoArrayWS(Words);
+                if (Words.Num() == 0)
+                {
+                    Lines.Add(Para);
+                    continue;
+                }
+                FString Current = Words[0];
+                for (int32 WIdx = 1; WIdx < Words.Num(); ++WIdx)
+                {
+                    const FString Candidate = Current + TEXT(" ") + Words[WIdx];
+                    const FLabel Measure(FVector2D::ZeroVector, FStringView(Candidate), MeasureFont, Ice);
+                    if (Measure.GetTextSize(1.f).X <= MaxPx)
+                    {
+                        Current = Candidate;
+                    }
+                    else
+                    {
+                        Lines.Add(MoveTemp(Current));
+                        Current = Words[WIdx];
+                    }
+                }
+                if (!Current.IsEmpty())
+                {
+                    Lines.Add(MoveTemp(Current));
+                }
             }
         }
 

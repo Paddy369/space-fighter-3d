@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "GameConfig.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -499,18 +500,24 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 		MasterVolume = FMath::Clamp(FMath::RoundToFloat((MasterVolume + Step * 0.10f) * 10.f) * 0.1f, 0.0f, 1.0f);
 		break;
 	case 1:
-		bDefaultChaseCamera = !bDefaultChaseCamera;
+	{
+		ECameraStyle Current = GetPreferredCameraStyle();
+		AFighterPawn* LivePawn = nullptr;
 		if (UWorld* World = GetWorld())
 		{
 			if (APlayerController* PC = World->GetFirstPlayerController())
 			{
-				if (AFighterPawn* Pawn = Cast<AFighterPawn>(PC->GetPawn()))
-				{
-					Pawn->SetCameraStyle(GetPreferredCameraStyle());
-				}
+				LivePawn = Cast<AFighterPawn>(PC->GetPawn());
+				if (LivePawn) Current = LivePawn->GetCameraStyle();
 			}
 		}
+		bDefaultChaseCamera = (Current != ECameraStyle::ActionChase);
+		if (LivePawn)
+		{
+			LivePawn->SetCameraStyle(GetPreferredCameraStyle());
+		}
 		break;
+	}
 	case 2:
 		TacticalZoomScale = FMath::Clamp(FMath::RoundToFloat((TacticalZoomScale + Step * 0.10f) * 20.f) * 0.05f, 0.65f, 2.20f);
 		ApplyLiveSettingsToPawn();
@@ -759,6 +766,23 @@ void USpaceMenuSubsystem::UpdatePauseMenu(APlayerController& PC)
 		if (bClick && FooterReset.IsInside(MenuCursor))
 		{
 			ResetDefaultOptions();
+			return;
+		}
+		if (bClick && FooterReload.IsInside(MenuCursor))
+		{
+			FSpaceGameConfig::Reload();
+			if (UWorld* World = GetWorld())
+			{
+				if (APlayerController* FirstPC = World->GetFirstPlayerController())
+				{
+					if (AFighterPawn* Pawn = Cast<AFighterPawn>(FirstPC->GetPawn()))
+					{
+						Pawn->ApplyConfig();
+					}
+				}
+			}
+			const int32 Files = FSpaceGameConfig::GetLoadedConfigPaths().Num();
+			ConfigStatusBanner = FString::Printf(TEXT("RELOADED %d CONFIG FILE%s"), Files, Files == 1 ? TEXT("") : TEXT("S"));
 			return;
 		}
 		if (Pressed(EKeys::Down) || Pressed(EKeys::MouseScrollDown))

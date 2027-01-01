@@ -4,6 +4,8 @@
 #include "AIShip.h"
 #include "BattleAudio.h"
 #include "BattleVFX.h"
+#include "CombatRegistry.h"
+#include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
@@ -121,12 +123,17 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 		Collision->SetCollisionObjectType(FlightCombat::PlayerRoundChannel());
 		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 		Collision->SetCollisionResponseToChannel(FlightCombat::HostileRoundChannel(), ECR_Block);
+		SetLifeSpan(2.15f);
 	}
 	else if (InFaction == EShipFaction::Terran)
 	{
 		Collision->SetCollisionObjectType(FlightCombat::HostileRoundChannel());
 		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 		Collision->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
+		if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+		{
+			Reg->RegisterHostileRound(this);
+		}
 	}
 	else
 	{
@@ -135,9 +142,9 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	}
 
 	Collision->SetSphereRadius(95.f * FMath::Clamp(BoltScale, 0.7f, 2.2f));
-	// Keep local coloured bounce on weapons without lighting every distant round.
+	// Avoid dynamic point light storms in 50+ ship battles: only heavy player salvos cast dynamic bounce light.
 	BoltLight->SetLightColor(ActiveColor, false);
-	BoltLight->SetIntensity((bPlayerOwned || BoltScale > 1.2f) ? 18500.f * BoltScale : 0.f);
+	BoltLight->SetIntensity((bPlayerOwned && ShotStyle == EShotStyle::Salvo) ? 16000.f * BoltScale : 0.f);
 
 	NominalSpeed = FMath::Max(100.f, InitialVelocity.Size());
 	RocketYawDeg = InitialVelocity.Rotation().Yaw;
@@ -145,6 +152,7 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 
 	if (Movement)
 	{
+		Movement->MaxSpeed = FMath::Max(32000.f, NominalSpeed * 1.5f);
 		Movement->Velocity = InitialVelocity;
 	}
 	SetActorRotation(InitialVelocity.Rotation());
@@ -159,15 +167,28 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	}
 }
 
+void AFighterProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+	{
+		Reg->UnregisterHostileRound(this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void AFighterProjectile::InitTwinBeam(UStaticMeshComponent& Hull, FName Socket, FVector Direction,
                                       FLinearColor Color, float DamagePerSecond)
 {
 	BeamHull = &Hull;
 	BeamSocket = Socket;
-	LocalBeamDir = GetOwner()->GetActorQuat().UnrotateVector(Direction);
-	AddTickPrerequisiteActor(GetOwner());
+	AActor* Shooter = GetOwner();
+	EShipFaction BeamFaction = EShipFaction::Terran;
+	if (const AFighterPawn* Pilot = Cast<AFighterPawn>(Shooter)) BeamFaction = Pilot->GetFaction();
+	else if (const AAIShip* Ship = Cast<AAIShip>(Shooter)) BeamFaction = Ship->Faction;
+	LocalBeamDir = Shooter->GetActorQuat().UnrotateVector(Direction);
+	AddTickPrerequisiteActor(Shooter);
 	SetLifeSpan(0.f);
-	InitProjectile(GetOwner(), Direction, Color, EShipFaction::Terran, DamagePerSecond, 1.25f, EShotStyle::TwinLaser);
+	InitProjectile(Shooter, Direction, Color, BeamFaction, DamagePerSecond, 1.25f, EShotStyle::TwinLaser);
 	Movement->StopMovementImmediately();
 	Movement->Deactivate();
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -189,12 +210,17 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	const FVector Tip = BeamHull->GetSocketLocation(BeamSocket);
 	const FVector Dir = Shooter->GetActorQuat().RotateVector(LocalBeamDir);
 	SetActorLocationAndRotation(Tip, Dir.Rotation());
+	if (UAudioComponent* Audio = BeamAudio.Get())
+	{
+		UBattleAudio::UpdateTwinBeamAudio(Audio, Tip, Pilot != nullptr);
+	}
 	const float BeamRange = FlightCombat::GetTwinLaserRange();
 	const float BeamDuration = FlightCombat::GetTwinLaserDuration();
 	BeamEnd = Tip + Dir * BeamRange;
+	const EShipFaction TargetFaction = SourceFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	FHitResult Hit;
 	FCollisionObjectQueryParams Objects;
-	Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(EShipFaction::Katuri));
+	Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(TargetFaction));
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(TwinBeam), false, Shooter);
 	GetWorld()->SweepSingleByObjectType(Hit, Tip, BeamEnd, FQuat::Identity, Objects,
 	                                    FCollisionShape::MakeSphere(75.f), Query);
@@ -270,18 +296,22 @@ void AFighterProjectile::Tick(float Dt)
 	if (bPlayerOwned)
 	{
 		const float MyRadius = GetCollisionRadius();
-		for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
+		if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 		{
-			AFighterProjectile* Other = *It;
-			if (!CanIntercept(Other)) continue;
-			const FVector OtherCur = Other->GetActorLocation();
-			FVector ImpactLoc;
-			if (FlightCombat::SegmentsCross(PrevLocation, CurLocation,
-			                                  Other->PrevLocation, OtherCur,
-			                                  MyRadius + Other->GetCollisionRadius(), ImpactLoc))
+			TArray<AFighterProjectile*> NearbyRounds;
+			Reg->QueryHostileRoundsInSegment(PrevLocation, CurLocation, MyRadius + 160.f, NearbyRounds);
+			for (AFighterProjectile* Other : NearbyRounds)
 			{
-				ResolveInterception(Other, ImpactLoc);
-				return;
+				if (!CanIntercept(Other)) continue;
+				const FVector OtherCur = Other->GetActorLocation();
+				FVector ImpactLoc;
+				if (FlightCombat::SegmentsCross(PrevLocation, CurLocation,
+				                                  Other->PrevLocation, OtherCur,
+				                                  MyRadius + Other->GetCollisionRadius(), ImpactLoc))
+				{
+					ResolveInterception(Other, ImpactLoc);
+					return;
+				}
 			}
 		}
 	}

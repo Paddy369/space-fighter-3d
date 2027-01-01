@@ -1,6 +1,7 @@
 #include "FlightDisplay.h"
 
 #include "AIShip.h"
+#include "CombatRegistry.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FlightCombat.h"
@@ -11,11 +12,26 @@
 
 namespace FlightDisplay
 {
+    static float ResolveRadarRange(const AFighterPawn& Pawn, const AMissionOneDirector* M)
+    {
+        switch (Pawn.GetRadarZoomMode())
+        {
+            case 1: return 62000.f;
+            case 2: return 120000.f;
+            case 3: return 160000.f;
+            default:
+                if (!M) return 62000.f;
+                if (M->CurrentMission >= 11) return 160000.f;
+                if (M->CurrentMission == 2 || M->CurrentMission >= 6) return 120000.f;
+                return 62000.f;
+        }
+    }
+
     static void Scanner(FDisplay& D, const AFighterPawn& Pawn, const AMissionOneDirector* M)
     {
         const float Time = Pawn.GetWorld()->GetTimeSeconds();
         const FVector2D C(D.W-130,D.H-143);
-        constexpr float Range = 62000.f;
+        const float Range = ResolveRadarRange(Pawn, M);
         constexpr float R = 91.f;
         const FLinearColor Grid = Alpha(Cyan,.24f);
         D.Disc(C,R+11,Alpha(Panel,.95f),Alpha(Ink,.79f));
@@ -66,40 +82,82 @@ namespace FlightDisplay
                 if (!It->bDestroyed) D.Diamond(Plot(It->GetActorLocation()),6,Amber,2);
             }
         }
-        for (TActorIterator<AAIShip> It(Pawn.GetWorld()); It; ++It)
+        if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(Pawn.GetWorld()))
         {
-            if (It->bDestroyed || It->bArriving || It->bEscaped || It->bCutsceneShip) continue;
-            const FVector2D P = Plot(It->GetActorLocation());
-            const bool Enemy = It->Faction != Pawn.GetFaction();
-            const bool Locked = *It == Pawn.GetLockedTarget();
-            const FLinearColor Hue = Locked ? Amber : Enemy ? Coral : Cyan;
-            if (It->IsStationary())
+            for (const TWeakObjectPtr<AAIShip>& WeakShip : Reg->GetAllShips())
             {
-                D.Box(P.X-4,P.Y-4,8,8,Hue);
-                D.Arc(P,7,0,360,Hue,1.2f);
+                const AAIShip* S = WeakShip.Get();
+                if (!S || S->bDestroyed || S->bArriving || S->bEscaped || S->bCutsceneShip) continue;
+                const FVector ShipLoc = S->GetActorLocation();
+                const FVector2D P = Plot(ShipLoc);
+                const bool Enemy = S->Faction != Pawn.GetFaction();
+                const bool Locked = S == Pawn.GetLockedTarget();
+                const FLinearColor Hue = Locked ? Amber : Enemy ? Coral : Cyan;
+                if (S->IsStationary())
+                {
+                    D.Box(P.X-4,P.Y-4,8,8,Hue);
+                    D.Arc(P,7,0,360,Hue,1.2f);
+                }
+                else if (S->bIsTransport)
+                {
+                    D.Diamond(P,5.6f,Enemy ? Amber : Mint,2.4f);
+                    D.Diamond(P,2.2f,Enemy ? Amber : Mint,1.3f);
+                }
+                else if (S->bIsCarrier)
+                {
+                    D.Diamond(P,5.2f,Hue,2.1f);
+                    D.Arc(P,7.2f,0,360,Alpha(Hue,0.85f),1.25f);
+                }
+                else if (S->GetShipLengthCm() > 3800.f)
+                {
+                    if (Enemy)
+                    {
+                        D.Tri(P+FVector2D(0,-6.4),P+FVector2D(-5.4,4.8),P+FVector2D(5.4,4.8),Hue);
+                        D.Diamond(P,2.2f,Ice,1.2f);
+                    }
+                    else
+                    {
+                        D.Diamond(P,5.2f,Hue,2.2f);
+                        D.Box(P.X-2.f,P.Y-2.f,4.f,4.f,Ice);
+                    }
+                }
+                else if (Enemy)
+                {
+                    D.Tri(P+FVector2D(0,-4.4),P+FVector2D(-3.6,3.4),P+FVector2D(3.6,3.4),Hue);
+                }
+                else
+                {
+                    D.Diamond(P,3.2f,Hue,1.55f);
+                }
+
+                // Small elevation tick for ships > 10 m above or below the pilot.
+                const float DZ = ShipLoc.Z - Origin.Z;
+                if (FMath::Abs(DZ) > 1000.f)
+                {
+                    const FVector2D TickCenter = P + FVector2D(6.5f, DZ > 0.f ? -3.5f : 3.5f);
+                    const float DirY = DZ > 0.f ? -2.2f : 2.2f;
+                    const FLinearColor TickHue = DZ > 0.f ? Cyan : Amber;
+                    D.Line(TickCenter + FVector2D(-2.2f, -DirY * 0.5f), TickCenter + FVector2D(0.f, DirY), TickHue, 1.2f);
+                    D.Line(TickCenter + FVector2D( 2.2f, -DirY * 0.5f), TickCenter + FVector2D(0.f, DirY), TickHue, 1.2f);
+                }
+                if (Locked) D.Arc(P,9.5f,0,360,Amber,1.45f);
             }
-            else if (It->bIsTransport)
+            for (const TWeakObjectPtr<ASpacePowerup>& WeakPickup : Reg->GetPowerups())
             {
-                D.Diamond(P,5.6f,Enemy ? Amber : Mint,2.4f);
-                D.Diamond(P,2.2f,Enemy ? Amber : Mint,1.3f);
+                const ASpacePowerup* Pickup = WeakPickup.Get();
+                if (!Pickup) continue;
+                const FVector2D P = Plot(Pickup->GetActorLocation());
+                D.Disc(P,3.9f,Ice,Alpha(Amber,.62f+.36f*FMath::Sin(Time*11)));
             }
-            else if (Enemy)
-            {
-                D.Tri(P+FVector2D(0,-5),P+FVector2D(-4.2,3.8),P+FVector2D(4.2,3.8),Hue);
-            }
-            else D.Diamond(P,3.5f,Hue,1.7f);
-            if (Locked) D.Arc(P,9,0,360,Amber,1.45f);
-        }
-        for (TActorIterator<ASpacePowerup> It(Pawn.GetWorld()); It; ++It)
-        {
-            const FVector2D P = Plot(It->GetActorLocation());
-            D.Disc(P,3.9f,Ice,Alpha(Amber,.62f+.36f*FMath::Sin(Time*11)));
         }
         const FVector Fwd = Pawn.GetActorForwardVector();
         const FVector2D Nose(Fwd.Y,-Fwd.X), Wing(Fwd.X,Fwd.Y);
         D.Disc(C,9,Ink,Alpha(Ink,.05f));
         D.Tri(C+Nose*8,C-Nose*4+Wing*4,C-Nose*4-Wing*4,Ice);
-        D.Label(TEXT("RADAR     /     620 m"),C.X,D.H-25,15,Ice,EAlign::Center);
+        const FString RangeText = Range >= 100000.f
+            ? FString::Printf(TEXT("RADAR   /   %.1f km  [N]"), Range * 0.00001f)
+            : FString::Printf(TEXT("RADAR   /   %.0f m  [N]"), Range * 0.01f);
+        D.Label(RangeText,C.X,D.H-25,15,Ice,EAlign::Center);
     }
 
     static void WeaponSymbol(FDisplay& D, FVector2D C, int32 Index, FLinearColor Hue)

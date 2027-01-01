@@ -9,9 +9,9 @@
 
 namespace
 {
-    // Project the six faces of a cube onto one noisy radial surface. Sampling
-    // in 3D keeps both the silhouette and the normals continuous at the seams.
-    void CarveRock(UProceduralMeshComponent& Rock, FRandomStream& Random, int32 Steps)
+    // Append one carved asteroid into a shared cluster mesh (reduces 100 draw calls to 20).
+    void AppendRock(TArray<FVector>& Vertices, TArray<FVector>& Normals, TArray<int32>& Indices,
+                    FRandomStream& Random, int32 Steps, const FVector& Offset, const FVector& Scale)
     {
         const FVector Seed = Random.VRand() * 157.;
         const FVector Pit = Random.VRand();
@@ -25,8 +25,7 @@ namespace
                                + .065 * FMath::PerlinNoise3D(N*8.3+Seed);
             return N * (1. + Shape + Bowl);
         };
-        TArray<FVector> Vertices, Normals;
-        TArray<int32> Indices;
+        const FVector InvScale(1. / FMath::Max(1., Scale.X), 1. / FMath::Max(1., Scale.Y), 1. / FMath::Max(1., Scale.Z));
         for (const FVector& Face : {FVector::UpVector, FVector::DownVector, FVector::RightVector,
                                     FVector::LeftVector, FVector::ForwardVector, FVector::BackwardVector})
         {
@@ -40,15 +39,14 @@ namespace
                     const FVector P = Face + U*(2.*I/Steps-1.) + V*(2.*J/Steps-1.);
                     const FVector DU = Surface(P+.04*U) - Surface(P-.04*U);
                     const FVector DV = Surface(P+.04*V) - Surface(P-.04*V);
-                    Normals.Add(FVector::CrossProduct(DU,DV).GetSafeNormal());
-                    const int32 A = Vertices.Add(Surface(P));
+                    Normals.Add((FVector::CrossProduct(DU,DV) * InvScale).GetSafeNormal());
+                    const int32 A = Vertices.Add(Surface(P) * Scale + Offset);
                     if (I == Steps || J == Steps) continue;
                     const int32 B = A + Steps + 1;
                     Indices.Append({A,B,A+1, A+1,B,B+1});
                 }
             }
         }
-        Rock.CreateMeshSection(0,Vertices,Indices,Normals,{},TArray<FColor>(),{},false);
     }
 
     // Tile around the viewer without dragging the field along with the camera.
@@ -68,23 +66,29 @@ void ASpaceEnvironment::BuildDebris()
                              Random.FRandRange(-17100,-9600));
         const FVector Drift(Random.FRandRange(-340,120),Random.FRandRange(240,680),0);
         const float Size = Random.FRandRange(850,2160);
+
+        // Batch all 5 rocks of each asteroid cluster into a single procedural mesh component.
+        auto* Cluster = NewObject<UProceduralMeshComponent>(this);
+        Cluster->SetupAttachment(Root);
+        Cluster->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Cluster->SetGenerateOverlapEvents(false);
+        Cluster->SetCastShadow(false);
+        Cluster->SetMaterial(0,MoonMesh->GetMaterial(0));
+
+        TArray<FVector> Vertices, Normals;
+        TArray<int32> Indices;
         for (int32 J=0; J<5; ++J)
         {
-            auto* Rock = NewObject<UProceduralMeshComponent>(this);
-            Rock->SetupAttachment(Root);
-            Rock->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Rock->SetGenerateOverlapEvents(false);
-            Rock->SetCastShadow(false);
-            Rock->SetMaterial(0,MoonMesh->GetMaterial(0));
-            CarveRock(*Rock,Random,J == 0 ? 13 : 5);
             const float Radius = Size * (J == 0 ? 1.f : Random.FRandRange(.09f,.38f));
-            Rock->SetWorldScale3D(FVector(1.,Random.FRandRange(.56,.92),Random.FRandRange(.55,.88))*Radius);
-            Rock->RegisterComponent();
-            Rocks.Add(Rock);
+            const FVector Scale = FVector(1.,Random.FRandRange(.56,.92),Random.FRandRange(.55,.88)) * Radius;
             const FVector Offset = J == 0 ? FVector::ZeroVector :
                 FVector(Random.FRandRange(-2200,2200), (J%2 ? 1 : -1)*(Size+J*1050), Random.FRandRange(-1200,1200));
-            Belt.Add({Centre, Offset, Drift, Random.VRand(), static_cast<float>(Random.FRandRange(.06f,.23f))});
+            AppendRock(Vertices, Normals, Indices, Random, J == 0 ? 11 : 4, Offset, Scale);
         }
+        Cluster->CreateMeshSection(0,Vertices,Indices,Normals,{},TArray<FColor>(),{},false);
+        Cluster->RegisterComponent();
+        Rocks.Add(Cluster);
+        Belt.Add({Centre, Drift, Random.VRand(), static_cast<float>(Random.FRandRange(.06f,.23f))});
     }
 
     for (int32 I=0; I<720; ++I)
@@ -108,7 +112,7 @@ void ASpaceEnvironment::UpdateDebris(float Dt, const APlayerCameraManager& Eye)
         P.X = Origin.X + Wrap(P.X-Origin.X,120000.);
         P.Y = Origin.Y + Wrap(P.Y-Origin.Y,120000.);
         const FQuat Rotation(Piece.Spin, I*2.4 + DebrisTime*Piece.SpinRate);
-        Rocks[I]->SetWorldLocationAndRotation(P+Piece.Offset,Rotation);
+        Rocks[I]->SetWorldLocationAndRotation(P,Rotation);
     }
 
     // Ice grains in a much closer volume. Stretch along projected travel

@@ -43,9 +43,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         APlayerController* PC = GetWorld()->GetFirstPlayerController();
         const float Height = Player->GetActorLocation().Z;
-        auto CrossPlane = [&]()
+        auto CrossPlane = [&](float ZHeight = 0.f)
         {
-            const FVector Start(-26000,0,0);
+            const FVector Start(-26000, 0, ZHeight);
             auto* Shot = GetWorld()->SpawnActor<AFighterProjectile>(Start, FRotator::ZeroRotator);
             Shot->InitProjectile(nullptr, FVector(10000,0,0), FLinearColor::Red, EShipFaction::Terran, 10.f);
             Shot->ConfigureRound(EFlightRound::Pulse, nullptr);
@@ -58,10 +58,18 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return Fail(TEXT("pilot exceeded altitude limit"));
         if (ReviewFramesLeft == 0)
         {
+            // Verify 3D hull overlap lets a pilot fly cleanly under a capital hull without phantom collision.
+            const FVector CapExt(5400.f, 2200.f, 950.f);
+            const FVector PilotExt(800.f, 650.f, 180.f);
+            if (FlightCombat::HullsOverlap3D(FVector(0, 0, 0), 0.f, CapExt, FVector(0, 0, -2000.f), PilotExt))
+                return Fail(TEXT("fly-under below capital hull falsely registered collision"));
+            if (!FlightCombat::HullsOverlap3D(FVector(0, 0, 0), 0.f, CapExt, FVector(3000.f, 0, 0), PilotExt))
+                return Fail(TEXT("same-plane hull contact failed to register collision"));
+
             Player->EnsureValidTarget();
             Key(EKeys::Tab, true);
             Key(EKeys::R, true);
-            CrossPlane();
+            CrossPlane(0.f);
             ++ReviewFramesLeft;
         }
         if (ReviewFramesLeft == 1 && ReviewTimeSum > 1.2f)
@@ -75,28 +83,38 @@ void AMissionOneDirector::CheckFlight(float Dt)
             Key(EKeys::R, false);
             ++ReviewFramesLeft;
         }
-        if (ReviewFramesLeft == 2 && ReviewTimeSum > 1.65f)
+        if (ReviewFramesLeft == 2 && ReviewTimeSum > 1.85f)
         {
-            if (Height < 600 || Height > 2400) return Fail(TEXT("release did not ease toward centre"));
+            if (FlightCombat::GetAutoReturnToPlane())
+            {
+                if (Height < 600 || Height > 2400) return Fail(TEXT("release did not ease toward centre"));
+            }
+            else
+            {
+                if (Height < 3400) return Fail(TEXT("pilot failed to hold climb altitude on release"));
+            }
             Key(EKeys::F, true);
-            CrossPlane();
+            CrossPlane(0.f);
             ++ReviewFramesLeft;
         }
-        if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.f)
+        if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.5f)
         {
             if (Height > -3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
             Key(EKeys::F, false);
             ++ReviewFramesLeft;
         }
-        if (ReviewFramesLeft == 4 && ReviewTimeSum > 6.1f)
+        if (ReviewFramesLeft == 4 && ReviewTimeSum > 4.25f)
         {
-            if (FMath::Abs(Height) > .1f) return Fail(TEXT("pilot failed to return to level flight"));
-            CrossPlane();
+            if (!FlightCombat::GetAutoReturnToPlane())
+            {
+                if (Height > -3400) return Fail(TEXT("pilot failed to hold dive altitude on release"));
+            }
+            CrossPlane(Height);
             ++ReviewFramesLeft;
         }
-        if (ReviewTimeSum < 7.f) return;
-        if (Player->CurrentShield >= Player->MaxShield) return Fail(TEXT("level control shot missed"));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, dive, release and level hit passed"));
+        if (ReviewTimeSum < 5.3f) return;
+        if (Player->CurrentShield >= Player->MaxShield) return Fail(TEXT("held-altitude control shot missed"));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, hold, dive, fly-under collision and control hit passed"));
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);
@@ -289,11 +307,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return Fail(TEXT("missing fire or premature victory"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f allies=%d jumped=%d kills=%d"),
             CurrentMission, ReviewTimeSum, Player->CurrentHull, GetAliveAlliesCount(), EscapedAllies, Kills);
-        // Count surviving non-stationary allies (stations do not carry over to the next mission).
+        // Count surviving non-stationary non-carrier-craft allies (stations and launched fighters do not bloat carry-over).
         int32 MobileSurvivors = 0;
         for (const auto& Ptr : AlliedShips)
         {
-            if (const AAIShip* S = Ptr.Get(); S && !S->bDestroyed && !S->bEscaped && !S->IsStationary())
+            if (const AAIShip* S = Ptr.Get(); S && !S->bDestroyed && !S->bEscaped && !S->IsStationary() && !S->bIsCarrierCraft)
                 MobileSurvivors++;
         }
         ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors;

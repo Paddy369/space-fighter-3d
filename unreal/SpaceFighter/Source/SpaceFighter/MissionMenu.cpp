@@ -1,8 +1,11 @@
 #include "MissionMenu.h"
 
+#include "FighterPawn.h"
+#include "FleetCheckpoint.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "MissionOneDirector.h"
 
 void AMissionOneDirector::OpenMissionMenu()
@@ -11,14 +14,56 @@ void AMissionOneDirector::OpenMissionMenu()
     UGameplayStatics::SetGamePaused(this, true);
     MissionSelection = CurrentMission;
     SavedMissions.Reset();
+    SavedRosterLabels.Reset();
+    auto FormatRoster = [](const TArray<FName>& Hulls) -> FString
+    {
+        if (Hulls.Num() == 0) return TEXT("Local forces only");
+        TMap<FName, int32> Counts;
+        for (const FName Key : Hulls) Counts.FindOrAdd(Key)++;
+        TArray<FString> Parts;
+        for (const auto& Pair : Counts)
+        {
+            const FShipSpec* Spec = FShipCatalog::Find(Pair.Key);
+            FString Label = Spec ? Spec->DisplayName : Pair.Key.ToString();
+            Label.RemoveFromStart(TEXT("Katuri "));
+            Label.RemoveFromStart(TEXT("Terran "));
+            Parts.Add(FString::Printf(TEXT("%dx %s"), Pair.Value, *Label));
+            if (Parts.Num() >= 4) break;
+        }
+        return FString::Join(Parts, TEXT(" · "));
+    };
     for (int32 I = 2; I <= MissionMenu::Count; ++I)
     {
-        if (Checkpoints.Contains(I) || UGameplayStatics::DoesSaveGameExist(FleetSlotPrefix + FString::FromInt(I), 0))
+        const TArray<FName>* Found = Checkpoints.Find(I);
+        TArray<FName> Loaded;
+        if (!Found)
+        {
+            const FString Slot = FleetSlotPrefix + FString::FromInt(I);
+            if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+            {
+                if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0)))
+                {
+                    Loaded = Save->Hulls;
+                    Found = &Loaded;
+                }
+            }
+        }
+        if (Found)
         {
             SavedMissions.Add(I);
+            SavedRosterLabels.Add(I, FormatRoster(*Found));
             if (bOpeningMenu) MissionSelection = I;
         }
     }
+}
+
+FString AMissionOneDirector::GetMissionRosterSummary(int32 Number) const
+{
+    if (const FString* Summary = SavedRosterLabels.Find(Number))
+    {
+        return *Summary;
+    }
+    return TEXT("Local forces only");
 }
 
 void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
@@ -33,7 +78,12 @@ void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
     }
     if (bLaunch)
     {
-        Score = Kills = 0;
+        Score = Kills = PlayerKills = 0;
+        bHasAmmoSnapshot = false;
+        if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+        {
+            Player->ResetWeaponLoadout();
+        }
         StartMission(Selection);
     }
 }
@@ -53,8 +103,22 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);
+    if (bOpeningMenu)
+    {
+        if (Click && OpenOptions.IsInside(MenuCursor))
+        {
+            MissionSelection = 0;
+            if (Menu) Menu->OpenPauseMenu(EPauseMenuTab::Options);
+            return;
+        }
+        if (Click && OpenQuit.IsInside(MenuCursor))
+        {
+            UKismetSystemLibrary::QuitGame(GetWorld(), &PC, EQuitPreference::Quit, false);
+            return;
+        }
+    }
     if (bMissionKey || Pressed(EKeys::Escape) || Pressed(EKeys::RightMouseButton) ||
-        (Click && Back.IsInside(MenuCursor)))
+        (!bOpeningMenu && Click && Back.IsInside(MenuCursor)))
     {
         if (!bOpeningMenu) CloseMissionMenu(false);
         return;
@@ -71,7 +135,21 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
         MissionSelection = (MissionSelection + Count - 2) % Count + 1;
     if (Click)
     {
+        const double Now = FPlatformTime::Seconds();
         for (int32 I = 1; I <= Count; ++I)
-            if (Row(I).IsInside(MenuCursor)) MissionSelection = I;
+        {
+            if (Row(I).IsInside(MenuCursor))
+            {
+                if (MissionSelection == I && LastMenuClickMission == I && (Now - LastMenuClickTime) < 0.42)
+                {
+                    CloseMissionMenu(true);
+                    return;
+                }
+                MissionSelection = I;
+                LastMenuClickMission = I;
+                LastMenuClickTime = Now;
+                break;
+            }
+        }
     }
 }

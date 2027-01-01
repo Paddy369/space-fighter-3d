@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ShipCatalog.h"
 #include "TargetShip.generated.h"
 
 class UPointLightComponent;
@@ -33,6 +34,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Target")
 	void ResetTarget();
 
+	void SetTargetFaction(EShipFaction OpposingFaction);
+
 	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	                         AController* EventInstigator, AActor* DamageCauser) override;
 
@@ -45,6 +48,7 @@ private:
 	void SpawnDestructionBurst() const;
 
 	FTransform InitialTransform;
+	EShipFaction TargetFaction = EShipFaction::Katuri;
 	float HitFlashTimer = 0.f;
 
 	UPROPERTY()

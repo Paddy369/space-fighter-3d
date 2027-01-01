@@ -123,7 +123,8 @@ namespace PauseMenuLayout
 	}
 
 	inline const FBox2D HeaderBack({415.f, -335.f}, {600.f, -279.f});
-	inline const FBox2D FooterReset({-596.f, 272.f}, {-320.f, 326.f});
+	inline const FBox2D FooterReset({-596.f, 272.f}, {-350.f, 326.f});
+	inline const FBox2D FooterReload({-330.f, 272.f}, {-70.f, 326.f});
 	inline const FBox2D FooterBack({370.f, 272.f}, {596.f, 326.f});
 }
 
@@ -177,6 +178,7 @@ public:
 	int32 GetListeningAction() const { return ListeningAction; }
 	FVector2D GetMenuCursor() const { return MenuCursor; }
 	FString GetOptionValueText(int32 OptionIndex) const;
+	FString GetConfigStatusBanner() const { return ConfigStatusBanner; }
 	static const TCHAR* GetOptionTitle(int32 OptionIndex);
 	static const TCHAR* GetOptionDescription(int32 OptionIndex);
 	float GetSmoothedFps() const { return SmoothedFps; }
@@ -207,4 +209,5 @@ private:
 	FVector2D MenuCursor = FVector2D(-2000.0, -2000.0);
 	uint64 SuppressedFrame = 0;
 	float SmoothedFps = 60.f;
+	FString ConfigStatusBanner;
 };

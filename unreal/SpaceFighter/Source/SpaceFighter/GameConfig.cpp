@@ -125,6 +125,13 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 		{
 			if (ReadFloat(TEXT("PilotAltitude"), PilotAltitude, 200.f, 15000.f)) continue;
 			if (ReadFloat(TEXT("PilotClimbRate"), PilotClimbRate, 500.f, 30000.f)) continue;
+			if (Key.Equals(TEXT("AutoReturnToPlane"), ESearchCase::IgnoreCase))
+			{
+				bAutoReturnToPlane = Value.Equals(TEXT("true"), ESearchCase::IgnoreCase)
+					|| Value.Equals(TEXT("1"), ESearchCase::IgnoreCase)
+					|| Value.Equals(TEXT("yes"), ESearchCase::IgnoreCase);
+				continue;
+			}
 			if (ReadFloat(TEXT("FormationAltitude"), FormationAltitude, 0.f, 10000.f)) continue;
 			if (ReadFloat(TEXT("FriendlyElevationBias"), FriendlyElevationBias, -0.85f, 0.85f)) continue;
 			if (ReadFloat(TEXT("EnemyElevationBias"), EnemyElevationBias, -0.85f, 0.85f)) continue;
@@ -195,7 +202,13 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			else if (Key.Equals(TEXT("ExplosionScale"), ESearchCase::IgnoreCase)) Ov.ExplosionScale = FMath::Clamp(Parsed, 0.1f, 20.f);
 			else if (Key.Equals(TEXT("ContactDamage"), ESearchCase::IgnoreCase)) Ov.ContactDamage = FMath::Clamp(Parsed, 0.f, 5000.f);
 			else if (Key.Equals(TEXT("ModelScale"), ESearchCase::IgnoreCase)) Ov.ModelScale = FMath::Clamp(Parsed, 0.15f, 4.0f);
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("SpaceFighterConfig: unknown key [%s] %s in %s"), *Section, *Key, *Path);
+			}
+			continue;
 		}
+		UE_LOG(LogTemp, Warning, TEXT("SpaceFighterConfig: unknown key [%s] %s in %s"), *Section, *Key, *Path);
 	}
 
 	if (TargetCycleMaxCount < TargetCycleMinCount)

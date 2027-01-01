@@ -66,6 +66,9 @@ public:
 	bool bIsCarrier = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
+	bool bIsCarrierCraft = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
 	bool bIsBossOutpost = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
@@ -98,6 +101,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	bool bLastHitByPlayer = false;
 
+	float LastPlayerHitTime = -100.f;
+	float PlayerDamageDealt = 0.f;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	bool bDestroyed = false;
 
@@ -107,28 +113,35 @@ public:
 	void TriggerWarpOut();
 	void ForceExplode(bool bSplashEnemies = false);
 	FVector GetVelocityVector() const { return Velocity; }
+	FVector GetHullHalfExtents() const { return HullHalfExtents; }
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	float GetExplosionScale() const { return Spec.ExplosionScale; }
 	float GetContactDamage() const { return Spec.ContactDamage; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
+	bool WasCreditedToPlayer(float WorldTime) const;
 
 	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	                         AController* EventInstigator, AActor* DamageCauser) override;
 
 protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 
 private:
 	void AttachExhaust();
-	AActor* AcquireTarget() const;
+	AActor* AcquireTarget();
 	float NextFireDelay(float Low, float High) const;
 	void FireAt(AActor* Target);
 
 	FShipSpec Spec;
 	TArray<FName> WeaponSockets;
 	TArray<FName> BaySockets;
+	TArray<TWeakObjectPtr<AAIShip>> LaunchedWing;
+	TWeakObjectPtr<AActor> CachedTarget;
+	float RetargetTimer = 0.f;
 
 	FVector Velocity = FVector::ZeroVector;
+	FVector HullHalfExtents = FVector(700.f, 500.f, 180.f);
 	float FormationPhase = 0.f;
 	float FormationTime = 0.f;
 	float ShipLengthCm = 1400.f;

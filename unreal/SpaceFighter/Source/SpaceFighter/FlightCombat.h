@@ -12,20 +12,26 @@ namespace FlightCombat
 
     float GetPilotAltitude();
     float GetPilotClimbRate();
+    bool GetAutoReturnToPlane();
     float GetFormationAltitude();
     float GetTwinLaserDuration();
     float GetTwinLaserCycle();
     float GetTwinLaserRange();
 
-    // Limit climb speed even on a full reversal. Let go to settle more slowly.
+    // Hold chosen altitude when R/F is released (unless AutoReturnToPlane is enabled in config).
     inline float NextAltitude(float Height, int32 Direction, float Dt)
     {
         const float Limit = GetPilotAltitude();
-        const float Error = Limit * Direction - Height;
+        if (Direction == 0 && !GetAutoReturnToPlane())
+        {
+            return FMath::Clamp(Height, -Limit, Limit);
+        }
+        const float Target = Limit * Direction;
+        const float Error = Target - Height;
         const float Blend = 1.f - FMath::Exp(-(Direction ? 6.f : 2.15f) * Dt);
         const float Step = GetPilotClimbRate() * Dt;
         const float Next = Height + FMath::Clamp(Error * Blend, -Step, Step);
-        return FMath::Abs(Next - Limit * Direction) < 10.f ? Limit * Direction : Next;
+        return FMath::Abs(Next - Target) < 10.f ? Target : Next;
     }
 
     constexpr float TwinLaserDuration = 4.f;
@@ -50,13 +56,36 @@ namespace FlightCombat
     }
 
     // Configure symmetric hull-vs-round collision responses matching RS2 C1/C2 exclusions.
+    // Hull-vs-hull physical blocking is ignored so UCX bounding proxies never block flying
+    // closely over or under a ship; true 3D hull contact is checked with HullsOverlap3D.
     inline void ConfigureHullCollision(UPrimitiveComponent* Hull, EShipFaction Faction)
     {
         if (!Hull) return;
         Hull->SetCollisionObjectType(HullChannel(Faction));
         const bool bKaturi = (Faction == EShipFaction::Katuri);
+        Hull->SetCollisionResponseToChannel(HullChannel(EShipFaction::Katuri), ECR_Ignore);
+        Hull->SetCollisionResponseToChannel(HullChannel(EShipFaction::Terran), ECR_Ignore);
         Hull->SetCollisionResponseToChannel(PlayerRoundChannel(), bKaturi ? ECR_Ignore : ECR_Block);
         Hull->SetCollisionResponseToChannel(HostileRoundChannel(), bKaturi ? ECR_Block : ECR_Ignore);
+    }
+
+    // Tight 3D oriented ellipsoid hull-contact check so pilots can fly cleanly
+    // under or over ships without colliding against an oversized sphere.
+    inline bool HullsOverlap3D(const FVector& LocA, float YawA, const FVector& HalfExtA,
+                               const FVector& LocB, const FVector& HalfExtB)
+    {
+        const float Fit = 0.82f;
+        const float RZ = FMath::Max(110.f, static_cast<float>(HalfExtA.Z + HalfExtB.Z) * Fit);
+        const float DZ = static_cast<float>(LocB.Z - LocA.Z);
+        if (FMath::Abs(DZ) > RZ) return false;
+
+        const FVector Local = FRotator(0.f, YawA, 0.f).UnrotateVector(LocB - LocA);
+        const float RX = FMath::Max(200.f, static_cast<float>(HalfExtA.X + HalfExtB.X) * Fit);
+        const float RY = FMath::Max(180.f, static_cast<float>(HalfExtA.Y + HalfExtB.Y) * Fit);
+        const float NormSq = FMath::Square(static_cast<float>(Local.X) / RX)
+                           + FMath::Square(static_cast<float>(Local.Y) / RY)
+                           + FMath::Square(DZ / RZ);
+        return NormSq <= 1.0f;
     }
 
     // Full intercept used for player HUD lead reticle.

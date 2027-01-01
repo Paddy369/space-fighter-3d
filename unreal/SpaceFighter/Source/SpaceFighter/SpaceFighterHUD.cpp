@@ -57,11 +57,25 @@ namespace FlightDisplay
         D.Fade(X-644,Y-374,1288,748,Alpha(Panel,.99f),Alpha(Ink,.92f));
         D.Fade(X-644,Y-374,1288,2,Cyan,Alpha(Cyan,.12f));
         Emblem(D,{X-565,Y-301},31,Cyan);
-        D.Label(TEXT("KATURI EMPIRE    /    KFS VENGEANCE"),X-505,Y-328,16,Cyan);
+        D.Label(FString::Printf(TEXT("KATURI EMPIRE    /    KFS VENGEANCE    /    %d MISSIONS"), Count),X-505,Y-328,16,Cyan);
         D.Title(TEXT("SELECT MISSION"),X-507,Y-292,35,Ice);
         D.Box(X-600,Y-250,1200,1,Alpha(Muted,.38f));
         if (M.IsOpeningMenu())
-            D.Title(FString::Printf(TEXT("CAMPAIGN    /    %d MISSIONS"), Count),X+600,Y-306,19,Muted,EAlign::Right);
+        {
+            const bool OptHot = OpenOptions.IsInside(Mouse);
+            D.Box(X+OpenOptions.Min.X,Y+OpenOptions.Min.Y,OpenOptions.GetSize().X,OpenOptions.GetSize().Y,
+                  Alpha(Cyan,OptHot ? .28f : .13f));
+            D.Box(X+OpenOptions.Min.X,Y+OpenOptions.Min.Y,3,OpenOptions.GetSize().Y,Cyan);
+            D.Title(TEXT("OPTIONS"),X+OpenOptions.GetCenter().X,Y+OpenOptions.GetCenter().Y,
+                    18,OptHot ? Ice : Cyan,EAlign::Center);
+
+            const bool QuitHot = OpenQuit.IsInside(Mouse);
+            D.Box(X+OpenQuit.Min.X,Y+OpenQuit.Min.Y,OpenQuit.GetSize().X,OpenQuit.GetSize().Y,
+                  Alpha(Coral,QuitHot ? .28f : .13f));
+            D.Box(X+OpenQuit.Min.X,Y+OpenQuit.Min.Y,3,OpenQuit.GetSize().Y,Coral);
+            D.Title(TEXT("QUIT"),X+OpenQuit.GetCenter().X,Y+OpenQuit.GetCenter().Y,
+                    18,QuitHot ? Ice : Coral,EAlign::Center);
+        }
         else D.Title(TEXT("M    BACK"),X+573,Y-306,19,Back.IsInside(Mouse) ? Cyan : Ice,EAlign::Right);
 
         for (int32 I=1; I<=Count; ++I)
@@ -118,11 +132,12 @@ namespace FlightDisplay
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,4,Launch.GetSize().Y,Cyan);
         D.Title(TEXT("ENTER    /    LAUNCH MISSION"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
                 22,Hot ? Ice : Cyan,EAlign::Center);
-        D.Label(TEXT("UP / DOWN    Browse            CLICK    Select"),X-600,Y+335,17,Muted);
-        D.Diamond({X-230,Y+335},4,Mint);
-        D.Label(TEXT("Fleet save"),X-215,Y+335,17,Muted);
-        D.Label(M.HasMissionSave(Selected) ? TEXT("Saved fleet available") : TEXT("Local forces only"),
-                X+592,Y+335,17,M.HasMissionSave(Selected) ? Mint : Muted,EAlign::Right);
+        D.Label(TEXT("UP / DOWN    Browse            DOUBLE-CLICK    Launch"),X-600,Y+335,17,Muted);
+        D.Diamond({X-160,Y+335},4,Mint);
+        D.Label(TEXT("Fleet save"),X-145,Y+335,17,Muted);
+        const FString RosterInfo = M.GetMissionRosterSummary(Selected);
+        D.Label(RosterInfo.IsEmpty() ? TEXT("Local forces only") : RosterInfo,
+                X+592,Y+335,16,M.HasMissionSave(Selected) ? Mint : Muted,EAlign::Right,620);
 
         // The game hides the system cursor for mouse steering.
         const FVector2D P = Center+Mouse;
@@ -247,14 +262,16 @@ namespace FlightDisplay
 
         // Separate tactical transmissions from the target and lead reticles.
         const float Right = D.W-28;
-        D.Fade(Right-350,24,350,55,Alpha(Ink,.05f),Alpha(Panel,.92f));
+        const bool bHasReturning = M.GetReturningCount() > 0;
+        const float RightStripW = bHasReturning ? 468.f : 350.f;
+        D.Fade(Right-RightStripW,24,RightStripW,55,Alpha(Ink,.05f),Alpha(Panel,.92f));
         D.Label(TEXT("KILLS"),Right-257,50,16,Muted,EAlign::Right);
         D.Title(FString::Printf(TEXT("%02d"),M.Kills),Right-215,50,23,Ice,EAlign::Right);
         D.Box(Right-199,38,1.3f,24,Alpha(Muted,.5f));
         D.Label(TEXT("SCORE"),Right-131,50,16,Muted,EAlign::Right);
         D.Title(FString::Printf(TEXT("%06d"),M.Score),Right-14,50,24,Cyan,EAlign::Right,108);
         D.Box(Right-3,24,3,55,Cyan);
-        if (M.GetReturningCount() > 0)
+        if (bHasReturning)
         {
             D.Label(FString::Printf(TEXT("%02d RETURNING"),M.GetReturningCount()),Right-328,50,15,Mint,EAlign::Right);
         }
@@ -383,9 +400,9 @@ namespace FlightDisplay
                 { KeyOf(EFlightAction::Thrust) + TEXT(" / ") + KeyOf(EFlightAction::Brake), TEXT("Thrust / Brake") },
                 { TEXT("MOUSE / ") + KeyOf(EFlightAction::TurnLeft) + TEXT(" ") + KeyOf(EFlightAction::TurnRight), TEXT("Steer") },
                 { KeyOf(EFlightAction::StrafeLeft) + TEXT(" / ") + KeyOf(EFlightAction::StrafeRight), TEXT("Strafe (2x lateral thrust)") },
-                { KeyOf(EFlightAction::Climb) + TEXT(" / ") + KeyOf(EFlightAction::Dive), TEXT("Climb / Dive to dodge") },
+                { KeyOf(EFlightAction::Climb) + TEXT(" / ") + KeyOf(EFlightAction::Dive), TEXT("Climb / Dive (holds altitude)") },
                 { KeyOf(EFlightAction::Boost), TEXT("Afterburner boost") },
-                { KeyOf(EFlightAction::ToggleCamera) + TEXT(" / WHEEL"), TEXT("Camera mode / Zoom") },
+                { KeyOf(EFlightAction::ToggleCamera) + TEXT(" / WHEEL / N"), TEXT("Camera / Zoom / Radar range") },
                 { KeyOf(EFlightAction::FirePrimary, true), TEXT("Fire primary weapon") },
                 { KeyOf(EFlightAction::FireSalvo, true), TEXT("Fire twin salvo") },
                 { KeyOf(EFlightAction::TargetLock, true), TEXT("Cycle target lock") },
@@ -497,9 +514,17 @@ namespace FlightDisplay
             D.Title(TEXT("RESET OPTIONS"), X + FooterReset.GetCenter().X, Y + FooterReset.GetCenter().Y,
                     18, ResetHot ? Ice : Amber, EAlign::Center);
 
+            const bool ReloadHot = FooterReload.IsInside(Mouse);
+            D.Box(X + FooterReload.Min.X, Y + FooterReload.Min.Y, FooterReload.GetSize().X, FooterReload.GetSize().Y,
+                  Alpha(Mint, ReloadHot ? .28f : .14f));
+            D.Box(X + FooterReload.Min.X, Y + FooterReload.Min.Y, 4, FooterReload.GetSize().Y, Mint);
+            D.Title(TEXT("RELOAD CONFIG"), X + FooterReload.GetCenter().X, Y + FooterReload.GetCenter().Y,
+                    18, ReloadHot ? Ice : Mint, EAlign::Center);
+
+            const FString ConfigBanner = Menu ? Menu->GetConfigStatusBanner() : FString();
             const int32 DescIdx = FMath::Clamp(Selected, 0, OptionCount - 1);
-            D.Label(USpaceMenuSubsystem::GetOptionDescription(DescIdx),
-                    X + 24, Y + 299, 16, Ice, EAlign::Center, 650);
+            D.Label(ConfigBanner.IsEmpty() ? FString(USpaceMenuSubsystem::GetOptionDescription(DescIdx)) : ConfigBanner,
+                    X + 150, Y + 299, 15, ConfigBanner.IsEmpty() ? Ice : Mint, EAlign::Center, 410);
 
             const bool BackHot = FooterBack.IsInside(Mouse);
             D.Box(X + FooterBack.Min.X, Y + FooterBack.Min.Y, FooterBack.GetSize().X, FooterBack.GetSize().Y,

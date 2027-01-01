@@ -8,6 +8,7 @@
 
 float FlightCombat::GetPilotAltitude() { return FSpaceGameConfig::Get().PilotAltitude; }
 float FlightCombat::GetPilotClimbRate() { return FSpaceGameConfig::Get().PilotClimbRate; }
+bool FlightCombat::GetAutoReturnToPlane() { return FSpaceGameConfig::Get().bAutoReturnToPlane; }
 float FlightCombat::GetFormationAltitude() { return FSpaceGameConfig::Get().FormationAltitude; }
 float FlightCombat::GetTwinLaserDuration() { return FSpaceGameConfig::Get().TwinLaserDuration; }
 float FlightCombat::GetTwinLaserCycle() { return FSpaceGameConfig::Get().TwinLaserDuration + FSpaceGameConfig::Get().TwinLaserCooldown; }
@@ -41,7 +42,7 @@ void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float 
             Beam->InitTwinBeam(Hull, Arm, Dir, Red, Damage);
             if (!bSoundStarted)
             {
-                UBattleAudio::PlayTwinBeam(Beam->GetRootComponent(), bPilot);
+                Beam->SetBeamAudio(UBattleAudio::PlayTwinBeam(Beam->GetRootComponent(), bPilot));
                 bSoundStarted = true;
             }
         }

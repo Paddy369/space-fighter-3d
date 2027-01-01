@@ -1,11 +1,13 @@
 #include "SpaceEnvironment.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundBase.h"
@@ -201,7 +203,8 @@ void ASpaceEnvironment::BeginPlay()
     {
         if (USoundBase* Ambience = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_AmbientSpace.SFX_AmbientSpace")))
         {
-            UGameplayStatics::SpawnSound2D(GetWorld(), Ambience, 0.16f, 1.f, 0.f, nullptr, false, true);
+            const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(GetWorld());
+            AmbientAudio = UGameplayStatics::SpawnSound2D(GetWorld(), Ambience, 0.16f * Master, 1.f, 0.f, nullptr, false, true);
         }
     }
 }
@@ -272,16 +275,19 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     }
     else if (Sector == 11)
     {
-        Body = {TEXT("Mars"), TEXT("Mars"), {-118000, 62000, -52000}, .76f, {-.80,-.42,.43}, .22f,
-                {.62f,.18f,.08f}, 1.10f, 0, 0, .18f, {30000,-24000,-6000}};
+        // Proxima Rift: crimson ringed gas world looming beyond the deep-space clash.
+        Body = {TEXT("Mars"), TEXT("Mars"), {-78000, 54000, -48000}, .88f, {-.91,-.35,.22}, .22f,
+                {.76f,.18f,.09f}, 1.15f, 0, 0, .20f, {32000,-24000,-6000}};
     }
     else if (Sector == 12)
     {
-        Body = {TEXT("Centauri"), nullptr, {112000, -64000, -48000}, .84f, {-.72,.52,.45}, .18f,
-                {.06f,.48f,.68f}, 0, 0, 0, .20f, {-34000,28000,-6000}};
+        // Apocalypse Outpost: dark eclipsed Outer Rim world with eerie emerald-cyan atmosphere.
+        Body = {TEXT("Centauri"), nullptr, {86000, -52000, -46000}, .96f, {-.72,.52,.45}, .82f,
+                {.06f,.72f,.82f}, 0, 0, 0, .24f, {-34000,28000,-6000}};
     }
 
     const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
+    const bool bHasRings = (Sector == 8 || Sector == 11);
     PlanetMesh->SetWorldLocation(Body.Centre);
     PlanetMesh->SetWorldScale3D(FVector(Scale));
     Texture(PlanetMID, TEXT("AlbedoTex"), FString(Body.Surface) + TEXT("_Color"));
@@ -289,7 +295,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     PlanetMID->SetScalarParameterValue(TEXT("HeightScale"), Body.HeightScale);
     PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : 0.f);
     PlanetMID->SetScalarParameterValue(TEXT("OceanGloss"), Body.Ocean);
-    PlanetMID->SetScalarParameterValue(TEXT("RingStrength"), Sector == 8 ? 1.f : 0.f);
+    PlanetMID->SetScalarParameterValue(TEXT("RingStrength"), bHasRings ? 1.f : 0.f);
     CloudMesh->SetVisibility(Body.Clouds > 0);
     for (auto* Layer : {PlanetMID.Get(), CloudMID.Get()})
     {
@@ -301,8 +307,8 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     }
     AtmosphereMID->SetVectorParameterValue(TEXT("AtmosphereColor"), Body.Air);
 
-    SaturnRingsMesh->SetVisibility(Sector == 8);
-    if (Sector == 8)
+    SaturnRingsMesh->SetVisibility(bHasRings);
+    if (bHasRings)
     {
         SaturnRingsMesh->SetWorldLocation(Body.Centre);
         SaturnRingsMesh->SetWorldRotation(FRotationMatrix::MakeFromZ(Body.North).Rotator());
@@ -335,6 +341,11 @@ void ASpaceEnvironment::SetJumpPoint(bool bVisible, const FVector& Location, FLi
 void ASpaceEnvironment::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    if (AmbientAudio)
+    {
+        const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(GetWorld());
+        AmbientAudio->SetVolumeMultiplier(FMath::Max(0.0001f, 0.16f * Master));
+    }
     if (const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0))
     {
         CelestialFrame->SetWorldLocation(Eye->GetCameraLocation());

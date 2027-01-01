@@ -7,6 +7,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "FighterPawn.h"
+#include "Kismet/GameplayStatics.h"
 #include "SpaceEffectActor.h"
 #include "ShipCatalog.h"
 #include "UObject/ConstructorHelpers.h"
@@ -41,13 +43,28 @@ ATargetShip::ATargetShip()
 void ATargetShip::BeginPlay()
 {
 	Super::BeginPlay();
-	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
-	HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
+	// Align target hull channel opposite the active player so all 28 hulls can hit it in FlightRange.
+	EShipFaction TargetSide = EShipFaction::Katuri;
+	if (const AFighterPawn* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+	{
+		TargetSide = Pilot->GetFaction() == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+	}
+	SetTargetFaction(TargetSide);
 	FShipCatalog::ApplyFinishes(HullMesh);
 	InitialTransform = GetActorTransform();
 	CurrentHealth = MaxHealth;
 	bDestroyed = false;
 	AttachEnginePlumes();
+}
+
+void ATargetShip::SetTargetFaction(EShipFaction OpposingFaction)
+{
+	TargetFaction = OpposingFaction;
+	if (!HullMesh) return;
+	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(TargetFaction));
+	HullMesh->SetCollisionResponseToChannel(FlightCombat::HullChannel(EShipFaction::Katuri), ECR_Ignore);
+	HullMesh->SetCollisionResponseToChannel(FlightCombat::HullChannel(EShipFaction::Terran), ECR_Ignore);
+	HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
 }
 
 void ATargetShip::Tick(float DeltaTime)
@@ -104,8 +121,7 @@ void ATargetShip::ResetTarget()
 	if (HullMesh)
 	{
 		HullMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
-		HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(EShipFaction::Katuri));
-		HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
+		SetTargetFaction(TargetFaction);
 		HullMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		HullMesh->SetVisibility(true, true);
 	}

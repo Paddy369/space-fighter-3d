@@ -25,6 +25,7 @@ public:
 	ASpaceEffectActor();
 
 	void InitEffect(ESpaceEffectType InType, const FLinearColor& Color, float InScale, float InDuration);
+	void RefreshShieldRipple(const FLinearColor& Color, float InScale, const FVector& ContactAxis);
 
 	static void WarpIn(AAIShip* Ship, float Delay);
 	static void SpawnWarpFlash(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale = 1.f);

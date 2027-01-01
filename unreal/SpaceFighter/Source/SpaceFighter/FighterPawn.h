@@ -59,7 +59,7 @@ public:
 	ECameraStyle CameraStyle = ECameraStyle::Tactical25D;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
-	float ThrustAcceleration = 15200.f;
+	float ThrustAcceleration = 21600.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	float StrafeAcceleration = 21600.f;
@@ -128,6 +128,13 @@ public:
 	void ApplyContactKnockback(const FVector& AwayDir, float Speed);
 	void SelectWeaponMode(EPilotWeaponMode Mode);
 	void CycleWeaponMode(int32 Direction);
+	void ResetWeaponLoadout();
+	float GetActiveProjectileSpeed() const;
+	FVector GetAimWorldPointForHUD() const;
+	FVector GetHullHalfExtents() const { return HullHalfExtents; }
+	FVector GetLastDamageDirection() const { return LastDamageDirection; }
+	int32 GetRadarZoomMode() const { return RadarZoomMode; }
+	void CycleRadarZoomMode() { RadarZoomMode = (RadarZoomMode + 1) % 4; }
 	FString GetPickupBannerText() const { return PickupBannerText; }
 	float GetPickupBannerTimer() const { return PickupBannerTimer; }
 	FLinearColor GetPickupBannerColor() const { return PickupBannerColor; }
@@ -222,6 +229,9 @@ private:
 	bool bKeyboardSteering = false;
 
 	float ShipLengthCm = 1600.f;
+	FVector HullHalfExtents = FVector(800.f, 650.f, 180.f);
+	FVector LastDamageDirection = FVector::ZeroVector;
+	int32 RadarZoomMode = 0;
 	float VisualBankDeg = 0.f;
 	float VisualPitchDeg = 0.f;
 	float FireTimer = 0.f;

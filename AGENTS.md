@@ -44,16 +44,17 @@ scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
-Keep horizontal navigation independent of R/F evasion. Review the tactical
+Keep horizontal navigation independent of R/F evasion (R/F holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
-for both dodges, automatic return, Tab target cycling and the level-flight control hit.
-`GameMenu.h/.cpp` owns the ESC pause menu, key bindings, and user options.
-`FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m, `TwinLaserRange` 382.5 m) and `SpaceDebris.cpp` builds
-non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
+for both dodges, altitude hold, 3D fly-under collision clearance, Tab target cycling and the held-altitude control hit.
+`CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
+`GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
+`FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m, `TwinLaserRange` 382.5 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
+batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
 `MissionMenu.h` and `MissionOneDirector.cpp` drive all 12 campaign missions (including M11–M12 large-scale fleet battles).
 `GameConfig.h/.cpp` loads runtime balance overrides from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
-(staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start and arena reset.
+(staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start, arena reset, and Options reload.
 
 ## Documentation
 

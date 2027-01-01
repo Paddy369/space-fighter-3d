@@ -4,6 +4,7 @@
 #include "AIShip.h"
 #include "BattleAudio.h"
 #include "BattleVFX.h"
+#include "CombatRegistry.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -54,7 +55,6 @@ AFighterPawn::AFighterPawn()
 	CameraBoom->SetupAttachment(SceneRoot);
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bEnableCameraLag = true;
-		CameraBoom->CameraLagSpeed = 24.f;
 	CameraBoom->CameraLagSpeed = 6.5f;
 	CameraBoom->TargetArmLength = 15500.f;
 
@@ -190,7 +190,7 @@ float AFighterPawn::GetSalvoReadyFraction() const
 void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 {
 	bCutsceneControl = bInCutscene;
-	HullMesh->SetCollisionEnabled(bInCutscene ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly);
+	HullMesh->SetCollisionEnabled(bInCutscene ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	if (bCutsceneControl)
 	{
 		Velocity = FVector::ZeroVector;
@@ -266,6 +266,15 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	ApplyCameraStyle();
 }
 
+void AFighterPawn::ResetWeaponLoadout()
+{
+	ActiveWeaponMode = EPilotWeaponMode::Pulse;
+	BeamAmmo = 0;
+	BoltAmmo = 0;
+	RocketAmmo = 0;
+	DoubleFireTimer = 0.f;
+}
+
 void AFighterPawn::ApplyShipByKey(FName ShipKey)
 {
 	const TArray<FShipSpec>& All = FShipCatalog::GetAll();
@@ -284,6 +293,13 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 		FShipCatalog::ApplyFinishes(HullMesh);
 		RebuildSocketAttachments();
 		ApplyCameraStyle();
+
+		// Keep FlightRange target dummy aligned to the opposing faction channel for all 28 hulls.
+		const EShipFaction TargetSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+		for (TActorIterator<ATargetShip> It(GetWorld()); It; ++It)
+		{
+			It->SetTargetFaction(TargetSide);
+		}
 	}
 }
 
@@ -308,7 +324,12 @@ void AFighterPawn::RebuildSocketAttachments()
 	if (!HullMesh || !HullMesh->GetStaticMesh()) return;
 
 	const float MeshScale = FMath::Max(0.1f, static_cast<float>(HullMesh->GetRelativeScale3D().X));
-	ShipLengthCm = FMath::Max(900.f, static_cast<float>(HullMesh->GetStaticMesh()->GetBoundingBox().GetSize().X) * MeshScale);
+	const FVector MeshExtent = HullMesh->GetStaticMesh()->GetBoundingBox().GetExtent();
+	HullHalfExtents = FVector(
+		FMath::Max(250.f, static_cast<float>(MeshExtent.X) * MeshScale),
+		FMath::Max(200.f, static_cast<float>(MeshExtent.Y) * MeshScale),
+		FMath::Max(90.f,  static_cast<float>(MeshExtent.Z) * MeshScale));
+	ShipLengthCm = FMath::Max(900.f, static_cast<float>(MeshExtent.X) * 2.f * MeshScale);
 	const float BaseScale = FMath::Clamp(ShipLengthCm / 1500.f, 0.55f, 7.5f);
 	const FLinearColor ExhaustColor = FShipCatalog::FactionAccent(CurrentFaction);
 
@@ -419,6 +440,11 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 
 	TimeSinceHit = 0.f;
 	DamageFlashTimer = 0.22f;
+	if (DamageCauser)
+	{
+		const FVector ToAttacker = DamageCauser->GetActorLocation() - GetActorLocation();
+		if (!ToAttacker.IsNearlyZero()) LastDamageDirection = ToAttacker.GetSafeNormal2D();
+	}
 	AddCameraShake(FMath::Clamp(DamageAmount * 6.5f, 90.f, 340.f));
 	float Remainder = DamageAmount;
 
@@ -429,6 +455,10 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 		if (CurrentShield <= 0.f)
 		{
 			UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldBreak"), 0.4f, 0.75f);
+		}
+		else
+		{
+			UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldHit"), 0.28f, 0.10f);
 		}
 		Remainder -= Absorbed;
 		ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(), FLinearColor(0.24f, 0.92f, 1.0f), 1.5f, this, DamageCauser);
@@ -467,6 +497,22 @@ void AFighterPawn::EnsureValidTarget()
 
 	float BestDistSq = TNumericLimits<float>::Max();
 	const FVector MyLoc = GetActorLocation();
+	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+	{
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+		{
+			AAIShip* Ship = Ptr.Get();
+			if (!Ship || Ship->bDestroyed || Ship->bEscaped || Ship->bArriving || Ship->bCutsceneShip) continue;
+			const float D = FVector::DistSquared(MyLoc, Ship->GetActorLocation());
+			if (D < BestDistSq)
+			{
+				BestDistSq = D;
+				LockedTarget = Ship;
+			}
+		}
+		return;
+	}
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
 		if (It->bDestroyed || It->bEscaped || It->bArriving || It->bCutsceneShip || It->Faction == CurrentFaction) continue;
@@ -482,11 +528,26 @@ void AFighterPawn::EnsureValidTarget()
 void AFighterPawn::CycleTargetLock()
 {
 	TArray<AAIShip*> Hostiles;
-	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 	{
-		if (!It->bDestroyed && !It->bEscaped && !It->bArriving && !It->bCutsceneShip && It->Faction != CurrentFaction)
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
 		{
-			Hostiles.Add(*It);
+			AAIShip* Ship = Ptr.Get();
+			if (Ship && !Ship->bDestroyed && !Ship->bEscaped && !Ship->bArriving && !Ship->bCutsceneShip)
+			{
+				Hostiles.Add(Ship);
+			}
+		}
+	}
+	else
+	{
+		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+		{
+			if (!It->bDestroyed && !It->bEscaped && !It->bArriving && !It->bCutsceneShip && It->Faction != CurrentFaction)
+			{
+				Hostiles.Add(*It);
+			}
 		}
 	}
 	if (Hostiles.Num() == 0)
@@ -515,6 +576,26 @@ void AFighterPawn::CycleTargetLock()
 	LockedTarget = Hostiles[NextIdx];
 }
 
+float AFighterPawn::GetActiveProjectileSpeed() const
+{
+	if (ActiveWeaponMode == EPilotWeaponMode::Beam || ActiveWeaponMode == EPilotWeaponMode::Bolt)
+	{
+		return ProjectileSpeed * 1.32f;
+	}
+	if (ActiveWeaponMode == EPilotWeaponMode::Rockets)
+	{
+		return ProjectileSpeed * 1.15f;
+	}
+	return ProjectileSpeed;
+}
+
+FVector AFighterPawn::GetAimWorldPointForHUD() const
+{
+	FVector Conv = GetActorLocation() + GetActorForwardVector() * 18000.f;
+	GetAimDirection(&Conv);
+	return Conv;
+}
+
 FVector AFighterPawn::ComputeLeadPoint(const AAIShip* Target) const
 {
 	if (!Target)
@@ -522,7 +603,7 @@ FVector AFighterPawn::ComputeLeadPoint(const AAIShip* Target) const
 		return GetActorLocation() + GetActorForwardVector() * 18000.f;
 	}
 	if (HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse) return Target->GetActorLocation();
-	return FlightCombat::Intercept(GetActorLocation(), Target->GetActorLocation(), Target->GetVelocityVector(), ProjectileSpeed);
+	return FlightCombat::Intercept(GetActorLocation(), Target->GetActorLocation(), Target->GetVelocityVector(), GetActiveProjectileSpeed());
 }
 
 FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
@@ -869,6 +950,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	};
 
 	if (ActionPressed(EFlightAction::ToggleCamera, EKeys::C)) ToggleCameraStyle();
+	if (PC->WasInputKeyJustPressed(EKeys::N)) CycleRadarZoomMode();
 	if (PC->WasInputKeyJustPressed(EKeys::F1)) SelectWeaponMode(EPilotWeaponMode::Pulse);
 	if (PC->WasInputKeyJustPressed(EKeys::F2)) SelectWeaponMode(EPilotWeaponMode::Beam);
 	if (PC->WasInputKeyJustPressed(EKeys::F3)) SelectWeaponMode(EPilotWeaponMode::Bolt);
@@ -938,13 +1020,39 @@ void AFighterPawn::Tick(float DeltaTime)
 						WorldAimPoint = Hit;
 					}
 				};
-				for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+				const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+				if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 				{
-					if (It->Faction == CurrentFaction || It->bDestroyed || It->bArriving || It->bEscaped) continue;
-					MatchHeight(It->GetActorLocation());
-					MatchHeight(ComputeLeadPoint(*It));
+					for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+					{
+						if (const AAIShip* Ship = Ptr.Get(); Ship && !Ship->bDestroyed && !Ship->bArriving && !Ship->bEscaped)
+						{
+							MatchHeight(Ship->GetActorLocation());
+							MatchHeight(ComputeLeadPoint(Ship));
+						}
+					}
 				}
 				bHasMouseAim = !bKeyboardSteering;
+			}
+		}
+	}
+	else if (bAllowMouseAim && CameraStyle == ECameraStyle::ActionChase && PC->GetMousePosition(MouseX, MouseY))
+	{
+		int32 VPW = 0, VPH = 0;
+		PC->GetViewportSize(VPW, VPH);
+		const FVector2D Cursor(MouseX, MouseY);
+		if (!FMath::IsNearlyZero(KeyYaw)) bKeyboardSteering = true;
+		else if (FVector2D::DistSquared(Cursor, AimCursorScreen) > 4.f) bKeyboardSteering = false;
+		AimCursorScreen = Cursor;
+		if (!bKeyboardSteering && VPW > 0)
+		{
+			const float NormX = (MouseX - VPW * 0.5f) / FMath::Max(1.f, VPW * 0.35f);
+			const float Deadzone = 0.08f;
+			if (FMath::Abs(NormX) > Deadzone)
+			{
+				const float Sign = FMath::Sign(NormX);
+				const float Mag = FMath::Clamp((FMath::Abs(NormX) - Deadzone) / (1.f - Deadzone), 0.f, 1.f);
+				KeyYaw = Sign * Mag;
 			}
 		}
 	}

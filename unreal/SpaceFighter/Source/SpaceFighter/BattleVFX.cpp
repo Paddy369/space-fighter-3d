@@ -520,9 +520,12 @@ void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bE
     if (!State) return;
     auto& Parts = State->Particles;
     auto& Rng = State->Random;
+    constexpr int32 MaxParticles = 1200;
     Parts.Add({Origin,FVector::ZeroVector,Color,(bExplosion ? 1550.f : 710.f)*Scale,
                bExplosion ? .23f : .19f, bExplosion ? EFlash::Blast : EFlash::Hit});
-    const int32 Count = bExplosion ? FMath::Clamp(FMath::RoundToInt(45.f*Scale),32,115) : 11;
+    const int32 Budget = FMath::Max(0, MaxParticles - Parts.Num());
+    const int32 Wanted = bExplosion ? FMath::Clamp(FMath::RoundToInt(45.f*Scale),32,115) : 11;
+    const int32 Count = FMath::Min(Wanted, Budget);
     for (int32 I=0; I<Count; ++I)
     {
         FVector Direction = Rng.VRand();

@@ -3,10 +3,12 @@
 Fly the twelve-mission campaign or inspect 28 ships in the offline hangar.
 
 Hold **R** to climb or **F** to dive up to 36 m away from the flight plane.
-Release to ease back to level flight in about three seconds. Let a Twinboom
-fire, then change height to slip past its lasers. Watch for guided weapons
-that can follow you. The [chase view](docs/renders/vertical-flight.png)
-shows nearby dust, drifting asteroid clusters and the altitude gauge.
+Your altitude holds when you release (or re-enable automatic plane return in
+`SpaceFighterConfig.ini`). True 3D hull collision lets you fly cleanly under or
+over capital ships without phantom snags. Let a Twinboom fire, then change height
+to slip past its lasers. Watch for guided weapons that can follow you. The
+[chase view](docs/renders/vertical-flight.png) shows nearby dust, drifting
+asteroid clusters and the altitude gauge.
 
 The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
 each arm. A trigger pull starts two continuous beams for four seconds,
@@ -87,10 +89,10 @@ losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the twelve operations.
 
 - **Mouse / A / D** aim or turn with visual bank
-- **R / F** hold to climb or dive, release to return to the plane
+- **R / F** hold to climb or dive (holds altitude on release; optional auto-return in config)
 - **W / S** thrust & retro-brake, **Q / E** high-thrust lateral strafe with vectored rear thrusters
 - **Shift** afterburner boost (FOV kick & plasma plumes)
-- **Scroll** zoom in/out in `Tactical 2.5D` view
+- **Scroll** zoom in/out in `Tactical 2.5D` view, **N** cycle radar zoom (`Auto / 620 m / 1.2 km / 1.6 km`)
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click** overcharged twin salvo
@@ -122,8 +124,11 @@ See the [Unreal guide](docs/unreal.md) to compile, import, verify
 `FleetReview` and rebuild `MissionOne`. Edit
 [SpaceFighterConfig.ini](unreal/SpaceFighter/Config/SpaceFighterConfig.ini)
 (or the copy placed next to `SpaceFighter.exe`) to tune player speed,
-weapons, elevation, AI multipliers, mission spawn spacing, thruster cues, and
-per-ship stats/scales without recompiling—restart the mission to reload.
+weapons, elevation (`AutoReturnToPlane`), AI multipliers, mission spawn spacing,
+thruster cues, and per-ship stats/scales without recompiling—use **RELOAD CONFIG**
+in the Options menu or restart the mission to apply changes.
+See the [game analysis & improvements log](docs/game-analysis-and-improvements.md)
+for the architecture, gameplay, and performance audit.
 See the [Windows 11 guide](docs/windows.md)
 for syncing and building `SpaceFighter.exe` with `tools/build_windows.ps1`.
 See the [Blender pipeline](docs/pipeline.md),

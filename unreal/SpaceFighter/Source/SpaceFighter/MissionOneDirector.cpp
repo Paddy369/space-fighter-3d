@@ -7,6 +7,7 @@
 #include "AIShip.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "BattleAudio.h"
+#include "CombatRegistry.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
@@ -96,7 +97,8 @@ void AMissionOneDirector::ConfigureMissionDropTable(int32 MissionNumber)
 
 void AMissionOneDirector::TryDropPowerup(const AAIShip* DestroyedEnemy)
 {
-	if (!DestroyedEnemy || !DestroyedEnemy->bLastHitByPlayer || MissionDropPool.Num() == 0 || MissionDropChance <= 0.f)
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (!DestroyedEnemy || !DestroyedEnemy->WasCreditedToPlayer(Now) || MissionDropPool.Num() == 0 || MissionDropChance <= 0.f)
 	{
 		return;
 	}
@@ -373,7 +375,7 @@ void AMissionOneDirector::SaveFleet()
 	for (const auto& Ptr : AlliedShips)
 	{
 		const AAIShip* Ship = Ptr.Get();
-		if (Ship && !Ship->bDestroyed && !Ship->bEscaped && !Ship->IsStationary())
+		if (Ship && !Ship->bDestroyed && !Ship->bEscaped && !Ship->IsStationary() && !Ship->bIsCarrierCraft)
 		{
 			Roster.Add(Ship->ShipKey);
 		}
@@ -416,14 +418,16 @@ void AMissionOneDirector::RestoreFleet()
 
 void AMissionOneDirector::DeployVeterans()
 {
+	const int32 PerRank = CurrentMission >= 11 ? 8 : 5;
+	const float SideStep = CurrentMission >= 11 ? 5600.f : 7300.f;
+	const float RankStep = CurrentMission >= 11 ? 4800.f : 7600.f;
+	const float Rear = CurrentMission >= 11 ? -10500.f : (CurrentMission >= 7 ? -15500.f : (CurrentMission == 3 ? 2300.f : -7200.f));
 	for (int32 I = 0; I < ReturningHulls.Num(); ++I)
 	{
-		// Five slots per rank, with room for a cruiser in any slot.
-		const int32 Rank = I / 5;
-		const int32 Count = FMath::Min(5, ReturningHulls.Num() - Rank * 5);
-		const float Side = (I % 5 - (Count - 1) * 0.5f) * 7300.f;
-		const float Rear = CurrentMission >= 7 ? -20500.f : (CurrentMission == 3 ? 2300.f : -7200.f);
-		const FVector Position = BaseLocation + FVector(Rear - Rank * 7600.f, Side, 0.f);
+		const int32 Rank = I / PerRank;
+		const int32 Count = FMath::Min(PerRank, ReturningHulls.Num() - Rank * PerRank);
+		const float Side = (I % PerRank - (Count - 1) * 0.5f) * SideStep;
+		const FVector Position = BaseLocation + FVector(Rear - Rank * RankStep, Side, 0.f);
 		AAIShip* Ship = SpawnFleetShip(ReturningHulls[I], EShipFaction::Katuri, Position,
 			FRotator(0, CurrentMission == 2 ? 26 : 18, 0), false, true);
 		if (!Ship) continue;
@@ -494,7 +498,7 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 		}
 		ASpaceEffectActor::WarpIn(Ship, Delay);
 	}
-	else if (CurrentMission > 3 && !Ship->IsStationary())
+	else if (CurrentMission > 3 && !Ship->IsStationary() && Phase != EMissionPhase::IntroCutscene)
 	{
 		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Location, FShipCatalog::FactionAccent(Faction));
 	}
@@ -517,6 +521,8 @@ AAIShip* AMissionOneDirector::SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey
 	if (Craft)
 	{
 		Craft->Behavior = EAIBehavior::Combat;
+		Craft->bIsCarrierCraft = true;
+		if (Craft->Faction == EShipFaction::Katuri) InitialAllies++;
 	}
 	return Craft;
 }
@@ -541,6 +547,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	Phase = EMissionPhase::IntroCutscene;
 	PhaseTime = 0.f;
 	WaveTime = 0.f;
+	MissionElapsedSec = 0.f;
 	DispatchTimer = 0.f;
 	FinaleExplosionTimer = 0.f;
 	DispatchedCount = 0;
@@ -639,6 +646,20 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
+		if (bHasAmmoSnapshot)
+		{
+			Player->BeamAmmo = SavedBeamAmmo;
+			Player->BoltAmmo = SavedBoltAmmo;
+			Player->RocketAmmo = SavedRocketAmmo;
+			Player->ActiveWeaponMode = EPilotWeaponMode::Pulse;
+		}
+		else
+		{
+			SavedBeamAmmo = Player->BeamAmmo;
+			SavedBoltAmmo = Player->BoltAmmo;
+			SavedRocketAmmo = Player->RocketAmmo;
+			bHasAmmoSnapshot = true;
+		}
 		Player->ApplyShipByKey(FName(TEXT("vesper")));
 		Player->Callsign = TEXT("KFS Vengeance");
 		Player->ResetFlightState(FTransform(FRotator::ZeroRotator, BaseLocation + FVector(7500.f, 0.f, 0.f)));
@@ -657,6 +678,7 @@ void AMissionOneDirector::RestartMission()
 {
 	Score = 0;
 	Kills = 0;
+	PlayerKills = 0;
 	StartMission(CurrentMission);
 }
 
@@ -2233,7 +2255,7 @@ void AMissionOneDirector::UpdateM9Intro(float Dt)
 	{
 		CaptionTitle = MissionTitle;
 		CaptionBody = TEXT("The United Fleet pulled back, leaving Mars defended by 3 Outposts.");
-		SetOverheadCamera(FVector(34000.f, 24000.f, 0.f), 68000.f);
+		SetOverheadCamera(FVector(20000.f, 12000.f, 0.f) + FVector(14000.f, 12000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale, 68000.f);
 		return;
 	}
 	if (PhaseTime < 10.2f)
@@ -2259,7 +2281,7 @@ void AMissionOneDirector::UpdateM10Intro(float Dt)
 	{
 		CaptionTitle = MissionTitle;
 		CaptionBody = TEXT("The time to exact our revenge upon Earth has arrived.");
-		SetOverheadCamera(FVector(34000.f, -20000.f, 0.f), 68000.f);
+		SetOverheadCamera(FVector(18000.f, -10000.f, 0.f) + FVector(16000.f, -10000.f, 0.f) * FSpaceGameConfig::Get().LateMissionSpawnScale, 68000.f);
 		return;
 	}
 	if (PhaseTime < 11.0f)
@@ -2405,6 +2427,7 @@ void AMissionOneDirector::UpdateM10Finale(float Dt)
 void AMissionOneDirector::UpdateCombat(float Dt)
 {
 	WaveTime += Dt;
+	MissionElapsedSec += Dt;
 
 	if (CurrentMission == 1 || CurrentMission == 2 || CurrentMission == 4 || CurrentMission == 5 || CurrentMission == 6)
 	{
@@ -2435,6 +2458,29 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 				DispatchedCount++;
 			}
 			DispatchTimer = DispatchedCount + 2 >= AlliedShips.Num() ? 3.1f : 6.2f;
+		}
+		// Let evacuating allies sprint to the jump gate whenever no hostile threatens their lane.
+		const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld());
+		for (const auto& Ptr : AlliedShips)
+		{
+			AAIShip* Ally = Ptr.Get();
+			if (!Ally || Ally->bDestroyed || Ally->bEscaped || Ally->Behavior != EAIBehavior::EscortToJump) continue;
+			bool bThreatNear = false;
+			if (Reg)
+			{
+				const FVector ALoc = Ally->GetActorLocation();
+				for (const TWeakObjectPtr<AAIShip>& HPtr : Reg->GetFactionShips(EShipFaction::Terran))
+				{
+					const AAIShip* H = HPtr.Get();
+					if (H && !H->bDestroyed && !H->bEscaped && !H->bCutsceneShip &&
+					    FVector::DistSquared2D(ALoc, H->GetActorLocation()) < FMath::Square(28000.f))
+					{
+						bThreatNear = true;
+						break;
+					}
+				}
+			}
+			Ally->bClearToJump = !bThreatNear;
 		}
 		if (AliveAllies + EscapedAllies <= 0)
 		{
@@ -2674,14 +2720,21 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 	PendingArrivals.Reset();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) It->SetActorTickEnabled(false);
 	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It) It->Destroy();
-	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count) SaveFleet();
+	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count)
+	{
+		SaveFleet();
+		bHasAmmoSnapshot = false; // Carry newly earned ammo forward into the next mission.
+	}
 	Phase = EndPhase;
 	PhaseTime = 0.f;
 	CaptionTitle = Title;
 	CaptionBody = Body;
 	if (EndPhase == EMissionPhase::Victory && CurrentMission < MissionMenu::Count && Checkpoints.Contains(CurrentMission + 1))
 	{
-		CaptionBody = FString::Printf(TEXT("%d allied ships ready for Mission %d"), Checkpoints.FindChecked(CurrentMission + 1).Num(), CurrentMission + 1);
+		const int32 Survivors = Checkpoints.FindChecked(CurrentMission + 1).Num();
+		const FString RosterNote = FString::Printf(TEXT("%d allied ships ready for Mission %d  ·  %d pilot kills  ·  %.0fs"),
+			Survivors, CurrentMission + 1, PlayerKills, MissionElapsedSec);
+		CaptionBody = Body.IsEmpty() ? RosterNote : (Body + TEXT("\n") + RosterNote);
 	}
 	ObjectiveText = EndPhase == EMissionPhase::Victory ? TEXT("Mission Complete") : TEXT("Mission Failed");
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
@@ -2713,7 +2766,17 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 	if (Ship->Faction == EShipFaction::Terran)
 	{
 		Kills++;
-		Score += FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 2.5f);
+		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		const bool bPlayerCredit = Ship->WasCreditedToPlayer(Now);
+		if (bPlayerCredit)
+		{
+			PlayerKills++;
+			Score += FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 2.5f);
+		}
+		else
+		{
+			Score += FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 0.5f);
+		}
 		if (Ship->bIsTransport) TransportsDestroyed++;
 		TryDropPowerup(Ship);
 	}
