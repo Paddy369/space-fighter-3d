@@ -1,6 +1,13 @@
 # Space Fighter 3D
 
 Fly the ten-mission campaign or inspect 28 ships in the offline hangar.
+
+Hold **V** to climb or **B** to dive up to 36 m away from the flight plane.
+Release to ease back to level flight in about three seconds. Let a Twinboom
+fire, then change height to slip past its lasers. Watch for guided weapons
+that can follow you. The [chase view](docs/renders/vertical-flight.png)
+shows nearby dust, drifting asteroid clusters and the altitude gauge.
+
 The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
 each arm. Its first encounter is in
 **System’s Edge**. To fly it yourself, cycle to the Twinboom in FlightRange
@@ -78,7 +85,8 @@ press **Enter** to start its briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the ten operations.
 
-- **Mouse / A / D** aim on the 2.5D flight plane or turn with visual bank
+- **Mouse / A / D** aim or turn with visual bank
+- **V / B** hold to climb or dive, release to return to the plane
 - **W / S** thrust & retro-brake, **Q / E** lateral strafe
 - **Shift** afterburner boost (FOV kick & plasma plumes)
 - **Scroll** zoom in/out in `Tactical 2.5D` view

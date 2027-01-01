@@ -44,6 +44,11 @@ scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
+Keep horizontal navigation independent of V/B evasion. Review the tactical
+climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
+for both dodges, automatic return and the level-flight control hit.
+`FlightCombat.h` defines the altitude limits and `SpaceDebris.cpp` builds
+non-colliding asteroids and dust for both maps.
 
 ## Documentation
 

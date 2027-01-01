@@ -38,6 +38,64 @@ void AMissionOneDirector::CheckFlight(float Dt)
     }
     if (!Player || ReviewTimeSum > 185.f) return Fail(TEXT("missing player or stalled mission"));
 
+    if (ReviewStage == 3)
+    {
+        APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        const float Height = Player->GetActorLocation().Z;
+        auto CrossPlane = [&]()
+        {
+            const FVector Start(-26000,0,0);
+            auto* Shot = GetWorld()->SpawnActor<AFighterProjectile>(Start, FRotator::ZeroRotator);
+            Shot->InitProjectile(nullptr, FVector(10000,0,0), FLinearColor::Red, EShipFaction::Terran, 10.f);
+            Shot->ConfigureRound(EFlightRound::Pulse, nullptr);
+        };
+        auto Key = [PC](FKey Button, bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+        };
+        if (FMath::Abs(Height) > FlightCombat::PilotAltitude + .1f)
+            return Fail(TEXT("pilot exceeded altitude limit"));
+        if (ReviewFramesLeft == 0)
+        {
+            Key(EKeys::V, true);
+            CrossPlane();
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 1 && ReviewTimeSum > 1.2f)
+        {
+            if (Height < 3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("climb dodge failed"));
+            Key(EKeys::V, false);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 2 && ReviewTimeSum > 1.65f)
+        {
+            if (Height < 600 || Height > 2400) return Fail(TEXT("release did not ease toward centre"));
+            Key(EKeys::B, true);
+            CrossPlane();
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 3 && ReviewTimeSum > 3.f)
+        {
+            if (Height > -3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
+            Key(EKeys::B, false);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 4 && ReviewTimeSum > 6.1f)
+        {
+            if (FMath::Abs(Height) > .1f) return Fail(TEXT("pilot failed to return to level flight"));
+            CrossPlane();
+            ++ReviewFramesLeft;
+        }
+        if (ReviewTimeSum < 7.f) return;
+        if (Player->CurrentShield >= Player->MaxShield) return Fail(TEXT("level control shot missed"));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck climb, dive, release and level hit passed"));
+        ReviewStage = 2;
+        ReviewFramesLeft = 0;
+        UGameplayStatics::SetGamePaused(this, true);
+        OpenMissionMenu();
+        return;
+    }
+
     // Drive the same key edges as a pilot while the simulation is paused.
     if (ReviewStage == 2)
     {
@@ -80,6 +138,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         if (ReviewTimeSum < 1.25f) return;
         UE_LOG(LogTemp, Display, TEXT("FlightCheck round mask %d"), int32(RoundMask));
+        if (ElevatedFactions != 3) return Fail(TEXT("missing formation depth on one or both sides"));
         if (!bSawTwinLaser) return Fail(TEXT("no hostile Twinboom laser fire"));
         if (RoundMask != 15) return Fail(TEXT("missing weapon type"));
 
@@ -147,10 +206,14 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (!bRocketCurved) return Fail(TEXT("guided rocket failed to curve toward off-axis target"));
         if (!bPulseStraight) return Fail(TEXT("straight pulse deviated or wrong speed"));
 
-        ReviewStage = 2;
+        FVector Impact;
+        if (FlightCombat::SegmentsCross({-500,0,0}, {500,0,0}, {0,500,700}, {0,-500,700}, 200.f, Impact))
+            return Fail(TEXT("rounds at different heights intercepted"));
+        if (!FlightCombat::SegmentsCross({-500,0,0}, {500,0,1000}, {0,500,500}, {0,-500,500}, 200.f, Impact)
+            || FMath::Abs(Impact.Z - 500) > .1f) return Fail(TEXT("3D intercept missed"));
+        ReviewStage = 3;
+        ReviewTimeSum = 0.f;
         ReviewFramesLeft = 0;
-        UGameplayStatics::SetGamePaused(this, true);
-        OpenMissionMenu();
         return;
     }
     if (Phase == EMissionPhase::IntroCutscene)
@@ -328,6 +391,14 @@ void AMissionOneDirector::CheckFlight(float Dt)
 
     UpdateCombat(Dt);
     if (IsCutsceneActive()) return;
+    for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+    {
+        if (It->bDestroyed || It->bEscaped || It->bArriving || It->bCutsceneShip) continue;
+        const double Height = FMath::Abs(It->GetActorLocation().Z);
+        if (Height > (It->IsStationary() ? .1 : FlightCombat::FormationAltitude + .1))
+            return Fail(TEXT("ship outside formation altitude bounds"));
+        if (Height > 200.) ElevatedFactions |= It->Faction == EShipFaction::Katuri ? 1 : 2;
+    }
     for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
     {
         if (It->SourceFaction == EShipFaction::Terran)
@@ -336,7 +407,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (It->GetStyle() == EShotStyle::TwinLaser) bSawTwinLaser = true;
             RoundMask |= 1 << static_cast<uint8>(It->GetRound());
         }
-        if (FMath::Abs(It->GetActorLocation().Z) > 0.1) return Fail(TEXT("bolt left plane"));
+        if (It->GetActorLocation().ContainsNaN()) return Fail(TEXT("invalid shot trajectory"));
     }
 
     // In Mission 4, prioritize whichever Atlas transport is closest to escaping through the Jump Point.
@@ -364,7 +435,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     const FVector Delta = Lead - Player->GetActorLocation();
     Player->bHasMouseAim = true;
     Player->WorldAimPoint = Lead;
-    Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), Delta.Rotation(), Dt, Player->YawRateDeg));
+    Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), FRotator(0, Delta.Rotation().Yaw, 0), Dt, Player->YawRateDeg));
     const float Dist2D = Delta.Size2D();
     // Orbit outside capital hulls in the late battles. Standing still in
     // front of a carrier draws the whole fighter screen onto the pilot.

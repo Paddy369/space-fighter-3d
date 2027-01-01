@@ -36,7 +36,7 @@ namespace FlightDisplay
         }
         const float LabelY = P.Y + Radius + 38.f < D.H-120.f ? P.Y+Radius+26 : P.Y-Radius-29;
         const float LabelX = FMath::Clamp(float(P.X),110.f,D.W-110.f);
-        const float Dist = FVector::Dist2D(Pawn.GetActorLocation(),Contact.GetActorLocation())*.01f;
+        const float Dist = FVector::Dist(Pawn.GetActorLocation(),Contact.GetActorLocation())*.01f;
         D.Box(LabelX-96,LabelY-14,192,28,Alpha(Ink,.79f));
         D.Label(Contact.DisplayName,LabelX-86,LabelY-2,16,Amber,EAlign::Left,113);
         D.Label(FString::Printf(TEXT("%.0f m"),Dist),LabelX+86,LabelY-2,16,Ice,EAlign::Right,53);
@@ -69,7 +69,7 @@ namespace FlightDisplay
         for (TActorIterator<AFighterProjectile> It(Pawn.GetWorld()); It; ++It)
         {
             if (!It->Tracks(&Pawn)) continue;
-            const float Dist = FVector::Dist2D(Pawn.GetActorLocation(),It->GetActorLocation());
+            const float Dist = FVector::Dist(Pawn.GetActorLocation(),It->GetActorLocation());
             if (Dist < Nearest)
             {
                 Threat = *It;
@@ -128,6 +128,22 @@ namespace FlightDisplay
             D.Fade(W-102,0,102,H,Cold,Hot);
             D.Quad({0,0},{0,68},{W,68},{W,0},Hot,Cold);
             D.Quad({0,H},{0,H-68},{W,H-68},{W,H},Hot,Cold);
+        }
+        // Mark the point directly below or above the pilot in tactical view.
+        const FVector Pilot = Pawn.GetActorLocation();
+        FVector2D Level, Ship;
+        if (Pawn.GetCameraStyle() == ECameraStyle::Tactical25D && FMath::Abs(Pilot.Z) > 400.
+            && Project(D,PC,Pilot,Ship) && Project(D,PC,FVector(Pilot.X,Pilot.Y,0.),Level))
+        {
+            const float Distance = FVector2D::Distance(Ship,Level);
+            const float Visibility = FMath::Clamp((Distance-12.f)/24.f,0.f,1.f);
+            const FLinearColor Hue = Alpha(Pilot.Z > 0 ? Cyan : Amber,.85f*Visibility);
+            const FVector2D Axis = (Level-Ship).GetSafeNormal();
+            for (float T=19.f; T<Distance-9.f; T+=7.f)
+                D.Line(Ship+Axis*T,Ship+Axis*(T+3.f),Hue,1.5f);
+            D.Arc(Level,7,0,360,Alpha(Ink,.8f*Visibility),4);
+            D.Arc(Level,7,0,360,Hue,1.5f);
+            D.Line(Level-FVector2D(14,0),Level+FVector2D(14,0),Hue,1.3f);
         }
         FVector Camera;
         FRotator View;

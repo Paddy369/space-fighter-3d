@@ -12,6 +12,25 @@ Launching a mission resets the score and loads its starting fleet.
 The Katuri Vesper remains the campaign ship. Fly the new Terran Twinboom
 in FlightRange with **[ / ]** and use its F1 primary to fire both arms.
 
+## Flight depth milestone
+
+**Goal** — Give pilots room to dodge above and below incoming fire while
+keeping navigation and objectives easy to follow in both cameras.
+
+- [x] Hold **V** or **B** to move up or down by up to 36 m. Release to
+  settle back onto the normal flight plane in about three seconds.
+- [x] Aim from the actual gun sockets, sweep shots in 3D and let guided
+  weapons follow changes in height. Straight rounds keep their course.
+- [x] Stagger both fleets by up to 9 m above or below the plane. Keep
+  stations steady and limit the vertical travel of larger hulls.
+- [x] Show signed height above the speed dial, mark the normal plane in
+  tactical view and tilt the chase camera toward the battle.
+- [x] Add tumbling rock clusters below the arena and nearby dust that
+  streaks past the ship as it accelerates. The rocks are scenery.
+- [ ] **Next playtest goal** — Try dodging the first Twinboom in System’s
+  Edge in each camera. Check whether the player can judge a safe gap
+  without watching the altitude gauge, then tune the climb and return rates.
+
 ## Last verified checkpoint
 
 - **Full 28-vessel fleet & 4K PBR ship pipeline complete.** All 15 Terran
@@ -48,18 +67,18 @@ in FlightRange with **[ / ]** and use its F1 primary to fire both arms.
     4 pilot weapon modes (`Pulse`, `Beam`, `Bolt`, `Rockets` + Double Fire),
     5 drifting/bouncing powerups, hull contact damage, and Missions 1–10 fleet
     carry-over (`FleetForMission2`–`FleetForMission10`).
-  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 10 and tests paused menu input.
+  - `FlightCheck` passes headlessly at 30 Hz and 60 Hz through Mission 10 and tests both dodge directions, automatic return, altitude separation and paused menu input.
 - **Visual review and packaging.** The five review suites capture 7 core,
-  8 campaign, 13 effects, 5 instrument and 44 fleet views. Earlier macOS
-  and Windows Shipping builds predate this roster. Rebuild them with the
+  8 campaign, 13 effects, 8 instrument and 44 fleet views. Earlier macOS
+  and Windows Shipping builds predate these changes. Rebuild them with the
   updated 28-ship import before standalone testing.
 - **Crisp 2.5D flight, carrier launches & station clearance.** `AFighterPawn`
-  and `AAIShip` stay locked to `Z = 0` with smooth 3D visual banking,
+  and `AAIShip` fly at varying heights with horizontal navigation,
   station-clearance steering around colossal starbases/outposts, outer-ring
   docking for Katuri supply transports (`9,200 cm`), and periodic `Bay_*`
   fighter launches from `Chrysalis`, `Calyx`, and `Haven` carriers. Toggle
   between `Tactical 2.5D` (`-66°`, `40,500 cm` arm, scroll zoom `0.65×–2.20×`)
-  and `Action Chase` (`-19°`) with `C`.
+  and `Action Chase` (`-19°` at level flight, tilting up to 8°) with `C`.
 
 ## Campaign encounters
 

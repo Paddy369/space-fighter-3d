@@ -22,6 +22,9 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceEnvironment` — a Milky Way panorama, six Webb fields, instanced
   stars, seven textured worlds, a separate moving cloud deck, night lighting,
   atmosphere scattering, Saturn ring shadows and a pulsing jump gate.
+  `SpaceDebris.cpp` uses the moon material on 20 clusters of procedurally
+  shaped, tumbling asteroids and the star material on 720 near-field dust
+  grains. The rocks stay below the flight area with collision disabled.
 - `UBattleVFX` — batches engine exhaust, curved trails, missile bodies,
   muzzle flares, glints and shrapnel into four mesh sections per world.
   `EShotStyle` selects the visual treatment independently of damage, guidance
@@ -32,13 +35,13 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `UBattleAudio` — a bank of 41 sample-based cues with alternate takes,
   spatial placement, distance filtering and close-pass flybys. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
-- `AFighterPawn` — 2.5D plane (`Z = 0`) fighter with cosmetic 3D turn
-  banking, mouse-on-plane aiming or `A`/`D` turn, `W`/`S` thrust/brake,
+- `AFighterPawn` — 2.5D fighter with vertical dodging, pitch and turn
+  banking, height-aware mouse aiming or `A`/`D` turn, `W`/`S` thrust/brake,
   `Q`/`E` strafe, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
   camera toggle (`C`), scroll-wheel tactical zoom (`0.65×–2.20×`), decaying
   camera shake, dual-cannon convergence, Overcharged Twin Salvo, target lock
   cycling, `M_EnginePlume` exhausts, SFX playback, and 28-vessel hull cycling.
-- `AFighterProjectile` — flat `Z = 0` faction-safe bolts using
+- `AFighterProjectile` — 3D faction-safe bolts using
   `M_PlasmaBolt` with configurable scale, damage, and hit confirmation.
 - `AAIShip` — 2.5D AI vessels with cosmetic banking, station-clearance
   avoidance, supporting `Patrol`, `HoldBase`, `EscortToJump`, `TransportRun`
@@ -121,13 +124,30 @@ Rebuild with `--env SF_MATERIALS=plasma_bolt` and `--rhi`. To import only
 the new 48 kHz master use `--env SF_AUDIO=SFX_TwinLaser` with the audio
 importer after preparing the bank.
 
+### Vertical evasion
+
+Hold **V** to climb or **B** to dive. The pilot moves at up to 66 m/s
+vertically, easing into a limit of ±36 m. Releasing both keys or pressing
+both together returns the ship to 0 m in about three seconds from full
+height. The speed dial reports horizontal speed. Cyan and amber show
+height above and below the normal plane. Tactical view marks the point
+on that plane directly above or below your ship. Chase view tilts toward it.
+
+Mobile AI use independent height offsets and drift within ±9 m. Bigger
+hulls move less. Stations and pickups stay level. Mouse aim uses the height
+of a nearby hull or lead point under the cursor. Keyboard and chase fire
+can converge on a target within 12° of the heading. Straight weapons commit
+at launch. Seekers and guided rockets steer through changes of altitude.
+`FlightCombat.h` defines the limits and 3D intercept calculations.
+
 ## Self-review pipeline
 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
 The `campaign` suite covers missions 4–10 and the starbases. The `effects`
 suite takes thirteen shots of the actual weapons, incoming rounds, shield,
 blast, cooling cloud, warp arrival, pickups, afterburners and the paired Twinboom lasers. The `instruments`
-suite checks the incoming warning, pause guide, victory, defeat and mission selection screens.
+suite checks the incoming warning, pause guide, victory, defeat and mission
+selection screens, plus a tactical climb, a chase-camera dive and automatic return.
 The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
@@ -148,7 +168,7 @@ python3 tools/self_review.py --tag desktop_campaign_10m --suite campaign --app "
 ```
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
-and non-black, prints `telemetry.json` (average FPS, frame time, max Z-drift,
+and non-black, prints `telemetry.json` (average FPS, frame time, altitude and excess above flight limits,
 loaded materials `21/21`, entity counts, player pixel size, cutscene phase
 check), and flags any `Failed to compile Material` errors or
 `missing usage flag Nanite` warnings in `unreal.log`.
@@ -210,7 +230,8 @@ folder is ignored by Git.
 
 | Input | Action |
 | --- | --- |
-| `Mouse` / `A` / `D` | Aim cursor on `Z = 0` plane or turn left/right (with visual bank) |
+| `Mouse` / `A` / `D` | Aim at the cursor or turn left/right |
+| `V` / `B` | Hold to climb / dive, release to return to level flight |
 | `W` / `S` | Forward thrust / retro-brake |
 | `Q` / `E` | Lateral strafe left / right |
 | `Shift` | Afterburner boost (FOV kick & plasma plumes) |

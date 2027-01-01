@@ -137,18 +137,15 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	BoltLight->SetLightColor(ActiveColor, false);
 	BoltLight->SetIntensity((bPlayerOwned || BoltScale > 1.2f) ? 18500.f * BoltScale : 0.f);
 
-	FVector FlatVel = InitialVelocity;
-	FlatVel.Z = 0.f;
-	NominalSpeed = FMath::Max(100.f, FlatVel.Size2D());
-	RocketYawDeg = FlatVel.Rotation().Yaw;
+	NominalSpeed = FMath::Max(100.f, InitialVelocity.Size());
+	RocketYawDeg = InitialVelocity.Rotation().Yaw;
 	PrevLocation = GetActorLocation();
-	PrevLocation.Z = 0.f;
 
 	if (Movement)
 	{
-		Movement->Velocity = FlatVel;
+		Movement->Velocity = InitialVelocity;
 	}
-	SetActorRotation(FlatVel.Rotation());
+	SetActorRotation(InitialVelocity.Rotation());
 
 	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
 	{
@@ -190,7 +187,7 @@ void AFighterProjectile::Tick(float Dt)
 	Super::Tick(Dt);
 	if (bConsumed) return;
 
-	const FVector CurLocation(GetActorLocation().X, GetActorLocation().Y, 0.f);
+	const FVector CurLocation = GetActorLocation();
 
 	if (bPlayerOwned)
 	{
@@ -199,9 +196,9 @@ void AFighterProjectile::Tick(float Dt)
 		{
 			AFighterProjectile* Other = *It;
 			if (!CanIntercept(Other)) continue;
-			const FVector OtherCur(Other->GetActorLocation().X, Other->GetActorLocation().Y, 0.f);
+			const FVector OtherCur = Other->GetActorLocation();
 			FVector ImpactLoc;
-			if (FlightCombat::SegmentsCross2D(PrevLocation, CurLocation,
+			if (FlightCombat::SegmentsCross(PrevLocation, CurLocation,
 			                                  Other->PrevLocation, OtherCur,
 			                                  MyRadius + Other->GetCollisionRadius(), ImpactLoc))
 			{
@@ -219,7 +216,7 @@ void AFighterProjectile::Tick(float Dt)
 			if (SourceFaction != Player->GetFaction() && !Player->bDestroyed && !Player->IsInCutscene())
 			{
 				const FVector Offset = Player->GetActorLocation() - CurLocation;
-				if (Tracks(Player) && !bWarnedPlayer && Offset.SizeSquared2D() < FMath::Square(15000.f))
+				if (Tracks(Player) && !bWarnedPlayer && Offset.SizeSquared() < FMath::Square(15000.f))
 				{
 					bWarnedPlayer = true;
 					UBattleAudio::PlayLocal(GetWorld(), TEXT("Incoming"), 0.18f, 1.15f);
@@ -253,39 +250,37 @@ void AFighterProjectile::Tick(float Dt)
 		}
 
 		const float BlendAlpha = 1.f - FMath::Pow(0.8f, Dt * 25.f);
-		FVector Vel(Movement->Velocity.X, Movement->Velocity.Y, 0.f);
+		FVector Vel = Movement->Velocity;
 
 		if (bSeeker)
 		{
 			if (Target)
 			{
-				const FVector ToTarget(Target->GetActorLocation().X - CurLocation.X,
-				                       Target->GetActorLocation().Y - CurLocation.Y, 0.f);
-				const FVector DesiredDir = ToTarget.GetSafeNormal2D();
+				const FVector ToTarget = Target->GetActorLocation() - CurLocation;
+				const FVector DesiredDir = ToTarget.GetSafeNormal();
 				if (!DesiredDir.IsNearlyZero())
 				{
 					Vel = FMath::Lerp(Vel, DesiredDir * NominalSpeed, BlendAlpha);
-					Vel.Z = 0.f;
 					Movement->Velocity = Vel;
 				}
 			}
 		}
 		else if (bRocket)
 		{
+			float Pitch = Vel.Rotation().Pitch;
 			if (Target)
 			{
-				const FVector ToTarget(Target->GetActorLocation().X - CurLocation.X,
-				                       Target->GetActorLocation().Y - CurLocation.Y, 0.f);
+				const FVector ToTarget = Target->GetActorLocation() - CurLocation;
 				if (!ToTarget.IsNearlyZero())
 				{
 					const float DesiredYaw = ToTarget.Rotation().Yaw;
+					Pitch = FMath::FInterpConstantTo(Pitch, float(ToTarget.Rotation().Pitch), Dt, 225.f);
 					const float DeltaYaw = FMath::FindDeltaAngleDegrees(RocketYawDeg, DesiredYaw);
 					RocketYawDeg += FMath::Clamp(DeltaYaw, -225.f * Dt, 225.f * Dt);
 				}
 			}
-			const FVector ThrustDir = FRotator(0.f, RocketYawDeg, 0.f).Vector();
+			const FVector ThrustDir = FRotator(Pitch, RocketYawDeg, 0.f).Vector();
 			Vel = FMath::Lerp(Vel, ThrustDir * NominalSpeed, BlendAlpha);
-			Vel.Z = 0.f;
 			Movement->Velocity = Vel;
 		}
 	}

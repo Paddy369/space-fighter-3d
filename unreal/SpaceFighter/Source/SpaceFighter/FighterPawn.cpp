@@ -23,6 +23,7 @@
 #include "Sound/SoundBase.h"
 #include "SpaceEffectActor.h"
 #include "SpaceFighterGameMode.h"
+#include "TargetShip.h"
 
 AFighterPawn::AFighterPawn()
 {
@@ -50,6 +51,7 @@ AFighterPawn::AFighterPawn()
 	CameraBoom->SetupAttachment(SceneRoot);
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bEnableCameraLag = true;
+		CameraBoom->CameraLagSpeed = 24.f;
 	CameraBoom->CameraLagSpeed = 6.5f;
 	CameraBoom->TargetArmLength = 15500.f;
 
@@ -114,12 +116,13 @@ void AFighterPawn::ApplyCameraStyle()
 		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = true;
 		CameraBoom->bEnableCameraLag = true;
+		CameraBoom->CameraLagSpeed = 24.f;
 		CameraBoom->bInheritRoll = false;
 		CameraBoom->bEnableCameraRotationLag = true;
 		CameraBoom->CameraRotationLagSpeed = 8.f;
 		CameraBoom->SetRelativeRotation(FRotator(-19.f, 0.f, 0.f));
 		CameraBoom->TargetArmLength = FMath::Max(6000.f, ShipLengthCm * 3.5f);
-		BaseSocketOffset = FVector(0.f, 0.f, FMath::Max(1050.f, ShipLengthCm * 0.62f));
+		BaseSocketOffset = FVector(0.f, 0.f, FMath::Max(700.f, ShipLengthCm * 0.42f));
 		CameraBoom->SocketOffset = BaseSocketOffset;
 		if (Camera) Camera->SetFieldOfView(74.f);
 	}
@@ -172,6 +175,8 @@ void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 		Velocity = FVector::ZeroVector;
 		bBoosting = false;
 		VisualBankDeg = 0.f;
+	VisualPitchDeg = 0.f;
+	CameraBoom->TargetOffset = FVector::ZeroVector;
 		HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	}
 }
@@ -188,6 +193,8 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 
 	Velocity = FVector::ZeroVector;
 	VisualBankDeg = 0.f;
+	VisualPitchDeg = 0.f;
+	CameraBoom->TargetOffset = FVector::ZeroVector;
 	CurrentThrottle = 0.3f;
 	FireTimer = 0.f;
 	SalvoTimer = 0.f;
@@ -455,6 +462,7 @@ FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
 	Dir.Z = 0.f;
 	Dir.Normalize();
 	FVector Point = GetActorLocation() + Dir * 22000.f;
+	Point.Z = 0.f;
 
 	if (bHasMouseAim && CameraStyle == ECameraStyle::Tactical25D)
 	{
@@ -462,25 +470,28 @@ FVector AFighterPawn::GetAimDirection(FVector* OutConvergencePoint) const
 		if (ToMouse.Size2D() > 300.f)
 		{
 			// A fixed cursor should stay on target even during a turn or a boost.
-			Dir = ToMouse.GetSafeNormal2D();
-			Point = GetActorLocation() + Dir * FMath::Max(ToMouse.Size2D(), ShipLengthCm * 1.1);
+			Dir = ToMouse.GetSafeNormal();
+			Point = GetActorLocation() + Dir * FMath::Max(ToMouse.Size(), ShipLengthCm * 1.1);
 		}
 		if (OutConvergencePoint) *OutConvergencePoint = Point;
 		return Dir;
 	}
 
-	if (const AAIShip* Target = LockedTarget.Get())
+	// Keep the lock cone in yaw so a dive does not break vertical aim.
+	FVector Lead = Point;
+	if (const AAIShip* Target = LockedTarget.Get(); Target && !Target->bDestroyed)
 	{
-		if (!Target->bDestroyed)
-		{
-			const FVector Lead = ComputeLeadPoint(Target);
-			const FVector ToLead = FVector(Lead.X - GetActorLocation().X, Lead.Y - GetActorLocation().Y, 0.f).GetSafeNormal();
-			if (FVector::DotProduct(Dir, ToLead) > FMath::Cos(FMath::DegreesToRadians(12.f)))
-			{
-				Dir = ToLead;
-				Point = Lead;
-			}
-		}
+		Lead = ComputeLeadPoint(Target);
+	}
+	else if (TActorIterator<ATargetShip> Practice(GetWorld()); Practice && !Practice->bDestroyed)
+	{
+		Lead = Practice->GetActorLocation();
+	}
+	const FVector ToLead = Lead - GetActorLocation();
+	if (FVector::DotProduct(Dir, ToLead.GetSafeNormal2D()) > FMath::Cos(FMath::DegreesToRadians(12.f)))
+	{
+		Dir = ToLead.GetSafeNormal();
+		Point = Lead;
 	}
 	if (OutConvergencePoint) *OutConvergencePoint = Point;
 	return Dir;
@@ -630,21 +641,19 @@ void AFighterPawn::FirePrimary()
 
 	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, Style, TandemCount](const FVector& Origin, const FVector& FallbackDir)
 	{
-		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
-		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
-		Dir = Dir.GetSafeNormal();
+		FVector Dir = (ConvPoint - Origin).GetSafeNormal();
 		if (Dir.IsNearlyZero() || FVector::DotProduct(Dir, FallbackDir) < 0.7f)
 		{
-			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
+			Dir = FallbackDir.GetSafeNormal();
 		}
-		ASpaceEffectActor::SpawnMuzzleFlash(World, FlatOrigin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale);
+		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale);
 		for (int32 T = 0; T < TandemCount; ++T)
 		{
 			FActorSpawnParameters Params;
 			Params.Owner = this;
 			Params.Instigator = this;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			const FVector SpawnLoc = FlatOrigin + Dir * (180.f + T * 420.f);
+			const FVector SpawnLoc = Origin + Dir * (180.f + T * 420.f);
 			if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
 				AFighterProjectile::StaticClass(), SpawnLoc, Dir.Rotation(), Params))
 			{
@@ -692,20 +701,18 @@ void AFighterPawn::FireSalvo()
 
 	auto SpawnHeavy = [this, World, ConvPoint, AimDir, SalvoColor](const FVector& Origin, const FVector& FallbackDir)
 	{
-		FVector FlatOrigin(Origin.X, Origin.Y, 0.f);
-		FVector Dir(ConvPoint.X - FlatOrigin.X, ConvPoint.Y - FlatOrigin.Y, 0.f);
-		Dir = Dir.GetSafeNormal();
+		FVector Dir = (ConvPoint - Origin).GetSafeNormal();
 		if (Dir.IsNearlyZero() || FVector::DotProduct(Dir, FallbackDir) < 0.7f)
 		{
-			Dir = FVector(FallbackDir.X, FallbackDir.Y, 0.f).GetSafeNormal();
+			Dir = FallbackDir.GetSafeNormal();
 		}
-		ASpaceEffectActor::SpawnMuzzleFlash(World, FlatOrigin + Dir * 180.f, Dir, SalvoColor, 1.85f);
+		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 180.f, Dir, SalvoColor, 1.85f);
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.Instigator = this;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AFighterProjectile* Bolt = World->SpawnActor<AFighterProjectile>(
-			AFighterProjectile::StaticClass(), FlatOrigin + Dir * 220.f, Dir.Rotation(), Params))
+			AFighterProjectile::StaticClass(), Origin + Dir * 220.f, Dir.Rotation(), Params))
 		{
 			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f),
 			                     SalvoColor, CurrentFaction, 72.f, 1.95f, EShotStyle::Salvo);
@@ -837,7 +844,25 @@ void AFighterPawn::Tick(float DeltaTime)
 			if (T > 0.f)
 			{
 				WorldAimPoint = RayOrigin + RayDir * T;
-				WorldAimPoint.Z = 0.f;
+				// Preserve where the mouse points on screen. Under a ship or its
+				// lead marker, intersect the ray at that height instead of Z=0.
+				double Best = FMath::Square(1150.);
+				auto MatchHeight = [&](const FVector& Point)
+				{
+					const FVector Hit = RayOrigin + RayDir * ((Point.Z - RayOrigin.Z) / RayDir.Z);
+					const double Error = FVector::DistSquared(Hit, Point);
+					if (Error < Best)
+					{
+						Best = Error;
+						WorldAimPoint = Hit;
+					}
+				};
+				for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+				{
+					if (It->Faction == CurrentFaction || It->bDestroyed || It->bArriving || It->bEscaped) continue;
+					MatchHeight(It->GetActorLocation());
+					MatchHeight(ComputeLeadPoint(*It));
+				}
 				bHasMouseAim = !bKeyboardSteering;
 			}
 		}
@@ -862,12 +887,17 @@ void AFighterPawn::Tick(float DeltaTime)
 		}
 	}
 
-	// Cosmetic 3D banking on HullMesh so turns feel lush while combat stays strictly 2.5D!
+	// Tilt the mesh, keeping thrust and steering horizontal.
+	const int32 Lift = int32(PC->IsInputKeyDown(EKeys::V)) - int32(PC->IsInputKeyDown(EKeys::B));
+	const float Height = GetActorLocation().Z;
+	const float NextHeight = FlightCombat::NextAltitude(Height, Lift, Dt);
+	const float Rise = (NextHeight - Height) / FMath::Max(.001f, Dt);
+	VisualPitchDeg = FMath::FInterpTo(VisualPitchDeg, Rise * .0024f, Dt, 8.f);
 	const float TargetBank = FMath::Clamp(TurnVisualSign * 28.f, -30.f, 30.f);
 	VisualBankDeg = FMath::FInterpTo(VisualBankDeg, TargetBank, Dt, 8.f);
-	HullMesh->SetRelativeRotation(FRotator(0.f, 0.f, VisualBankDeg));
+	HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
 
-	// Thrust, strafe & boost on Z = 0.
+	// Independent horizontal speed budget.
 	const bool bThrust = PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up);
 	const bool bBrake = PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down);
 	float Strafe = 0.f;
@@ -907,18 +937,11 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 
 	FHitResult MoveHit;
-	AddActorWorldOffset(Velocity * Dt, true, &MoveHit);
+	AddActorWorldOffset(Velocity * Dt + FVector(0, 0, NextHeight - Height), true, &MoveHit);
 	if (MoveHit.bBlockingHit)
 	{
 		Velocity = FVector::VectorPlaneProject(Velocity, MoveHit.Normal) * 0.45f;
 		Velocity.Z = 0.f;
-	}
-
-	FVector Loc = GetActorLocation();
-	if (!FMath::IsNearlyZero(Loc.Z, 0.1f))
-	{
-		Loc.Z = 0.f;
-		SetActorLocation(Loc);
 	}
 
 	// Subtle dynamic FOV kick during boost + decaying camera shake offset.
@@ -929,6 +952,14 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 	if (CameraBoom)
 	{
+		// Follow part of the displacement so the deck visibly recedes.
+		CameraBoom->TargetOffset.Z = -GetActorLocation().Z * (CameraStyle == ECameraStyle::Tactical25D ? .55 : .06);
+		if (CameraStyle == ECameraStyle::ActionChase)
+		{
+			// Tip the view back toward the fight at either altitude limit.
+			const float Pitch = -19.f - 8.f * GetActorLocation().Z / FlightCombat::PilotAltitude;
+			CameraBoom->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
+		}
 		if (CameraShakeStrength > 1.f)
 		{
 			const FVector Jitter(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.5f, 0.5f));

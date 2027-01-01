@@ -217,6 +217,7 @@ private:
 
 	float ShipLengthCm = 1600.f;
 	float VisualBankDeg = 0.f;
+	float VisualPitchDeg = 0.f;
 	float FireTimer = 0.f;
 	float SalvoTimer = 0.f;
 	float CurrentThrottle = 0.3f;

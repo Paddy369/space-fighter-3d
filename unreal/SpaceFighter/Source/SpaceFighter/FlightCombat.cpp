@@ -17,16 +17,15 @@ void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float 
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
     // Keep the flares attached to the banked model. The two independent
-    // sweeps share a convergence point on the gameplay plane.
+    // sweeps share a convergence point in space.
     for (FName Arm : {FName(TEXT("Weapon_Arm_L")), FName(TEXT("Weapon_Arm_R"))})
     {
         if (!ensure(Hull.DoesSocketExist(Arm))) continue;
         const FVector Tip = Hull.GetSocketLocation(Arm);
-        FVector Dir = (Aim - Tip).GetSafeNormal2D();
-        if (FVector::DotProduct(Dir, Forward) < .7) Dir = Forward;
+        FVector Dir = (Aim - Tip).GetSafeNormal();
+        if (FVector::DotProduct(Dir.GetSafeNormal2D(), Forward) < .7) Dir = Forward;
         ASpaceEffectActor::SpawnMuzzleFlash(World, Tip, Dir, Red, 1.65f);
-        const FVector Start(Tip.X, Tip.Y, 0);
-        if (auto* Shot = World->SpawnActor<AFighterProjectile>(Start, Dir.Rotation(), Params))
+        if (auto* Shot = World->SpawnActor<AFighterProjectile>(Tip, Dir.Rotation(), Params))
         {
             Shot->InitProjectile(Owner, Dir * TwinLaserSpeed, Red, EShipFaction::Terran,
                                  Damage, 1.25f, EShotStyle::TwinLaser);

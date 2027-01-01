@@ -7,6 +7,7 @@
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 
 UCLASS()
 class SPACEFIGHTER_API ASpaceEnvironment : public AActor
@@ -94,6 +95,28 @@ private:
     TObjectPtr<UMaterialInstanceDynamic> DustMID;
 
     void BuildStarfield();
+    void BuildDebris();
+    void UpdateDebris(float Dt, const APlayerCameraManager& Eye);
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInstancedStaticMeshComponent> Dust;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> Rocks;
+
+    struct FRock
+    {
+        FVector Centre;
+        FVector Offset;
+        FVector Drift;
+        FVector Spin;
+        float SpinRate;
+    };
+    TArray<FRock> Belt;
+    TArray<FVector> DustSeeds;
+    TArray<FTransform> DustTransforms;
+    float DebrisTime = 0.f;
+
 
     int32 Sector = 1;
     float PulseTime = 0.f;

@@ -220,6 +220,7 @@ private:
 	void CheckFlight(float Dt);
 	bool bSawEnemyFire = false;
 	bool bSawTwinLaser = false;
+	uint8 ElevatedFactions = 0;
 	uint8 RoundMask = 0;
 	int32 ExpectedVeterans = 0;
 #endif
@@ -288,7 +289,7 @@ private:
 	int32 ReviewFramesLeft = 0;
 	float ReviewTimeSum = 0.f;
 	int32 ReviewFrameCount = 0;
-	float ReviewMaxZDriftCm = 0.f;
+	float ReviewAltitudeExcessCm = 0.f;
 	bool bCutscenePhaseBugDetected = false;
 	TArray<FString> ReviewShotJsonEntries;
 };

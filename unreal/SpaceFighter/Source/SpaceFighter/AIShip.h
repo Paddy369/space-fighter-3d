@@ -128,6 +128,8 @@ private:
 	TArray<FName> BaySockets;
 
 	FVector Velocity = FVector::ZeroVector;
+	float FormationPhase = 0.f;
+	float FormationTime = 0.f;
 	float ShipLengthCm = 1400.f;
 	float VisualBankDeg = 0.f;
 	float FireCooldown = 0.4f;

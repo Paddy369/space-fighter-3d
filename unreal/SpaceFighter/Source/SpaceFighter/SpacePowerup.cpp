@@ -135,7 +135,7 @@ void ASpacePowerup::Tick(float DeltaTime)
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
 		if (!Player->bDestroyed && !Player->IsInCutscene() &&
-		    FVector::Dist2D(Loc, Player->GetActorLocation()) <= 1850.f)
+		    FVector::Dist(Loc, Player->GetActorLocation()) <= 1850.f)
 		{
 			Player->ApplyPowerup(PowerupType);
 			if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)

@@ -53,7 +53,7 @@ SUITES = {
         "02_flight_guide.png",
         "03_victory.png",
         "04_defeat.png",
-        "05_missions.png",
+        "05_missions.png", "06_climb.png", "07_dive.png", "08_level.png",
     ),
     "effects": (
         "01_cannon.png",
@@ -356,11 +356,19 @@ def main():
         if not laser or laser["projectiles"] != 2:
             print("FAIL: expected one projectile from each Twinboom arm", file=sys.stderr)
             failed = True
+    if args.suite == "instruments":
+        heights = {shot["file"]: shot.get("altitude_cm", 0) for shot in data.get("shots", [])}
+        if (heights.get("06_climb.png", 0) < 3400 or heights.get("07_dive.png", 0) > -3400
+                or abs(heights.get("08_level.png", 99)) > 0.1):
+            print("FAIL: missing climb, dive or level return in altitude captures", file=sys.stderr)
+            failed = True
+    if data.get("altitude_excess_cm", 0) >= 1.0:
+        failed = True
     if args.audio and not measure_mix(out_dir / "combat.wav"):
         failed = True
     print("\n--- Telemetry ---")
     print(f"  Viewport: {data.get('viewport_w')}x{data.get('viewport_h')}  Avg: {data.get('avg_fps')} FPS ({data.get('avg_frame_ms')} ms)")
-    print(f"  Max Z Drift: {data.get('max_z_drift_cm')} cm  [{'PASS' if data.get('max_z_drift_cm', 99) < 1.0 else 'WARN'}]")
+    print(f"  Excess altitude: {data.get('altitude_excess_cm')} cm  [{'PASS' if data.get('altitude_excess_cm', 99) < 1.0 else 'WARN'}]")
     print(f"  Materials Loaded: {len(mats) - len(missing_mats)}/{len(mats)}  missing={missing_mats}")
     print(f"  Cutscene Phase/Control Bug Detected: {data.get('cutscene_phase_bug_check')}")
     for shot in data.get("shots", []):

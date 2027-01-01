@@ -13,6 +13,7 @@
 #include "FighterProjectile.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "SpaceEffectActor.h"
 #include "SpaceEnvironment.h"
@@ -168,7 +169,8 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
 {
     static const TCHAR* Captures[] = {
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
-        TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png")
+        TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
+        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -217,8 +219,33 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         EnterEndPhase(EMissionPhase::Defeat,TEXT("OBJECTIVES FAILED"),TEXT("All allied ships were lost."));
     }
     if (Frame == 92) OpenMissionMenu();
-    if (Frame >= 41 && !MissionSelection) UpdateEndOrbit(Dt);
-    static const int32 Frames[] = {27,36,71,87,97};
+    if (Frame >= 41 && Frame < 92) UpdateEndOrbit(Dt);
+    auto Fly = [World](FKey Key, bool Down)
+    {
+        World->GetFirstPlayerController()->InputKey(
+            FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+    };
+    if (Frame == 102)
+    {
+        CloseMissionMenu(true);
+        SkipIntro();
+        Fly(EKeys::V,true);
+        Fly(EKeys::W,true);
+    }
+    if (Frame == 135)
+    {
+        Fly(EKeys::V,false);
+        Fly(EKeys::B,true);
+        Player->SetCameraStyle(ECameraStyle::ActionChase);
+    }
+    if (Frame == 179)
+    {
+        Fly(EKeys::B,false);
+        Fly(EKeys::W,false);
+        Fly(EKeys::SpaceBar,true);
+    }
+    if (Frame == 237) Fly(EKeys::SpaceBar,false);
+    static const int32 Frames[] = {27,36,71,87,97,131,178,276};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

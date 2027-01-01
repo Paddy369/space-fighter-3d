@@ -1,5 +1,6 @@
 #include "MissionOneDirector.h"
 #include "MissionMenu.h"
+#include "FlightCombat.h"
 
 #include "AIShip.h"
 #include "AudioMixerBlueprintLibrary.h"
@@ -338,7 +339,7 @@ void AMissionOneDirector::BeginPlay()
 		ReviewFramesLeft = 0;
 		ReviewTimeSum = 0.f;
 		ReviewFrameCount = 0;
-		ReviewMaxZDriftCm = 0.f;
+		ReviewAltitudeExcessCm = 0.f;
 		ReviewShotJsonEntries.Empty();
 		bCaptureFrames = FParse::Param(FCommandLine::Get(), TEXT("CaptureFrames"));
 		CaptureFrameIndex = 0;
@@ -2460,20 +2461,21 @@ void AMissionOneDirector::RecordReviewShotTelemetry(const FString& Filename, con
 	for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
 	{
 		ProjCount++;
-		ReviewMaxZDriftCm = FMath::Max(ReviewMaxZDriftCm, FMath::Abs(static_cast<float>(It->GetActorLocation().Z)));
 	}
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
 		if (!It->bDestroyed && !It->bEscaped)
 		{
-			ReviewMaxZDriftCm = FMath::Max(ReviewMaxZDriftCm, FMath::Abs(static_cast<float>(It->GetActorLocation().Z)));
+			ReviewAltitudeExcessCm = FMath::Max(ReviewAltitudeExcessCm, FMath::Abs(static_cast<float>(It->GetActorLocation().Z)) - FlightCombat::FormationAltitude);
 		}
 	}
 
 	float PlayerPxSize = 0.f;
+	float PilotAltitudeCm = 0.f;
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
-		ReviewMaxZDriftCm = FMath::Max(ReviewMaxZDriftCm, FMath::Abs(static_cast<float>(Player->GetActorLocation().Z)));
+		PilotAltitudeCm = Player->GetActorLocation().Z;
+		ReviewAltitudeExcessCm = FMath::Max(ReviewAltitudeExcessCm, FMath::Abs(PilotAltitudeCm) - FlightCombat::PilotAltitude);
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{
 			const FVector Center = Player->GetActorLocation();
@@ -2489,8 +2491,8 @@ void AMissionOneDirector::RecordReviewShotTelemetry(const FString& Filename, con
 	}
 
 	const FString Entry = FString::Printf(
-		TEXT("{\"file\":\"%s\",\"camera\":\"%s\",\"mission\":%d,\"alive_allies\":%d,\"alive_hostiles\":%d,\"projectiles\":%d,\"player_px_size\":%.2f}"),
-		*Filename, *CameraLabel, CurrentMission, GetAliveAlliesCount(), GetAliveHostilesCount(), ProjCount, PlayerPxSize);
+		TEXT("{\"file\":\"%s\",\"camera\":\"%s\",\"mission\":%d,\"alive_allies\":%d,\"alive_hostiles\":%d,\"projectiles\":%d,\"player_px_size\":%.2f,\"altitude_cm\":%.1f}"),
+		*Filename, *CameraLabel, CurrentMission, GetAliveAlliesCount(), GetAliveHostilesCount(), ProjCount, PlayerPxSize, PilotAltitudeCm);
 	ReviewShotJsonEntries.Add(Entry);
 }
 
@@ -2536,8 +2538,8 @@ void AMissionOneDirector::WriteReviewTelemetry()
 	}
 
 	const FString Json = FString::Printf(
-		TEXT("{\n  \"avg_fps\": %.2f,\n  \"avg_frame_ms\": %.2f,\n  \"viewport_w\": %d,\n  \"viewport_h\": %d,\n  \"max_z_drift_cm\": %.3f,\n  \"cutscene_phase_bug_check\": %s,\n  \"materials_loaded\": {%s},\n  \"shots\": [\n    %s\n  ]\n}\n"),
-		AvgFps, AvgFrameMs, VPW, VPH, ReviewMaxZDriftCm,
+		TEXT("{\n  \"avg_fps\": %.2f,\n  \"avg_frame_ms\": %.2f,\n  \"viewport_w\": %d,\n  \"viewport_h\": %d,\n  \"altitude_excess_cm\": %.3f,\n  \"cutscene_phase_bug_check\": %s,\n  \"materials_loaded\": {%s},\n  \"shots\": [\n    %s\n  ]\n}\n"),
+		AvgFps, AvgFrameMs, VPW, VPH, ReviewAltitudeExcessCm,
 		bCutscenePhaseBugDetected ? TEXT("true") : TEXT("false"),
 		*FString::Join(MatEntries, TEXT(", ")),
 		*FString::Join(ReviewShotJsonEntries, TEXT(",\n    ")));

@@ -3,6 +3,7 @@
 #include "AIShip.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "FlightCombat.h"
 #include "MissionOneDirector.h"
 #include "SpacePowerup.h"
 #include "TargetShip.h"
@@ -220,6 +221,18 @@ namespace FlightDisplay
                 I == 3 ? FString::Printf(TEXT("%.0f%%"),Gauge.Amount) : FString::Printf(TEXT("%.0f"),Gauge.Amount);
             D.Title(Units,X+204,Row,15,Ice,EAlign::Right,42);
         }
+        // Signed altitude with a centre detent and a marker for either side.
+        const float Height = Pawn.GetActorLocation().Z;
+        const FLinearColor LiftColor = Height < -1.f ? Amber : Cyan;
+        D.Box(CX-129,Y-81,258,30,Body);
+        D.Label(TEXT("V  UP"),CX-117,Y-66,14,Height > 1.f ? Cyan : Muted);
+        D.Label(TEXT("B  DOWN"),CX+117,Y-66,14,Height < -1.f ? Amber : Muted,EAlign::Right);
+        D.Title(FMath::Abs(Height) < 1.f ? TEXT("LEVEL") : FString::Printf(TEXT("%+.1f m"),Height*.01f),
+                CX,Y-68,16,LiftColor,EAlign::Center);
+        D.Box(CX-59,Y-57,118,2,Alpha(Muted,.4f));
+        D.Box(CX-1,Y-60,2,7,Muted);
+        D.Box(CX+58*Height/FlightCombat::PilotAltitude-3,Y-59,6,6,LiftColor);
+
         const FVector2D Dial(CX,Y+6);
         const float Speed = Pawn.GetCurrentSpeedMs();
         const float Fraction = FMath::Clamp(Speed*100.f/FMath::Max(1.f,Pawn.MaxSpeed),0.f,1.f);

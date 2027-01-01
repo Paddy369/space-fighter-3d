@@ -126,7 +126,7 @@ do
 done
 ```
 
-Require ten mission wins, `FlightCheck round mask 15`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all ten missions and exercises paused selection, cancellation and launch.
+Require ten mission wins, `FlightCheck round mask 15`, `FlightCheck climb, dive, release and level hit passed`, a final `FlightCheck PASS` and no `FlightCheck FAIL` at each rate. Investigate crashes and unexpected exits even when some markers appear. [FlightCheck.cpp](../unreal/SpaceFighter/Source/SpaceFighter/FlightCheck.cpp) checks briefing handoff, fleet carryover, retries, interception, friendly-fire exclusions, straight and guided rounds, destroyed targets and pickups. It plays all ten missions and exercises paused selection, cancellation and launch.
 
 ### 3.4 Capture the game with the new finishes
 
@@ -148,19 +148,19 @@ capture_step3_review instruments  --suite instruments --res 1440x900 --audio
 capture_step3_review fleet        --suite fleet       --res 1920x1080
 ```
 
-Each `build/review/<run>_<label>/` should have PNGs, `telemetry.json` and `unreal.log`. Each audio run should also have `combat.wav`. The seven runs produce 92 images including repeated views, plus four mixes. A slow cold shader compile may need `--timeout 360`. Check the first failure in `unreal.log` before retrying with a fresh label.
+Each `build/review/<run>_<label>/` should have PNGs, `telemetry.json` and `unreal.log`. Each audio run should also have `combat.wav`. The seven runs produce 95 images including repeated views, plus four mixes. A slow cold shader compile may need `--timeout 360`. Check the first failure in `unreal.log` before retrying with a fresh label.
 
 | Suite | Images per run | Review at full resolution |
 | --- | ---: | --- |
 | `core` | 7 | Missions 1–3, opening arrival and clash, tactical and chase cameras, hero close-up. Look for misplaced engine jets, clipped wings and HUD elements covering the aim point. |
 | `campaign` | 8 | Missions 4–10 and both stations. Check convoy markers, jump gate, Citadels, Starbase 69, Saturn’s rings and shadows, Mars, Earth, Moon and Fortress. Look for sky seams, flat fallback textures, blown highlights and lost ship silhouettes. |
 | `effects` | 13 | Compare paired Twinboom lasers, cannon, beam, ion, rockets, salvo and inbound rounds. Check shield placement, blast and cooling debris, warp arrival, five distinct pickups and the curved afterburner trail. Look for floating flashes, detached trails or rectangular sprite edges. |
-| `instruments` | 5 | Incoming threat, paused guide, victory, defeat and chooser. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
+| `instruments` | 8 | Incoming threat, paused guide, victory, defeat, chooser, climb, dive and return to level flight. Check both bundled fonts, labels, legibility, safe margins and clipped objectives. Compare with the 16:9 combat views. |
 | `fleet` | 44 | Confirm 28 distinct hulls with two LODs, all four views and six pairs at two distances. Compare with `fleet04` for unwanted finish overrides, checkerboard decking, repeated vent lights or window shimmer. |
 
 Inspect the images and listen to all four WAVs. The runner checks for missing or black frames. Compare composition, timing and sound quality with the earlier examples in `build/review/`.
 
-- **Telemetry.** Match filenames and camera labels to the shots. Check the requested viewport, all 21 material flags including `M_FleetHull`, `cutscene_phase_bug_check` false and `max_z_drift_cm` below 1. Investigate a zero player size in a normal combat shot. Hidden players are expected in some staged views. The script prints some warnings without failing.
+- **Telemetry.** Match filenames and camera labels to the shots. Check the requested viewport, all 21 material flags including `M_FleetHull`, `cutscene_phase_bug_check` false and `altitude_excess_cm` below 1. Check that the climb and dive reach opposite heights of at least 34 m and the ship settles back to 0 m. Investigate a zero player size in a normal combat shot. Hidden players are expected in some staged views. The script prints some warnings without failing.
 - **Logs.** Require zero material compilation errors, missing game assets, missing LODs, failed ensures and crashes. Check for texture streaming problems, Nanite usage warnings, audio errors and missing font or material fallbacks. An editor MCP listener warning on port 8000 has appeared on this Mac. Separate it from game errors and leave other processes alone.
 - **Performance.** Use only `core_rt` and `campaign_rt` for timing. Report `avg_fps` and `avg_frame_ms` alongside the earlier `fx03_core` (61.99 FPS) and `hud02_campaign` (60.69 FPS) results. Keep the Mac, viewport and graphics settings consistent. If performance falls, repeat the run after shader caches warm up and record both results. The historical numbers provide a baseline. Audio captures and the effects and instruments suites use a fixed clock.
 - **Mix.** Record duration, sample rate, channels, peak, RMS and clipped samples per file. Expect 48 kHz, stereo, 16-bit PCM. The runner requires over one second, linear RMS above 0.001 and zero clipped samples. Listen for cannon weight and variation, separation of player and distant fire, stereo flybys, clear warnings, engine loop seams and explosions drowning out other cues. Check any cue absent from the recordings in live play.

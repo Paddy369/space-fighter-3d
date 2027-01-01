@@ -311,8 +311,8 @@ namespace FlightDisplay
             {TEXT("W  /  S"),TEXT("Thrust  /  Brake")},
             {TEXT("Q  /  E"),TEXT("Strafe")},
             {TEXT("SHIFT"),TEXT("Afterburner")},
-            {TEXT("C"),TEXT("Switch camera")},
-            {TEXT("WHEEL"),TEXT("Tactical zoom")},
+            {TEXT("V  /  B"),TEXT("Climb  /  Dive to dodge")},
+            {TEXT("C  /  WHEEL"),TEXT("Camera  /  Zoom")},
         };
         static const FHelp Combat[] = {
             {TEXT("LMB  /  SPACE"),TEXT("Fire weapon")},

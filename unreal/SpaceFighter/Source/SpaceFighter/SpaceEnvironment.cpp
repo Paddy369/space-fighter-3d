@@ -126,6 +126,14 @@ ASpaceEnvironment::ASpaceEnvironment()
         StarLayers.Add(Stars);
     }
 
+    Dust = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("OrbitalDust"));
+    Dust->SetupAttachment(Root);
+    Dust->SetStaticMesh(Plane.Object);
+    Dust->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Dust->SetGenerateOverlapEvents(false);
+    Dust->SetCastShadow(false);
+    Dust->SetTranslucentSortPriority(-4);
+
     PlanetMesh = Shape(TEXT("SiriusPrime"), Sphere.Object, Root, -95);
     CloudMesh = Shape(TEXT("CloudLayer"), Sphere.Object, PlanetMesh, -92);
     CloudMesh->SetRelativeScale3D(FVector(1.0045));
@@ -180,6 +188,12 @@ void ASpaceEnvironment::BeginPlay()
     DustMID = SetMaterial(FarDust, TEXT("NebulaCloud"));
     SetMaterial(MoonMesh, TEXT("Moon"));
     BuildStarfield();
+    if (FApp::CanEverRender())
+    {
+        if (auto* Grains = SetMaterial(Dust, TEXT("StarPoint")))
+            Grains->SetVectorParameterValue(TEXT("StarColor"), FLinearColor(.29f,.49f,.64f));
+        BuildDebris();
+    }
     SetSectorVisuals(Sector);
     if (GetWorld()->AllowAudioPlayback())
     {
@@ -192,6 +206,7 @@ void ASpaceEnvironment::BeginPlay()
 
 void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
 {
+    DebrisTime = 0.f;
     Sector = FMath::Clamp(MissionNumber, 1, UE_ARRAY_COUNT(Skies));
     // The director can select a mission before this actor begins play.
     if (!SkyMID || !PlanetMID || !CloudMID || !RingsMID || !AtmosphereMID) return;
@@ -311,6 +326,7 @@ void ASpaceEnvironment::Tick(float DeltaTime)
     if (const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0))
     {
         CelestialFrame->SetWorldLocation(Eye->GetCameraLocation());
+        if (!Belt.IsEmpty()) UpdateDebris(DeltaTime, *Eye);
     }
     if (JumpPointDisc->IsVisible() && JumpPointMID)
     {
