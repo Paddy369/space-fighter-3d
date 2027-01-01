@@ -99,7 +99,7 @@
       "remove_micro_turrets": false,
       "modular_cockpit": false,
       "pilot": false,
-      "stage1_notes": "1-view delighted 3/4 render on flat #EAEAEA background."
+      "stage1_notes": "5-view delighted pack (3/4, top, bottom, side, front) on flat #EAEAEA background."
     },
     "manta": {
       "image": "Gemini_Generated_Image_be8a08c45dc91614.jpeg",
