@@ -4,6 +4,32 @@
 #include "GameFramework/SaveGame.h"
 #include "FleetCheckpoint.generated.h"
 
+USTRUCT()
+struct FEndlessRun
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    int32 Score = 0;
+    UPROPERTY()
+    int32 Wave = 0;
+    UPROPERTY()
+    FString Difficulty;
+};
+
+// The best runs of the endless mode, highest score first.
+UCLASS()
+class UEndlessRecord : public USaveGame
+{
+    GENERATED_BODY()
+
+public:
+    static constexpr int32 Kept = 5;
+
+    UPROPERTY()
+    TArray<FEndlessRun> Runs;
+};
+
 // A snapshot of the ships carried into a mission, before its new reinforcements.
 UCLASS()
 class UFleetCheckpoint : public USaveGame

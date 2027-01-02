@@ -593,7 +593,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	ResetScript();
 	if (auto* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>()) Radio->Clear();
 	if (auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>()) Command->ClearOrder();
-	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Count);
+	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Total);
+	Refits.Remove(MissionMenu::Endless); // Earned again in every run.
 	MissionTitle = MissionMenu::Missions[CurrentMission - 1].Name;
 	RestoreFleet();
 	Phase = EMissionPhase::IntroCutscene;
@@ -688,7 +689,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 
 	if (TActorIterator<ASpaceEnvironment> EnvIt(GetWorld()); EnvIt)
 	{
-		EnvIt->SetSectorVisuals(CurrentMission);
+		EnvIt->SetSectorVisuals(CurrentMission != MissionMenu::Endless ? CurrentMission : bSelfReviewMode ? 8 : FMath::RandRange(1, MissionMenu::Count));
 		if (CurrentMission == 2)
 		{
 			EnvIt->SetJumpPoint(true, JumpPointLocation, FLinearColor(1.0f, 0.82f, 0.28f));
@@ -2969,6 +2970,7 @@ void AMissionOneDirector::NotifySupplyDelivered(AAIShip* Ship)
 void AMissionOneDirector::NotifyPlayerDestroyed()
 {
 	if (Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat) return;
+	if (CurrentMission == MissionMenu::Endless) return EndEndless();
 	EnterEndPhase(EMissionPhase::Defeat, TEXT("OBJECTIVES FAILED"),
 	              TEXT("Your ship, the KFS Vengeance, has been destroyed! Press R to Retry."));
 }

@@ -11,10 +11,9 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 | G4. Gamepad with rumble | No gamepad input exists today. Needs aim assist and menu navigation. | 1 h 15 |
 | G5. Ship and loadout choice | You always fly the Vesper. Offer a fast and a heavy hull, unlocked by grades. | 2 h |
 | G9. Hazard sectors | Solid asteroids as cover, mines, ion storms that disable shields. | 2 h |
-| G10. Endless mode | Rising waves with a score table. Reuses nearly everything. | 1 h 15 |
 | G11. Weapon heat | Cannon fire builds heat, and a well-timed vent refunds it. Adds rhythm to holding the trigger. | 40 min |
 
-G10 gives the most replay value for the effort.
+
 
 **Balance still to settle.** With the final difficulty values, the automated pilot lost M17 in both
 Hard runs and both Nightmare runs, and won M12 on Nightmare in one run of two. It is a weaker player
@@ -42,6 +41,7 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 
 - Shots are crisp and clean, and each weapon keeps its own look.
 - Only a dying vessel moves in slow motion, never the whole battle.
+- The Long Night is an endless wave mode with refits, reinforcements and a table of the five best runs.
 - Each victory offers one of three stacking refits for the pilot's ship, saved with the fleet.
 - Lieutenant Rook, a Terran ace, duels you in M5, M8, M11 and M14, flees each time and falls in M17.
 - Every mission has voiced radio messages with a face cam. Enemy commanders speak too. Captain

@@ -174,6 +174,9 @@ public:
 	TArray<FName> GetRefits() const { return Refits.FindRef(CurrentMission); }
 	const TArray<int32>& GetRefitOffer() const { return RefitOffer; }
 	int32 GetRefitChoice() const { return RefitChoice; }
+	const class UEndlessRecord* GetEndlessRecord();
+	const class UEndlessRecord* PeekEndlessRecord() const { return EndlessRecord; }
+	int32 GetEndlessPlace() const { return EndlessPlace; }
 	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
@@ -261,6 +264,14 @@ private:
 	FName RollTrickleShip() const;
 
 	void SaveFleet();
+	void SetupEndless();
+	void StartEndlessWave();
+	void UpdateEndless(float Dt);
+	void EndEndless();
+	UPROPERTY()
+	TObjectPtr<class UEndlessRecord> EndlessRecord;
+	int32 EndlessWave = 0, EndlessShips = 0, EndlessPlace = INDEX_NONE;
+	float EndlessBreak = 0.f;
 	void WriteCheckpoint(int32 Mission);
 	void ChooseRefit(int32 Index);
 	void UpdateRefitChoice(const class APlayerController& PC);
@@ -314,7 +325,7 @@ private:
 	void ResolveGoal(FName Id, bool bDone);
 	void Announce(const FString& Title, const FString& Body, const FString& Objective = FString());
 	void After(float Seconds, TFunction<void()> Event);
-	TArray<AAIShip*> WarpGroup(EShipFaction Side, std::initializer_list<const TCHAR*> Keys, const FVector& Centre, const FVector& Toward);
+	TArray<AAIShip*> WarpGroup(EShipFaction Side, const TArray<const TCHAR*>& Keys, const FVector& Centre, const FVector& Toward);
 	int32 CallReserve(int32 Number, const FVector& Where, const FVector& Toward);
 	int32 CountFleet() const;
 	AAIShip* SpawnStranded(const TCHAR* Key, const TCHAR* Name, const FVector& Where);

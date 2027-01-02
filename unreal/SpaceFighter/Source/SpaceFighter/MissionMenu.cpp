@@ -13,6 +13,7 @@ void AMissionOneDirector::OpenMissionMenu()
     bReturnToPause = UGameplayStatics::IsGamePaused(this);
     UGameplayStatics::SetGamePaused(this, true);
     MissionSelection = CurrentMission;
+    GetEndlessRecord();
     SavedMissions.Reset();
     SavedRosterLabels.Reset();
     auto FormatRoster = [](const TArray<FName>& Hulls) -> FString
@@ -138,13 +139,13 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     }
 
     if (Pressed(EKeys::Down) || Pressed(EKeys::PageDown) || Pressed(EKeys::MouseScrollDown))
-        MissionSelection = MissionSelection % Count + 1;
+        MissionSelection = MissionSelection % Total + 1;
     if (Pressed(EKeys::Up) || Pressed(EKeys::PageUp) || Pressed(EKeys::MouseScrollUp))
-        MissionSelection = (MissionSelection + Count - 2) % Count + 1;
+        MissionSelection = (MissionSelection + Total - 2) % Total + 1;
     if (Click)
     {
         const double Now = FPlatformTime::Seconds();
-        for (int32 I = 1; I <= Count; ++I)
+        for (int32 I = 1; I <= Total; ++I)
         {
             if (Row(I).IsInside(MenuCursor))
             {

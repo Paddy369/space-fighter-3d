@@ -58,6 +58,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `Weapon_`, `Engine_` and `Bay_` sockets. Hull hits near a part wear it down. A lost battery slows
   the fire, a lost drive slows the ship, and a carrier without bays cannot launch. The target lock
   marks every part, and CPD 8–23 holds the latest four wounds for `HullState.ush`. Tune it with the `Part*` keys under `[AI]`.
+- `EndlessMode.cpp` — The Long Night, menu entry 18 (`MissionMenu::Endless`). Builds waves from a growing
+  budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
 - `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.

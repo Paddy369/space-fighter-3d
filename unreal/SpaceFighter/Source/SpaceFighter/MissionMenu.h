@@ -64,12 +64,18 @@ namespace MissionMenu
          TEXT("Attacks come from every side. Breacher tugs do the most damage, so destroy them before they dock.")},
         {TEXT("CROWN OF ASHES"), TEXT("THE CROWN"), TEXT("FINALE"),
          TEXT("Break three shield pylons, destroy the Crown Fortress and defeat the last Terran armada."),
-         TEXT("Each pylon brings fresh ships on both sides. Stop the reactor tugs or they will repair the fortress.")}
+         TEXT("Each pylon brings fresh ships on both sides. Stop the reactor tugs or they will repair the fortress.")},
+        // Not part of the campaign.
+        {TEXT("THE LONG NIGHT"), TEXT("SIMULATION"), TEXT("ENDLESS"),
+         TEXT("Survive as many waves as you can. The run ends when your ship is destroyed."),
+         TEXT("Every second wave brings a refit, every third a friendly wing and every fifth a Terran carrier.")}
     };
-    inline constexpr int32 Count = UE_ARRAY_COUNT(Missions);
+    inline constexpr int32 Total = UE_ARRAY_COUNT(Missions);
+    inline constexpr int32 Endless = Total;
+    inline constexpr int32 Count = Total - 1; // The campaign.
 
     // All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
-    inline constexpr float RowHeight = 544.f / Count;
+    inline constexpr float RowHeight = 544.f / Total;
     inline FBox2D Row(int32 Number)
     {
         const float Top = -234.f + (Number-1)*RowHeight;

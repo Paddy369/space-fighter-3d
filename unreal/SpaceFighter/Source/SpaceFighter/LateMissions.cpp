@@ -50,6 +50,10 @@ namespace
             {TEXT("THE CROWN"), TEXT("Three pylons shield the last Terran fortress. Nothing gets through while they stand."), {46000, 0, 0}, 70000},
             {TEXT("BREAK THE PYLONS"), TEXT("Every pylon that falls weakens the shield and opens the way for our second fleet."), {10000, -40000, 0}, 50000},
             {TEXT("ONE LAST BATTLE"), TEXT("Everyone who came back from the long war is here. Finish it."), {-56000, 0, 0}, 62000}}},
+        {{-20000, 0, 0}, TEXT("Battle simulation  ·  No end condition"), {
+            {TEXT("THE LONG NIGHT"), TEXT("A simulation of the night Sirius Prime fell. Nobody has ever won it."), {-10000, 0, 0}, 62000},
+            {TEXT("WAVE AFTER WAVE"), TEXT("Every wave is larger than the last. Your ship gains a refit every second wave."), {20000, 0, 0}, 92000},
+            {TEXT("HOW LONG CAN YOU HOLD?"), TEXT("Friendly wings join every third wave. Your five best runs are kept."), {-14000, 0, 0}, 50000}}},
     };
 
     const FBriefing& BriefingFor(int32 Mission)
@@ -125,7 +129,7 @@ void AMissionOneDirector::After(float Seconds, TFunction<void()> Event)
 }
 
 // A wedge of ships facing a point, four abreast, in the order given.
-TArray<AAIShip*> AMissionOneDirector::WarpGroup(EShipFaction Side, std::initializer_list<const TCHAR*> Keys,
+TArray<AAIShip*> AMissionOneDirector::WarpGroup(EShipFaction Side, const TArray<const TCHAR*>& Keys,
                                                 const FVector& Centre, const FVector& Toward)
 {
     TArray<AAIShip*> Group;
@@ -137,7 +141,7 @@ TArray<AAIShip*> AMissionOneDirector::WarpGroup(EShipFaction Side, std::initiali
         const int32 Extra = FMath::RoundToInt(Roster.Num() * .9f * FMath::Min(1.f, ReturningHulls.Num()/32.f));
         for (int32 N = 0, From = 0; N < Extra; ++From)
         {
-            const TCHAR* Key = Roster[From % int32(Keys.size())];
+            const TCHAR* Key = Roster[From % Keys.Num()];
             if (FName(Key) == "haven") continue;
             Roster.Add(Key);
             ++N;
@@ -387,6 +391,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
         Announce(TEXT("LAST LIGHT"), TEXT("Attacks will come from every side. Keep the station alive until relief arrives."),
                  TEXT("Protect Lantern Station until the relief fleet arrives"));
     }
+    else if (CurrentMission == MissionMenu::Endless) SetupEndless();
     else // Mission 17
     {
         StationGroupLabel = TEXT("SHIELD PYLONS");
@@ -541,7 +546,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
         const int32 Sent = CallReserve(5, BaseLocation, FVector(20000, 0, 0));
         Announce(TEXT("VETERANS COMMITTED"), FString::Printf(TEXT("%d ships from the reserve are warping in to hold the line."), Sent));
     }
-    else if (Fleet <= 0)
+    else if (Fleet <= 0 && CurrentMission != MissionMenu::Endless)
     {
         return EnterEndPhase(EMissionPhase::Defeat, TEXT("FLEET LOST"), TEXT("No warship is left to carry on. Press R to Retry."));
     }
@@ -552,6 +557,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
     case 14: UpdateBeacons(Dt); break;
     case 15: UpdateHunt(Dt, Expired.Contains("sovereign")); break;
     case 16: UpdateLastStand(Dt, Expired.Contains("hold")); break;
+    case MissionMenu::Endless: UpdateEndless(Dt); break;
     default: UpdateCrown(Dt); break;
     }
     if (Expired.Contains("speed")) ResolveGoal("speed", false);

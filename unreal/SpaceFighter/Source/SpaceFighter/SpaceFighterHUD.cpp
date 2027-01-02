@@ -12,6 +12,7 @@
 #include "MissionOneDirector.h"
 #include "GameConfig.h"
 #include "MissionMenu.h"
+#include "FleetCheckpoint.h"
 #include "TargetShip.h"
 
 namespace FlightDisplay
@@ -88,7 +89,7 @@ namespace FlightDisplay
         }
         else D.Title(TEXT("M    BACK"),X+573,Y-306,19,Back.IsInside(Mouse) ? Cyan : Ice,EAlign::Right);
 
-        for (int32 I=1; I<=Count; ++I)
+        for (int32 I=1; I<=Total; ++I)
         {
             const FBox2D Bounds = Row(I);
             const float Top = Y + Bounds.Min.Y;
@@ -104,7 +105,8 @@ namespace FlightDisplay
                 D.Box(X-600,Top,4,H,Cyan);
                 D.Tri({X-80,CY-7},{X-72,CY},{X-80,CY+7},Cyan);
             }
-            D.Title(FString::Printf(TEXT("%02d"),I),X-578,CY,18,Hue);
+            if (I == Endless) D.Title(TEXT("SIM"),X-582,CY,14,Hue);
+            else D.Title(FString::Printf(TEXT("%02d"),I),X-578,CY,18,Hue);
             D.Title(Missions[I-1].Name,X-518,CY,19,Active ? Ice : Hue,EAlign::Left,271);
             D.Label(Missions[I-1].Task,X-111,CY,14,Hue,EAlign::Right,131);
             if (M.HasMissionSave(I)) D.Diamond({X-541,CY},4,Mint);
@@ -125,7 +127,8 @@ namespace FlightDisplay
             }
             D.Disc(Node,I == Selected ? 6 : 4,I == Selected ? Ice : Muted,I == Selected ? Cyan : Muted);
         }
-        D.Label(FString::Printf(TEXT("OPERATION   %02d    /    %s"),Selected,Brief.Sector),L,Y-135,19,Cyan);
+        D.Label(Selected == Endless ? FString(TEXT("SIMULATION    /    SCORE ATTACK")) :
+                FString::Printf(TEXT("OPERATION   %02d    /    %s"),Selected,Brief.Sector),L,Y-135,19,Cyan);
         D.Title(Brief.Name,L-2,Y-84,39,Ice,EAlign::Left,615);
         auto Paragraph = [&](const TCHAR* Text, float Top)
         {
@@ -135,8 +138,26 @@ namespace FlightDisplay
                 D.Label(Lines[I],L,Top+I*28,21,Ice,EAlign::Left,609);
         };
         Paragraph(Brief.Orders,Y-28);
-        D.Label(TEXT("TACTICAL BRIEF"),L,Y+70,17,Amber);
-        Paragraph(Brief.Intel,Y+105);
+        const UEndlessRecord* Record = Selected == Endless ? M.PeekEndlessRecord() : nullptr;
+        if (Record && Record->Runs.Num())
+        {
+            D.Label(TEXT("BEST RUNS"),L,Y+52,17,Amber);
+            for (int32 I=0; I<Record->Runs.Num(); ++I)
+            {
+                const FEndlessRun& Run = Record->Runs[I];
+                const float Line = Y+80+I*26;
+                const FLinearColor Tone = I ? Ice : Mint;
+                D.Title(FString::FromInt(I+1),L+6,Line,17,Tone);
+                D.Title(FString::Printf(TEXT("%06d"),Run.Score),L+44,Line,18,Tone);
+                D.Label(FString::Printf(TEXT("WAVE   %02d"),Run.Wave),L+190,Line,17,Tone);
+                D.Label(Run.Difficulty,L+330,Line,17,Muted);
+            }
+        }
+        else
+        {
+            D.Label(TEXT("TACTICAL BRIEF"),L,Y+70,17,Amber);
+            Paragraph(Brief.Intel,Y+105);
+        }
         const bool Hot = Launch.IsInside(Mouse);
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,Launch.GetSize().X,Launch.GetSize().Y,Alpha(Cyan,Hot ? .32f : .16f));
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,4,Launch.GetSize().Y,Cyan);
@@ -170,7 +191,8 @@ namespace FlightDisplay
             D.Fade(D.W*.5f,Y,D.W*.5f,1.3f,Alpha(Hue,.59f),Alpha(Hue,.09f));
         }
         Emblem(D,{54,Bar*.5f},24.f,Hue);
-        D.Label(FString::Printf(TEXT("MISSION   %02d   /   %d"),M.CurrentMission,MissionMenu::Count),94,Bar*.5f-12,16,Hue);
+        D.Label(M.CurrentMission == MissionMenu::Endless ? FString(TEXT("SIMULATION")) :
+                FString::Printf(TEXT("MISSION   %02d   /   %d"),M.CurrentMission,MissionMenu::Count),94,Bar*.5f-12,16,Hue);
         D.Title(M.MissionTitle,94,Bar*.5f+11,19,Ice,EAlign::Left,294);
         const FString Headline = M.CaptionTitle == M.MissionTitle ?
             TEXT("MISSION BRIEFING") : M.CaptionTitle;
@@ -249,7 +271,7 @@ namespace FlightDisplay
         D.Box(26,24,3,Height,Cyan);
         D.Fade(29,24,Width-3,1.2f,Alpha(Cyan,.6f),Alpha(Cyan,0));
         Emblem(D,{58,50},19,Cyan);
-        D.Label(FString::Printf(TEXT("M%02d"),M.CurrentMission),90,49,17,Cyan);
+        D.Label(M.CurrentMission == MissionMenu::Endless ? FString(TEXT("SIM")) : FString::Printf(TEXT("M%02d"),M.CurrentMission),90,49,17,Cyan);
         D.Box(129,39,1,21,Alpha(Muted,.6f));
         D.Title(M.MissionTitle,144,49,21,Ice,EAlign::Left,202);
         const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(M.GetWorld());

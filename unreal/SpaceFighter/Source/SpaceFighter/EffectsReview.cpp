@@ -10,6 +10,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "FleetCheckpoint.h"
+#include "MissionMenu.h"
+
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "GameFramework/HUD.h"
@@ -398,7 +401,8 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     static const TCHAR* Captures[] = {
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
-        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png")
+        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png"),
+        TEXT("11_simulation.png"), TEXT("12_endless.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -478,7 +482,30 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     if (Frame == 284) Fly(EKeys::X,false);
     if (Frame == 300)
         if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->OpenPauseMenu(EPauseMenuTab::Options);
-    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310};
+    if (Frame == 314)
+    {
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->ClosePauseMenu();
+        EndlessRecord = NewObject<UEndlessRecord>(this);
+        for (const int32 Wave : {14, 11, 8})
+        {
+            FEndlessRun& Run = EndlessRecord->Runs.AddDefaulted_GetRef();
+            Run.Wave = Wave;
+            Run.Score = Wave*Wave*640 + 1250;
+            Run.Difficulty = TEXT("HARD");
+        }
+        OpenMissionMenu();
+        MissionSelection = MissionMenu::Endless;
+    }
+    if (Frame == 326)
+    {
+        CloseMissionMenu(true);
+        SkipIntro();
+        EndlessWave = 8;
+        ClearAllShips();
+        StartEndlessWave();
+        Player->SetCameraStyle(ECameraStyle::Tactical25D);
+    }
+    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

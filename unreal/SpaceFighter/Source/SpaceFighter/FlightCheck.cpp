@@ -11,6 +11,7 @@
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionMenu.h"
+#include "FleetCheckpoint.h"
 #include "PilotRefits.h"
 #include "GameConfig.h"
 #include "SpacePowerup.h"
@@ -121,11 +122,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
     static int32 OnlyMission = 0;
     if (!OnlyMission && FParse::Value(FCommandLine::Get(), TEXT("FlightOnly="), OnlyMission))
     {
-        OnlyMission = FMath::Clamp(OnlyMission, 1, int32(MissionMenu::Count));
+        OnlyMission = FMath::Clamp(OnlyMission, 1, int32(MissionMenu::Total));
         static const FName Mix[] = {"mite", "scarab", "talon", "mite", "sickle", "manta", "scarab", "nautilus"};
         TArray<FName>& Roster = Checkpoints.FindOrAdd(OnlyMission);
         Roster.Reset();
-        int32 Veterans = (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
+        int32 Veterans = OnlyMission == MissionMenu::Endless ? 0 : (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
         FParse::Value(FCommandLine::Get(), TEXT("FlightVeterans="), Veterans);
         for (int32 I = 0; I < Veterans; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
         ExpectedVeterans = Roster.Num();
@@ -515,7 +516,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Frame == 0) Tap(EKeys::Down);
         if (Frame == 3)
         {
-            if (MissionSelection != 1 || CurrentMission != MissionMenu::Count || !UGameplayStatics::IsGamePaused(this))
+            if (MissionSelection != MissionMenu::Endless || CurrentMission != MissionMenu::Count || !UGameplayStatics::IsGamePaused(this))
                 return Fail(TEXT("mission browsing advanced combat or did not wrap"));
             Tap(EKeys::M);
         }
@@ -644,6 +645,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         case 12: UpdateM12Intro(Dt); break;
         default: UpdateLateIntro(Dt); break;
         }
+        if (Phase == EMissionPhase::CombatWave1 && CurrentMission == MissionMenu::Endless) return;
         if (Phase == EMissionPhase::CombatWave1)
         {
             const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 19};
@@ -708,6 +710,24 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         Pressure += GetWorld()->GetSubsystem<UFleetCommandSubsystem>()->GetPilotPressure();
         ++PressureFrames;
+    }
+    // The simulation has no victory. Fly six waves, then lose and read back the score table.
+    if (CurrentMission == MissionMenu::Endless)
+    {
+        if (Phase != EMissionPhase::Defeat && EndlessWave >= 7) NotifyPlayerDestroyed();
+        if (Phase == EMissionPhase::Defeat)
+        {
+            if (EndlessWave < 5) return Fail(TEXT("the simulation ended too early"));
+            EndlessRecord = nullptr;
+            const UEndlessRecord* Record = GetEndlessRecord();
+            if (Record->Runs.Num() != 1 || Record->Runs[0].Wave != EndlessWave || Record->Runs[0].Score != Score || !Score)
+                return Fail(TEXT("the score table was not saved"));
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck endless reached wave %d at %.0fs, score %d, refits %d, lowest hull %.0f"),
+                EndlessWave, ReviewTimeSum, Score, Player->Refits.Num(), LowestHull);
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
     }
     // The scripted pilot dies by chance now and then. Like a player, it may retry once in a campaign.
     static bool bRetried = false;
