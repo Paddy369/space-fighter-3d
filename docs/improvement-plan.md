@@ -13,7 +13,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| G1. Flagship phases | The Sovereign and the Crown Fortress fight the same way at every health level. | New attacks at set health levels, each with a clear warning. |
 | G2. Solid asteroids | There is no cover against fire. | Rocks that stop shots. The AI needs to steer around them first. |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
@@ -41,6 +40,7 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 - Shots are crisp and clean, and each weapon keeps its own look.
 - Only a dying vessel moves in slow motion, never the whole battle.
 - After M17 the Crown breaks up, the survivors and Voss's ships fly home together and the grades of all missions are shown.
+- The first M12 fortress, the Sovereign and the M17 bosses fire a broadside below two-thirds hull and a shockwave below one third. Both are announced.
 - Every campaign mission has a bonus goal. It raises the grade and never fails the mission.
 - The pulse gun heats up. Releasing the trigger near the top vents it and charges the next 14 shots.
 - Mines in M4, M9 and M13 and ion storms in M5, M11, M14 and The Long Night. Both hurt the Terrans too.

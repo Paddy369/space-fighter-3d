@@ -21,6 +21,8 @@ enum class EMissionPhase : uint8
 	Defeat
 };
 
+enum class EBossMove : uint8 { None, Broadside, Shockwave };
+
 enum class EGoalState : uint8 { Active, Done, Failed };
 
 // One line of the objective list. Bonus goals never fail the mission.
@@ -82,6 +84,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
 	int32 PlayerKills = 0;
 	const TMap<int32, FString>& GetGrades();
+	FString GetBossWarning() const; // Empty unless a boss attack is on its way.
 	bool IsEpilogue() const { return EpilogueTime >= 0.f; }
 	float GetEpilogueTime() const { return EpilogueTime; }
 
@@ -332,6 +335,12 @@ private:
 	static FVector GetLateMissionBase(int32 Mission);
 	static const TCHAR* GetLateMissionArrival(int32 Mission);
 	void ResetScript();
+	void UpdateBossAttacks(float Dt);
+	void TickBossAttack(AAIShip& Boss, float Dt);
+	EBossMove BossMove = EBossMove::None;
+	float BossClock = 0.f;
+	FVector BossOrigin = FVector::ZeroVector, BossAim = FVector::ForwardVector;
+	bool BossWave = false, bBossHit = false;
 	void AddBonusGoal();
 	void StartEpilogue();
 	void UpdateEpilogue(float Dt);

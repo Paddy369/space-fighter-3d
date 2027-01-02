@@ -748,3 +748,23 @@ void UBattleVFX::Lightning(FVector From, FVector To, FLinearColor Color)
     State->Particles.Add({From, {}, Color, 1500.f, .16f, EFlash::Seeker});
     State->Particles.Add({To, {}, Color, 800.f, .12f, EFlash::Seeker});
 }
+
+void UBattleVFX::Ring(FVector Centre, float Radius, FLinearColor Color, float Width)
+{
+    if (!State) return;
+    constexpr int32 Sides = 56;
+    FVector Last = Centre + FVector(Radius, 0, 0);
+    for (int32 I = 1; I <= Sides && State->Particles.Num() < 1200; ++I)
+    {
+        float S, C;
+        FMath::SinCos(&S, &C, I*UE_TWO_PI/Sides);
+        const FVector Next = Centre + FVector(C, S, 0)*Radius;
+        State->Particles.Add({Last, Next - Last, Color, Width, .001f, EFlash::Arc});
+        Last = Next;
+    }
+}
+
+void UBattleVFX::AimLine(FVector From, FVector To, FLinearColor Color)
+{
+    if (State && State->Particles.Num() < 1200) State->Particles.Add({From, To - From, Color, 26.f, .001f, EFlash::Arc});
+}

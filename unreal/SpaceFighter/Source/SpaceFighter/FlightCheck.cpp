@@ -52,6 +52,32 @@ const TCHAR* AMissionOneDirector::CheckParts()
     if (Haven->WeaponSockets.Num() || Haven->BaySockets.Num() || Haven->bDestroyed) return TEXT("broken parts still work");
     Haven->Destroy();
 
+    // A shockwave hits at its own height and passes under a pilot who climbs.
+    if (auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+    {
+        const FVector Base(0, -420000, 0);
+        AAIShip* Boss = SpawnFleetShip(TEXT("bastion"), EShipFaction::Terran, Base, FRotator::ZeroRotator, false);
+        const FTransform Start = Pilot->GetActorTransform();
+        for (const float Height : {0.f, 3000.f})
+        {
+            Pilot->SetActorLocation(Base + FVector(12000, 0, Height));
+            Pilot->CurrentShield = Pilot->MaxShield;
+            Pilot->CurrentHull = Pilot->MaxHull;
+            Boss->CurrentHull = Boss->MaxHull*.2f;
+            BossMove = EBossMove::None;
+            BossWave = false;
+            BossClock = 100.f;
+            for (int32 I = 0; I < 90; ++I) TickBossAttack(*Boss, .033f);
+            const bool bHurt = Pilot->CurrentShield < Pilot->MaxShield;
+            if (bHurt != (Height == 0.f)) return TEXT("a shockwave ignored the height of the pilot");
+        }
+        Pilot->SetActorTransform(Start);
+        Pilot->CurrentShield = Pilot->MaxShield;
+        BossMove = EBossMove::None;
+        BossClock = 0.f;
+        Boss->Destroy();
+    }
+
     // A damaged save falls back to its copy, and two damaged files read as no save.
     {
         const FString Slot = FleetSlotPrefix + TEXT("Damage");

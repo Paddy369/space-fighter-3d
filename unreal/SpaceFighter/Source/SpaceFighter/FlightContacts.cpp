@@ -446,6 +446,13 @@ namespace FlightDisplay
     // Point at each marked goal, on screen or along the edge of it.
     void DrawGoalMarkers(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const AMissionOneDirector& Mission)
     {
+        if (const FString Warning = Mission.GetBossWarning(); !Warning.IsEmpty())
+        {
+            const float Beat = .84f+.16f*FMath::Sin(Pawn.GetWorld()->GetTimeSeconds()*16.f);
+            D.Box(D.W*.5f-190,D.H*.30f-18,380,36,Alpha(Ink,.84f));
+            D.Box(D.W*.5f-190,D.H*.30f-18,4,36,Coral);
+            D.Title(Warning,D.W*.5f,D.H*.30f,19,Alpha(Coral,Beat),EAlign::Center);
+        }
         FVector Camera;
         FRotator View;
         PC.GetPlayerViewPoint(Camera,View);

@@ -307,8 +307,9 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
 void AMissionOneDirector::UpdatePartsReview(float Dt)
 {
     static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png"),
-        TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png")};
-    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400};
+        TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png"),
+        TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -367,7 +368,23 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
     }
     if (Frame == 359 || Frame == 399) // A bolt on the captured frame.
         if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->Lightning(FVector(-13500, 3500, -400), FVector(-6500, -500, 0), FLinearColor(.30f, .55f, 1.f));
-    if (Frame == 362) Player->ToggleCameraStyle();
+    if (Frame == 362 || Frame == 402) Player->ToggleCameraStyle();
+    if (Frame == 402)
+    {
+        ClearAllShips();
+        BossOutpost = SpawnFleetShip(TEXT("bastion"), EShipFaction::Terran, FVector(-4500, 2500, 0), FRotator(0, 200, 0), false, false, TEXT("TFS Sovereign"));
+    }
+    if (Frame > 402 && BossOutpost.IsValid())
+    {
+        BossOutpost->CurrentHull = BossOutpost->MaxHull * (Frame < 470 ? .6f : .2f);
+        if (Frame == 403 || Frame == 470)
+        {
+            BossMove = EBossMove::None;
+            BossWave = false;
+            BossClock = 100.f;
+        }
+        TickBossAttack(*BossOutpost, Dt);
+    }
     if (Frame == Frames[ReviewStep])
     {
         RecordReviewShotTelemetry(Names[ReviewStep],TEXT("Parts"));

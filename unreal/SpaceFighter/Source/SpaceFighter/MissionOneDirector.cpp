@@ -597,6 +597,9 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	ClearAllShips();
 	ResetScript();
 	EpilogueTime = -1.f;
+	BossMove = EBossMove::None;
+	BossClock = 0.f;
+	BossWave = false;
 	if (auto* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>()) Radio->Clear();
 	if (auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>()) Command->ClearOrder();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Total);
@@ -2513,6 +2516,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 	MissionElapsedSec += Dt;
 	UpdateAce();
 	UpdateBonusGoal(Dt);
+	UpdateBossAttacks(Dt);
 
 	if (CurrentMission == 1 || CurrentMission == 2 || CurrentMission == 4 || CurrentMission == 5 || CurrentMission == 6)
 	{

@@ -80,7 +80,8 @@ SUITES = {
         "09_wreck_start.png", "10_wreck_break.png", "11_wreck_late.png",
     ),
     "parts": ("01_whole.png", "02_breaking.png", "03_wounded.png", "04_chase.png", "05_rook.png",
-              "06_mines.png", "07_mine_blast.png", "08_storm.png", "09_storm_chase.png"),
+              "06_mines.png", "07_mine_blast.png", "08_storm.png", "09_storm_chase.png",
+              "10_broadside.png", "11_slugs.png", "12_shockwave.png"),
     "comms": (
         "01_cutscene.png", "02_opening.png", "03_hostile.png", "04_admiral.png",
         "05_wingman.png", "06_voss.png", "07_debrief.png",
