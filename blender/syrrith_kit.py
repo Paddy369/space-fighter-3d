@@ -115,6 +115,11 @@ class Blade(Limb):
         q = self.on(s, 1. - k) - p
         return p + q * min(.42, -h / max(np.linalg.norm(q), 1e-6))
 
+    def near(self, x, t, h=0.):
+        """Point at t where the axis passes station x along the ship, for struts between blades."""
+        m = min(np.linspace(0, self.length, 200), key=lambda m: abs((self.at(m, .5) + self.at(m, -.5))[0] / 2 - x))
+        return self.at(m, t, h)
+
     def f(self, share, t, h=0.):
         """Work frame at a fraction of the length: u runs to the tip, n points out."""
         return self.frame(share * self.length, t, h)
@@ -194,12 +199,13 @@ class SyrrithKit(KaturiKit):
         return super().panel(frame, poly, mat, *args, **{"busy": 0., "seams": (), "organic": True, **kw})
 
     def blade(self, path, width, thick, mat="hull_emerald", under="hull_night", edge="hull_ivory", edges=(True, True), rim=.055, tip=None,
-              size=(1.6, .42), h=None, ridge=None, ribs=0, busy=1., decals=(), name="Blade", low=True, solo=False, density=1., **shape):
+              size=(1.6, .42), h=None, ridge=None, ribs=0, busy=1., decals=(), name="Blade", low=True, solo=False, density=1., bend=6., **shape):
         """A finished blade: crown skin, hollow underside and two sharp edge strips. Returns its `Blade` body.
 
         `edges` picks the (left, right) strips: True for `edge`, a finish name, or False for a bare sharp edge. `rim` is
         their width in t. `tip=(fraction, finish)` paints the point. `ridge` adds a raised midrib in that finish and
-        `ribs` dark hoops under the hollow side. `decals` use (fraction of length, t). Other keywords shape the `Blade`.
+        `ribs` dark hoops under the hollow side. `decals` use (fraction of length, t). `bend` is the turn per facet in
+        degrees: raise it to 9 to 13 on small or repeated blades. Other keywords shape the `Blade`.
         """
         g, b = self.g, Blade(path, width, thick, **shape)
         h, L = h or .012 * g, b.length
@@ -218,7 +224,7 @@ class SyrrithKit(KaturiKit):
                     continue
                 own = tuple((d[0], d[1] * L, *d[2:]) for d in decals if label == "Skin" and (s0 is not False) == (not tip or d[1] < tip[0]))
                 self.cover(b, joint(lo, hi, mid, .004 * g) if s0 is False else s0, joint(lo, hi, mid, 0.) if s1 is True else s1, lo, hi, coat, size if label == "Skin" else (size[0] * 1.3, size[1] * 1.4), h, h * .4,
-                           name=name + label, busy=busy if label == "Skin" else busy * .4, decals=own, base=.04 * g, density=density * (1. if label == "Skin" else .6), **style)
+                           name=name + label, busy=busy if label == "Skin" else busy * .4, decals=own, base=.04 * g, density=density * (1. if label == "Skin" else .6), bend=bend, **style)
         gap = .0035
         for coat, lo, hi in ((left, .5 - a1 + gap, .5 + a1 - gap), (right, 1.5 - a0 + gap, 1.5 + a0 - gap)):
             if coat:
@@ -363,8 +369,11 @@ class SyrrithKit(KaturiKit):
                 self.stem(f, [(0, .12 * r), (.35, .42 * r * k), (1, .02 * r)], collar, "Sepal", n=8, flat=.28, steps=7, up=out, **own)
 
     # -- Drives and lights -------------------------------------------------
-    def slit(self, exit_, w, h, depth=None, roll=0., mat="rib", lip="hull_bone", glow="spring_glow", vanes=5, name="Drive", **style):
-        """Flat glowing drive between blade roots, facing -X. `exit_` is the centre of the mouth, w by h its full size."""
+    def slit(self, exit_, w, h, depth=None, roll=0., mat="rib", lip="hull_bone", glow="spring_glow", vanes=5, sheath=None, name="Drive", **style):
+        """Flat glowing drive between blade roots, facing -X. `exit_` is the centre of the mouth, w by h its full size.
+
+        `sheath` lays pointed blades of that finish over and under its mantle.
+        """
         o, g = vec(exit_), self.g
         depth = depth or 1.8 * h + .25 * w
         c, q = cos(np.radians(roll)), sin(np.radians(roll))
@@ -380,6 +389,17 @@ class SyrrithKit(KaturiKit):
         rows = [(depth, .55, .5), (depth * .75, .92, 1.1), (depth * .30, 1.10, 1.5), (.05 * h, 1.08, 1.4), (0, 1.04, 1.2), (.06 * h, .97, .92), (depth * .45, .84, .66), (depth * .6, .78, .5)]
         self.sleeve([ring(x, w * a, h * b) for x, a, b in rows], mat, name + "Lip", **solo)
         self.sleeve([ring(x, w * a, h * b) for x, a, b in ((depth * .30, .90, .74), (depth * .30, .60, .45), (depth * .18, .40, .16), (depth * .12, .1, .05))][::-1], glow, name + "Fire", **solo)
+        if sheath:
+            own = {"edges": (False, False), "size": (1.1 * w, .4 * w), "busy": .3, "bow": .25, "bend": 13., **solo}
+            for sign in (1, -1):
+                lift = lambda x, z, v=0.: o + vec(x, -sign * z * h * q + v * w * c, sign * z * h * c + v * w * q)
+                for v in (-.30, 0., .30):
+                    if abs(o[1]) < 1e-6 and v < 0:
+                        continue
+                    wide, far = (.30, 1.) if v == 0 else (.20, .78)
+                    one = own if v == 0 or abs(o[1]) > 1e-6 else {**own, "solo": False}
+                    self.blade([lift(depth * 1.55 * far, .30, v * .5), lift(depth * .8, 1.15 - abs(v) * .9, v * .95), lift(-.3 * h * far, 1.55 - abs(v) * 1.3, v * 1.15)], [(0, .02 * w), (.45, wide * w), (.8, wide * .62 * w), (1, .012 * g)],
+                               [(0, .05 * h), (.5, .24 * h), (1, .012 * g)], sheath if v == 0 else "hull_myrtle", low=False, tip=(.80, "hull_ivory") if v == 0 else None, up=(0, -sign * q, sign * c), name=name + "Sheath", density=.8, **one)
         for i in range(vanes):  # Dark vanes split the fire.
             v = (i - (vanes - 1) / 2) / vanes
             if abs(o[1]) < 1e-6 and v < 0:
