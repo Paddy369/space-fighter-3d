@@ -413,6 +413,70 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (TopSpeed < 1.6f) return Fail(*FString::Printf(TEXT("capital never pushed in (%.2f of its top speed)"), TopSpeed));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck fleet tactics passed, %d of 5 attacked together, capital in range %d of %d, push at %.1f times its speed"), Most, InRange, Samples, TopSpeed);
         ClearAllShips();
+        ReviewStage = 8;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+        Player->ResetFlightState(FTransform::Identity);
+        // Five wingmen, an enemy next to them and the one the pilot wants dead far behind it.
+        for (int32 I = 0; I < 5; ++I)
+            if (auto* Mite = SpawnFleetShip(TEXT("mite"), EShipFaction::Katuri, FVector(-9000, (I-2)*2500, 0), FRotator::ZeroRotator, false))
+            {
+                Mite->CurrentHull = Mite->MaxHull = 1e6f;
+                Mite->SetActorTickEnabled(true);
+            }
+        for (const FVector& Where : {FVector(14000, 0, 0), FVector(30000, 42000, 0)})
+            if (auto* Foe = SpawnFleetShip(TEXT("corsair"), EShipFaction::Terran, Where, FRotator(0, 180, 0), false))
+            {
+                Foe->CurrentHull = Foe->MaxHull = 1e6f;
+                Foe->SetActorTickEnabled(false);
+            }
+        return;
+    }
+
+    // Wings obey the pilot: everyone on the marked ship, then back into formation.
+    if (ReviewStage == 8)
+    {
+        if (AlliedShips.Num() < 5 || HostileShips.Num() < 2) return Fail(TEXT("wing order fixture lost ships"));
+        APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        auto Key = [PC](FKey Button, bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+        };
+        const auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>();
+        AAIShip* Marked = HostileShips.Last().Get();
+        if (ReviewFramesLeft == 0 && ReviewTimeSum > 1.5f)
+        {
+            Player->LockedTarget = Marked;
+            Key(EKeys::One, true);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 1 && ReviewTimeSum > 3.5f)
+        {
+            Key(EKeys::One, false);
+            int32 Obeying = 0;
+            for (const auto& Ship : AlliedShips) Obeying += Ship.IsValid() && Ship->GetCombatTarget() == Marked;
+            if (Command->GetOrder() != EWingOrder::Attack || Obeying < 5)
+                return Fail(*FString::Printf(TEXT("only %d of 5 wingmen attacked the marked ship"), Obeying));
+            Key(EKeys::Three, true);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 2 && ReviewTimeSum > 14.f)
+        {
+            Key(EKeys::Three, false);
+            double Farthest = 0.;
+            for (const auto& Ship : AlliedShips)
+                if (Ship.IsValid()) Farthest = FMath::Max(Farthest, FVector::Dist2D(Ship->GetActorLocation(), Player->GetActorLocation()));
+            if (Farthest > 14000.) return Fail(*FString::Printf(TEXT("a wingman stayed %.0f cm away after the recall"), Farthest));
+            Marked->CurrentHull = 1.f;
+            Player->LockedTarget = Marked;
+            Command->GetWorld()->GetSubsystem<UFleetCommandSubsystem>()->GiveOrder(EWingOrder::Attack);
+            Marked->ForceExplode();
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft < 3 || ReviewTimeSum < 15.5f) return;
+        if (Command->GetOrder() != EWingOrder::Free) return Fail(TEXT("the attack order outlived its target"));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck wing orders passed"));
+        ClearAllShips();
         if (bFixturesOnly)
         {
             UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));

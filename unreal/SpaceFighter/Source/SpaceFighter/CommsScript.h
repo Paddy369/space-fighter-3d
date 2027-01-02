@@ -97,5 +97,12 @@ inline constexpr FCommsLine CommsLines[] = {
     {TEXT("Any_Capital"), ESpeaker::Tiko, TEXT("Scratch one big one!")},
     {TEXT("Any_CapitalB"), ESpeaker::Veyra, TEXT("Capital ship destroyed. Good hit, Vengeance.")},
     {TEXT("Any_CapitalC"), ESpeaker::Oruun, TEXT("Another giant falls. Press the attack.")},
+    {TEXT("Any_Attack"), ESpeaker::Tiko, TEXT("Your target, our target. Going in!")},
+    {TEXT("Any_AttackB"), ESpeaker::Tiko, TEXT("We see it. All wings, hit that ship!")},
+    {TEXT("Any_Cover"), ESpeaker::Tiko, TEXT("Got your back, Vengeance.")},
+    {TEXT("Any_CoverB"), ESpeaker::Tiko, TEXT("Covering you. Nobody gets through.")},
+    {TEXT("Any_FormUp"), ESpeaker::Tiko, TEXT("Forming up on your wing. Lead the way.")},
+    {TEXT("Any_Free"), ESpeaker::Tiko, TEXT("Weapons free! Everyone, pick a target.")},
+    {TEXT("Any_OrderDone"), ESpeaker::Tiko, TEXT("Target is gone! What is next?")},
     {TEXT("Any_Defeat"), ESpeaker::Veyra, TEXT("Vengeance? Vengeance, respond. Please, respond.")},
 };

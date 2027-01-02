@@ -180,6 +180,8 @@ private:
     TWeakObjectPtr<AActor> WingTarget;
     FVector WingPoint = FVector::ZeroVector;
     bool bWingForming = false;
+    bool bWingOrdered = false;  // The pilot chose the target.
+    bool bWingRecalled = false; // Fly with the pilot. WingPoint is then relative to the pilot's heading.
     float WingPace = 1.f;
     float FallBackTimer = 0.f, FallBackCooldown = 0.f;
     float PushTimer = 0.f, PushCooldown = 0.f;

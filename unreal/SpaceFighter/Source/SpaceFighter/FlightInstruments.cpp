@@ -1,4 +1,5 @@
 #include "FlightDisplay.h"
+#include "FleetCommand.h"
 
 #include "AIShip.h"
 #include "CombatRegistry.h"
@@ -229,6 +230,28 @@ namespace FlightDisplay
             D.Title(Slot.Name,X+78,Row,16,Hue);
             D.Title(Slot.Ammo < 0 ? TEXT("INF") : FString::Printf(TEXT("%02d"),Slot.Ammo),
                     X+206,Row,16,Hue,EAlign::Right,44);
+        }
+        const auto* Command = Pawn.GetWorld()->GetSubsystem<UFleetCommandSubsystem>();
+        if (const int32 Ready = Command ? Command->CountCommandable() : 0)
+        {
+            static const EWingOrder Orders[] = {EWingOrder::Attack,EWingOrder::Cover,EWingOrder::FormUp,EWingOrder::Free};
+            static const TCHAR* Names[] = {TEXT("ATTACK"),TEXT("COVER ME"),TEXT("FORM UP"),TEXT("FREE")};
+            const float L = X+238;
+            D.Fade(L,Y-24,132,156,Alpha(Panel,.90f),Alpha(Panel,.5f));
+            D.Label(TEXT("WINGS"),L+12,Y-9,13,Muted);
+            D.Title(FString::FromInt(Ready),L+122,Y-9,14,Mint,EAlign::Right,40);
+            for (int32 I=0; I<4; ++I)
+            {
+                const bool bActive = Command->GetOrder() == Orders[I];
+                const float Row = Y+18+I*32;
+                if (bActive)
+                {
+                    D.Fade(L,Row-15,132,30,Alpha(Mint,.25f),Alpha(Mint,.06f));
+                    D.Box(L,Row-15,3,30,Mint);
+                }
+                D.Label(FString::FromInt(I+1),L+12,Row,15,bActive ? Ice : Muted);
+                D.Title(Names[I],L+30,Row,14,bActive ? Mint : Alpha(Ice,.8f));
+            }
         }
         if (Pawn.DoubleFireTimer > 0)
         {

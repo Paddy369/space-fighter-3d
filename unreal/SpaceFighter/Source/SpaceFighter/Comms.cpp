@@ -56,8 +56,9 @@ void UCommsSubsystem::Say(const UWorld* World, const FString& Id, float Delay)
 void UCommsSubsystem::Chatter(const UWorld* World, std::initializer_list<const TCHAR*> Ids, float Cooldown)
 {
     UCommsSubsystem* Radio = World ? World->GetSubsystem<UCommsSubsystem>() : nullptr;
-    if (!Radio || Radio->Current != INDEX_NONE || Radio->Queue.Num() || World->GetTimeSeconds() < Radio->NextChatter) return;
-    Radio->NextChatter = World->GetTimeSeconds() + Cooldown;
+    // A cooldown of zero marks an answer to the pilot, which never waits.
+    if (!Radio || Radio->Current != INDEX_NONE || Radio->Queue.Num() || (Cooldown > 0.f && World->GetTimeSeconds() < Radio->NextChatter)) return;
+    Radio->NextChatter = FMath::Max(Radio->NextChatter, World->GetTimeSeconds() + Cooldown);
     Say(World, *(Ids.begin() + FMath::RandHelper(int32(Ids.size()))));
 }
 

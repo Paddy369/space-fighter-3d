@@ -1,5 +1,6 @@
 #include "FighterPawn.h"
 #include "Comms.h"
+#include "FleetCommand.h"
 #include "FlightCombat.h"
 
 #include "AIShip.h"
@@ -142,6 +143,25 @@ void AFighterPawn::ApplyCameraStyle()
 		BaseSocketOffset = FVector(0.f, 0.f, FMath::Max(700.f, ShipLengthCm * 0.42f));
 		CameraBoom->SocketOffset = BaseSocketOffset;
 		if (Camera) Camera->SetFieldOfView(74.f);
+	}
+}
+
+void AFighterPawn::OrderWings(int32 Key)
+{
+	static const EWingOrder Orders[] = {EWingOrder::Attack, EWingOrder::Cover, EWingOrder::FormUp, EWingOrder::Free};
+	auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>();
+	if (!Command || !Command->GiveOrder(Orders[Key]))
+	{
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("BoostEmpty"), .22f, .3f);
+		return;
+	}
+	UBattleAudio::PlayLocal(GetWorld(), TEXT("TargetLock"), .22f, .1f, 1.2f);
+	switch (Orders[Key])
+	{
+	case EWingOrder::Attack: UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Attack"), TEXT("Any_AttackB")}, 0.f); break;
+	case EWingOrder::Cover: UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Cover"), TEXT("Any_CoverB")}, 0.f); break;
+	case EWingOrder::FormUp: UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_FormUp")}, 0.f); break;
+	default: UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Free")}, 0.f);
 	}
 }
 
@@ -1159,6 +1179,9 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (PC->WasInputKeyJustPressed(EKeys::F2)) SelectWeaponMode(EPilotWeaponMode::Beam);
 	if (PC->WasInputKeyJustPressed(EKeys::F3)) SelectWeaponMode(EPilotWeaponMode::Bolt);
 	if (PC->WasInputKeyJustPressed(EKeys::F4)) SelectWeaponMode(EPilotWeaponMode::Rockets);
+	static const FKey OrderKeys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four};
+	for (int32 I = 0; I < 4; ++I)
+		if (PC->WasInputKeyJustPressed(OrderKeys[I]) && !(Menu && Menu->IsKeyBoundToAnyAction(OrderKeys[I]))) OrderWings(I);
 	if (ActionPressed(EFlightAction::CycleWeaponNext, EKeys::F)) CycleWeaponMode(1);
 	if (ActionPressed(EFlightAction::CycleWeaponPrev, EKeys::Z)) CycleWeaponMode(-1);
 	const bool bUnboundMiddleClick = PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton) &&

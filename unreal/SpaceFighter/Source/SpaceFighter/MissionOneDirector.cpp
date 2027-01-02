@@ -16,6 +16,7 @@
 #include "FighterPawn.h"
 #include "Comms.h"
 #include "FleetCheckpoint.h"
+#include "FleetCommand.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -579,6 +580,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	ClearAllShips();
 	ResetScript();
 	if (auto* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>()) Radio->Clear();
+	if (auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>()) Command->ClearOrder();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Count);
 	MissionTitle = MissionMenu::Missions[CurrentMission - 1].Name;
 	RestoreFleet();

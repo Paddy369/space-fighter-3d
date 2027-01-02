@@ -91,6 +91,9 @@ on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
 
+Nearby wings take orders: **1** attack my target, **2** cover me, **3** form up, **4** fight
+freely. The panel beside the weapons shows how many ships will answer.
+
 Large ships come apart. Once a shield is down, aim at a marked gun battery, drive or
 launch bay: the ship fires slower, loses speed or stops launching fighters.
 
@@ -128,6 +131,7 @@ AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click** overcharged twin salvo
 - **F1–F4 / Z / F** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
+- **1–4** order nearby wings: attack my target, cover me, form up, fight freely
 - **Tab / T / Middle Click** lock the enemy you are looking at, favouring close ships ahead. Tap again for the next best
 - **[ / ]** cycle all 28 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results

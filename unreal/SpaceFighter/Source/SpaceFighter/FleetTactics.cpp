@@ -7,6 +7,7 @@
 #include "FighterPawn.h"
 #include "FlightCombat.h"
 #include "GameConfig.h"
+#include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
@@ -382,6 +383,26 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
             Heading = (Center + FVector(FMath::Cos(PatrolAngle), FMath::Sin(PatrolAngle), 0)*7800 - Here).GetSafeNormal2D();
             return;
         }
+    }
+    if (const auto* Pilot = bWingRecalled ? Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) : nullptr)
+    {
+        // Keep station on the pilot and shoot only at what comes into the sights.
+        const FVector Slot = Pilot->GetActorLocation() + FRotator(0, Pilot->GetActorRotation().Yaw, 0).RotateVector(WingPoint);
+        const FVector Ahead = Pilot->GetActorForwardVector().GetSafeNormal2D();
+        const FVector ToSlot = (Slot - Here)*FVector(1,1,0);
+        const double Gap = ToSlot.Size();
+        const double Cruise = Pilot->GetVelocityVector().Size2D();
+        Heading = (ToSlot/FMath::Max(Gap, 4500.) + Ahead*FMath::Clamp(1. - Gap/9000., .05, 1.)).GetSafeNormal2D();
+        Speed = FMath::Clamp(Cruise + FVector::DotProduct(ToSlot, GetActorForwardVector())*.6, 0., Spec.MaxSpeed*1.7);
+        bSprint = Speed > Spec.MaxSpeed*1.15f;
+        TacticalHeight = Slot.Z;
+        if (Target && FireCooldown <= 0 && FVector::Dist2D(Target->GetActorLocation(), Here) < Spec.WeaponRange &&
+            FVector::DotProduct((Target->GetActorLocation() - Here).GetSafeNormal2D(), GetActorForwardVector()) > .8f)
+        {
+            FireAt(Target);
+            FireCooldown = NextFireDelay(1.f, 1.4f);
+        }
+        return;
     }
     if (!Target) { Speed = 0; return; }
     const FVector Goal = Target->GetActorLocation();

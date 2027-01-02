@@ -11,7 +11,7 @@ fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
 the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue.
-`FleetCommand.cpp` forms attack wings and picks their targets. `FleetTactics.cpp` implements role steering, Twinboom phases, bay launches,
+`FleetCommand.cpp` forms attack wings, picks their targets and carries out the pilot's wing orders (keys 1–4). `FleetTactics.cpp` implements role steering, Twinboom phases, bay launches,
 station thresholds and capital wrecks. Keep carrier defaults in `ShipCatalog.cpp`
 and `SpaceFighterConfig.ini` aligned. Fortress uses four radial launch offsets.
 Hull CPD 0–3 holds station geometry, 4–7 holds damage, hit, bay/coil and

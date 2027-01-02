@@ -312,6 +312,7 @@ AActor* AAIShip::AcquireTarget()
 		return false;
 	};
 
+	if (bWingOrdered && IsTargetValid(WingTarget.Get())) return (CachedTarget = WingTarget).Get();
 	AActor* Existing = CachedTarget.Get();
 	if ((TwinState == ETwinboomState::Charging || TwinState == ETwinboomState::Sweeping) && IsTargetValid(Existing)) return Existing;
 	if (RetargetTimer > 0.f && IsTargetValid(Existing))

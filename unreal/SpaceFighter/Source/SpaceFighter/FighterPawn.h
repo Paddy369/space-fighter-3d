@@ -144,6 +144,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void ToggleCameraStyle();
+	void OrderWings(int32 Key); // 0 attack my target, 1 cover me, 2 form up, 3 fight freely.
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void SetCameraStyle(ECameraStyle Style);
