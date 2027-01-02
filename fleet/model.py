@@ -53,6 +53,13 @@ FINISHES = {
     "Quartz": Finish("A878B4", .0, .15),
     "Inlay": Finish("D4CED8", 1., .24),
     "Violet": Finish("C66CFF", .0, .3, 1.),
+    # Aurean
+    "Aurum": Finish("CFA045", .62, .33),
+    "Brass": Finish("8C6836", .50, .38),
+    "Bone": Finish("C4BCA6", .12, .42),
+    "Sable": Finish("332F39", .45, .27),
+    "Prism": Finish("6B2FB8", .20, .12, .30),
+    "Lilac": Finish("B98CFF", .06, .20, 1.),
 }
 
 

@@ -4,7 +4,7 @@
 
 class UStaticMesh;
 
-// The page of the mission chooser that turns every ship of the four fleets.
+// The page of the mission chooser that turns every ship of the five fleets.
 namespace ShipArchive
 {
     struct FEntry
@@ -14,16 +14,16 @@ namespace ShipArchive
         const TCHAR* Weapon; // What AAIShip::FireAt fires from its mounts.
         const TCHAR* Story;
     };
-    inline constexpr int32 ShipCount = 48;
-    inline constexpr int32 FirstShip[] = {0, 13, 28, 38, ShipCount}; // Of each faction, in the order of EShipFaction.
+    inline constexpr int32 ShipCount = 59;
+    inline constexpr int32 FirstShip[] = {0, 13, 28, 38, 48, ShipCount}; // Of each faction, in the order of EShipFaction.
     inline int32 SideOf(int32 Index) { int32 Side = 0; while (Index >= FirstShip[Side+1]) ++Side; return Side; }
     const FEntry& Get(int32 Index);
 
     // Relative to the centre of the HUD safe area, like the rest of the chooser.
     inline FBox2D Side(int32 Index)
     {
-        const float Left = -740.f + (Index % 2)*152.f, Top = -336.f + (Index/2)*36.f;
-        return FBox2D({Left,Top}, {Left+148,Top+32});
+        const float Left = -740.f + (Index % 3)*101.f, Top = -336.f + (Index/3)*36.f;
+        return FBox2D({Left,Top}, {Left+98,Top+32});
     }
     // Only the ships of the chosen faction are listed.
     inline FBox2D Row(int32 Index)

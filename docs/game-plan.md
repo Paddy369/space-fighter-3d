@@ -40,6 +40,12 @@ Short scenes open M3, M8, M13, M18, M19 and M21: the exiled fleet, an intercepte
 her doubts after the Apocalypse, both fleets on the evening before the Crown, the return to Sirius Prime,
 and the two alien peoples on one channel. Space skips them.
 
+## The Long Night
+
+The endless mode sends waves bought from a growing budget. The Terrans come first. Every fourth wave,
+starting with the third, is an Aurean raid. From wave 6 on the Syrrith come before each raid and the
+Ozuun after it. A carrier of the same faction leads every fifth wave. Larger hulls appear in later waves.
+
 ## Mission grades
 
 The debrief weights friendly survival at 45%, objective integrity at 35% and pace
@@ -73,6 +79,8 @@ Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.in
   is readable without the altitude gauge, then tune climb and return rates.
 - Play Missions 1–21 on macOS and Windows. Tune wave pacing, transport speed and
   health in M4 and M7, and the shields of the large stations.
+- Give the Aurean raids their own radio lines and a commander, then a place in the campaign.
+- Play The Long Night past wave 7 and tune the cost tables in `EndlessMode.cpp`.
 - Listen to the transitions of the adaptive score in long battles.
 
 **Ideas from the original Real Space 2**

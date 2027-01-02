@@ -26,11 +26,7 @@ from fleet.catalog import DESIGNS
 import hardsurface
 import hull_paint
 
-AUTHORED = {key: f"{key}_design" for key in (
-    "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas", "halberd", "lancer", "bastion", "haven", "outpost", "fortress",
-    "vesper", "mite", "nymph", "wasp", "scarab", "talon", "sickle", "manta", "nautilus", "calyx", "citadel", "chrysalis", "starbase",
-    "thorn", "thistle", "foxglove", "briar", "samara", "willow", "yew", "hemlock", "lotus", "banyan",
-    "flint", "beryl", "jasper", "garnet", "galena", "obsidian", "basalt", "onyx", "geode", "monolith")}
+AUTHORED = {key: f"{key}_design" for key in DESIGNS}
 PAD = 3
 
 
@@ -538,6 +534,7 @@ def main():
     parser.add_argument("--ship", choices=AUTHORED, required=True)
     parser.add_argument("--size", type=int, default=4096)
     parser.add_argument("--preview", type=Path)
+    parser.add_argument("--fast", action="store_true", help="Small, lightly sampled preview renders.")
     parser.add_argument("--shots", default="quarter,rear,top,belly,side,hero")
     parser.add_argument("--render", type=Path, help="Render the textured model to this folder.")
     parser.add_argument("--look", type=Path, help="Only render the last saved build. Safe to run in parallel.")
@@ -568,7 +565,7 @@ def main():
     shots = args.shots.split(",")
     if args.preview:
         preview_materials(hull, parts)
-        render_shots(args.preview.resolve(), shots)
+        render_shots(args.preview.resolve(), shots, *(((1000, 625), 12) if args.fast else ()))
         return
 
     work = ROOT / "build" / "ai_ships" / key

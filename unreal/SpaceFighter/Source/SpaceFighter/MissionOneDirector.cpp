@@ -602,7 +602,7 @@ void AMissionOneDirector::SetOverheadCamera(const FVector& Focus, float Height)
 void AMissionOneDirector::LoadFleetHulls(bool bEveryone)
 {
 	// A hull costs up to 30 ms when its class first appears, so load them all before the battle.
-	// The Syrrith and Ozuun only take memory in the missions where they can appear.
+	// The other fleets only take memory in the missions where they can appear.
 	FleetHulls.Reset();
 	for (const FShipSpec& Ship : FShipCatalog::GetAll())
 	{

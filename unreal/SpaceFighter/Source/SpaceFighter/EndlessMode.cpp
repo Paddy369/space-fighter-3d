@@ -1,4 +1,4 @@
-// The Long Night: an endless simulation. Each wave has a larger budget to buy Terran ships with.
+// The Long Night: an endless simulation. Each wave has a larger budget to buy ships with.
 #include "MissionOneDirector.h"
 
 #include "SafeSave.h"
@@ -33,7 +33,13 @@ namespace
             {TEXT("garnet"), 5, 5, 6, Bomber}, {TEXT("obsidian"), 8, 7, 5, Line | Screen}, {TEXT("basalt"), 10, 9, 4, Line},
             {TEXT("onyx"), 16, 11, 3, Line},
         };
-        return Side == EShipFaction::Syrrith ? MakeArrayView(Syrrith) : Side == EShipFaction::Ozuun ? MakeArrayView(Ozuun) : MakeArrayView(Terrans);
+        static const FOffer Aureans[] = {
+            {TEXT("glint"), 1, 1, 10, Fighter | Screen}, {TEXT("shard"), 2, 1, 10, Fighter}, {TEXT("halo"), 4, 3, 8, Fighter | Bomber},
+            {TEXT("eclipse"), 5, 7, 7, Fighter | Line}, {TEXT("scepter"), 5, 7, 6, Bomber}, {TEXT("obelisk"), 8, 7, 5, Line | Screen},
+            {TEXT("corona"), 11, 11, 4, Line}, {TEXT("zenith"), 16, 11, 3, Line},
+        };
+        return Side == EShipFaction::Syrrith ? MakeArrayView(Syrrith) : Side == EShipFaction::Ozuun ? MakeArrayView(Ozuun) :
+            Side == EShipFaction::Aurean ? MakeArrayView(Aureans) : MakeArrayView(Terrans);
     }
     constexpr int32 GroupSize = 8;
     constexpr int32 MaxShips = 30;    // The budget buys heavier ships once a wave is this crowded.
@@ -53,7 +59,8 @@ void AMissionOneDirector::SetupEndless()
 
 const TCHAR* WaveShips::Carrier(EShipFaction Side)
 {
-    return Side == EShipFaction::Syrrith ? TEXT("lotus") : Side == EShipFaction::Ozuun ? TEXT("geode") : TEXT("haven");
+    return Side == EShipFaction::Syrrith ? TEXT("lotus") : Side == EShipFaction::Ozuun ? TEXT("geode") :
+        Side == EShipFaction::Aurean ? TEXT("solstice") : TEXT("haven");
 }
 
 // Spends a budget on ships of one faction. Kinds limits what is on offer.
@@ -101,8 +108,9 @@ FVector AMissionOneDirector::SpawnWave(EShipFaction Side, const TArray<const TCH
 void AMissionOneDirector::StartEndlessWave()
 {
     const int32 Wave = ++EndlessWave;
-    // From wave 6 on, every third one belongs to the Syrrith and the one after it to the Ozuun.
-    const EShipFaction Side = Wave < 6 || Wave % 3 == 2 ? EShipFaction::Terran : Wave % 3 == 0 ? EShipFaction::Syrrith : EShipFaction::Ozuun;
+    // Every fourth wave, from the third on, is an Aurean raid. From wave 6 on the Syrrith come before it and the Ozuun after.
+    constexpr EShipFaction Turns[] = {EShipFaction::Ozuun, EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Aurean};
+    const EShipFaction Side = Wave < 6 && Wave != 3 ? EShipFaction::Terran : Turns[Wave % 4];
     TArray<const TCHAR*> Ships;
     // A carrier leads every fifth wave.
     if (Wave % 5 == 0)
@@ -124,7 +132,8 @@ void AMissionOneDirector::StartEndlessWave()
     Goal.Text = FString::Printf(TEXT("Destroy wave %d"), Wave);
     Goal.Count = 0;
     Goal.Needed = EndlessShips;
-    Announce(FString::Printf(TEXT("WAVE %d"), Wave), FString::Printf(TEXT("%d %s ships are warping in."), EndlessShips, Factions::Name(Side)),
+    Announce(FString::Printf(TEXT("WAVE %d%s"), Wave, Side == EShipFaction::Aurean ? TEXT("  —  AUREAN RAID") : TEXT("")),
+             FString::Printf(TEXT("%d %s ships are warping in."), EndlessShips, Factions::Name(Side)),
              FString::Printf(TEXT("The Long Night  /  Survive wave %d"), Wave));
     UE_LOG(LogTemp, Display, TEXT("Endless wave %d at %.0fs with %d ships, fleet %d"), Wave, MissionElapsedSec, EndlessShips, GetAliveAlliesCount());
 }

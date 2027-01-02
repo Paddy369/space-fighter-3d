@@ -105,7 +105,7 @@ class SpaceMediaTests(unittest.TestCase):
         config.read(CONTENT.parent / "Config/SpaceFighterConfig.ini")
         catalog = (CONTENT.parent / "Source/SpaceFighter/ShipCatalog.cpp").read_text()
         bays = dict(re.findall(r'if \(K == "(\w+)"\) S.Carrier = \{([^}]+)\}', catalog))
-        self.assertEqual(set(bays), {"calyx", "chrysalis", "haven", "fortress", "lotus", "geode"})
+        self.assertEqual(set(bays), {"calyx", "chrysalis", "haven", "fortress", "lotus", "geode", "solstice", "helios"})
         for key, fields in bays.items():
             section = config[f"Ship.{key}"]
             for field, literal in zip(("Reserve", "Burst", "ActiveCap", "Stagger", "Cooldown"), fields.split(",")):

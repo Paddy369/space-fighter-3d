@@ -9,18 +9,19 @@ enum class EShipFaction : uint8
 	Katuri UMETA(DisplayName = "Katuri Empire"),
 	Terran UMETA(DisplayName = "United Fleet"),
 	Syrrith UMETA(DisplayName = "Syrrith Conclave"),
-	Ozuun UMETA(DisplayName = "Ozuun Synod")
+	Ozuun UMETA(DisplayName = "Ozuun Synod"),
+	Aurean UMETA(DisplayName = "Aurean Dominion")
 };
 
 // Every faction fights all others. The pilot always flies for the Katuri.
 namespace Factions
 {
-    constexpr EShipFaction All[] = {EShipFaction::Katuri, EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun};
+    constexpr EShipFaction All[] = {EShipFaction::Katuri, EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun, EShipFaction::Aurean};
     constexpr int32 Count = UE_ARRAY_COUNT(All);
     constexpr bool IsFoe(EShipFaction Faction) { return Faction != EShipFaction::Katuri; }
     inline const TCHAR* Name(EShipFaction Faction)
     {
-        static const TCHAR* const Names[Count] = {TEXT("Katuri"), TEXT("Terran"), TEXT("Syrrith"), TEXT("Ozuun")};
+        static const TCHAR* const Names[Count] = {TEXT("Katuri"), TEXT("Terran"), TEXT("Syrrith"), TEXT("Ozuun"), TEXT("Aurean")};
         return Names[int32(Faction)];
     }
 }
@@ -112,6 +113,8 @@ public:
 	static void RefreshFromConfig();
 	static const FShipSpec* Find(FName Key);
 	static int32 IndexOf(FName Key);
+	// Ship class without its faction, for tight labels.
+	static FString ClassName(FString DisplayName);
 	static FLinearColor FactionAccent(EShipFaction Faction);
 	static FLinearColor FactionBolt(EShipFaction Faction);
 	static void ApplyFinishes(UStaticMeshComponent* Hull);

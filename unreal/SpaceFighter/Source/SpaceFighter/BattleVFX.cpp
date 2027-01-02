@@ -599,7 +599,8 @@ void UBattleVFX::AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, f
     FThrusterSet Set;
     Set.Hull = Hull;
     Set.Color = Color;
-    Set.bOwnBoost = Color == FShipCatalog::FactionAccent(EShipFaction::Syrrith) || Color == FShipCatalog::FactionAccent(EShipFaction::Ozuun);
+    Set.bOwnBoost = Color == FShipCatalog::FactionAccent(EShipFaction::Syrrith) || Color == FShipCatalog::FactionAccent(EShipFaction::Ozuun) ||
+        Color == FShipCatalog::FactionAccent(EShipFaction::Aurean);
     Set.Scale = Scale;
     for (FName Name : Hull->GetAllSocketNames())
     {

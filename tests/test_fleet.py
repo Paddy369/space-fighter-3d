@@ -64,7 +64,7 @@ class FleetTests(unittest.TestCase):
         first = re.search(r"FirstShip\[\] = \{([\d, ]+)", (source / "ShipArchive.h").read_text()).group(1)
         first = [int(n) for n in first.strip(", ").split(",")] + [len(keys)]
         groups = [{DESIGNS[k].faction for k in keys[a:b]} for a, b in zip(first, first[1:])]
-        self.assertEqual(groups, [{"Katuri"}, {"Terran"}, {"Syrrith"}, {"Ozuun"}])
+        self.assertEqual(groups, [{"Katuri"}, {"Terran"}, {"Syrrith"}, {"Ozuun"}, {"Aurean"}])
 
     def test_runtime_game_config_ini(self):
         cfg_path = Path(__file__).resolve().parents[1] / "unreal/SpaceFighter/Config/SpaceFighterConfig.ini"

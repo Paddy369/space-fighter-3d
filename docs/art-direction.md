@@ -51,9 +51,17 @@ crystal. Each ship has one faceted violet lens near its bow, and drives are crys
 hexagonal or square housings. Violet is the only light. Keep blue below 1.3 times red in every
 paint.
 
+## Aurean Dominion
+
+Satin gold armour over black obsidian frames, with bone-white tips and violet crystal. Shapes are
+straight and sharp: blades, rings, crescents and stepped pyramids that end in points. Thin raised
+inlays outline the larger plates, and panel joints lean. Seams between gold sections are dark bands
+with a lit conduit. Engines burn violet. Shots are gold.
+
 ## Ships
 
 Starbase 69 and the Fortress have no concept painting. They follow the Citadel and the Outpost.
+The Aurean ships have none either. They were designed straight in `blender/<ship>_design.py`, by the rules above.
 
 | Ship | Role | Length | Concept | Shape to preserve |
 | --- | --- | ---: | --- | --- |
@@ -105,6 +113,17 @@ Starbase 69 and the Fortress have no concept painting. They follow the Citadel a
 | Ozuun Onyx | Battleship | 124 m | [image](../images/ozuun_renders/onyx.jpeg) | Near-black diamond split by a violet cross, four floating corner wedges, stepped crown |
 | Ozuun Geode | Carrier | 152 m | [image](../images/ozuun_renders/geode.jpeg) | Dark faceted shell cracked open at the bow, bright crystal cavern with hexagonal pads |
 | Ozuun Monolith | Orbital starbase | 200 m | [image](../images/ozuun_renders/monolith.jpeg) | Split obelisk on an eight-pointed terraced star, one broken ring of twelve slabs with docking cuts |
+| Aurean Glint | Scout interceptor | 12 m | none | Kite hull whose nose splits into two tines around a beam rod |
+| Aurean Shard | Light fighter | 15 m | none | Dagger body between two detached, forward-swept wing blades |
+| Aurean Lumen | Courier | 16 m | none | Large violet crystal caged by four gold ribs |
+| Aurean Halo | Strike fighter | 20 m | none | Long dagger through a flat ring on four dark spokes |
+| Aurean Scepter | Lance bomber | 26 m | none | One long cannon with three claws around a crystal, two nacelles |
+| Aurean Eclipse | Heavy fighter | 27 m | none | Crescent with its horns forward around a dark, violet-rimmed disc |
+| Aurean Obelisk | Frigate | 64 m | none | Fallen four-sided monolith with a pyramid bow and tall stern fins |
+| Aurean Corona | Cruiser | 86 m | none | Crystal dome that throws a sunburst of gold and black blades |
+| Aurean Zenith | Battleship | 124 m | none | Stepped pyramid on an arrowhead hull with a split bow |
+| Aurean Solstice | Carrier | 148 m | none | Two nested crescents around a spine, four hangar houses |
+| Aurean Helios | Orbital starbase | 200 m | none | Stepped round palace under a crystal sun, eight-spoke ring |
 
 ## Review a design
 

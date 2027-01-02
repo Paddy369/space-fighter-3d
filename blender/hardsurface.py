@@ -346,8 +346,7 @@ def _plate_shape(frame, poly, h, c, base, bottom, chamfered):
                (out(a, ta, slope + wall), out(b, tb, slope + wall), ra, rb)[:2] + (rb, ra), 0)
     under = [(u, -v) for u, v in poly[::-1]]
     s.face(low[::-1], under, 1 if bottom else HIDDEN)
-    s.orient()
-    return s
+    return s  # Wound outward already. `orient()` misjudges thin twisted panels.
 
 
 class Kit:
@@ -421,7 +420,6 @@ class Kit:
             size = hypot(inner[j][0] - inner[i][0], inner[j][1] - inner[i][1])
             s.face((ri[i], ri[j], li[j], li[i]), ((run, 0), (run + size, 0), (run + size, depth), (run, depth)), 1)
             run += size
-        s.orient()
         return self.add(name, mat, [s, s if far else None], kind="ring", frame=frame, outline=outer, height=h,
                         chamfer=c, density=density, style=style)
 

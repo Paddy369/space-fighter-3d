@@ -43,7 +43,7 @@ SUITES = {
     ),
     "fleet": tuple(
         f"fleet_{page}_lod{lod}_{view}.png"
-        for page in range(1, 7)
+        for page in range(1, 8)
         for lod in (0, 1)
         for view in ("overhead", "quarter", "belly", "rear")
     ) + tuple(

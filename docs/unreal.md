@@ -74,14 +74,14 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   that would appear inside one is moved aside and logged (`moved ... off a rock`), so check that log after moving
   a site or a fixed spawn. `RockShape.h` holds the carved form they share with the belt, and `RockCheck.cpp` the
   `flight` fixtures for cover, contact and avoidance.
-- Frame cost: `AMissionOneDirector::LoadFleetHulls` keeps the hulls of the mission loaded (Syrrith and Ozuun only from
+- Frame cost: `AMissionOneDirector::LoadFleetHulls` keeps the hulls of the mission loaded (the three alien fleets only from
   M19 on and in the modes), because a class that first appeared in
   battle used to stall it for 8 to 27 ms. Rounds and effects are plain actors without a pool. In M12 and M18
   they take about 0.1 ms of a rendered frame and 3.4 ms at worst.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
 - `EndlessMode.cpp` — The Long Night, menu entry 22 (`MissionMenu::Endless`). Builds waves from a growing
-  budget, from wave six every third one Syrrith and the next Ozuun, and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
+  budget, changing factions as the `Turns` table says, and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
   The extras follow the campaign, so their numbers move when a mission is added.
 - `CustomBattle.h/.cpp` — Custom Battle (`MissionMenu::Custom`, entry 24): the setup rows in the chooser, their
   save slot, and the waves, bought and warped in by `BuyShips` and `SpawnWave` of `EndlessMode.cpp`. Sample a
@@ -346,7 +346,7 @@ for 60 s without a kill. These limits apply only to the automated pilot.
 The `projectiles` suite shows every shot at tactical and wide zoom over dark and bright
 skies, shield and hull impacts, five explosion sizes and a breaking carrier. Run it at
 2560×1440 after any weapon or effect change.
-The `fleet` suite captures 48 sheets of up to nine ships apiece, with overhead,
+The `fleet` suite captures 56 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.

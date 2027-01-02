@@ -44,7 +44,8 @@ namespace
         {TEXT("TERRAN UNITED FLEET"), TEXT("Steel, discipline and numbers."), {EShipFaction::Terran}},
         {TEXT("SYRRITH CONCLAVE"), TEXT("Quick green blades with strong shields and thin hulls. Ion bolts help."), {EShipFaction::Syrrith}},
         {TEXT("OZUUN SYNOD"), TEXT("Slow violet stone. Weak shields, very tough hulls and heavy rounds."), {EShipFaction::Ozuun}},
-        {TEXT("ALL OF THEM"), TEXT("Three fleets that also fight each other. Let them, then finish what is left."), {EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun}},
+        {TEXT("AUREAN DOMINION"), TEXT("Gold raiders with strong shields over light hulls. They come fast and together."), {EShipFaction::Aurean}},
+        {TEXT("ALL OF THEM"), TEXT("Four fleets that also fight each other. Let them, then finish what is left."), {EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun, EShipFaction::Aurean}},
     };
     const int32 WaveCounts[] = {1, 2, 3, 5};
 
@@ -221,8 +222,8 @@ void AMissionOneDirector::StartBattleWave()
         BuyShips(Side, Share, MAX_int32, Mix.Kinds, Ships);
         Centre = SpawnWave(Side, Ships, 1 + Ships.Num()/12);
         if (Mix.Leader != ELeader::Station || Wave > 1) continue;
-        const TCHAR* Key = Side == EShipFaction::Syrrith ? TEXT("banyan") : Side == EShipFaction::Ozuun ? TEXT("monolith") : TEXT("outpost");
-        const FVector Way = FVector(46000, 0, 0).RotateAngleAxis(120.*I, FVector::UpVector);
+        const TCHAR* Key = Side == EShipFaction::Syrrith ? TEXT("banyan") : Side == EShipFaction::Ozuun ? TEXT("monolith") : Side == EShipFaction::Aurean ? TEXT("helios") : TEXT("outpost");
+        const FVector Way = FVector(46000, 0, 0).RotateAngleAxis(360.*I/Sides.Num(), FVector::UpVector);
         StationGroupLabel = TEXT("ENEMY STATION");
         if (AAIShip* Station = SpawnFleetShip(Key, Side, Centre + Way, (-Way).Rotation(), false, false)) ObjectiveStations.Add(Station);
     }

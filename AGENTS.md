@@ -4,9 +4,9 @@
 
 `fleet/catalog.py` registers each ship, faction, role and length. All ships are
 authored in `blender/<ship>_design.py` and built by `blender/terran_hull.py` with the
-`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`, Syrrith designs `syrrith_kit.py` and `syrrith_large.py`.
+`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`, Syrrith designs `syrrith_kit.py` and `syrrith_large.py`, Ozuun designs `ozuun_kit.py` and `ozuun_large.py`, Aurean designs `aurean_kit.py`.
 Follow `docs/ship-pipeline.md`: smooth thin skins, engraved hairline seams, low
-fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`, `fleet/syrrith.py`,
+fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`, `fleet/syrrith.py`, `fleet/ozuun.py`, `fleet/aurean.py`,
 `geometry.py` and `model.py` build only the portable stand-ins for tests. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
@@ -64,7 +64,7 @@ may retry one lost mission. It logs `used the only retry`, and a second loss fai
 Keep horizontal navigation independent of E/Q evasion (E/Q holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling, the held-altitude control hit and the head-on duel.
-`CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids. Every faction fights all others: use `GetEnemies`, and `Factions::IsFoe` for whoever fights the pilot, never a comparison with `Terran`.
+`CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids. Every faction fights all others: use `GetEnemies`, and `Factions::IsFoe` for whoever fights the pilot, never a comparison with `Terran`. A new faction extends `EShipFaction`, `Factions::All`, every table sized `Factions::Count` and its own hull channel in `DefaultEngine.ini`.
 `Comms.h/.cpp` plays the radio messages in `CommsScript.h` and `CommsPanel.cpp` draws the face cam. After editing a
 line, run `tools/build_comms.py` and import with `SF_AUDIO=voice` (`SF_VOICE=M03_Exile` imports only the matching lines). Check it with the `comms` suite.
 `WarMap.cpp` draws the mission chooser and `ShipArchive.cpp` its Ships page. Give a new ship an entry there.

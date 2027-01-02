@@ -51,7 +51,7 @@ namespace FlightCombat
     // Object channels registered in DefaultEngine.ini. Filter before projectile movement stops.
     inline ECollisionChannel HullChannel(EShipFaction Faction)
     {
-        constexpr ECollisionChannel Channels[Factions::Count] = {ECC_GameTraceChannel1, ECC_GameTraceChannel2, ECC_GameTraceChannel5, ECC_GameTraceChannel6};
+        constexpr ECollisionChannel Channels[Factions::Count] = {ECC_GameTraceChannel1, ECC_GameTraceChannel2, ECC_GameTraceChannel5, ECC_GameTraceChannel6, ECC_GameTraceChannel7};
         return Channels[int32(Faction)];
     }
 

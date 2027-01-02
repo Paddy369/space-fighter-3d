@@ -1,6 +1,6 @@
 # Building & Testing on Windows 11
 
-All 48 vessels, all 21 campaign missions, 24 authored materials (plus 27 hull
+All 59 vessels, all 21 campaign missions, 24 authored materials (plus 33 hull
 finish instances), 6 Webb sky fields, 7 textured worlds, 99 PCM sounds including four music stems,
 both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
@@ -156,7 +156,7 @@ ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
 What `-Published -Package` runs automatically on the Windows host:
 1. Compiles `SpaceFighterEditor` (Win64 Development) via Visual Studio 2022.
 2. Clears cached `Textures`, `Materials`, and `SourceLOD` folders under
-   `Content\Generated\Ships\{Katuri_*,Terran_*,Syrrith_*,Ozuun_*}` and runs `import_fleet.py`
+   `Content\Generated\Ships\{Katuri_*,Terran_*,Syrrith_*,Ozuun_*,Aurean_*}` and runs `import_fleet.py`
    (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all vessels.
 3. Disables Nanite on all ship meshes (`fix_ship_materials.py`).
 4. Applies `M_CapitalHull_Master` detail instances to all painted ships

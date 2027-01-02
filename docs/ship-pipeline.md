@@ -20,7 +20,7 @@ converts to Unreal centimetres as `100 × (X, -Y, Z)` and reverses lateral yaw.
   from baked position, occlusion and part IDs. Edit `FINISHES` for colours.
 
 ```sh
-# Shape review without baking (seconds)
+# Shape review without baking (seconds). Add --fast for small, quick renders.
 blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- \
   --ship twinboom --preview build/hero/preview --shots hero,nose
 # Bake, save art/ships/twinboom.blend and publish. Add --repaint after paint-only edits.
@@ -82,6 +82,17 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Onyx | 59,966 | 11,740 | 27 px/m |
 | Geode | 46,466 | 12,074 | 17 px/m |
 | Monolith | 64,774 | 23,938 | 13 px/m |
+| Glint | 23,456 | 6,932 | 306 px/m |
+| Shard | 58,472 | 9,990 | 193 px/m |
+| Lumen | 50,448 | 10,790 | 209 px/m |
+| Halo | 68,272 | 15,746 | 195 px/m |
+| Scepter | 87,672 | 14,286 | 138 px/m |
+| Eclipse | 97,848 | 19,280 | 113 px/m |
+| Obelisk | 121,692 | 19,668 | 52 px/m |
+| Corona | 171,196 | 29,522 | 46 px/m |
+| Zenith | 189,940 | 27,668 | 31 px/m |
+| Solstice | 267,308 | 49,514 | 26 px/m |
+| Helios | 248,640 | 58,000 | 17 px/m |
 
 QA skips the 500-island limit for these hulls, since each panel owns one clean
 chart. The Fortress has no concept painting; its design follows the Outpost and
@@ -196,6 +207,24 @@ inlay, flakes, crystal growth and hexagons of the capital ships.
 
 Hulls made mostly of triangles can set `part.style["nest"] = True` on their parts. `terran_hull.layout` then lays pairs of charts head to tail in the atlas (Flint: 51% to 59% coverage). Other ships keep their layout.
 
+### Aurean hulls (`blender/aurean_kit.py`)
+
+Aurean hulls are cut like gems: flat facets, sharp edges and points, in gold over obsidian. `AureanKit`
+extends the Katuri kit. A `Gem` is a flat-sided body through matching sections, and `skin()` covers each
+facet with one engraved panel. `gem.frame(station, facet, fraction)` seats equipment on a facet.
+
+| Call | Use |
+| --- | --- |
+| `blade(ribs)`, `arc(...)`, `keel(...)`, `monolith(...)` | Build a `Gem`: wing or fin, ring or crescent, open half hull, square hull |
+| `skin(gem, mat, mats, inlay, ends)` | Panels over a dark core. `mats` recolours facets, `inlay` adds raised outlines, rivets come by themselves |
+| `ziggurat(steps)` | Stepped pyramid with window rows and bone cornices |
+| `crystal`, `sigil`, `trench`, `beads`, `chevrons` | Violet crystal, house mark, open conduit, lit ports, deck arrows |
+| `thruster`, `lance`, `battery`, `bay` | Petalled violet drive, pronged beam gun, twin turret, lit hangar mouth |
+
+Model parts on the centreline whole and pass `solo=True`, so they are not drawn twice. Pass `veins=(r, g, b)`
+to make curved glass glow. `finish()` drops parts
+that are tiny beside the ship from the far level.
+
 ### Workflow for the next ship
 
 1. **Read the brief.** Open the concept at full size, the current QA contact
@@ -282,7 +311,8 @@ blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py 
 `checks_passed` needs length within 2% of the catalogue, LOD1 at most 45% of LOD0, no
 degenerate or non-manifold faces, at most 50 open edges, valid UVs, an occlusion
 texture, sockets and collision hulls. It also runs `blender/verify.py`, which checks
-the binary files and that every normal faces outward. `tests/test_ship_gates.py`
+the binary files and that every normal faces outward. Unreal hides back faces and Blender does not,
+so `test_plates_face_outward` checks every plate too. `tests/test_ship_gates.py`
 reads the report of each built ship.
 
 ## Refresh the fleet sheet
@@ -301,5 +331,5 @@ python3 tools/fleet_sheet.py
 
 [catalog.py](../fleet/catalog.py) registers each ship's key, faction, role and length, which
 the authored hulls must match. `python3 -m fleet` also builds simple untextured shapes
-from `fleet/terran.py` and `fleet/katuri.py` in `build/ships/`. The unit tests use
+from `fleet/terran.py`, `fleet/katuri.py` and `fleet/aurean.py` in `build/ships/`. The unit tests use
 them, and a fresh clone without Blender can build them as stand-ins. They are not the current ship designs.

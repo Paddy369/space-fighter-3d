@@ -316,8 +316,7 @@ namespace FlightDisplay
         FString Class = Pawn.GetCurrentShipName();
         if (bCampaign)
         {
-            Class.RemoveFromStart(TEXT("Katuri "));
-            Class.RemoveFromStart(TEXT("Terran "));
+            Class = FShipCatalog::ClassName(Class);
             D.Title(Pawn.Callsign.ToUpper(),CX-282,Y-31,15,Ice,EAlign::Left,128);
             D.Label(Class,CX-83,Y-31,16,Muted,EAlign::Right,63);
         }

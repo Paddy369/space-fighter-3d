@@ -73,10 +73,22 @@ namespace
         {TEXT("onyx"), TEXT("BATTLESHIP"), TEXT("Plasma turrets"), TEXT("The four corners fly on their own. Break them off and the diamond keeps its course.")},
         {TEXT("geode"), TEXT("FLEET CARRIER"), TEXT("Plasma turrets"), TEXT("Plain rock on the outside. The light inside is the only warm thing the Ozuun own.")},
         {TEXT("monolith"), TEXT("ORBITAL STARBASE"), TEXT("Plasma turrets"), TEXT("It was here before the stars around it had names. It has now decided to move.")},
+
+        {TEXT("glint"), TEXT("SCOUT INTERCEPTOR"), TEXT("Pulse guns"), TEXT("Fast enough to outrun its own light in a mirror, or so its pilots claim.")},
+        {TEXT("shard"), TEXT("LIGHT FIGHTER"), TEXT("Pulse guns"), TEXT("Its wing blades are not attached. The Dominion considers bolts an insult.")},
+        {TEXT("lumen"), TEXT("COURIER"), TEXT("Unarmed"), TEXT("It carries one crystal and one order. Nobody has ever intercepted both.")},
+        {TEXT("halo"), TEXT("STRIKE FIGHTER"), TEXT("Boomerang seekers"), TEXT("The ring turns with the fight. Duelists have theirs engraved with every win.")},
+        {TEXT("scepter"), TEXT("LANCE BOMBER"), TEXT("Guided rockets"), TEXT("A throne room weapon that was given engines. It still expects you to kneel.")},
+        {TEXT("eclipse"), TEXT("HEAVY FIGHTER"), TEXT("Boomerang seekers"), TEXT("Attacks out of the sun whenever there is one. The dark disc drinks the glare.")},
+        {TEXT("obelisk"), TEXT("FRIGATE"), TEXT("Guided rockets"), TEXT("Each one is a monument first. The names on it belong to ships it has sunk.")},
+        {TEXT("corona"), TEXT("CRUISER"), TEXT("Plasma turrets"), TEXT("Its blades open at dawn on a world that no longer has one.")},
+        {TEXT("zenith"), TEXT("BATTLESHIP"), TEXT("Plasma turrets"), TEXT("Nine steps for nine conquered suns. There is room for a tenth.")},
+        {TEXT("solstice"), TEXT("FLEET CARRIER"), TEXT("Plasma turrets"), TEXT("Raids begin on the longest night of the year. It decides which night that is.")},
+        {TEXT("helios"), TEXT("ORBITAL STARBASE"), TEXT("Plasma turrets"), TEXT("A palace, a fortress and a small artificial sun. Visitors are asked to squint.")},
     };
     static_assert(UE_ARRAY_COUNT(Entries) == ShipCount);
 
-    const TCHAR* const SideNames[] = {TEXT("KATURI EMPIRE"), TEXT("TERRAN UNITED FLEET"), TEXT("SYRRITH CONCLAVE"), TEXT("OZUUN SYNOD")};
+    const TCHAR* const SideNames[] = {TEXT("KATURI EMPIRE"), TEXT("TERRAN UNITED FLEET"), TEXT("SYRRITH CONCLAVE"), TEXT("OZUUN SYNOD"), TEXT("AUREAN DOMINION")};
     FString ShortName(const FShipSpec& Spec)
     {
         FString Name = Spec.DisplayName;
@@ -222,13 +234,13 @@ void AMissionOneDirector::DrawArchive(FlightDisplay::FDisplay& D, FVector2D Cent
     for (int32 I = 0; I < Factions::Count; ++I)
     {
         const FBox2D Box = Side(I);
-        const FLinearColor Hue = FShipCatalog::FactionAccent(Factions::All[I]);
+        const FLinearColor Hue = FShipCatalog::FactionBolt(Factions::All[I]);
         const bool bHot = Box.IsInside(Mouse);
         D.Box(X+Box.Min.X, Y+Box.Min.Y, Box.GetSize().X, Box.GetSize().Y, Alpha(I == Open ? Hue : Track, I == Open ? .26f : bHot ? .9f : .45f));
         D.Box(X+Box.Min.X, Y+Box.Max.Y-2, Box.GetSize().X, 2, Alpha(Hue, I == Open ? 1.f : .35f));
         D.Title(FString(Factions::Name(Factions::All[I])).ToUpper(), X+Box.GetCenter().X, Y+Box.GetCenter().Y, 16, I == Open || bHot ? Ice : Muted, EAlign::Center);
     }
-    D.Label(SideNames[Open], X-740, Y-246, 14, FShipCatalog::FactionAccent(Factions::All[Open]));
+    D.Label(SideNames[Open], X-740, Y-246, 14, FShipCatalog::FactionBolt(Factions::All[Open]));
     for (int32 I = FirstShip[Open]; I < FirstShip[Open+1]; ++I)
     {
         const FShipSpec* Spec = FShipCatalog::Find(Entries[I].Key);
@@ -246,7 +258,7 @@ void AMissionOneDirector::DrawArchive(FlightDisplay::FDisplay& D, FVector2D Cent
     const FShipSpec* Spec = FShipCatalog::Find(Entry.Key);
     if (!Spec) return;
     const float L = X+418, Wide = 322;
-    D.Label(SideNames[Open], L, Y-326, 16, FShipCatalog::FactionAccent(Spec->Faction));
+    D.Label(SideNames[Open], L, Y-326, 16, FShipCatalog::FactionBolt(Spec->Faction));
     D.Title(ShortName(*Spec).ToUpper(), L-2, Y-292, 32, Ice, EAlign::Left, Wide);
     D.Label(Entry.Class, L, Y-260, 18, Amber);
     D.Label(FString::Printf(TEXT("%.0f m"), Archive.Length), L+Wide, Y-260, 18, Ice, EAlign::Right);

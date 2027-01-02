@@ -23,7 +23,7 @@ with **[ / ]** and press **Left Click** or **Space**.
 
 [![All ships](docs/fleet.jpg)](docs/fleet.jpg)
 
-The fleet has 15 Terran, 13 Katuri, 10 Syrrith and 10 Ozuun vessels, all modelled from concept art with 4K PBR
+The fleet has 15 Terran, 13 Katuri, 10 Syrrith, 10 Ozuun and 11 Aurean vessels, all modelled from concept art with 4K PBR
 textures. Open the [Blender masters](art/ships/), or read how they are made in the
 [ship pipeline](docs/ship-pipeline.md).
 
@@ -83,6 +83,15 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Garnet](art/ships/garnet.blend) · heavy lancer | 26 | [Geode](art/ships/geode.blend) · carrier | 152 |
 | [Galena](art/ships/galena.blend) · transport | 32 | [Monolith](art/ships/monolith.blend) · orbital starbase | 200 |
 
+| Aurean Dominion (11) | Length | | Length |
+| --- | ---: | --- | ---: |
+| [Glint](art/ships/glint.blend) · scout interceptor | 12 | [Obelisk](art/ships/obelisk.blend) · frigate | 64 |
+| [Shard](art/ships/shard.blend) · light fighter | 15 | [Corona](art/ships/corona.blend) · cruiser | 86 |
+| [Lumen](art/ships/lumen.blend) · courier | 16 | [Zenith](art/ships/zenith.blend) · battleship | 124 |
+| [Halo](art/ships/halo.blend) · strike fighter | 20 | [Solstice](art/ships/solstice.blend) · carrier | 148 |
+| [Scepter](art/ships/scepter.blend) · lance bomber | 26 | [Helios](art/ships/helios.blend) · orbital starbase | 200 |
+| [Eclipse](art/ships/eclipse.blend) · heavy fighter | 27 | | |
+
 ## Change a ship
 
 Each design lives in `blender/<ship>_design.py`. This command bakes it, saves the master
@@ -108,6 +117,7 @@ The [campaign guide](docs/game-plan.md) lists all 21 operations.
 After the war two alien peoples arrive: the quick green **Syrrith**, with strong shields and thin hulls,
 and the slow violet **Ozuun**, whose hulls shrug off far more than their shields. They fight each other as
 well as you. Missions 19–21 tell that story, and The Long Night sends them from wave six on.
+The gold **Aurean Dominion** raids every fourth wave of it, with fast ships and strong shields over light hulls.
 
 Missions 13–21 add a live objective list with bonus goals, timers and markers
 on the screen and radar. Eight returning ships open each of these battles. The
@@ -117,7 +127,7 @@ reinforcements too, and bring more ships against a large veteran fleet.
 Flight School, below the campaign in the mission list, teaches each control with your own key bindings
 and ends with a small mock fight. Skip a lesson with Enter or leave through the mission list.
 
-Custom Battle lets you choose the sector, the enemy faction (or all three at once), both fleets, the kind of enemy ships, one to five waves and
+Custom Battle lets you choose the sector, the enemy faction (or all four at once), both fleets, the kind of enemy ships, one to five waves and
 whether Lieutenant Rook joins. Your last setup is kept.
 
 The Long Night, also below the campaign, is an endless battle. Waves keep

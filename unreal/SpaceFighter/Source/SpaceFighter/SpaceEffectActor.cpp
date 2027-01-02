@@ -388,7 +388,7 @@ void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, f
 
 void ASpaceEffectActor::SpawnWreckage(UWorld* World, const FVector& Location, const FVector& Drift, EShipFaction Faction, float HullLength)
 {
-	static const FLinearColor Paint[Factions::Count] = {{.58f, .13f, .06f}, {.50f, .53f, .58f}, {.04f, .34f, .12f}, {.26f, .12f, .32f}};
+	static const FLinearColor Paint[Factions::Count] = {{.58f, .13f, .06f}, {.50f, .53f, .58f}, {.04f, .34f, .12f}, {.26f, .12f, .32f}, {.46f, .28f, .06f}};
 	if (auto* FX = World ? World->GetSubsystem<UBattleVFX>() : nullptr)
 		FX->Wreckage(Location, Drift, Paint[int32(Faction)], HullLength);
 }

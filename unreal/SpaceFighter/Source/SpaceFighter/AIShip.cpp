@@ -485,6 +485,16 @@ void AAIShip::FireAt(AActor* Target)
 			OutSpeed = OutRound == EFlightRound::Seeker ? Cfg.TerranSeekerSpeed : Cfg.CapitalTurretSpeed;
 			OutCue = OutRound == EFlightRound::Seeker ? TEXT("Seeker") : TEXT("Cannon");
 		}
+		else if (Spec.Faction == EShipFaction::Aurean)
+		{
+			// One colour for the whole fleet: light craft pulse, strike craft seek, lances fire rockets.
+			const bool bPulse = ShipKey == TEXT("glint") || ShipKey == TEXT("shard");
+			const bool bSeeker = ShipKey == TEXT("halo") || ShipKey == TEXT("eclipse");
+			const bool bRocket = ShipKey == TEXT("scepter") || ShipKey == TEXT("obelisk");
+			OutRound = bPulse ? EFlightRound::Pulse : bSeeker ? EFlightRound::Seeker : bRocket ? EFlightRound::Rocket : EFlightRound::Plasma;
+			OutSpeed = bPulse ? Cfg.TerranPulseSpeed : bSeeker ? Cfg.TerranSeekerSpeed : bRocket ? Cfg.TerranRocketSpeed : Cfg.CapitalTurretSpeed;
+			OutCue = bPulse ? TEXT("Pulse") : bSeeker ? TEXT("Seeker") : bRocket ? TEXT("Rocket") : TEXT("CapitalTurret");
+		}
 		else if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
 		{
 			OutRound = EFlightRound::Pulse;
@@ -557,7 +567,7 @@ void AAIShip::FireAt(AActor* Target)
 		else if (ShipLengthCm > 3500.f || ShipKey == TEXT("outpost") || ShipKey == TEXT("citadel"))
 		{
 			OutRound = EFlightRound::Plasma;
-			static const FLinearColor Plasma[Factions::Count] = {{.06f, .28f, 1.f}, {1.f, .08f, .02f}, {.10f, 1.f, .04f}, {.42f, .06f, 1.f}};
+			static const FLinearColor Plasma[Factions::Count] = {{.06f, .28f, 1.f}, {1.f, .08f, .02f}, {.10f, 1.f, .04f}, {.42f, .06f, 1.f}, {1.f, .62f, .10f}};
 			OutColor = Plasma[int32(Faction)];
 			OutSpeed = Cfg.CapitalTurretSpeed;
 			OutCue = TEXT("CapitalTurret");

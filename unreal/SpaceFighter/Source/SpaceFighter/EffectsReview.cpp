@@ -691,7 +691,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         OpenMissionMenu();
         MissionSelection = MissionMenu::Custom;
-        LoadBattle()->Values = {7, 3, 3, 2, 4, 2, 1};
+        LoadBattle()->Values = {7, 3, 4, 2, 4, 2, 1};
         bBattleSetup = true;
         BattleRow = 3;
     }
@@ -704,7 +704,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         if (!MissionSelection) OpenMissionMenu();
         ShowMenuPage(MissionMenu::EPage::Ships);
-        Archive.Index = Frame == 992 ? 35 : 47;
+        Archive.Index = Frame == 992 ? 50 : 57;
         if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(Frame == 1032, Frame == 1032);
     }
     if (MenuPage == MissionMenu::EPage::Ships) PoseArchive(Dt);

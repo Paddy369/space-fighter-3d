@@ -2,7 +2,7 @@
 
 from typing import Callable, NamedTuple
 
-from . import katuri, ozuun, ozuun_large, syrrith, syrrith_large, terran
+from . import aurean, katuri, ozuun, ozuun_large, syrrith, syrrith_large, terran
 from .model import Ship
 
 
@@ -66,6 +66,18 @@ DESIGNS = {
     "onyx": Design("Ozuun", "Battleship", 124, ozuun_large.onyx),
     "geode": Design("Ozuun", "Carrier", 152, ozuun_large.geode),
     "monolith": Design("Ozuun", "Orbital starbase", 200, ozuun_large.monolith),
+    # Aurean Dominion (11 vessels)
+    "glint": Design("Aurean", "Scout interceptor", 12, aurean.glint),
+    "shard": Design("Aurean", "Light fighter", 15, aurean.shard),
+    "lumen": Design("Aurean", "Courier", 16, aurean.lumen),
+    "halo": Design("Aurean", "Strike fighter", 20, aurean.halo),
+    "scepter": Design("Aurean", "Lance bomber", 26, aurean.scepter),
+    "eclipse": Design("Aurean", "Heavy fighter", 27, aurean.eclipse),
+    "obelisk": Design("Aurean", "Frigate", 64, aurean.obelisk),
+    "corona": Design("Aurean", "Cruiser", 86, aurean.corona),
+    "zenith": Design("Aurean", "Battleship", 124, aurean.zenith),
+    "solstice": Design("Aurean", "Carrier", 148, aurean.solstice),
+    "helios": Design("Aurean", "Orbital starbase", 200, aurean.helios),
 }
 
 

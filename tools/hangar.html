@@ -306,7 +306,7 @@ function controls(){
 function select(index){
     current=(index+fleet.length)%fleet.length;
     const s=fleet[current];
-    document.documentElement.style.setProperty("--a",({Terran:"#87e8ef",Katuri:"#ff9b78",Syrrith:"#7ee88a",Ozuun:"#b78cff"})[s.faction]||"#c9cbe0");
+    document.documentElement.style.setProperty("--a",({Terran:"#87e8ef",Katuri:"#ff9b78",Syrrith:"#7ee88a",Ozuun:"#b78cff",Aurean:"#f0be50"})[s.faction]||"#c9cbe0");
     document.querySelectorAll("nav button").forEach((button,i)=>{
         button.classList.toggle("active",i===current);
         button.setAttribute("aria-pressed",i===current);

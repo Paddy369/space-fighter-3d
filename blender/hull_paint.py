@@ -51,6 +51,12 @@ FINISHES = {
     "hull_ochre": Finish((.47, .190, .020), .10, .46, wear=.6, vary=.04),
     "hull_ruby": Finish((.245, .020, .014), .05, .22, wear=.6, vary=.04),
     "hull_nebula": Finish((.105, .022, .190), .30, .24, wear=.6, vary=.0),
+    # Aurean livery: satin gold over dark glassy frames.
+    "hull_aurum": Finish((.60, .335, .060), .62, .33, wear=.45, vary=.05),
+    "hull_brass": Finish((.265, .145, .036), .50, .38, wear=.5, vary=.07),
+    "hull_bone": Finish((.56, .500, .385), .12, .42, wear=.5, vary=.03),
+    "hull_obsidian": Finish((.030, .026, .040), .45, .24, wear=.22, vary=.08),
+    "hull_amethyst": Finish((.120, .052, .225), .30, .32, wear=.5, vary=.05),
     "plum": Finish((.078, .062, .088), .60, .40, wear=.5, vary=.06),
     "frame": Finish((.118, .120, .122), .60, .38, wear=.8, vary=.05),
     "barrel": Finish((.060, .060, .063), .80, .36, wear=.5, vary=.10),
@@ -225,6 +231,11 @@ def step(lo, hi, x):
     return t * t * (3 - 2 * t)
 
 
+def wrapped(n):
+    """Signed 32-bit value of a Python integer. Ships with thousands of parts reach large seeds."""
+    return (n + 2 ** 31) % 2 ** 32 - 2 ** 31
+
+
 def noise(p, seed):
     """Trilinear value noise in [0, 1] for float32 points."""
     cell = np.floor(p)
@@ -233,7 +244,7 @@ def noise(p, seed):
     c = cell.astype(np.int32)
 
     def corner(dx, dy, dz):
-        h = ((c[:, 0] + dx) * 374761393 + (c[:, 1] + dy) * 668265263 + (c[:, 2] + dz) * 1274126177 + seed * 974711)
+        h = ((c[:, 0] + dx) * 374761393 + (c[:, 1] + dy) * 668265263 + (c[:, 2] + dz) * 1274126177 + wrapped(seed * 974711))
         h = h.astype(np.uint32)
         h = (h ^ (h >> 13)) * np.uint32(1274126177)
         return ((h ^ (h >> 16)) & 0xFFFF).astype(np.float32) / 65535
@@ -259,7 +270,7 @@ def polygons(u, v, size, seed):
     best, pick = np.full(u.shape, 9., dtype=np.float32), np.zeros(u.shape, dtype=np.float32)
     for i in (-1, 0, 1):
         for j in (-1, 0, 1):
-            h = ((gu + i) * 374761393 + (gv + j) * 668265263 + seed * 974711).astype(np.uint32)
+            h = ((gu + i) * 374761393 + (gv + j) * 668265263 + wrapped(seed * 974711)).astype(np.uint32)
             h = (h ^ (h >> 13)) * np.uint32(1274126177)
             h ^= h >> 16
             a, b, c = (((h >> k) & 1023).astype(np.float32) / 1023 for k in (0, 10, 20))
@@ -340,7 +351,7 @@ def paint(parts, maps, atlas, livery, log=print):
     """Turn bake maps into display-ready BaseColor, ORM, Normal and Emissive images.
 
     `livery` holds the ship's own rules: `bands` are (name prefix, x, |y|, z ranges, colour),
-    `soot` is (x start, x full, least |y|, strength, noise bias) and `rust` scales brown bleeding.
+    `soot` is (x start, x full, least |y|, strength, noise bias) and `rust` scales brown bleeding, `dust` the run-off streaks.
     """
     from concurrent.futures import ThreadPoolExecutor
     scale, spots, boxes, _ = atlas
@@ -723,6 +734,11 @@ def paint(parts, maps, atlas, livery, log=print):
         if part.frame is not None and ({"seams", "decals"} & set(part.style) or part.kind == "sheet"):
             engrave(i, s, part, rng, aa)
             return
+        if "veins" in part.style:  # Curved crystal glows in veins.
+            lit = .30 + .70 * step(.40, .62, cloud[s] * .6 + broad[s] * .4)
+            rgb[s] += np.array(part.style["veins"], dtype=np.float32) * .25
+            glow[s] = np.array(part.style["veins"], dtype=np.float32) * lit[:, None]
+            return
         if part.frame is None or part.kind != "plate":
             return
         rel = P[s] - part.frame.o.astype(np.float32)
@@ -886,7 +902,7 @@ def paint(parts, maps, atlas, livery, log=print):
     dirty[gems | np.char.startswith(mats, "inlay")] = .30
     dirty[np.char.startswith(mats, "oz_")] = 0.
     rgb *= (1 + dirty * ((broad - .5) * .26 + (cloud - .5) * .22 + (grain - .5) * .07))[:, None]
-    runs = step(.54, .80, streak) * (.35 + .65 * step(.35, .65, broad)) * dirty * np.where(hull, 1., .4)
+    runs = step(.54, .80, streak) * (.35 + .65 * step(.35, .65, broad)) * dirty * np.where(hull, 1., .4) * livery.get("dust", 1.)
     rgb = rgb * (1 - .42 * runs[:, None]) + DUST * .30 * runs[:, None]
     grime = np.clip((1 - crevice) * 1.35 - .12 + (cloud - .5) * .35, 0, 1) * step(.0, .25, 1 - crevice) * dirty
     rgb = rgb * (1 - .72 * grime[:, None]) + SOOT * .55 * grime[:, None]
