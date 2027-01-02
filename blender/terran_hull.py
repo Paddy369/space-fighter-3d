@@ -9,7 +9,7 @@
 import argparse
 import importlib
 import json
-from math import radians
+from math import radians, sqrt
 from pathlib import Path
 import sys
 import time
@@ -53,13 +53,78 @@ def island_sizes(parts, owner):
     return boxes
 
 
+def nest(parts, owner, boxes, sizes, group, size):
+    """Lay pairs of wedge-shaped charts head to tail in one box, for parts whose kit asks with style["nest"].
+
+    A lone triangle fills half its box. Returns {inner key: (outer key, u, v)}, where the
+    offset is in texture metres, and turns the inner chart by 180 degrees.
+    """
+    shared = {o for i, o in enumerate(owner) if i != o}
+    keys = [k for k in boxes if parts[k[0]].style.get("nest") and k[0] not in shared]
+    gap = 2.4 * PAD * sqrt(sum(w * h for w, h in sizes.values()) / .85) / size
+    hulls = {}
+    for k in keys:
+        part, b = parts[k[0]], boxes[k]
+        uv = {(u - b[0], v - b[1]) for s in filter(None, part.lods) for f, island in zip(s.uvs, s.island) if island == k[1] for u, v in f}
+        hulls[k] = np.array(convex(sorted(uv))) * part.density
+
+    def normals(q):
+        e = np.roll(q, -1, 0) - q
+        e = e[np.hypot(*e.T) > 1e-7]
+        return np.stack((e[:, 1], -e[:, 0]), 1) / np.hypot(*e.T)[:, None]
+    left, found = sorted(keys, key=lambda k: -sizes[k][0] * sizes[k][1]), {}
+    while left:
+        a = left.pop(0)
+        best, A, na = None, hulls[a], normals(hulls[a])
+        for b in left[:60]:
+            if group[b] != group[a]:
+                continue
+            B = np.array(sizes[b]) - hulls[b]
+            n = np.concatenate((na, -normals(B)))
+            reach = (A @ n.T).max(0) - (B @ n.T).min(0) + gap
+            for axis in (0, 1):
+                ok = n[:, axis] > 1e-4
+                shift = max(0., (reach[ok] / n[ok, axis]).min())
+                box = [max(sizes[a][0], sizes[b][0]), max(sizes[a][1], sizes[b][1])]
+                box[axis] = max(sizes[a][axis], shift + sizes[b][axis])
+                saved = sizes[a][0] * sizes[a][1] + sizes[b][0] * sizes[b][1] - box[0] * box[1]
+                if best is None or saved > best[0]:
+                    best = saved, b, axis, shift, tuple(box)
+        if best and best[0] > .05 * sizes[a][0] * sizes[a][1]:
+            _, b, axis, shift, box = best
+            left.remove(b)
+            sizes[a] = box
+            del sizes[b]
+            found[b] = a, *((shift, 0.) if axis == 0 else (0., shift))
+            lo_hi = boxes[b]
+            for s in {id(s): s for s in parts[b[0]].lods if s}.values():
+                s.uvs = [[(lo_hi[0] + lo_hi[2] - u, lo_hi[1] + lo_hi[3] - v) for u, v in f] if island == b[1] else f for f, island in zip(s.uvs, s.island)]
+    return found
+
+
+def convex(points):
+    """Counter-clockwise hull of sorted 2D points."""
+    def half(points):
+        out = []
+        for p in points:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return half(points) + half(points[::-1])
+
+
 def layout(parts, size):
     owner = hardsurface.share(parts)
     boxes = island_sizes(parts, owner)
     sizes = {k: ((b[2] - b[0]) * parts[k[0]].density, (b[3] - b[1]) * parts[k[0]].density) for k, b in boxes.items()}
     sizes["hidden"] = (.02, .02)
     group = {k: hull_paint.atlas_group(parts[k[0]].mat) for k in boxes}
+    nested = nest(parts, owner, boxes, sizes, group, size)
     scale, spots = hardsurface.pack(sizes, size, PAD, group)
+    for k, (outer, u, v) in nested.items():
+        x, y, turned = spots[outer]
+        spots[k] = (x + (v if turned else u) * scale, y + (u if turned else v) * scale, turned)
     log(f"Atlas: {len(sizes)} islands at {scale:.0f} px/m")
     log(f"{sum(i != o for i, o in enumerate(owner))} repeated parts reuse texels")
     return scale, spots, boxes, owner
