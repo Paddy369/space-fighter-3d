@@ -13,13 +13,17 @@
 FVector FRockShape::Surface(const FVector& P) const
 {
     const FVector N = P.GetSafeNormal();
-    const double R = FVector::Dist(N, Pit) * 2.45;
-    const double Bowl = -.19 * FMath::Max(0., 1.-R*R) + .065 * FMath::Exp(-55.*FMath::Square(R-1.));
-    const double Fine = Grit > 0.f ? Grit*(.045*FMath::PerlinNoise3D(N*9.+Seed) + .012*FMath::PerlinNoise3D(N*17.+Seed)) : 0.;
-    const double Shape = .42 * FMath::PerlinNoise3D(N*1.35+Seed)
-                       + .18 * FMath::PerlinNoise3D(N*3.7+Seed)
-                       + .065 * FMath::PerlinNoise3D(N*8.3+Seed);
-    return N * (1. + Shape + Fine + Bowl);
+    double Shape = .42 * FMath::PerlinNoise3D(N*1.35+Seed);
+    if (bNear) // Broad planes that meet in worn ridges.
+        Shape += .15 * (.45 - FMath::Abs(FMath::PerlinNoise3D(N*2.6+Seed))) + .03 * FMath::PerlinNoise3D(N*6.+Seed) + .008 * FMath::PerlinNoise3D(N*19.+Seed);
+    else
+        Shape += .18 * FMath::PerlinNoise3D(N*3.7+Seed) + .065 * FMath::PerlinNoise3D(N*8.3+Seed);
+    for (const FPit& Pit : Pits)
+    {
+        const double R = FVector::Dist(N, Pit.Where) * Pit.Tightness, Size = 2.45 / Pit.Tightness;
+        if (R < 2.) Shape += Size * (-.19 * FMath::Max(0., 1.-R*R) + .065 * FMath::Exp((bNear ? -22. : -55.)*FMath::Square(R-1.)));
+    }
+    return N * (1. + Shape);
 }
 
 // Appends to one shared mesh, so a cluster of rocks costs a single draw call.

@@ -87,7 +87,7 @@ void ASolidRock::Init(float Size, int32 Seed, bool bInBreakable)
     FRandomStream Random(Seed);
     bBreakable = bInBreakable;
     Health = MediumHealth;
-    Shape.Emplace(Random, 1.f);
+    Shape.Emplace(Random, true);
     // Flat enough to leave the pilot a way over and under.
     Scale = FVector(1., Random.FRandRange(.78, .95), Random.FRandRange(.52, .64)) * Size;
     SpinRate = Random.FRandRange(1.5f, 4.f) * (bBreakable ? 2.5f : 1.f) * (Random.FRand() < .5f ? -1.f : 1.f);

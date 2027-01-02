@@ -5,7 +5,12 @@
 // A carved asteroid with one crater, shared by the scenery belt and the solid rocks.
 struct FRockShape
 {
-    explicit FRockShape(FRandomStream& Random, float InGrit = 0.f) : Seed(Random.VRand()*157.), Pit(Random.VRand()), Grit(InGrit) {}
+    // Scenery has one crater. A solid rock is seen from close by and has many, from wide basins to small pits.
+    explicit FRockShape(FRandomStream& Random, bool bInNear = false) : Seed(Random.VRand()*157.), bNear(bInNear)
+    {
+        Pits.Add({Random.VRand(), 2.45});
+        for (int32 I = 0; bNear && I < 26; ++I) Pits.Add({Random.VRand(), 3. + 11.*FMath::Sqrt(I/25.)});
+    }
 
     // The surface point of the unit rock in the direction of P.
     FVector Surface(const FVector& P) const;
@@ -13,6 +18,8 @@ struct FRockShape
                 int32 Steps, const FVector& Offset, const FVector& Scale) const;
 
 private:
-    FVector Seed, Pit;
-    float Grit; // Fine relief for rocks that are seen from close by.
+    struct FPit { FVector Where; double Tightness; };
+    TArray<FPit, TInlineAllocator<1>> Pits;
+    FVector Seed;
+    bool bNear;
 };
