@@ -15,6 +15,5 @@ float radial = dot(centre,centre);
 float flare = exp2(-20*radial) * (1-smoothstep(.02,.12,Life));
 float envelope = (1-smoothstep(.81,1.0,radial))*(1-smoothstep(.42,.80,Life));
 float3 radiance = pow(light,1.18)*float3(1.12,.92,.74) + float3(6.0,5.0,3.6)*flare;
-radiance += float3(1,.16,.012)*smoothstep(.55,.78,Life)*cover*exp2(-abs(radial-.46)*8);
 // Let smoke thin out early so that it never hides the fight.
 return float4(radiance*envelope,cover*envelope*lerp(.85,.45,smoothstep(.15,.5,Life)));

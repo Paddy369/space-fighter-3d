@@ -45,7 +45,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   Hostile fire is red to amber and friendly fire cyan to violet. Rounds that track the
   pilot pulse, and allied fire is drawn at 68%. `Strike` marks a hit: lit cells on a
   shield, or sparks along the surface normal and a cooling scorch on a hull. The `ProceduralMeshComponent` plugin must be enabled.
-- `ASpaceEffectActor` — warp apertures, the shell of a breaking shield fitted to the
+- `ASpaceEffectActor` — warp apertures with a hairline rim and broken inner rings, the shell of a breaking shield fitted to the
   hull, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
   secondary blasts depend on the scale: rockets pop in about half a second, heavy ships burn for
   two. `ASpacePowerup` draws five camera-facing acquisition symbols.
