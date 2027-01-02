@@ -1,7 +1,7 @@
 # Building & Testing on Windows 11
 
 All 28 vessels, all 18 campaign missions, 22 authored materials (plus 16 hull
-finish instances), 6 Webb sky fields, 7 textured worlds, 84 PCM sounds including three music stems,
+finish instances), 6 Webb sky fields, 7 textured worlds, 99 PCM sounds including four music stems,
 both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
 natively on Windows 11.
@@ -157,7 +157,7 @@ What `-Published -Package` runs automatically on the Windows host:
 3. Disables Nanite on all 28 ship meshes (`fix_ship_materials.py`).
 4. Applies `M_CapitalHull_Master` detail instances to all 28 painted ships
    (`SF_CAPITAL_SHIP=painted`).
-5. Verifies `MissionOne`, 23 parent materials, 84 PCM sounds, and all 28 vessels
+5. Verifies `MissionOne`, 24 parent materials, 99 PCM sounds, and all 28 vessels
    (`verify_mission_one.py`).
 6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
    `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.
@@ -196,9 +196,9 @@ python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complet
 python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
 python tools\run_unreal.py unreal\apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --expect "Applied shared hull shader to 28 painted ships"
 
-# 5. Verify MissionOne map, 23 materials, and 28-vessel catalog
+# 5. Verify MissionOne map, 24 materials, and 28-vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
-    --expect "MissionOne map, 23 materials and 28-vessel catalog verified"
+    --expect "MissionOne map, 24 materials and 28-vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `

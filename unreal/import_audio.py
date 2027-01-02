@@ -1,6 +1,6 @@
 """Import the mastered samples from build/audio/ and the radio lines from build/voice/.
 
-SF_AUDIO limits the run to one cue, or to the radio lines with SF_AUDIO=voice.
+SF_AUDIO limits the run to a comma-separated list of cues, or to the radio lines with SF_AUDIO=voice.
 SF_VOICE=M03_Exile,M18_Eve limits those to ids with one of these starts.
 """
 
@@ -13,11 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "build" / "audio"
 VOICE_DIR = ROOT / "build" / "voice"
 DEST = "/Game/Audio"
-COUNT = 84
+COUNT = 99
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 LOOPS = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner", "SFX_Music_Calm",
-             "SFX_Music_Skirmish", "SFX_Music_Armada", "SFX_StormHum", "SFX_DistantBattle"}
+             "SFX_Music_Skirmish", "SFX_Music_Armada", "SFX_Music_Boss", "SFX_Heartbeat", "SFX_StormHum", "SFX_DistantBattle"}
 
 
 def dynamics(name, kind, **values):
@@ -60,7 +60,7 @@ def build_buses():
 
 
 COCKPIT = ("UI", "Comms", "Mission", "Chain", "HitTick", "KillConfirm", "LowHull", "Recharge", "TargetLock", "Incoming",
-           "WeaponSwitch", "Pickup", "MineBeep", "WaveAlert", "Victory", "BoostEmpty")
+           "WeaponSwitch", "Pickup", "MineBeep", "WaveAlert", "Victory", "Defeat", "Heartbeat", "BoostEmpty")
 
 
 def bus_of(stem):
@@ -76,7 +76,7 @@ def main():
         raise RuntimeError(f"Expected {COUNT} WAVs in {SRC_DIR}. Run tools/master_audio.py first.")
 
     if cue := os.getenv("SF_AUDIO"):
-        wavs = [wav for wav in wavs if wav.stem == cue]
+        wavs = [wav for wav in wavs if wav.stem in cue.split(",")]
         if not wavs and cue != "voice":
             raise ValueError(f"Unknown audio cue {cue}")
 
@@ -109,7 +109,7 @@ def main():
         asset.set_editor_property("looping", wav.stem in LOOPS)
         asset.set_editor_property("sound_submix_object", buses[bus_of(wav.stem)])
         if wav.stem.startswith("SFX_Music_"):
-            # Keep all three stems on the same timeline even at zero volume.
+            # Keep all four stems on the same timeline even at zero volume.
             asset.set_editor_property("virtualization_mode", ue.VirtualizationMode.PLAY_WHEN_SILENT)
         # Avoid codec padding at the loop
         # boundary and streaming latency on the first trigger pull.

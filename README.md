@@ -78,7 +78,7 @@ python3 -m unittest discover -s tests -v
 
 The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
 runtime C++ module (`SpaceFighter`), space materials and planetary textures,
-and 84 [sounds and music stems](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
+and 99 [sounds and music stems](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
 into the [mission chooser](docs/renders/mission-selection.png) in
 `/Game/Maps/MissionOne` with the furthest saved mission highlighted. Its war map shows
 the route from Sirius Prime to the Crown and your grade in every sector. Click a row or a sector to read the

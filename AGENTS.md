@@ -15,7 +15,7 @@ the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep
 station thresholds and capital wrecks. Keep carrier defaults in `ShipCatalog.cpp`
 and `SpaceFighterConfig.ini` aligned. Fortress uses four radial launch offsets.
 Hull CPD 0–3 holds station geometry, 4–7 holds damage, hit, bay/coil and
-warp state, and 8–23 holds the wounds of broken ship parts (`ShipParts.cpp`). Rebuild both hull shaders when editing `HullState.ush`, then use
+warp state, 8–23 the wounds of broken ship parts (`ShipParts.cpp`) and 24–31 the shield overlay. Rebuild both hull shaders when editing `HullState.ush`, then use
 `SF_CAPITAL_SHIP=painted` to rebind the shared material on painted meshes.
 
 Cross-platform build, review,
@@ -53,8 +53,8 @@ Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
 Review `core`, `fleet` and the sixteen `campaign` captures through M18. Run
-`python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 84 PCM sounds including
-eight loops, apart from the radio lines in `Audio/Voice`. Keep music layers synchronized at zero gain and persist Music Volume
+`python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 99 PCM sounds including
+ten loops, apart from the radio lines in `Audio/Voice`. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
 The mouse alone owns yaw and aim. Keep `A`/`D` as pure slides, and chase climbs driven by `GetNosePitch`. A `flight` campaign
 may retry one lost mission. It logs `used the only retry`, and a second loss fails. Add

@@ -1,26 +1,24 @@
-// Ionised, counter-rotating filaments at the lip of an aperture. The
-// centre is translucent, so a ship is visible throughout its arrival.
+// A torn aperture with a hairline lip. Broken rings turn inside it, streaks
+// run toward the rim and fine filaments flick outward. The centre stays dark.
 float2 p = 2*Coords-1;
 float r = length(p);
 float angle = atan2(p.y,p.x)*0.15915494;
-float2 flow = float2(2*angle + .39*r - Clock*.29,r*1.6-Clock*.32);
-float3 a = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,flow,1.0).rgb;
-float3 b = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,float2(5*angle-.55*r+Clock*.23,r*1.22+Clock*.19),1.1).rgb;
-float warp = (a.r-.5)*.16 + (b.r-.5)*.052;
-float outer = r - .724 + warp;
-float inner = r - .637 - warp*.73;
-float core = exp2(-abs(outer)*92);
-float strand = exp2(-abs(inner)*118)*(.3+1.4*a.g);
-float veil = exp2(-abs(outer)*13)*(.42 + .92*b.g);
-float depth = saturate(1-r/.684);
-float spiral = pow(abs(a.g*b.r),1.5)*depth*1.57;
-float arcs = pow(saturate(b.b+.19),3.0)*exp2(-abs(outer-.082)*50);
-float sparkle = pow(abs(sin(angle*12.566 + Clock*2.14)),37.0)*exp2(-abs(outer)*11);
-float3 tint = pow(saturate(PortalColor),1.76);
-float3 tail = tint.b>tint.r ? float3(.057,.048,1) : float3(1,.07,.008);
-float3 glow = (2.28*core + .83*veil + arcs*2.7 + sparkle)*tint;
-glow += (strand*2.1 + spiral*1.72 + veil*.44)*tail;
-glow += (1.3*core*core + sparkle*.66)*(.26+tint*.5);
-float fade = 1-smoothstep(.85,1,r);
-float mist = (1-smoothstep(.51,.76,r))*.62;
-return float4(glow*Intensity*fade, saturate(mist*Intensity));
+float px = max(fwidth(r),.0015);
+float3 wide = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,float2(2*angle-Clock*.11,Clock*.17),1).rgb;
+float3 fine = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,float2(7*angle+Clock*.07,r*.22-Clock*.55),0).rgb;
+float3 tint = pow(saturate(PortalColor),1.5);
+float3 tail = tint.b>tint.r ? float3(.05,.11,1) : float3(1,.10,.012);
+float lip = r-.740-(wide.r-.5)*.030;
+float thin = .0055;
+float core = 1-smoothstep(thin,thin+px*1.6,abs(lip));
+float seat = exp2(-abs(lip)*58);
+// Arcs that never close, each turning at its own pace.
+float arcA = (1-smoothstep(.003,.003+px*1.5,abs(r-.655)))*smoothstep(.36,.40,frac(3*angle+Clock*.42));
+float arcB = (1-smoothstep(.006,.006+px*1.5,abs(r-.585)))*smoothstep(.70,.74,frac(5*angle-Clock*.61));
+float inside = 1-smoothstep(-.012,.004,lip);
+float streak = smoothstep(.55,.86,fine.g)*inside*smoothstep(.20,.70,r);
+float hair = smoothstep(.50,.92,fine.r)*exp2(-max(lip,0)*26)*(1-inside);
+float3 glow = lerp(tint,1,.72)*2.9*core + tint*(.62*seat + 1.35*hair + 1.5*arcA) + lerp(tint,tail,.5)*1.7*arcB;
+glow += lerp(tail,tint,r)*(.95*streak + .16*inside*r*r);
+float fade = 1-smoothstep(.90,1,r);
+return float4(glow*Intensity*fade, saturate((inside*.52+core*.6)*Intensity));

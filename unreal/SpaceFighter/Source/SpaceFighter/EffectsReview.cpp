@@ -131,8 +131,9 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
             }
             else if (ReviewStep == 6)
             {
-                SpawnFleetShip(TEXT("vesper"), EShipFaction::Katuri, FVector::ZeroVector, FRotator(0,43,0), true);
-                ASpaceEffectActor::SpawnShieldRipple(World, FVector::ZeroVector, FLinearColor(.03f,.63f,1.f), 1.65f);
+                AAIShip* Craft = SpawnFleetShip(TEXT("vesper"), EShipFaction::Katuri, FVector::ZeroVector, FRotator(0,43,0), true);
+                if (auto* FX = World->GetSubsystem<UBattleVFX>(); FX && Craft)
+                    FX->ShieldSkin(Craft->HullMesh, FVector(480,760,0), FLinearColor(.03f,.63f,1.f), false);
                 ASpaceEffectActor::SpawnHitSpark(World, FVector(480,760,0), FLinearColor(.07f,.76f,1.f), 1.25f);
             }
             else if (ReviewStep == 7 || ReviewStep == 8)
@@ -182,7 +183,8 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
         {TEXT("05_impacts_late.png"), 3, 24000, 1, 9}, {TEXT("06_blasts_start.png"), 3, 40500, 2, 3},
         {TEXT("07_blasts_peak.png"), 3, 40500, 2, 9}, {TEXT("08_blasts_late.png"), 3, 40500, 2, 20},
         {TEXT("09_wreck_start.png"), 3, 40500, 3, 24}, {TEXT("10_wreck_break.png"), 3, 40500, 3, 58},
-        {TEXT("11_wreck_late.png"), 3, 40500, 3, 84}
+        {TEXT("11_wreck_late.png"), 3, 40500, 3, 84}, {TEXT("12_muzzles.png"), 3, 15000, 4, 2},
+        {TEXT("13_fighter_wrecks.png"), 3, 24000, 5, 11}, {TEXT("14_fighter_wrecks_late.png"), 3, 24000, 5, 30}
     };
     if (ReviewStep >= UE_ARRAY_COUNT(Views))
     {
@@ -225,14 +227,15 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
     }
     constexpr int32 Start = 14;
     const int32 Frame = ReviewFramesLeft++;
-    if (Frame == 2 && (View.Scene == 1 || View.Scene == 3))
+    if (Frame == 2 && (View.Scene == 1 || View.Scene == 3 || View.Scene == 5))
     {
         static const TCHAR* Keys[] = {TEXT("dart"),TEXT("bulwark"),TEXT("halberd")};
-        for (int32 I=0; I<(View.Scene == 1 ? 6 : 1); ++I)
+        for (int32 I=0; I<(View.Scene == 3 ? 1 : 6); ++I)
         {
-            AAIShip* Ship = SpawnFleetShip(View.Scene == 1 ? Keys[I%3] : TEXT("haven"), EShipFaction::Terran,
-                View.Scene == 1 ? FVector(I < 3 ? 3000 : -3600,(I%3-1)*8200,0) : FVector::ZeroVector, FRotator(0,-65,0), true);
-            if (Ship) Ship->SetActorTickEnabled(View.Scene == 3);
+            AAIShip* Ship = SpawnFleetShip(View.Scene == 3 ? TEXT("haven") : View.Scene == 1 ? Keys[I%3] : I < 3 ? Keys[I%2] : TEXT("talon"),
+                View.Scene == 5 && I > 2 ? EShipFaction::Katuri : EShipFaction::Terran,
+                View.Scene != 3 ? FVector(I < 3 ? 3000 : -3600,(I%3-1)*8200,0) : FVector::ZeroVector, FRotator(0,-65,0), true);
+            if (Ship) Ship->SetActorTickEnabled(View.Scene != 1);
         }
     }
     if (Frame == Start)
@@ -284,6 +287,16 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
                 ++I;
             }
         }
+        else if (View.Scene == 4)
+        {
+            struct FGun { EShotStyle Key; FLinearColor Value; };
+            const FGun Guns[] = {
+                {EShotStyle::Cannon,{.005f,.67f,1}}, {EShotStyle::Beam,{.24f,.065f,1}}, {EShotStyle::Ion,{1,.55f,.008f}}, {EShotStyle::Salvo,{1,.015f,.57f}},
+                {EShotStyle::Rocket,{1,.14f,.02f}}, {EShotStyle::Seeker,{.05f,1,.2f}}, {EShotStyle::Pulse,{1,.3f,.05f}}};
+            if (auto* FX = World->GetSubsystem<UBattleVFX>())
+                for (int32 I=0; I<UE_ARRAY_COUNT(Guns); ++I)
+                    FX->Muzzle(FVector(I < 4 ? 1800 : -2000,(I%4-1.5f)*3600,0),FRotator(0,20,0).Vector(),Guns[I].Value,1.5f,Guns[I].Key,FVector::ZeroVector);
+        }
         else if (View.Scene == 2)
         {
             const float Scales[] = {.6f,.92f,1.6f,2.8f,4.6f};
@@ -292,7 +305,9 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
         }
         else
         {
-            for (TActorIterator<AAIShip> It(World); It; ++It) if (!It->bDestroyed) { It->ForceExplode(false); break; }
+            TArray<AAIShip*> Doomed;
+            for (TActorIterator<AAIShip> It(World); It; ++It) if (!It->bDestroyed) Doomed.Add(*It);
+            for (AAIShip* Ship : Doomed) Ship->ForceExplode(false);
         }
     }
     if (Frame == Start + View.Delay)

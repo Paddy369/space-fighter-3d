@@ -148,12 +148,14 @@ void AAIShip::TickWreck(float Dt)
     if (Before < SnapTime && DyingTime >= SnapTime)
     {
         ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), Spec.ExplosionScale*1.05f);
+        ASpaceEffectActor::SpawnWreckage(GetWorld(), GetActorLocation(), Velocity, Faction, ShipLengthCm);
         BreakHull();
     }
     const bool bBroken = DyingTime >= SnapTime;
     const float Since = DyingTime - SnapTime;
     // The moment of the break plays at a third of the speed for this vessel alone.
-    const float Pace = bBroken ? FMath::Lerp(.30f, 1.f, FMath::SmoothStep(.35f, 1.1f, Since)) : FMath::Lerp(1.f, .45f, DyingTime/SnapTime);
+    const bool bLight = SnapTime <= 0.f;
+    const float Pace = bLight ? 1.f : bBroken ? FMath::Lerp(.30f, 1.f, FMath::SmoothStep(.35f, 1.1f, Since)) : FMath::Lerp(1.f, .45f, DyingTime/SnapTime);
     if (!IsStationary())
     {
         AddActorWorldOffset(Velocity * Dt * .55f * Pace);
@@ -165,13 +167,21 @@ void AAIShip::TickWreck(float Dt)
         for (int32 I=0; I<2; ++I)
         {
             const float Side = I ? -1.f : 1.f;
-            WreckHalves[I]->AddLocalOffset(FVector(Side*ShipLengthCm*.17f, Side*ShipLengthCm*.03f, -Side*ShipLengthCm*.012f) * Dt * Pace);
-            WreckHalves[I]->AddLocalRotation(FRotator(Side*7.f, Side*6.f, Side*-11.f) * Dt * Pace);
+            if (bLight)
+            {
+                WreckHalves[I]->AddWorldOffset(GetActorQuat().RotateVector(FVector(Side*.50f, Side*.16f, -Side*.10f)) * ShipLengthCm * Dt);
+                WreckHalves[I]->AddLocalRotation(FRotator(Side*38.f, Side*(30.f + GetUniqueID()%50), Side*-95.f) * Dt);
+            }
+            else
+            {
+                WreckHalves[I]->AddLocalOffset(FVector(Side*ShipLengthCm*.17f, Side*ShipLengthCm*.03f, -Side*ShipLengthCm*.012f) * Dt * Pace);
+                WreckHalves[I]->AddLocalRotation(FRotator(Side*7.f, Side*6.f, Side*-11.f) * Dt * Pace);
+            }
             WreckSkins[I]->SetScalarParameterValue(TEXT("Cooling"), FMath::SmoothStep(0.f, .6f, T));
             WreckSkins[I]->SetScalarParameterValue(TEXT("Dissolve"), FMath::SmoothStep(.42f, 1.f, T));
         }
     }
-    if ((DamageSmokeTimer -= Dt) <= 0 && DyingTime < .8f*DyingDuration)
+    if (!bLight && (DamageSmokeTimer -= Dt) <= 0 && DyingTime < .8f*DyingDuration)
     {
         // Before the break, blasts run from one end toward the cut.
         DamageSmokeTimer = bBroken ? FMath::FRandRange(.30f, .5f) : FMath::Lerp(.26f, .10f, DyingTime/SnapTime);

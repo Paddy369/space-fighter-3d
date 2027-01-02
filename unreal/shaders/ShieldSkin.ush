@@ -1,0 +1,30 @@
+// Drawn over the ship's own hull, so a struck shield shows its exact shape.
+// SkinHit: local contact point and age from 0 to 1. SkinHue: colour, and 1 when the shield fails.
+float age = SkinHit.w;
+if (age <= 0 || age >= 1) return 0;
+float size = length(HalfSize);
+float3 weights = pow(abs(normalize(LocalNormal)),5);
+weights /= max(.001,weights.x+weights.y+weights.z);
+float3 p = LocalPoint/clamp(size*2.4,1500,9000);
+float3 grid = Texture2DSample(GridTex,GridTexSampler,p.yz).rgb*weights.x
+            + Texture2DSample(GridTex,GridTexSampler,p.xz).rgb*weights.y
+            + Texture2DSample(GridTex,GridTexSampler,p.xy).rgb*weights.z;
+float fail = SkinHue.w;
+float reach = lerp(min(size*1.5,4200),size*2.2,fail);
+float d = length(LocalPoint-SkinHit.xyz)/max(1,reach);
+float front = d-1.05*sqrt(age);
+float wave = exp2(-abs(front)*15);
+float inside = (1-smoothstep(-.06,.05,front));
+float fade = pow(1-age,1.4);
+float rim = pow(1-saturate(dot(normalize(WorldNormal),normalize(ToEye))),2.2);
+float3 tint = SkinHue.rgb;
+float3 pale = lerp(tint,1,.28);
+float lines = saturate(grid.r+.35*grid.g);
+float near = exp2(-d*d*5);
+float3 glow = pale*wave*(.55+1.9*lines) + tint*inside*(.9*lines+.16+1.1*rim)*(.35+near) + pale*1.9*exp2(-d*d*90)*(1-age);
+// A failing shield flares over the whole hull, then drops out cell by cell.
+float flicker = step(age*.34-.02,grid.b)*(.75+.25*sin(Clock*70+LocalPoint.x*.01));
+glow = lerp(glow, (pale*(1.6*lines+.9*rim) + tint*.28 + pale*wave*1.6)*flicker, fail);
+// Cover part of the paint, or the blue would wash out to white on a light hull.
+float cover = .62*saturate(lerp(wave+inside*(.35+near), flicker, fail));
+return float4(glow,cover)*fade;

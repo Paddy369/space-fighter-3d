@@ -51,19 +51,22 @@ private:
         double Due;
     };
     TArray<FLateBlast> Late;
-    float MeasureThreat() const;
+    float MeasureThreat(float& Boss) const;
     void MeasureAmbience(float& Battle, float& Storm) const;
-    float BedGain[2] = {};
+    float BedGain[3] = {};
     double LastBar = -1., NextStingTime = 0.;
     FName NextSting;
     float StingDuck = 0.f, VoiceDuck = 0.f, MusicDuck = 1.f;
     float CombatIntensity = 0.f;
-    float StemGain[3] = {1.f, 0.f, 0.f};
+    float BossPresence = 0.f;
+    float StemGain[4] = {1.f, 0.f, 0.f, 0.f};
+    // 0 with a sound hull, 1 just before the end. Muffles the battle and brings up the heartbeat.
+    float Dread = 0.f;
     UPROPERTY()
     TArray<TObjectPtr<UAudioComponent>> Music;
 
     UPROPERTY()
-    TArray<TObjectPtr<UAudioComponent>> Ambience; // The distant battle and the ion storm.
+    TArray<TObjectPtr<UAudioComponent>> Ambience; // The distant battle, the ion storm and the heartbeat.
 
     USoundBase* GetTake(FName Cue, bool bLocal);
     bool CanPlay(FName Cue, float Interval, bool bLocal);

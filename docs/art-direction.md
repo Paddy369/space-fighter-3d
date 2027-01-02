@@ -26,6 +26,12 @@ Rounded limbs, pods, tanks and claws in saturated scarlet, crimson, orange, viol
 blue and green. Honeycomb seams, faceted colour patches and small amber and green
 lamps. Keep the openings between the arms clear at small sizes. Engines burn blue.
 
+## Sky and light
+
+The sky carries the mood of a sector. The key light stays near white and the rim cool, so
+both factions keep their own paint colours. Foreground stars of the telescope plates are dimmed in
+`DeepSpace.ush`, because their spikes look like hits.
+
 ## Ships
 
 Starbase 69 and the Fortress have no concept painting. They follow the Citadel and the Outpost.

@@ -146,7 +146,7 @@ namespace
         TArray<TArray<FDriveSample>> Wakes;
     };
 
-    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch, Arc };
+    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch, Arc, Collar, Jet }; // The shader draws up to Collar.
 
     struct FParticle
     {
@@ -159,6 +159,28 @@ namespace
         float Age = 0.f;
         FVector Drift = FVector::ZeroVector;
         float Roll = 0.f;
+    };
+
+    struct FChunk
+    {
+        FVector Position;
+        FVector Velocity;
+        FQuat Turn;
+        FVector SpinAxis;
+        FVector Half;
+        FLinearColor Paint;
+        float Spin;
+        float Life;
+        float Taper;
+        float Age = 0.f;
+    };
+
+    struct FShieldSkin
+    {
+        TWeakObjectPtr<UStaticMeshComponent> Hull;
+        FVector3f Contact;
+        float Life;
+        float Age = 0.f;
     };
 
     struct FShotProfile
@@ -194,6 +216,8 @@ struct FBattleVisuals
     TArray<FShotTrace> Shots;
     TArray<FThrusterSet> Drives;
     TArray<FParticle> Particles;
+    TArray<FShieldSkin> Skins;
+    TArray<FChunk> Chunks;
     FRandomStream Random{19461};
     FVector Eye, Right, Up;
     float Focal = 1300.f;
@@ -259,6 +283,36 @@ struct FBattleVisuals
                 Missiles.Panel(Shot.Head-Axis*175+Out*143,Shot.Head-Axis*184+Out*158,
                                Axis*39,Axis*35,Across,Shot.Color,1.4f);
             }
+        }
+    }
+
+    void DrawChunk(const FChunk& Chunk)
+    {
+        if (Chunk.Half.X*Focal < 1.5*FVector::Distance(Chunk.Position,Eye)) return; // Finer than a pixel or two.
+        const float Heat = FMath::Square(FMath::Max(0.f,1.f-Chunk.Age/2.6f));
+        // Burn up at the end instead of blinking out.
+        const FVector Half = Chunk.Half * FMath::Min(1.f,(Chunk.Life-Chunk.Age)*1.4f);
+        const FQuat Turn = FQuat(Chunk.SpinAxis,Chunk.Spin*Chunk.Age)*Chunk.Turn;
+        const FVector AxisX = Turn.GetAxisX(), AxisY = Turn.GetAxisY(), AxisZ = Turn.GetAxisZ();
+        const FVector X = AxisX*Half.X, Y = AxisY*Half.Y, Z = AxisZ*Half.Z, Tip = Y*Chunk.Taper;
+        const FLinearColor Inside(.10f,.10f,.11f);
+        const FLinearColor Ember(1,.30f,.045f);
+        const FVector Tail = Chunk.Position-X, Nose = Chunk.Position+X;
+        for (float Side : {-1.f,1.f})
+        {
+            Missiles.Panel(Tail+Z*Side,Nose+Z*Side,Y,Tip,AxisZ*Side,Side > 0 ? Chunk.Paint : Inside,0.f);
+            Missiles.Panel(Tail+Y*Side,Nose+Tip*Side,Z,Z,AxisY*Side,Inside,0.f);
+        }
+        const FLinearColor Edge = FMath::Lerp(Inside,Ember,FMath::Sqrt(Heat));
+        Missiles.Panel(Nose-Tip,Nose+Tip,Z,Z,AxisX,Edge,5.f*Heat);
+        Missiles.Panel(Tail-Y,Tail+Y,Z,Z,-AxisX,Edge,3.f*Heat);
+        if (Heat > .04f && Chunk.Taper > .35f)
+        {
+            // Half of the plates trail a thin flame.
+            const FVector Back = Chunk.Velocity.GetSafeNormal();
+            const float Width = Chunk.Half.Y*.55f;
+            Flares.Quad(Chunk.Position,Chunk.Position-Back*Chunk.Half.X*(2.f+5.f*Heat),Side(Chunk.Position,Back)*Width,Side(Chunk.Position,Back)*Width,
+                        Ember,float(EFlash::Spark),.75f*Heat);
         }
     }
 
@@ -419,19 +473,28 @@ struct FBattleVisuals
     {
         const float T = Particle.Age/Particle.Lifetime;
         const float Glow = (1.f-T)*(1.f-T);
-        if (Particle.Type == EFlash::Patch)
-        {
-            const FVector Normal = Particle.Velocity;
-            const FVector X = FVector::CrossProduct(FMath::Abs(Normal.Z) < .9 ? FVector::UpVector : FVector::ForwardVector,Normal).GetSafeNormal()*Particle.Size;
-            const FVector Y = FVector::CrossProduct(Normal,X.GetSafeNormal())*Particle.Size;
-            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
-            Flares.Quad(P-X,P+X,Y,Y,Particle.Color,float(Particle.Type),1-T);
-            return;
-        }
         if (Particle.Type == EFlash::Guide)
         {
             const FVector SideAxis = Side(Particle.Origin, Particle.Velocity)*26;
             Ribbons.Quad(Particle.Origin, Particle.Origin+Particle.Velocity, SideAxis, SideAxis, Particle.Color, 8.f, .12f);
+            return;
+        }
+        if (Particle.Type == EFlash::Collar)
+        {
+            // Around the barrel, tipped toward the camera so that it also reads from above.
+            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
+            const FVector Facing = (Particle.Velocity + (Eye-P).GetSafeNormal()*1.1).GetSafeNormal();
+            const FVector X = FVector::CrossProduct(Facing,Particle.Velocity).GetSafeNormal(UE_SMALL_NUMBER,Right)*Particle.Size;
+            const FVector Y = FVector::CrossProduct(Facing,X.GetSafeNormal())*Particle.Size;
+            Flares.Quad(P-X,P+X,Y,Y,Particle.Color,float(Particle.Type),1-T);
+            return;
+        }
+        if (Particle.Type == EFlash::Jet)
+        {
+            // Roll holds the slenderness of the flame.
+            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
+            const FVector Half = Side(P,Particle.Velocity)*Particle.Size*Particle.Roll*(1-.5f*T);
+            Ribbons.Quad(P,P+Particle.Velocity*Particle.Size*(.75f+.25f*T),Half,Half,Particle.Color,7.f,Glow);
             return;
         }
         if (Particle.Type == EFlash::Arc)
@@ -467,8 +530,9 @@ struct FBattleVisuals
             if (bMuzzle)
             {
                 const FVector Direction = Particle.Velocity;
-                const FVector Half = Side(Particle.Origin,Direction) * Radius * .54f;
-                Ribbons.Quad(Particle.Origin,Particle.Origin+Direction*Radius*1.35f,
+                const FVector Start = Particle.Origin + Particle.Drift*Particle.Age;
+                const FVector Half = Side(Start,Direction) * Radius * .54f;
+                Ribbons.Quad(Start,Start+Direction*Radius*1.35f,
                              Half,Half,Particle.Color,7.f,Glow);
             }
         }
@@ -563,11 +627,50 @@ void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, 
     }
 }
 
-void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale)
+void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale, EShotStyle Style, FVector Drift)
 {
-    if (!State) return;
-    auto& Flash = State->Particles.Add_GetRef({Origin,Heading.GetSafeNormal(),Color,float(430.f*Scale*State->Random.FRandRange(.85f,1.2f)),.075f,EFlash::Muzzle});
-    Flash.Roll = State->Random.FRandRange(-PI,PI);
+    if (!State || State->Particles.Num() > 1190) return;
+    auto& Rng = State->Random;
+    Heading = Heading.GetSafeNormal();
+    const FVector Across = FVector::CrossProduct(FVector::UpVector,Heading).GetSafeNormal(UE_SMALL_NUMBER,FVector::RightVector);
+    auto Add = [&](EFlash Type, FVector Direction, float Size, float Life, float Roll, FLinearColor Hue)
+    {
+        auto& Part = State->Particles.Add_GetRef({Origin,Direction,Hue,Size*Scale,Life,Type});
+        Part.Roll = Roll;
+        Part.Drift = Drift;
+    };
+    const FLinearColor Hot(1,.50f,.12f);
+    switch (Style)
+    {
+    case EShotStyle::Beam: // A lance punches a ring and leaves a needle of light.
+        Add(EFlash::Collar,Heading,330.f,.12f,0.f,Color);
+        Add(EFlash::Jet,Heading,980.f,.09f,.10f,Color);
+        break;
+    case EShotStyle::Ion: // Heavy recoil vents to both sides.
+        Add(EFlash::Collar,Heading,560.f,.17f,0.f,Color);
+        Add(EFlash::Jet,Heading,520.f,.09f,.42f,Color);
+        for (float Side : {-1.f,1.f}) Add(EFlash::Jet,(Across*Side-Heading*.45).GetSafeNormal(),430.f,.13f,.20f,Color);
+        break;
+    case EShotStyle::Salvo:
+        Add(EFlash::Muzzle,Heading,430.f,.09f,Rng.FRandRange(-PI,PI),Color);
+        Add(EFlash::Collar,Heading,620.f,.20f,0.f,Color);
+        for (float Side : {-1.f,1.f}) Add(EFlash::Jet,(Across*Side+Heading*.35).GetSafeNormal(),460.f,.11f,.16f,FLinearColor(.5f,.22f,1));
+        break;
+    case EShotStyle::Rocket: // The motor lights behind the tube.
+        Add(EFlash::Jet,-Heading,680.f,.16f,.20f,Hot);
+        for (int32 I=0; I<5; ++I)
+            Add(EFlash::Spark,(Rng.VRand()*.45-Heading)*Rng.FRandRange(2600.f,5200.f),22.f,Rng.FRandRange(.16f,.34f),0.f,Hot);
+        break;
+    case EShotStyle::Seeker:
+        Add(EFlash::Collar,Heading,300.f,.15f,0.f,Color);
+        Add(EFlash::Jet,-Heading,330.f,.11f,.30f,Color);
+        break;
+    case EShotStyle::Pulse:
+        Add(EFlash::Jet,Heading,430.f,.07f,.30f,Color);
+        break;
+    default:
+        Add(EFlash::Muzzle,Heading,400.f*Rng.FRandRange(.85f,1.15f),.07f,Rng.FRandRange(-PI,PI),Color);
+    }
 }
 
 static float FlashLevel(const UWorld* World)
@@ -591,9 +694,8 @@ void UBattleVFX::Strike(FVector Origin, FVector Normal, FLinearColor Color, floa
     };
     if (bShield)
     {
-        // Tip the patch toward the camera so that it also reads from above.
-        const FVector Facing = (Normal + (State->Eye-Origin).GetSafeNormal()*.8).GetSafeNormal();
-        Add({Origin,Facing,FMath::Lerp(FLinearColor(.05f,.66f,1.f),Color,.18f),820.f*Scale,.34f,EFlash::Patch});
+        // ShieldSkin lights the hull. Only a small flash stands on the contact point.
+        Add({Origin,FVector::ZeroVector,FMath::Lerp(FLinearColor(.05f,.66f,1.f),Color,.18f),330.f*Scale,.10f,EFlash::Hit},Rng.FRandRange(-PI,PI));
         for (int32 I=0; I<5; ++I)
         {
             const FVector Along = FVector::VectorPlaneProject(Rng.VRand(),Normal).GetSafeNormal() + Normal*.25;
@@ -614,6 +716,52 @@ void UBattleVFX::Strike(FVector Origin, FVector Normal, FLinearColor Color, floa
     }
     // A scorch keeps glowing on the plating for a moment.
     Add({Origin,FVector::ZeroVector,FLinearColor(1,.24f,.03f),230.f*Scale,.85f,EFlash::Tip});
+}
+
+void UBattleVFX::ShieldSkin(UStaticMeshComponent* Hull, FVector Contact, FLinearColor Color, bool bFails)
+{
+    if (!State || !Hull) return;
+    static TWeakObjectPtr<UMaterialInterface> Overlay;
+    if (!Overlay.IsValid()) Overlay = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ShieldSkin.M_ShieldSkin"));
+    FShieldSkin* Skin = State->Skins.FindByPredicate([Hull](const FShieldSkin& Item) { return Item.Hull == Hull; });
+    if (!Skin)
+    {
+        Skin = &State->Skins.AddDefaulted_GetRef();
+        Skin->Hull = Hull;
+        Hull->SetOverlayMaterial(Overlay.Get());
+    }
+    // Let a ripple get going before the next round of a burst replaces it.
+    else if (!bFails && Skin->Age < .09f) return;
+    Skin->Contact = FVector3f(Hull->GetComponentTransform().InverseTransformPosition(Contact));
+    Skin->Age = 0.f;
+    Skin->Life = bFails ? .55f : .38f;
+    Color = FMath::Lerp(FLinearColor(.02f,.42f,1.f), Color, .10f);
+    Hull->SetCustomPrimitiveDataVector4f(28, FVector4f(Color.R, Color.G, Color.B, bFails ? 1.f : 0.f));
+}
+
+void UBattleVFX::Wreckage(FVector Origin, FVector Drift, FLinearColor Paint, float HullLength)
+{
+    if (!State) return;
+    auto& Rng = State->Random;
+    constexpr int32 MaxChunks = 150;
+    const int32 Count = FMath::Clamp(FMath::RoundToInt(HullLength/260.f),8,22);
+    // The newest wreck matters most.
+    if (const int32 Extra = State->Chunks.Num()+Count-MaxChunks; Extra > 0) State->Chunks.RemoveAt(0,Extra,EAllowShrinking::No);
+    for (int32 I=0; I<Count; ++I)
+    {
+        auto& Chunk = State->Chunks.AddDefaulted_GetRef();
+        const FVector Out = (Rng.VRand()*FVector(1,1,.45)).GetSafeNormal();
+        const float Size = FMath::Min(HullLength,7000.f)*Rng.FRandRange(.010f,.032f);
+        Chunk.Position = Origin + Out*HullLength*Rng.FRandRange(.02f,.18f);
+        Chunk.Velocity = Out*Rng.FRandRange(500.f,2300.f)*FMath::Sqrt(FMath::Clamp(HullLength/1600.f,.8f,3.f)) + Drift*.6;
+        Chunk.Turn = FQuat(Rng.VRand(),Rng.FRandRange(0.f,PI));
+        Chunk.SpinAxis = Rng.VRand();
+        Chunk.Spin = Rng.FRandRange(.8f,4.2f);
+        Chunk.Half = FVector(Size*1.5f,Size*Rng.FRandRange(.35f,.9f),Size*Rng.FRandRange(.20f,.35f));
+        Chunk.Taper = Rng.FRandRange(.05f,.7f);
+        Chunk.Paint = Paint*Rng.FRandRange(.08f,.34f);
+        Chunk.Life = Rng.FRandRange(4.5f,9.f);
+    }
 }
 
 void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion)
@@ -688,6 +836,26 @@ void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
         FX.DrawParticle(Particle);
         Particle.Age += Dt;
         if (Particle.Age >= Particle.Lifetime) FX.Particles.RemoveAtSwap(I,1,EAllowShrinking::No);
+    }
+    for (int32 I = FX.Chunks.Num()-1; I >= 0; --I)
+    {
+        FChunk& Chunk = FX.Chunks[I];
+        Chunk.Age += Dt;
+        Chunk.Position += Chunk.Velocity*Dt;
+        Chunk.Velocity *= FMath::Exp(-.45f*Dt);
+        if (Chunk.Age >= Chunk.Life) FX.Chunks.RemoveAt(I,1,EAllowShrinking::No);
+        else FX.DrawChunk(Chunk);
+    }
+    for (int32 I = FX.Skins.Num()-1; I >= 0; --I)
+    {
+        FShieldSkin& Skin = FX.Skins[I];
+        UStaticMeshComponent* Hull = Skin.Hull.Get();
+        Skin.Age += Dt;
+        if (Hull) Hull->SetCustomPrimitiveDataVector4f(24, FVector4f(Skin.Contact, FMath::Min(1.f, Skin.Age/Skin.Life)));
+        // Keep the overlay a little longer, since swapping it rebuilds the draw commands.
+        if (Hull && Skin.Age < Skin.Life + 1.f) continue;
+        if (Hull) Hull->SetOverlayMaterial(nullptr);
+        FX.Skins.RemoveAtSwap(I,1,EAllowShrinking::No);
     }
     for (int32 I = FX.Drives.Num()-1; I >= 0; --I)
     {

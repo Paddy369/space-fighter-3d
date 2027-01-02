@@ -646,6 +646,7 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 		HullMesh->SetVisibility(false, true);
 		HullMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), 2.8f);
+		ASpaceEffectActor::SpawnWreckage(GetWorld(), GetActorLocation(), Velocity, CurrentFaction, ShipLengthCm);
 		if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
 		{
 			It->NotifyPlayerDestroyed();
@@ -1030,7 +1031,7 @@ void AFighterPawn::FirePrimary()
 		{
 			Dir = FallbackDir.GetSafeNormal();
 		}
-		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale);
+		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale, Style, Velocity);
 		for (int32 T = 0; T < TandemCount; ++T)
 		{
 			FActorSpawnParameters Params;
@@ -1095,7 +1096,7 @@ void AFighterPawn::FireSalvo()
 		{
 			Dir = FallbackDir.GetSafeNormal();
 		}
-		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 180.f, Dir, SalvoColor, 1.85f);
+		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 180.f, Dir, SalvoColor, 1.5f, EShotStyle::Salvo, Velocity);
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.Instigator = this;
@@ -1259,7 +1260,7 @@ void AFighterPawn::Tick(float DeltaTime)
 		return;
 	}
 
-	if (CurrentHull < MaxHull*.3f) UBattleAudio::PlayLocal(GetWorld(), TEXT("LowHullWarn"), .18f, .90f);
+	if (CurrentHull < MaxHull*.3f) UBattleAudio::PlayLocal(GetWorld(), TEXT("LowHullWarn"), .15f, 3.6f); // The heartbeat does the rest.
     if (BurstShots && (BurstIdle += Dt) > .26f)
     {
         if (BurstShots > 5) UBattleAudio::PlayLocal(GetWorld(), TEXT("CannonTail"), .22f);
@@ -1655,7 +1656,7 @@ void AFighterPawn::Tick(float DeltaTime)
         {
             const FVector Tip = WeaponSockets.IsValidIndex(I) ? HullMesh->GetSocketLocation(WeaponSockets[I]) :
                 GetActorLocation()+GetActorForwardVector()*HullHalfExtents.X+GetActorRightVector()*(I ? 240.f : -240.f);
-            ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Tip, GetActorForwardVector(), FLinearColor(1,.08f,.53f), 1.4f);
+            ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Tip, GetActorForwardVector(), FLinearColor(1,.08f,.53f), 1.4f, EShotStyle::Cannon, Velocity);
         }
         SalvoTimer = SalvoCooldown;
 	}

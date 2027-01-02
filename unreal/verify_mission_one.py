@@ -31,6 +31,7 @@ MATERIALS = (
     "M_ExplosionCore",
     "M_ShockwaveRing",
     "M_ShieldHit",
+    "M_ShieldSkin",
     "M_WreckHull",
     "M_FleetHull",
     "M_CapitalHull_Master",
@@ -64,7 +65,7 @@ def main():
     if not isinstance(collection, ue.MaterialParameterCollection):
         raise RuntimeError("Missing sector lighting collection")
     loops = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner", "SFX_Music_Calm",
-             "SFX_Music_Skirmish", "SFX_Music_Armada", "SFX_StormHum", "SFX_DistantBattle"}
+             "SFX_Music_Skirmish", "SFX_Music_Armada", "SFX_Music_Boss", "SFX_Heartbeat", "SFX_StormHum", "SFX_DistantBattle"}
     bank = ASSETS.list_assets("/Game/Audio", recursive=False)
     wanted = len(list((Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir())) / "Audio").glob("*.uasset")))
     if len(bank) != wanted or not loops <= {path.rsplit(".", 1)[-1] for path in bank}:

@@ -20,15 +20,16 @@ from tools import fetch_media_assets
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "unreal/SpaceFighter/Content"
 WAVS = ROOT / "build/audio"
-LOOPS = {"Engine", "Afterburner", "AmbientSpace", "Music_Calm", "Music_Skirmish", "Music_Armada", "StormHum", "DistantBattle"}
+LOOPS = {"Engine", "Afterburner", "AmbientSpace", "Music_Calm", "Music_Skirmish", "Music_Armada", "Music_Boss", "Heartbeat", "StormHum", "DistantBattle"}
 VARIANTS = {
     "Cannon", "PlasmaFire", "Pulse", "Ion", "SalvoFire", "Seeker", "Rocket",
     "ShieldHit", "HullHit", "Explosion", "Detonation", "Intercept", "CapitalTurret", "StrafePuff",
     "Pop", "CapitalBlast", "Thunder"}
-BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
+FOUR_TAKES = {"Pulse", "ShieldHit", "HullHit", "Explosion", "Pop", "CapitalTurret"}
+BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {name + take for name in FOUR_TAKES for take in ("_C", "_D")} | {
     "TwinLaserCharge", "TwinLaserCool", "CarrierLaunch", "AltitudeShift", "BoostEmpty",
     "HitTickShield", "HitTickHull", "KillConfirm", "LowHullWarn", "TwinLaser", "Cannon_C", "Cannon_D", "Cannon_E", "Cannon_F", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
-    "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory",
+    "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory", "Defeat",
     "UIMove", "UIConfirm", "UIBack", "UIDeny", "UITick", "MissionStart", "Chain", "CommsOpen", "CommsClose",
     "CannonTail", "SalvoCharge", "StingCapital", "StingWave", "StingLast", "MineBeep", "MineBlast",
 }
@@ -189,7 +190,7 @@ class AudioTests(unittest.TestCase):
 
     @unittest.skipUnless(WAVS.exists(), "run tools/master_audio.py to check WAVs")
     def test_adaptive_mix(self):
-        for stem, target_db in (("Calm", -22), ("Skirmish", -18.5), ("Armada", -16.5)):
+        for stem, target_db in (("Calm", -22), ("Skirmish", -18.5), ("Armada", -16.5), ("Boss", -16.5)):
             with self.subTest(stem=stem), wave.open(str(WAVS / f"SFX_Music_{stem}.wav")) as wav:
                 data = array("h", wav.readframes(wav.getnframes()))
                 if sys.byteorder == "big":

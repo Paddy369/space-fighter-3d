@@ -2881,10 +2881,7 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 	{
 		if (CutsceneCamera) PC->SetViewTargetWithBlend(CutsceneCamera, 0.8f);
 	}
-	if (EndPhase == EMissionPhase::Victory && !bSelfReviewMode)
-	{
-		UBattleAudio::PlayLocal(GetWorld(), TEXT("Victory"), 0.36f);
-	}
+	if (!bSelfReviewMode) UBattleAudio::PlayLocal(GetWorld(), EndPhase == EMissionPhase::Victory ? TEXT("Victory") : TEXT("Defeat"), 0.36f);
 }
 
 void AMissionOneDirector::UpdateEndOrbit(float Dt)
@@ -3176,6 +3173,7 @@ void AMissionOneDirector::WriteReviewTelemetry()
 		TEXT("M_ExplosionCore"),
 		TEXT("M_ShockwaveRing"),
 		TEXT("M_ShieldHit"),
+		TEXT("M_ShieldSkin"),
 		TEXT("M_WreckHull"),
 		TEXT("M_FleetHull"),
 		TEXT("M_CapitalHull_Master"),

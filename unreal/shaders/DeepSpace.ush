@@ -8,6 +8,12 @@ float2 uv = SkyCentre.xy + SkyCentre.z * float2(
     dot(q, SkyRotation.xy), dot(q, float2(SkyRotation.y, -SkyRotation.x))*SkyRotation.z);
 float2 edge = smoothstep(0.0, float2(0.19, 0.26), min(uv, 1.0-uv));
 float3 cloud = Texture2DSample(SkyTex, SkyTexSampler, uv).rgb;
+// Foreground stars with long spikes look like hits. Hold back whatever stands
+// far out from its blurred surroundings and leave the gas alone.
+float3 soft = Texture2DSampleLevel(SkyTex, SkyTexSampler, uv, 5.5).rgb;
+float level = dot(cloud, float3(.3,.45,.25));
+float excess = max(0, level - 1.15*dot(soft, float3(.3,.45,.25)));
+cloud *= 1 - (excess - excess/(1+11*excess))/max(.001,level);
 float luminous = max(max(cloud.r, cloud.g), cloud.b);
 float3 dust = cloud * (0.35 + pow(luminous, 0.64)) * SkyTint;
 dust *= edge.x * edge.y * SkyBrightness;

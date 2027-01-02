@@ -43,16 +43,18 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   and collision. Every shot has a hard core of at least 2.5 pixels, a saturated rim and
   its own outline. `M_PlasmaBolt` is premultiplied, so a shot also covers a bright sky.
   Hostile fire is red to amber and friendly fire cyan to violet. Rounds that track the
-  pilot pulse, and allied fire is drawn at 68%. `Strike` marks a hit: lit cells on a
-  shield, or sparks along the surface normal and a cooling scorch on a hull. The `ProceduralMeshComponent` plugin must be enabled.
-- `ASpaceEffectActor` — warp apertures, the shell of a breaking shield fitted to the
-  hull, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
+  pilot pulse, and allied fire is drawn at 68%. `Strike` marks a hit: sparks along the surface normal and a cooling scorch on a hull.
+  On a shield, `ShieldSkin` lays `M_ShieldSkin` over the ship's own mesh as an overlay, so the cells follow the hull. CPD 24–31 carry
+  the contact point, age, colour and collapse, and the overlay is removed a second later. `Muzzle` gives every weapon its own flash: a star, a ring, side vents or a
+  backblast. `Wreckage` throws tumbling splinters in the paint of a lost ship, which cool for up to nine seconds (150 at most). The `ProceduralMeshComponent` plugin must be enabled.
+- `ASpaceEffectActor` — warp apertures with a hairline rim and broken inner rings, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
   secondary blasts depend on the scale: rockets pop in about half a second, heavy ships burn for
   two. `ASpacePowerup` draws five camera-facing acquisition symbols.
-- `UBattleAudio` — a bank of 84 PCM sounds with alternate takes,
+- `UBattleAudio` — a bank of 99 PCM sounds with alternate takes,
   spatial placement, distance filtering and close-pass flybys. Explosions have four sizes, and
   far ones arrive late. Every sound runs through the `Battle`, `Cockpit`, `Music` or `Voice`
-  submix in `/Game/Audio/Mix` into one limited master. `Sting` plays a musical accent on the beat. Source credits
+  submix in `/Game/Audio/Mix` into one limited master. `Sting` plays a musical accent on the beat. Radio lines
+  duck the battle, and a failing hull muffles it under a heartbeat. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `ShipParts.cpp` — gun batteries, drives and launch bays of large hulls, built from the
   `Weapon_`, `Engine_` and `Bay_` sockets. Hull hits near a part wear it down. A lost battery slows
@@ -108,7 +110,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   plus coordinated escort and strike launches. See `FleetTactics.cpp` for
   formation steering, targeting support, hangar timing and capital wrecks.
   Fires walk along a dying capital, then `BreakHull` swaps in two `M_WreckHull` halves
-  that drift apart and burn away. Only the wreck itself moves in slow motion.
+  that drift apart and burn away. Light craft break at once and their halves tumble. Only the wreck itself moves in slow motion.
 - `AMissionOneDirector` — orchestrates the **18-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
   *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M18
@@ -177,12 +179,12 @@ c++ -O3 -std=c++17 tools/bake_explosion.cpp -o build/bake_explosion
 build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -frames:v 1 -y build/textures/T_BlastVolume.png
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
-python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 84 SpaceFighter audio assets"
+python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 99 SpaceFighter audio assets"
 # Radio: voices and mouth shapes, then faces, then the import. Needed only after editing CommsScript.h or the faces.
 python3 tools/build_comms.py path/to/kokoro
 SF_PYTHONPATH=path/to/scikit-image blender -b --factory-startup --python-exit-code 1 --python blender/comms_portraits.py
 python3 tools/run_unreal.py unreal/import_audio.py --env SF_AUDIO=voice --log build/ue-voice.log --expect "radio lines"
-python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 22 SpaceFighter materials"
+python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 24 SpaceFighter materials"
 # After editing one .ush file only: swap its code without rebuilding the graphs.
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --env SF_REFRESH_SHADERS=Capital --log build/ue-mats.log --expect "Refreshed shaders: Capital"
 python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/ue-painted.log --expect "Applied shared hull shader to 28 painted ships"
@@ -190,7 +192,7 @@ python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nani
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
 python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 28 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 23 materials and 28-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 24 materials and 28-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
@@ -352,7 +354,7 @@ python3 tools/self_review.py --tag packaged --suite campaign --app "path/to/Spac
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
 and non-black, prints `telemetry.json` (average FPS, frame time, altitude and excess above flight limits,
-loaded materials `23/23`, entity counts, player pixel size, cutscene phase
+loaded materials `24/24`, entity counts, player pixel size, cutscene phase
 check), and flags any `Failed to compile Material` errors or
 `missing usage flag Nanite` warnings in `unreal.log`.
 
@@ -385,9 +387,10 @@ folder is ignored by Git.
   and effect masks.
   See [source credits](../ASSETS_CREDITS.md). The importer accepts a comma-
   separated list such as `--env SF_TEXTURES=T_Sky_SolDeep,T_MilkyWay`.
-- **`/Game/Audio/`** contains 84 inline 48 kHz samples. Eight loop,
-  including three synchronized 32 s stereo layers on one chord progression. `MeasureThreat`
+- **`/Game/Audio/`** contains 99 inline 48 kHz samples. Ten loop,
+  including four synchronized 32 s stereo layers on one chord progression. `MeasureThreat`
   rates nearby hostiles, recent hits and hull, and the blend of Calm, Skirmish and Armada follows on each bar.
+  `Music_Boss` takes over near a flagship or fortress. `SF_AUDIO` imports a comma-separated list of cues.
   Options saves Music Volume (default 65%) to `[Audio]` in
   `Saved/Config/SpaceFighterSettings.ini`. The 24-voice world budget prioritizes
   major events and ducks background effects under cockpit cues. See the [credits](../ASSETS_CREDITS.md)
