@@ -56,7 +56,7 @@ SUITES = {
         "03_victory.png",
         "04_defeat.png",
         "05_missions.png", "06_climb.png", "07_dive.png", "08_level.png",
-        "09_loop.png",
+        "09_loop.png", "10_options.png",
     ),
     "effects": (
         "01_cannon.png",
@@ -72,6 +72,12 @@ SUITES = {
         "11_pickups.png",
         "12_afterburner.png",
         "13_twinlaser.png",
+    ),
+    "projectiles": (
+        "01_tactical_dark.png", "02_tactical_bright.png", "03_wide_bright.png",
+        "04_impacts.png", "05_impacts_late.png",
+        "06_blasts_start.png", "07_blasts_peak.png", "08_blasts_late.png",
+        "09_wreck_start.png", "10_wreck_break.png", "11_wreck_late.png",
     ),
 }
 
@@ -293,7 +299,7 @@ def main():
     if args.audio:
         cmd.remove("-NoSound")
         cmd.extend(["-CaptureMix", "-DeterministicAudio"])
-    if args.audio or args.suite in {"effects", "instruments"}:
+    if args.audio or args.suite in {"effects", "instruments", "projectiles"}:
         # UE 5.9's offline device advances 1/30 s per tick on initialization.
         cmd.extend(["-UseFixedTimeStep", "-FPS=30"])
     print(f"Running self-review ({args.tag}): {' '.join(cmd)}")

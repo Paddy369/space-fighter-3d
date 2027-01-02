@@ -12,6 +12,7 @@
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "GameFramework/HUD.h"
+#include "GameMenu.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
@@ -163,6 +164,139 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
     }
 }
 
+// Every kind of shot and impact as the pilot sees it: tactical distance, wide
+// zoom and a bright sky. Close-ups in the effects suite hide soft edges.
+void AMissionOneDirector::UpdateProjectileReview(float Dt)
+{
+    struct FShotView { const TCHAR* Name; int32 Sector; float Distance; int32 Scene; int32 Delay; };
+    static const FShotView Views[] = {
+        {TEXT("01_tactical_dark.png"), 3, 40500, 0, 8}, {TEXT("02_tactical_bright.png"), 11, 40500, 0, 8},
+        {TEXT("03_wide_bright.png"), 17, 81000, 0, 10}, {TEXT("04_impacts.png"), 3, 24000, 1, 3},
+        {TEXT("05_impacts_late.png"), 3, 24000, 1, 9}, {TEXT("06_blasts_start.png"), 3, 40500, 2, 3},
+        {TEXT("07_blasts_peak.png"), 3, 40500, 2, 9}, {TEXT("08_blasts_late.png"), 3, 40500, 2, 20},
+        {TEXT("09_wreck_start.png"), 3, 40500, 3, 24}, {TEXT("10_wreck_break.png"), 3, 40500, 3, 58},
+        {TEXT("11_wreck_late.png"), 3, 40500, 3, 84}
+    };
+    if (ReviewStep >= UE_ARRAY_COUNT(Views))
+    {
+        FinishSelfReview();
+        return;
+    }
+    UWorld* World = GetWorld();
+    APlayerController* PC = World->GetFirstPlayerController();
+    AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(World, 0));
+    if (!Player || !PC || !CutsceneCamera) return;
+    const FShotView& View = Views[ReviewStep];
+    ReviewTimeSum += Dt;
+    ReviewFrameCount++;
+    if (ReviewStage == 0)
+    {
+        ClearAllShips();
+        for (TActorIterator<AFighterProjectile> It(World); It; ++It) It->Destroy();
+        if (AHUD* HUD = PC->GetHUD()) HUD->bShowHUD = false;
+        Player->SetCutsceneControl(true);
+        Player->SetActorHiddenInGame(true);
+        Player->SetActorLocation(FVector(0,-90000,0));
+        for (TActorIterator<ASpaceEnvironment> It(World); It; ++It)
+        {
+            It->SetSectorVisuals(View.Sector);
+            It->SetJumpPoint(false,FVector::ZeroVector);
+        }
+        PC->SetViewTarget(CutsceneCamera);
+        PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+        const FRotator Angle(-66,0,0);
+        CutsceneCamera->GetCameraComponent()->SetFieldOfView(62);
+        CutsceneCamera->SetActorLocationAndRotation(-Angle.Vector()*View.Distance,Angle);
+        ReviewFramesLeft = 0;
+        ReviewStage = 1;
+        return;
+    }
+    if (ReviewStage == 2)
+    {
+        if (--ReviewFramesLeft <= 0) { ++ReviewStep; ReviewStage = 0; }
+        return;
+    }
+    constexpr int32 Start = 14;
+    const int32 Frame = ReviewFramesLeft++;
+    if (Frame == 2 && (View.Scene == 1 || View.Scene == 3))
+    {
+        static const TCHAR* Keys[] = {TEXT("dart"),TEXT("bulwark"),TEXT("halberd")};
+        for (int32 I=0; I<(View.Scene == 1 ? 6 : 1); ++I)
+        {
+            AAIShip* Ship = SpawnFleetShip(View.Scene == 1 ? Keys[I%3] : TEXT("haven"), EShipFaction::Terran,
+                View.Scene == 1 ? FVector(I < 3 ? 3000 : -3600,(I%3-1)*8200,0) : FVector::ZeroVector, FRotator(0,-65,0), true);
+            if (Ship) Ship->SetActorTickEnabled(View.Scene == 3);
+        }
+    }
+    if (Frame == Start)
+    {
+        if (View.Scene == 0)
+        {
+            struct FLane { EShotStyle Style; EFlightRound Round; FLinearColor Color; float Scale, Speed; EShipFaction Side; };
+            const FLane Lanes[] = {
+                {EShotStyle::Cannon,EFlightRound::Plasma,{.005f,.67f,1},1.08f,30000,EShipFaction::Katuri},
+                {EShotStyle::Beam,EFlightRound::Plasma,{.24f,.065f,1},1.28f,39600,EShipFaction::Katuri},
+                {EShotStyle::Ion,EFlightRound::Plasma,{1,.55f,.008f},1.48f,39600,EShipFaction::Katuri},
+                {EShotStyle::Salvo,EFlightRound::Plasma,{1,.015f,.57f},1.95f,34500,EShipFaction::Katuri},
+                {EShotStyle::Rocket,EFlightRound::Rocket,{1,.14f,.02f},1.32f,12000,EShipFaction::Terran},
+                {EShotStyle::Seeker,EFlightRound::Seeker,{.05f,1,.2f},1,10000,EShipFaction::Terran},
+                {EShotStyle::Pulse,EFlightRound::Pulse,{1,.3f,.05f},1,14000,EShipFaction::Terran},
+                {EShotStyle::Cannon,EFlightRound::Plasma,{1,.08f,.02f},1.6f,15000,EShipFaction::Terran},
+            };
+            const float Zoom = View.Distance/40500.f;
+            for (int32 I=0; I<UE_ARRAY_COUNT(Lanes); ++I)
+                for (float Side : {-1.f,1.f})
+                {
+                    const FLane& Lane = Lanes[I];
+                    const FVector Dir = FRotator(0,82,0).Vector();
+                    const FVector Target((3.5f-I)*2450*Zoom+Side*190, (Side*9000-2500)*Zoom, 0);
+                    const FVector Loc = Target - Dir*Lane.Speed*View.Delay/30.f;
+                    if (auto* Shot = World->SpawnActor<AFighterProjectile>(Loc,Dir.Rotation()))
+                    {
+                        Shot->InitProjectile(nullptr,Dir*Lane.Speed,Lane.Color,Lane.Side,1.f,Lane.Scale,Lane.Style);
+                        if (Lane.Round != EFlightRound::Plasma) Shot->ConfigureRound(Lane.Round,nullptr);
+                    }
+                }
+        }
+        else if (View.Scene == 1)
+        {
+            int32 I = 0;
+            TArray<AAIShip*> Ships;
+            for (TActorIterator<AAIShip> It(World); It; ++It) if (!It->bDestroyed) Ships.Add(*It);
+            for (AAIShip* Ship : Ships)
+            {
+                // Top row keeps its shields, the bottom row takes hull hits.
+                if (I >= 3) Ship->CurrentShield = 0;
+                const EShotStyle Style = I%3 == 0 ? EShotStyle::Cannon : I%3 == 1 ? EShotStyle::Ion : EShotStyle::Salvo;
+                const FVector Dir = FRotator(0,20,0).Vector();
+                const FVector Loc = Ship->GetActorLocation() - Dir*(Ship->GetShipLengthCm()*.5f+2200);
+                if (auto* Shot = World->SpawnActor<AFighterProjectile>(Loc,Dir.Rotation()))
+                    Shot->InitProjectile(nullptr,Dir*30000,Style == EShotStyle::Ion ? FLinearColor(1,.55f,.008f) :
+                        Style == EShotStyle::Salvo ? FLinearColor(1,.015f,.57f) : FLinearColor(.005f,.67f,1),
+                        EShipFaction::Katuri,20.f,1.2f,Style);
+                ++I;
+            }
+        }
+        else if (View.Scene == 2)
+        {
+            const float Scales[] = {.6f,.92f,1.6f,2.8f,4.6f};
+            for (int32 I=0; I<5; ++I)
+                ASpaceEffectActor::SpawnExplosion(World,FVector((I%2 ? -4200 : 4200),(I-2)*9000,0),Scales[I]);
+        }
+        else
+        {
+            for (TActorIterator<AAIShip> It(World); It; ++It) if (!It->bDestroyed) { It->ForceExplode(false); break; }
+        }
+    }
+    if (Frame == Start + View.Delay)
+    {
+        RecordReviewShotTelemetry(View.Name,TEXT("Projectiles"));
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / View.Name,false,false);
+        ReviewStage = 2;
+        ReviewFramesLeft = 6;
+    }
+}
+
 // Exercise the real pause state, warning projection and mission end panels.
 // Tick frames while paused since world time stands still in the flight guide.
 void AMissionOneDirector::UpdateInstrumentReview(float Dt)
@@ -170,7 +304,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     static const TCHAR* Captures[] = {
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
-        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png")
+        TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -239,7 +373,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         Player->SetCameraStyle(ECameraStyle::ActionChase);
         Player->ReviewCursor = FVector2D(.5,.4);
     }
-    if (Frame == 179)
+    if (Frame == 188)
     {
         Fly(EKeys::Q,false);
         Fly(EKeys::W,false);
@@ -248,7 +382,9 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     if (Frame == 237) Fly(EKeys::SpaceBar,false);
     if (Frame == 280) Fly(EKeys::X,true);
     if (Frame == 284) Fly(EKeys::X,false);
-    static const int32 Frames[] = {27,36,71,87,97,131,178,276,294};
+    if (Frame == 300)
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->OpenPauseMenu(EPauseMenuTab::Options);
+    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

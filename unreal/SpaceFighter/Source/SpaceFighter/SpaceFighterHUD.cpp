@@ -552,7 +552,7 @@ namespace FlightDisplay
                        Alpha(Cyan, Active ? .06f : .015f));
                 if (Active) D.Box(X + B.Min.X, Y + B.Min.Y, 4, B.GetSize().Y, Cyan);
                 D.Title(USpaceMenuSubsystem::GetOptionTitle(I),
-                        X + B.Min.X + 22, Y + B.GetCenter().Y, 18, Active ? Ice : Muted);
+                        X + B.Min.X + 20, Y + B.GetCenter().Y, 18, Active ? Ice : Muted, EAlign::Left, 272);
 
                 const FBox2D Minus = OptionMinus(I);
                 const FBox2D Val = OptionValue(I);

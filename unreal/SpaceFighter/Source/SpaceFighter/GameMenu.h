@@ -38,6 +38,28 @@ enum class EPauseMenuTab : uint8
 	Options
 };
 
+// Options page rows, in display order: eight per column.
+enum class EMenuOption : uint8
+{
+	Difficulty,
+	MasterVolume,
+	MusicVolume,
+	EffectsVolume,
+	VoiceVolume,
+	CameraMode,
+	TacticalZoom,
+	CameraShake,
+	MouseAim,
+	InvertElevation,
+	DisplayMode,
+	Resolution,
+	RenderScale,
+	FlashIntensity,
+	VSync,
+	ShowFps,
+	Count
+};
+
 UCLASS()
 class SPACEFIGHTER_API USpaceSettingsSave : public USaveGame
 {
@@ -52,6 +74,18 @@ public:
 
 	UPROPERTY()
 	float MasterVolume = 1.0f;
+
+	UPROPERTY()
+	float EffectsVolume = 1.0f;
+
+	UPROPERTY()
+	float VoiceVolume = 1.0f;
+
+	UPROPERTY()
+	float FlashIntensity = 1.0f;
+
+	UPROPERTY()
+	int32 RenderScale = 100;
 
 	UPROPERTY()
 	float CameraShakeScale = 1.0f;
@@ -83,7 +117,7 @@ namespace PauseMenuLayout
 	// All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
 	inline constexpr int32 MainItemCount = 6;
 	inline constexpr int32 BindingCount = static_cast<int32>(EFlightAction::Count);
-	inline constexpr int32 OptionCount = 11;
+	inline constexpr int32 OptionCount = static_cast<int32>(EMenuOption::Count);
 
 	inline FBox2D MainButton(int32 Index)
 	{
@@ -102,27 +136,18 @@ namespace PauseMenuLayout
 
 	inline FBox2D OptionRow(int32 Index)
 	{
-		const float Top = -222.f + Index * 42.5f;
-		return FBox2D({-560.f, Top}, {560.f, Top + 41.f});
+		return BindingRow(Index);
 	}
 
-	inline FBox2D OptionMinus(int32 Index)
+	inline FBox2D OptionPart(int32 Index, float Left, float Right)
 	{
-		const float Top = -222.f + Index * 42.5f;
-		return FBox2D({240.f, Top + 4.f}, {288.f, Top + 37.f});
+		const FBox2D Row = OptionRow(Index);
+		return FBox2D({Row.Min.X + Left, Row.Min.Y + 7.f}, {Row.Min.X + Right, Row.Max.Y - 7.f});
 	}
 
-	inline FBox2D OptionPlus(int32 Index)
-	{
-		const float Top = -222.f + Index * 42.5f;
-		return FBox2D({500.f, Top + 4.f}, {548.f, Top + 37.f});
-	}
-
-	inline FBox2D OptionValue(int32 Index)
-	{
-		const float Top = -222.f + Index * 42.5f;
-		return FBox2D({294.f, Top + 4.f}, {494.f, Top + 37.f});
-	}
+	inline FBox2D OptionMinus(int32 Index) { return OptionPart(Index, 302.f, 342.f); }
+	inline FBox2D OptionValue(int32 Index) { return OptionPart(Index, 347.f, 527.f); }
+	inline FBox2D OptionPlus(int32 Index) { return OptionPart(Index, 532.f, 572.f); }
 
 	inline const FBox2D HeaderBack({415.f, -335.f}, {600.f, -279.f});
 	inline const FBox2D FooterReset({-596.f, 272.f}, {-350.f, 326.f});
@@ -168,6 +193,9 @@ public:
 
 	float GetMusicVolume() const { return MusicVolume; }
 	float GetMasterVolume() const { return MasterVolume; }
+	float GetEffectsVolume() const { return EffectsVolume; }
+	float GetVoiceVolume() const { return VoiceVolume; }
+	float GetFlashIntensity() const { return FlashIntensity; }
 	float GetCameraShakeScale() const { return CameraShakeScale; }
 	float GetTacticalZoomScale() const { return TacticalZoomScale; }
 	void SetTacticalZoomScale(float NewScale, bool bPersist = true);
@@ -189,6 +217,8 @@ public:
 private:
 	void InitDefaults();
 	void ApplyLiveSettingsToPawn();
+	void ApplyDisplaySettings();
+	void CycleResolution(int32 Step);
 	void ExecuteMainButton(int32 Index, APlayerController& PC);
 	void AdjustOption(int32 Index, int32 Delta);
 	void UpdatePauseMenu(APlayerController& PC);
@@ -199,6 +229,10 @@ private:
 
 	float MasterVolume = 1.0f;
 	float MusicVolume = .65f;
+	float EffectsVolume = 1.0f;
+	float VoiceVolume = 1.0f;
+	float FlashIntensity = 1.0f;
+	int32 RenderScale = 100;
 	float CameraShakeScale = 1.0f;
 	float TacticalZoomScale = 1.0f;
 	bool bDefaultChaseCamera = false;

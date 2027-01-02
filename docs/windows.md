@@ -196,9 +196,9 @@ python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complet
 python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
 python tools\run_unreal.py unreal\apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --expect "Applied shared hull shader to 28 painted ships"
 
-# 5. Verify MissionOne map, 22 materials, and 28-vessel catalog
+# 5. Verify MissionOne map, 23 materials, and 28-vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
-    --expect "MissionOne map, 22 materials and 28-vessel catalog verified"
+    --expect "MissionOne map, 23 materials and 28-vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `
@@ -216,6 +216,7 @@ python tools\self_review.py --suite campaign --tag win64_campaign --app "build\w
 
 - **MSVC C2397 in particle initializers** — UE 5.9's `FRandomStream::FRandRange` returns a double. Explicitly convert size and lifetime to `float` before initializing debris particles in `BattleVFX.cpp`.
 - **PowerShell blocks scripts:** Always invoke with `-ExecutionPolicy Bypass` as shown above, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **Full screen:** the game uses a borderless window only. Two `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE` crash reports pointed at exclusive full screen.
 - **UE 5.9 not found:** Set `$env:UE_ROOT` or pass `-UeRoot "D:\Your\UE_5.9\Path"`. Both `tools\run_unreal.py` and `tools\self_review.py` automatically respect `UE_ROOT` and `UE_EDITOR`.
 - **Slow first shader compile / cook:** The very first launch or cook compiles D3D12 SM6 shaders and fills `DerivedDataCache`. Subsequent builds are much faster.
 - **Antivirus / Windows Defender slowdown:** Adding exclusions for `unreal\SpaceFighter\Intermediate` and `build\` noticeably speeds up C++ compiling and cooking.

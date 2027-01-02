@@ -102,7 +102,9 @@ Use Beam to pierce a light ship, Ion Bolt to break shields and delay their
 recharge, and guided Rockets against tight groups. Tactical view looks
 ahead as you fly. Chase view banks and pulls back under boost. In **Esc →
 Options**, **Music Volume** adjusts the adaptive score independently of
-effects and defaults to 65%.
+effects and defaults to 65%. The same page has the display mode, window resolution,
+render scale (100% by default), flash intensity and separate effects and voice volume.
+Full screen is always borderless at the desktop resolution.
 
 Pick **Easy**, **Normal**, **Hard** or **Nightmare** in the mission chooser (left / right
 arrows or a click) or under **Options → Difficulty**. Easy is the standard balance. Each

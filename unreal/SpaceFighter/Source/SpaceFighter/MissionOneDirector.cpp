@@ -3034,6 +3034,7 @@ void AMissionOneDirector::WriteReviewTelemetry()
 		TEXT("M_ExplosionCore"),
 		TEXT("M_ShockwaveRing"),
 		TEXT("M_ShieldHit"),
+		TEXT("M_WreckHull"),
 		TEXT("M_FleetHull"),
 		TEXT("M_CapitalHull_Master"),
 	};
@@ -3090,6 +3091,11 @@ void AMissionOneDirector::UpdateSelfReview(float Dt)
 	if (ReviewSuite == TEXT("effects"))
 	{
 		UpdateEffectsReview(Dt);
+		return;
+	}
+	if (ReviewSuite == TEXT("projectiles"))
+	{
+		UpdateProjectileReview(Dt);
 		return;
 	}
 	if (ReviewSuite == TEXT("campaign"))
@@ -3740,7 +3746,7 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		if (bCaptureFrames && bSelfReviewMode && (bRecordingMix || !FParse::Param(FCommandLine::Get(), TEXT("CaptureMix"))))
 		{
 			const FString FramePath = ReviewOutDir / FString::Printf(TEXT("frame_%05d.png"), CaptureFrameIndex++);
-			FScreenshotRequest::RequestScreenshot(FramePath, ReviewSuite != TEXT("effects"), false);
+			FScreenshotRequest::RequestScreenshot(FramePath, ReviewSuite != TEXT("effects") && ReviewSuite != TEXT("projectiles"), false);
 		}
 		return;
 	}

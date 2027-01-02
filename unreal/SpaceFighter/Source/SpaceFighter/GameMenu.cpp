@@ -108,6 +108,8 @@ void USpaceMenuSubsystem::InitDefaults()
 	}
 	MasterVolume = 1.0f;
 	MusicVolume = .65f;
+	EffectsVolume = VoiceVolume = FlashIntensity = 1.0f;
+	RenderScale = 100;
 	CameraShakeScale = 1.0f;
 	TacticalZoomScale = 1.0f;
 	bDefaultChaseCamera = false;
@@ -147,6 +149,9 @@ void USpaceMenuSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	if (!bSelfReviewMode)
 	{
 		ApplyLiveSettingsToPawn();
+		// Automation and -ResX keep the window they asked for.
+		int32 Requested = 0;
+		if (!GIsEditor && !FParse::Value(FCommandLine::Get(), TEXT("ResX="), Requested)) ApplyDisplaySettings();
 	}
 }
 
@@ -306,6 +311,8 @@ void USpaceMenuSubsystem::ResetDefaultOptions()
 {
 	MasterVolume = 1.0f;
 	MusicVolume = .65f;
+	EffectsVolume = VoiceVolume = FlashIntensity = 1.0f;
+	RenderScale = 100;
 	CameraShakeScale = 1.0f;
 	TacticalZoomScale = 1.0f;
 	bDefaultChaseCamera = false;
@@ -319,11 +326,42 @@ void USpaceMenuSubsystem::ResetDefaultOptions()
 		{
 			User->SetFullscreenMode(EWindowMode::WindowedFullscreen);
 			User->SetVSyncEnabled(true);
-			User->ApplySettings(false);
 		}
 	}
+	ApplyDisplaySettings();
 	ApplyLiveSettingsToPawn();
 	SaveSettings();
+}
+
+// Exclusive fullscreen is not offered: switching out of it can lose the D3D12
+// swap chain. Borderless always renders at the desktop resolution.
+void USpaceMenuSubsystem::ApplyDisplaySettings()
+{
+	UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!User) return;
+	if (User->GetFullscreenMode() != EWindowMode::Windowed)
+	{
+		User->SetFullscreenMode(EWindowMode::WindowedFullscreen);
+		const FIntPoint Desktop = User->GetDesktopResolution();
+		if (Desktop.X > 0 && Desktop.Y > 0) User->SetScreenResolution(Desktop);
+	}
+	User->SetResolutionScaleValueEx(RenderScale);
+	User->ApplySettings(false);
+}
+
+void USpaceMenuSubsystem::CycleResolution(int32 Step)
+{
+	UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!User || User->GetFullscreenMode() != EWindowMode::Windowed) return;
+	static const FIntPoint Sizes[] = {{1280,720},{1600,900},{1920,1080},{2560,1440},{3200,1800},{3840,2160}};
+	const FIntPoint Desktop = User->GetDesktopResolution();
+	int32 Count = 1;
+	while (Count < UE_ARRAY_COUNT(Sizes) && Sizes[Count].X <= Desktop.X && Sizes[Count].Y <= Desktop.Y) ++Count;
+	int32 Current = 0;
+	for (int32 I = 0; I < Count; ++I)
+		if (Sizes[I].X <= User->GetScreenResolution().X) Current = I;
+	User->SetScreenResolution(Sizes[(Current + Step + Count) % Count]);
+	ApplyDisplaySettings();
 }
 
 void USpaceMenuSubsystem::SetTacticalZoomScale(float NewScale, bool bPersist)
@@ -365,6 +403,10 @@ void USpaceMenuSubsystem::SaveSettings()
 		Save->SecondaryBindings.Add(Id, SecondaryKeys[I]);
 	}
 	Save->MasterVolume = MasterVolume;
+	Save->EffectsVolume = EffectsVolume;
+	Save->VoiceVolume = VoiceVolume;
+	Save->FlashIntensity = FlashIntensity;
+	Save->RenderScale = RenderScale;
 	const FString Ini = AudioSettingsPath();
 	GConfig->SetFloat(TEXT("Audio"), TEXT("MusicVolume"), MusicVolume, Ini);
 	GConfig->Flush(false, Ini);
@@ -437,6 +479,10 @@ void USpaceMenuSubsystem::LoadSettings()
 		}
 	}
 	MasterVolume = FMath::Clamp(Save->MasterVolume, 0.0f, 1.0f);
+	EffectsVolume = FMath::Clamp(Save->EffectsVolume, 0.0f, 1.0f);
+	VoiceVolume = FMath::Clamp(Save->VoiceVolume, 0.0f, 1.0f);
+	FlashIntensity = FMath::Clamp(Save->FlashIntensity, 0.25f, 1.0f);
+	RenderScale = FMath::Clamp(Save->RenderScale, 50, 100);
 	CameraShakeScale = FMath::Clamp(Save->CameraShakeScale, 0.0f, 1.0f);
 	TacticalZoomScale = FMath::Clamp(Save->TacticalZoomScale, 0.65f, 2.20f);
 	bDefaultChaseCamera = Save->bDefaultChaseCamera;
@@ -455,16 +501,21 @@ const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)
 {
 	static const TCHAR* Titles[] = {
 		TEXT("DIFFICULTY"),
-		TEXT("MASTER AUDIO VOLUME"),
+		TEXT("MASTER VOLUME"),
 		TEXT("MUSIC VOLUME"),
+		TEXT("EFFECTS VOLUME"),
+		TEXT("VOICE VOLUME"),
 		TEXT("CAMERA MODE"),
-		TEXT("TACTICAL CAMERA ZOOM"),
+		TEXT("TACTICAL ZOOM"),
 		TEXT("CAMERA SHAKE"),
 		TEXT("MOUSE AIM STEERING"),
-		TEXT("INVERT ELEVATION (UP/DOWN)"),
+		TEXT("INVERT ELEVATION"),
 		TEXT("DISPLAY MODE"),
+		TEXT("RESOLUTION"),
+		TEXT("RENDER SCALE"),
+		TEXT("FLASH INTENSITY"),
 		TEXT("VSYNC"),
-		TEXT("SHOW FPS COUNTER"),
+		TEXT("FPS COUNTER"),
 	};
 	static_assert(UE_ARRAY_COUNT(Titles) == PauseMenuLayout::OptionCount);
 	return Titles[FMath::Clamp(OptionIndex, 0, PauseMenuLayout::OptionCount - 1)];
@@ -474,16 +525,21 @@ const TCHAR* USpaceMenuSubsystem::GetOptionDescription(int32 OptionIndex)
 {
 	static const TCHAR* Descriptions[] = {
 		TEXT("Changes apply when a mission starts or restarts."),
-		TEXT("Scales music, combat effects and engine volume."),
-		TEXT("Adjust the adaptive score independently of combat sounds."),
-		TEXT("Switch between overhead Tactical 2.5D and over-the-shoulder Action Chase."),
-		TEXT("Default zoom distance for Tactical 2.5D view (also adjustable with mouse wheel)."),
-		TEXT("Controls screen shake intensity during hits, salvos, and explosions."),
-		TEXT("The mouse steers and aims, A / D slide. When off, A / D steer instead."),
-		TEXT("Swaps Climb and Dive directions for flight-stick style vertical evasion."),
-		TEXT("Select Fullscreen, Borderless Windowed, or Windowed display mode."),
-		TEXT("Synchronize frame pacing with display refresh rate to prevent tearing."),
-		TEXT("Display a live frame-rate readout in the top-right corner during flight."),
+		TEXT("Scales every sound in the game."),
+		TEXT("Adjust the adaptive score."),
+		TEXT("Adjust weapons, explosions, engines and interface sounds."),
+		TEXT("Adjust radio messages from both fleets."),
+		TEXT("Overhead Tactical 2.5D or over-the-shoulder Action Chase."),
+		TEXT("Distance of the tactical camera. The mouse wheel also changes it."),
+		TEXT("Screen shake during hits, salvos and explosions."),
+		TEXT("The mouse steers and aims, A / D slide. When off, A / D steer."),
+		TEXT("Swaps the climb and dive directions."),
+		TEXT("Borderless fills the desktop. Windowed uses the resolution below."),
+		TEXT("Window size. Borderless always uses the desktop resolution."),
+		TEXT("Resolution of the 3D scene. 100% is the sharpest."),
+		TEXT("Lower this to soften explosion and impact flashes."),
+		TEXT("Matches the display refresh rate to prevent tearing."),
+		TEXT("Shows the frame rate in the top-right corner."),
 	};
 	static_assert(UE_ARRAY_COUNT(Descriptions) == PauseMenuLayout::OptionCount);
 	return Descriptions[FMath::Clamp(OptionIndex, 0, PauseMenuLayout::OptionCount - 1)];
@@ -491,15 +547,31 @@ const TCHAR* USpaceMenuSubsystem::GetOptionDescription(int32 OptionIndex)
 
 FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 {
-	switch (OptionIndex)
+	switch (static_cast<EMenuOption>(OptionIndex))
 	{
-	case 0:
+	case EMenuOption::Difficulty:
 		return FSpaceGameConfig::DifficultyName(FSpaceGameConfig::GetSelectedDifficulty());
-	case 1:
+	case EMenuOption::MasterVolume:
 		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MasterVolume * 100.f));
-	case 2:
+	case EMenuOption::MusicVolume:
 		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MusicVolume * 100.f));
-	case 3:
+	case EMenuOption::EffectsVolume:
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(EffectsVolume * 100.f));
+	case EMenuOption::VoiceVolume:
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(VoiceVolume * 100.f));
+	case EMenuOption::RenderScale:
+		return FString::Printf(TEXT("%d%%"), RenderScale);
+	case EMenuOption::FlashIntensity:
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(FlashIntensity * 100.f));
+	case EMenuOption::Resolution:
+		if (const UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+		{
+			const FIntPoint Size = User->GetFullscreenMode() == EWindowMode::Windowed
+				? User->GetScreenResolution() : User->GetDesktopResolution();
+			return FString::Printf(TEXT("%d x %d"), Size.X, Size.Y);
+		}
+		return TEXT("—");
+	case EMenuOption::CameraMode:
 	{
 		ECameraStyle Style = GetPreferredCameraStyle();
 		if (const UWorld* World = GetWorld())
@@ -514,29 +586,28 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 		}
 		return Style == ECameraStyle::ActionChase ? TEXT("ACTION CHASE") : TEXT("TACTICAL 2.5D");
 	}
-	case 4:
+	case EMenuOption::TacticalZoom:
 		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(TacticalZoomScale * 100.f));
-	case 5:
+	case EMenuOption::CameraShake:
 		return CameraShakeScale <= 0.01f ? TEXT("OFF") : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(CameraShakeScale * 100.f));
-	case 6:
+	case EMenuOption::MouseAim:
 		return bMouseAimEnabled ? TEXT("ON") : TEXT("OFF");
-	case 7:
+	case EMenuOption::InvertElevation:
 		return bInvertElevation ? TEXT("INVERTED") : TEXT("STANDARD");
-	case 8:
+	case EMenuOption::DisplayMode:
 		if (GEngine)
 		{
 			if (const UGameUserSettings* User = GEngine->GetGameUserSettings())
 			{
 				switch (User->GetFullscreenMode())
 				{
-				case EWindowMode::Fullscreen: return TEXT("FULLSCREEN");
-				case EWindowMode::WindowedFullscreen: return TEXT("BORDERLESS");
-				default: return TEXT("WINDOWED");
+				case EWindowMode::Windowed: return TEXT("WINDOWED");
+				default: return TEXT("BORDERLESS");
 				}
 			}
 		}
 		return TEXT("BORDERLESS");
-	case 9:
+	case EMenuOption::VSync:
 		if (GEngine)
 		{
 			if (const UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -545,7 +616,7 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 			}
 		}
 		return TEXT("ON");
-	case 10:
+	case EMenuOption::ShowFps:
 		return bShowFps ? TEXT("ON") : TEXT("OFF");
 	default:
 		return TEXT("—");
@@ -555,18 +626,18 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 {
 	const int32 Step = Delta >= 0 ? 1 : -1;
-	switch (Index)
+	switch (static_cast<EMenuOption>(Index))
 	{
-	case 0:
+	case EMenuOption::Difficulty:
 		CycleDifficulty(Step);
 		return;
-	case 1:
+	case EMenuOption::MasterVolume:
 		MasterVolume = FMath::Clamp(FMath::RoundToFloat((MasterVolume + Step * 0.10f) * 10.f) * 0.1f, 0.0f, 1.0f);
 		break;
-	case 2:
+	case EMenuOption::MusicVolume:
 		MusicVolume = FMath::Clamp(MusicVolume + Step * .05f, 0.f, 1.f);
 		break;
-	case 3:
+	case EMenuOption::CameraMode:
 	{
 		ECameraStyle Current = GetPreferredCameraStyle();
 		AFighterPawn* LivePawn = nullptr;
@@ -585,40 +656,50 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 		}
 		break;
 	}
-	case 4:
+	case EMenuOption::TacticalZoom:
 		TacticalZoomScale = FMath::Clamp(FMath::RoundToFloat((TacticalZoomScale + Step * 0.10f) * 20.f) * 0.05f, 0.65f, 2.20f);
 		ApplyLiveSettingsToPawn();
 		break;
-	case 5:
+	case EMenuOption::CameraShake:
 		CameraShakeScale = FMath::Clamp(FMath::RoundToFloat((CameraShakeScale + Step * 0.25f) * 4.f) * 0.25f, 0.0f, 1.0f);
 		break;
-	case 6:
+	case EMenuOption::MouseAim:
 		bMouseAimEnabled = !bMouseAimEnabled;
 		break;
-	case 7:
+	case EMenuOption::InvertElevation:
 		bInvertElevation = !bInvertElevation;
 		break;
-	case 8:
-		if (GEngine)
+	case EMenuOption::DisplayMode:
+		if (UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 		{
-			if (UGameUserSettings* User = GEngine->GetGameUserSettings())
-			{
-				static constexpr EWindowMode::Type Modes[3] = {
-					EWindowMode::Fullscreen,
-					EWindowMode::WindowedFullscreen,
-					EWindowMode::Windowed
-				};
-				int32 Cur = 1;
-				for (int32 M = 0; M < 3; ++M)
-				{
-					if (User->GetFullscreenMode() == Modes[M]) { Cur = M; break; }
-				}
-				User->SetFullscreenMode(Modes[(Cur + Step + 3) % 3]);
-				User->ApplySettings(false);
-			}
+			const bool bWindow = User->GetFullscreenMode() != EWindowMode::Windowed;
+			User->SetFullscreenMode(bWindow ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
+			if (bWindow) User->SetScreenResolution(FIntPoint(1600, 900));
+			ApplyDisplaySettings();
 		}
 		break;
-	case 9:
+	case EMenuOption::Resolution:
+		CycleResolution(Step);
+		break;
+	case EMenuOption::RenderScale:
+	{
+		static constexpr int32 Scales[] = {50, 67, 80, 100};
+		int32 Current = 0;
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Scales); ++I) if (Scales[I] <= RenderScale) Current = I;
+		RenderScale = Scales[FMath::Clamp(Current + Step, 0, UE_ARRAY_COUNT(Scales) - 1)];
+		ApplyDisplaySettings();
+		break;
+	}
+	case EMenuOption::EffectsVolume:
+		EffectsVolume = FMath::Clamp(FMath::RoundToFloat((EffectsVolume + Step * .10f) * 10.f) * .1f, 0.f, 1.f);
+		break;
+	case EMenuOption::VoiceVolume:
+		VoiceVolume = FMath::Clamp(FMath::RoundToFloat((VoiceVolume + Step * .10f) * 10.f) * .1f, 0.f, 1.f);
+		break;
+	case EMenuOption::FlashIntensity:
+		FlashIntensity = FMath::Clamp(FlashIntensity + Step * .25f, .25f, 1.f);
+		break;
+	case EMenuOption::VSync:
 		if (GEngine)
 		{
 			if (UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -628,7 +709,7 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 			}
 		}
 		break;
-	case 10:
+	case EMenuOption::ShowFps:
 		bShowFps = !bShowFps;
 		break;
 	default:
