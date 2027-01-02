@@ -54,6 +54,8 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ship")
 	FString Callsign = TEXT("KFS Vengeance");
+	TArray<FName> Refits; // Applied in ApplyConfig, see PilotRefits.h.
+	float RefitScale(const TCHAR* Key) const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flight")
 	ECameraStyle CameraStyle = ECameraStyle::Tactical25D;

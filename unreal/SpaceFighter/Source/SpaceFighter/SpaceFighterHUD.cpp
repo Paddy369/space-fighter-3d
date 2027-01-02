@@ -200,6 +200,7 @@ namespace FlightDisplay
             D.Label(Line,D.W*.5f,Y,FMath::Min(24.f,Step*.85f),Ice,EAlign::Center,D.W-180);
             Y += Step;
         }
+        if (Won) DrawRefits(D,M,Lower);
         if (!Intro)
         {
             const int32 Seconds = FMath::FloorToInt(M.MissionElapsedSec);
@@ -637,7 +638,7 @@ void ASpaceFighterHUD::DrawHUD()
         FlightDisplay::Briefing(Display,*Mission);
         const bool bIntro = Mission->Phase == EMissionPhase::IntroCutscene;
         const float Bar = FMath::Max(88.f,Display.H*.094f);
-        FlightDisplay::DrawComms(Display,*GetWorld(),{34,Display.H-Bar-(bIntro ? 0 : 108)-182});
+        FlightDisplay::DrawComms(Display,*GetWorld(),{34,Display.H-Bar-(bIntro ? 0 : 108)-(Mission->GetRefitOffer().Num() ? 342 : 182)});
         LastWaveTitle.Empty();
     }
     else if (AFighterPawn* Pawn = Cast<AFighterPawn>(GetOwningPawn()))

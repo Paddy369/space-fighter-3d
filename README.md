@@ -91,6 +91,9 @@ on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
 
+After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to
+three times. Replaying a mission restores the refits you first took into it.
+
 A Terran ace, Lieutenant Rook, hunts you in missions 5, 8, 11, 14 and 17. He fires violet
 bursts, rolls out of your aim and comes back stronger.
 

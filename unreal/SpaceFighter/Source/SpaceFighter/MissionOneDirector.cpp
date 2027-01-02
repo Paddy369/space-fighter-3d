@@ -2,6 +2,7 @@
 #include "GameConfig.h"
 #include "GameMenu.h"
 #include "MissionMenu.h"
+#include "PilotRefits.h"
 #include "FlightCombat.h"
 
 #include "AIShip.h"
@@ -392,10 +393,20 @@ void AMissionOneDirector::SaveFleet()
 		}
 	}
 	Roster.Append(Reserve);
+	// The first refit is chosen until the pilot picks another.
+	RefitOffer = PilotRefits::Offer(CurrentMission, GetRefits());
+	Refits.Add(CurrentMission + 1, GetRefits());
+	if (RefitOffer.Num()) ChooseRefit(0);
+	else WriteCheckpoint(CurrentMission + 1);
+}
+
+void AMissionOneDirector::WriteCheckpoint(int32 Mission)
+{
 	if (bSelfReviewMode && ReviewSuite != TEXT("flight")) return;
 	UFleetCheckpoint* Save = CastChecked<UFleetCheckpoint>(UGameplayStatics::CreateSaveGameObject(UFleetCheckpoint::StaticClass()));
-	Save->Hulls = Roster;
-	const FString Slot = FleetSlotPrefix + FString::FromInt(CurrentMission + 1);
+	Save->Hulls = Checkpoints.FindRef(Mission);
+	Save->Refits = Refits.FindRef(Mission);
+	const FString Slot = FleetSlotPrefix + FString::FromInt(Mission);
 	if (!UGameplayStatics::SaveGameToSlot(Save, Slot, 0))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Could not write %s. Fleet retained for this session."), *Slot);
@@ -415,6 +426,7 @@ void AMissionOneDirector::RestoreFleet()
 			if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0)))
 			{
 				Checkpoints.Add(CurrentMission, Save->Hulls);
+				Refits.Add(CurrentMission, Save->Refits);
 			}
 		}
 	}
@@ -605,6 +617,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	StationGroupLabel.Empty();
 	bFinaleActive = false;
 	bAceCame = false;
+	RefitOffer.Reset();
 	Ace.Reset();
 	StoryPhase = EMissionPhase::IntroCutscene;
 	Story(TEXT("Intro"), 1.2f);
@@ -712,6 +725,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		}
 		Player->ApplyShipByKey(FName(TEXT("vesper")));
 		Player->Callsign = TEXT("KFS Vengeance");
+		Player->Refits = GetRefits();
 		Player->ResetFlightState(FTransform(FRotator::ZeroRotator, BaseLocation + FVector(7500.f, 0.f, 0.f)));
 		Player->SetCutsceneControl(true);
 		Player->HullMesh->SetVisibility(false, true);
@@ -3868,6 +3882,7 @@ void AMissionOneDirector::Tick(float DeltaTime)
 			SkipIntro();
 			return;
 		}
+		if (Phase == EMissionPhase::Victory) UpdateRefitChoice(*PC);
 		if (Phase == EMissionPhase::Victory &&
 			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Enter)))
 		{

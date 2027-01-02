@@ -170,6 +170,10 @@ public:
 	int32 GetReturningCount() const { return ReturningHulls.Num(); }
 	int32 GetReserveCount() const { return Reserve.Num(); }
 	const TArray<FMissionGoal>& GetGoals() const { return Goals; }
+	// What the pilot flew this mission with, and what a victory offers.
+	TArray<FName> GetRefits() const { return Refits.FindRef(CurrentMission); }
+	const TArray<int32>& GetRefitOffer() const { return RefitOffer; }
+	int32 GetRefitChoice() const { return RefitChoice; }
 	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
@@ -257,6 +261,12 @@ private:
 	FName RollTrickleShip() const;
 
 	void SaveFleet();
+	void WriteCheckpoint(int32 Mission);
+	void ChooseRefit(int32 Index);
+	void UpdateRefitChoice(const class APlayerController& PC);
+	TMap<int32, TArray<FName>> Refits; // By the mission they are taken into.
+	TArray<int32> RefitOffer;
+	int32 RefitChoice = 0;
 	void RestoreFleet();
 	void DeployVeterans();
 	FString FleetSlotPrefix = TEXT("FleetForMission");

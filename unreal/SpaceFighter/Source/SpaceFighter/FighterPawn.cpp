@@ -1,4 +1,5 @@
 #include "FighterPawn.h"
+#include "PilotRefits.h"
 #include "Comms.h"
 #include "FleetCommand.h"
 #include "FlightCombat.h"
@@ -239,20 +240,25 @@ void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 	}
 }
 
+float AFighterPawn::RefitScale(const TCHAR* Key) const
+{
+	return PilotRefits::Scale(Refits, Key);
+}
+
 void AFighterPawn::ApplyConfig()
 {
 	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
-	MaxSpeed = Cfg.PlayerMaxSpeed;
-	ThrustAcceleration = Cfg.PlayerThrustAcceleration;
-	StrafeAcceleration = Cfg.PlayerStrafeAcceleration;
+	MaxSpeed = Cfg.PlayerMaxSpeed * RefitScale(TEXT("drive"));
+	ThrustAcceleration = Cfg.PlayerThrustAcceleration * RefitScale(TEXT("drive"));
+	StrafeAcceleration = Cfg.PlayerStrafeAcceleration * RefitScale(TEXT("drive"));
 	BoostMultiplier = Cfg.PlayerBoostMultiplier;
 	PassiveDrag = Cfg.PlayerPassiveDrag;
 	BrakeDrag = Cfg.PlayerBrakeDrag;
 	YawRateDeg = Cfg.PlayerYawRateDeg;
-	MaxShield = Cfg.PlayerMaxShield;
-	MaxHull = Cfg.PlayerMaxHull;
-	FireCooldown = Cfg.PlayerFireCooldown;
-	SalvoCooldown = Cfg.PlayerSalvoCooldown;
+	MaxShield = Cfg.PlayerMaxShield * RefitScale(TEXT("shield"));
+	MaxHull = Cfg.PlayerMaxHull * RefitScale(TEXT("hull"));
+	FireCooldown = Cfg.PlayerFireCooldown / RefitScale(TEXT("rate"));
+	SalvoCooldown = Cfg.PlayerSalvoCooldown / RefitScale(TEXT("salvo"));
 	ProjectileSpeed = Cfg.PlayerProjectileSpeed;
 }
 
@@ -878,6 +884,7 @@ void AFighterPawn::FirePrimary()
 		WeaponCue = TEXT("Rocket");
 		RocketAmmo = FMath::Max(0, RocketAmmo - 1);
 	}
+	ShotDamage *= RefitScale(TEXT("damage"));
 
 	FVector ConvPoint;
 	const FVector AimDir = GetAimDirection(&ConvPoint);
@@ -1147,13 +1154,15 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 
 	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
-	if (TimeSinceHit >= Cfg.PlayerShieldRegenDelay && CurrentShield < MaxShield)
+	const float Recharge = RefitScale(TEXT("recharge"));
+	const float RegenDelay = Cfg.PlayerShieldRegenDelay / Recharge;
+	if (TimeSinceHit >= RegenDelay && CurrentShield < MaxShield)
 	{
-		if (TimeSinceHit - Dt < Cfg.PlayerShieldRegenDelay && CurrentShield < MaxShield * 0.75f)
+		if (TimeSinceHit - Dt < RegenDelay && CurrentShield < MaxShield * 0.75f)
 		{
 			UBattleAudio::PlayLocal(GetWorld(), TEXT("Recharge"), 0.14f);
 		}
-		CurrentShield = FMath::Min(MaxShield, CurrentShield + Cfg.PlayerShieldRegenPerSec * Dt);
+		CurrentShield = FMath::Min(MaxShield, CurrentShield + Cfg.PlayerShieldRegenPerSec * Recharge * Dt);
 	}
 
 	EnsureValidTarget();
@@ -1406,7 +1415,7 @@ void AFighterPawn::Tick(float DeltaTime)
     }
 	if (bBoosting)
 	{
-		CurrentBoost = FMath::Max(0.f, CurrentBoost - Cfg.PlayerBoostDrainPerSec * Dt);
+		CurrentBoost = FMath::Max(0.f, CurrentBoost - Cfg.PlayerBoostDrainPerSec / RefitScale(TEXT("boost")) * Dt);
 		TimeSinceBoost = 0.f;
 	}
 	else if (TimeSinceBoost >= Cfg.PlayerBoostRegenDelay && CurrentBoost < MaxBoost)

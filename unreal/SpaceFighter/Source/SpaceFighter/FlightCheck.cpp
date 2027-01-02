@@ -11,6 +11,8 @@
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionMenu.h"
+#include "PilotRefits.h"
+#include "GameConfig.h"
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
 
@@ -725,6 +727,12 @@ void AMissionOneDirector::CheckFlight(float Dt)
             return Fail(TEXT("missing fire or premature victory"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck M%d won at %.1fs, hull=%.0f lowest=%.0f allies=%d jumped=%d kills=%d"),
             CurrentMission, ReviewTimeSum, Player->CurrentHull, LowestHull, GetAliveAlliesCount(), EscapedAllies, Kills);
+        if (CurrentMission < MissionMenu::Count)
+        {
+            if (RefitOffer.Num() != PilotRefits::Choices) return Fail(TEXT("victory offered no refits"));
+            ChooseRefit(CurrentMission % PilotRefits::Choices);
+            if (Refits.FindChecked(CurrentMission + 1).Num() != GetRefits().Num() + 1) return Fail(TEXT("a second choice added a second refit"));
+        }
         // Count surviving non-stationary non-carrier-craft allies (stations and launched fighters do not bloat carry-over).
         int32 MobileSurvivors = 0;
         for (const auto& Ptr : AlliedShips)
@@ -785,8 +793,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
             ReviewTimeSum = 0.f;
             bSawEnemyFire = false;
             const TArray<FName> Expected = Checkpoints.FindChecked(CurrentMission + 1);
+            const TArray<FName> Fitted = Refits.FindChecked(CurrentMission + 1);
             Checkpoints.Reset();
+            Refits.Reset();
             StartMission(CurrentMission + 1);
+            if (GetRefits() != Fitted || Player->Refits != Fitted) return Fail(TEXT("refits did not round-trip"));
             if (ReturningHulls != Expected) return Fail(TEXT("checkpoint did not round-trip"));
             return;
         }
@@ -824,6 +835,10 @@ void AMissionOneDirector::CheckFlight(float Dt)
         ReviewStage = 1;
         ReviewTimeSum = 0.f;
         ClearAllShips();
+        Player->Refits = {TEXT("hull"), TEXT("hull")};
+        Player->ApplyConfig();
+        if (!FMath::IsNearlyEqual(Player->MaxHull, FSpaceGameConfig::Get().PlayerMaxHull * 1.3f)) return Fail(TEXT("refits do not stack"));
+        Player->Refits.Reset(); // The fixtures expect the plain ship.
 
         // Place player cleanly at a safe fixture position and spawn two RS2 powerups right on top to verify pickup collection.
         Player->ResetFlightState(FTransform(FRotator::ZeroRotator, FVector(-20000, 0, 0)));

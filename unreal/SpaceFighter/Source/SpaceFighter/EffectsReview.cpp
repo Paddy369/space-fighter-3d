@@ -359,7 +359,7 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
         {TEXT("01_cutscene.png"), TEXT("M01_Intro"), 1, 2.2f, 0}, {TEXT("02_opening.png"), TEXT("M01_Wave2"), 1, .2f, 1},
         {TEXT("03_hostile.png"), TEXT("M01_Wave2"), 1, 2.6f, 1}, {TEXT("04_admiral.png"), TEXT("M11_Wave3"), 11, 1.8f, 1},
         {TEXT("05_wingman.png"), TEXT("M13_Saved"), 13, 1.5f, 2}, {TEXT("06_voss.png"), TEXT("M17_Armada"), 17, 3.4f, 1},
-        {TEXT("07_debrief.png"), TEXT("M17_Win"), 17, 2.f, 3}
+        {TEXT("07_debrief.png"), TEXT("M12_Win"), 12, 2.f, 3}
     };
     UCommsSubsystem* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>();
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
@@ -373,7 +373,7 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
         StartMission(View.Mission);
         if (View.Scene) SkipIntro();
         if (View.Scene == 2) Player->ToggleCameraStyle();
-        if (View.Scene == 3) EnterEndPhase(EMissionPhase::Victory,TEXT("THE CROWN HAS FALLEN  —  THE WAR IS OVER"),TEXT("Sirius Prime is avenged."));
+        if (View.Scene == 3) EnterEndPhase(EMissionPhase::Victory,TEXT("APOCALYPSE OUTPOST DESTROYED  —  VICTORY"),TEXT("Distress calls are coming in from the survivors."));
         Radio->Clear();
     }
     if (Frame == 24) UCommsSubsystem::Say(GetWorld(),View.Line);

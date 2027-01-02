@@ -13,4 +13,7 @@ class UFleetCheckpoint : public USaveGame
 public:
     UPROPERTY()
     TArray<FName> Hulls;
+
+    UPROPERTY()
+    TArray<FName> Refits; // See PilotRefits.h.
 };
