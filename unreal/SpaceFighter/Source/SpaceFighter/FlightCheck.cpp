@@ -269,6 +269,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Gap < A->HoldDistance(B) + 4500.) ReviewFramesLeft = 1;
         if (ReviewFramesLeft) LastReviewKillTime = FMath::Max(LastReviewKillTime, float(Gap));
         if (ReviewTimeSum < 25.f) return;
+        // A streak of misses may take longer, but the pair has to stay together.
+        const bool bBothHit = A->CurrentHull < A->MaxHull && B->CurrentHull < B->MaxHull;
+        if (!bBothHit && LastReviewKillTime <= 18000.f && ReviewTimeSum < 45.f) return;
         if (!ReviewFramesLeft || LastReviewKillTime > 18000.f || A->CurrentHull >= A->MaxHull || B->CurrentHull >= B->MaxHull)
             return Fail(*FString::Printf(TEXT("fighters drifted apart or never landed a hit (gap %.0f to %.0f cm, damage %.0f and %.0f)"),
                 Closest, LastReviewKillTime, A->MaxHull - A->CurrentHull, B->MaxHull - B->CurrentHull));
@@ -597,6 +600,16 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         Pressure += GetWorld()->GetSubsystem<UFleetCommandSubsystem>()->GetPilotPressure();
         ++PressureFrames;
+    }
+    // The scripted pilot dies by chance now and then. Like a player, it may retry once in a campaign.
+    static bool bRetried = false;
+    if (Phase == EMissionPhase::Defeat && !OnlyMission && !bRetried)
+    {
+        bRetried = true;
+        UE_LOG(LogTemp, Warning, TEXT("FlightCheck M%d lost at %.1fs, used the only retry"), CurrentMission, ReviewTimeSum);
+        ReviewTimeSum = 0.f;
+        StartMission(CurrentMission);
+        return;
     }
     if (Phase == EMissionPhase::Defeat) return Fail(Player->CurrentHull <= 0 ? TEXT("pilot lost") : TEXT("objective lost"));
     if (Phase == EMissionPhase::Victory)

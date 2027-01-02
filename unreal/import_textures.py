@@ -67,14 +67,15 @@ def main():
         else:
             plate = stem.startswith("T_Sky_") or stem == "T_NebulaWisp"
             mask = stem.endswith(("_Clouds", "_Night")) or stem == "T_BlastVolume"
-            clamp = plate or stem in ("T_Saturn_Rings", "T_BlastVolume")
+            face = stem.startswith("T_Comms_")
+            clamp = plate or face or stem in ("T_Saturn_Rings", "T_BlastVolume")
             tex.set_editor_property("address_x", ue.TextureAddress.TA_CLAMP if clamp else ue.TextureAddress.TA_WRAP)
             tex.set_editor_property("address_y", ue.TextureAddress.TA_CLAMP)
             tex.set_editor_property("srgb", not mask)
             tex.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_BC7)
             tex.set_editor_property("mip_gen_settings", ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
             # Angular projections use view vectors, not mesh UV derivatives.
-            tex.set_editor_property("never_stream", plate or stem in ("T_MilkyWay", "T_BlastVolume"))
+            tex.set_editor_property("never_stream", plate or face or stem in ("T_MilkyWay", "T_BlastVolume"))
 
         ASSETS.save_loaded_asset(tex, only_if_is_dirty=False)
         imported += 1

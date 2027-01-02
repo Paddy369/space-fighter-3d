@@ -57,6 +57,13 @@ effects their mechanical attack, airflow and low rumble. See [NASA media
 guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No
 endorsement is implied.
 
+### Radio voices and faces
+
+The radio lines are synthetic speech from [Kokoro v1.0](https://huggingface.co/hexgrad/Kokoro-82M)
+(Apache 2.0), run locally through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT).
+`tools/build_comms.py` adds the radio sound. No real person was recorded or imitated. The five
+faces are original models from `blender/comms_portraits.py`.
+
 ### Freesound
 
 The following effects are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

@@ -3,6 +3,7 @@
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Engine/Texture.h"
 #include "Fonts/CompositeFont.h"
 #include "GlobalRenderResources.h"
 
@@ -180,6 +181,16 @@ namespace FlightDisplay
             Quad({X,Y},{X+Width,Y},{X+Width,Y+Height},{X,Y+Height},Left,Right);
         }
 
+        // One cell of a sheet. Shapes queued so far stay underneath it.
+        void Picture(UTexture* Sheet, float X, float Y, float Width, float Height, FVector2D UV, FVector2D Size, FLinearColor Tint)
+        {
+            Flush();
+            if (!Sheet || !Sheet->GetResource()) return;
+            FCanvasTileItem Tile(FVector2D(X,Y)*Scale,Sheet->GetResource(),FVector2D(Width,Height)*Scale,UV,UV+Size,Tint);
+            Tile.BlendMode = SE_BLEND_Translucent;
+            Canvas.DrawItem(Tile);
+        }
+
         void Box(float X, float Y, float Width, float Height, FLinearColor Color)
         {
             Fade(X,Y,Width,Height,Color,Color);
@@ -263,6 +274,7 @@ namespace FlightDisplay
         }
     };
 
+    void DrawComms(FDisplay& D, const UWorld& World, FVector2D At);
     void DrawContacts(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC);
     void DrawGoalMarkers(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const AMissionOneDirector& Mission);
     void DrawFloats(FDisplay& D, APlayerController& PC, const AMissionOneDirector& Mission);

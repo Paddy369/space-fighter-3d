@@ -1,5 +1,6 @@
 #include "MissionOneDirector.h"
 
+#include "Comms.h"
 #include "AIShip.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -295,6 +296,46 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
         ReviewStage = 2;
         ReviewFramesLeft = 6;
     }
+}
+
+// The face cam in a cutscene, in both flight views and on the debrief.
+void AMissionOneDirector::UpdateCommsReview(float Dt)
+{
+    struct FShotView { const TCHAR* Name; const TCHAR* Line; int32 Mission; float Time; int32 Scene; };
+    static const FShotView Views[] = {
+        {TEXT("01_cutscene.png"), TEXT("M01_Intro"), 1, 2.2f, 0}, {TEXT("02_opening.png"), TEXT("M01_Wave2"), 1, .2f, 1},
+        {TEXT("03_hostile.png"), TEXT("M01_Wave2"), 1, 2.6f, 1}, {TEXT("04_admiral.png"), TEXT("M11_Wave3"), 11, 1.8f, 1},
+        {TEXT("05_wingman.png"), TEXT("M13_Saved"), 13, 1.5f, 2}, {TEXT("06_voss.png"), TEXT("M17_Armada"), 17, 3.4f, 1},
+        {TEXT("07_debrief.png"), TEXT("M17_Win"), 17, 2.f, 3}
+    };
+    UCommsSubsystem* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>();
+    AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
+    if (ReviewStep >= UE_ARRAY_COUNT(Views) || !Radio || !Player) return FinishSelfReview();
+    const FShotView& View = Views[ReviewStep];
+    ReviewTimeSum += Dt;
+    ReviewFrameCount++;
+    const int32 Frame = ReviewFramesLeft++;
+    if (Frame == 0)
+    {
+        StartMission(View.Mission);
+        if (View.Scene) SkipIntro();
+        if (View.Scene == 2) Player->ToggleCameraStyle();
+        if (View.Scene == 3) EnterEndPhase(EMissionPhase::Victory,TEXT("THE CROWN HAS FALLEN  —  THE WAR IS OVER"),TEXT("Sirius Prime is avenged."));
+        Radio->Clear();
+    }
+    if (Frame == 24) UCommsSubsystem::Say(GetWorld(),View.Line);
+    UCommsSubsystem::FView Now;
+    if (Radio->GetView(Now) && Now.Time >= View.Time && ReviewStage == 0)
+    {
+        RecordReviewShotTelemetry(View.Name,TEXT("Comms"));
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / View.Name,true,false);
+        ReviewStage = Frame;
+    }
+    if (Frame > 400 && ReviewStage == 0) return FinishSelfReview();
+    if (ReviewStage == 0 || Frame < ReviewStage + 6) return;
+    if (View.Scene == 2) Player->ToggleCameraStyle();
+    ReviewStage = ReviewFramesLeft = 0;
+    ++ReviewStep;
 }
 
 // Exercise the real pause state, warning projection and mission end panels.

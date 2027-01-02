@@ -1,4 +1,7 @@
-"""Import the mastered samples from build/audio/ into /Game/Audio/."""
+"""Import the mastered samples from build/audio/ and the radio lines from build/voice/.
+
+SF_AUDIO limits the run to one cue, or to the radio lines with SF_AUDIO=voice.
+"""
 
 import os
 from pathlib import Path
@@ -7,6 +10,7 @@ import unreal as ue
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "build" / "audio"
+VOICE_DIR = ROOT / "build" / "voice"
 DEST = "/Game/Audio"
 COUNT = 78
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
@@ -72,14 +76,19 @@ def main():
 
     if cue := os.getenv("SF_AUDIO"):
         wavs = [wav for wav in wavs if wav.stem == cue]
-        if not wavs:
+        if not wavs and cue != "voice":
             raise ValueError(f"Unknown audio cue {cue}")
 
+    voice = os.getenv("SF_AUDIO", "voice") == "voice"
+    lines = sorted(VOICE_DIR.glob("VO_*.wav")) if voice else []
+    if voice and not lines and os.getenv("SF_AUDIO"):
+        raise RuntimeError(f"No radio lines in {VOICE_DIR}. Run tools/build_comms.py first.")
+
     tasks = []
-    for wav in wavs:
+    for wav in wavs + lines:
         task = ue.AssetImportTask()
         task.filename = str(wav)
-        task.destination_path = DEST
+        task.destination_path = f"{DEST}/Voice" if wav in lines else DEST
         task.destination_name = wav.stem
         task.automated = True
         task.replace_existing = True
@@ -108,7 +117,16 @@ def main():
             raise RuntimeError(f"Failed to save {asset_path}")
         imported += 1
 
-    ue.log(f"Imported {imported} SpaceFighter audio assets")
+    for wav in lines:
+        asset = ASSETS.load_asset(f"{DEST}/Voice/{wav.stem}")
+        if not isinstance(asset, ue.SoundWave):
+            raise RuntimeError(f"Failed to import {wav.stem}")
+        asset.set_editor_property("sound_submix_object", buses["Voice"])
+        asset.set_sound_asset_compression_type(ue.SoundAssetCompressionType.BINK_AUDIO)
+        if not ASSETS.save_loaded_asset(asset, only_if_is_dirty=False):
+            raise RuntimeError(f"Failed to save {wav.stem}")
+
+    ue.log(f"Imported {imported} SpaceFighter audio assets and {len(lines)} radio lines")
 
 
 if __name__ == "__main__":

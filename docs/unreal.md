@@ -54,6 +54,10 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   far ones arrive late. Every sound runs through the `Battle`, `Cockpit`, `Music` or `Voice`
   submix in `/Game/Audio/Mix` into one limited master. `Sting` plays a musical accent on the beat. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
+- `UCommsSubsystem` — voiced radio messages with a face cam. `Say` queues a story line,
+  `Chatter` plays one only on a free channel. `CommsPanel.cpp` draws the speaker, whose mouth
+  follows `CommsTiming.inl`. The lines are in `CommsScript.h`, and the director speaks
+  `M<mission>_<moment>` through `Story`.
 - `AFighterPawn` — 2.5D fighter with vertical dodging, pitch and turn
   banking, height-aware mouse aiming, `A`/`D` slides, `W`/`S` thrust/brake,
   the `X` loop reversal, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
@@ -132,6 +136,10 @@ build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -f
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
 python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 78 SpaceFighter audio assets"
+# Radio: voices and mouth shapes, then faces, then the import. Needed only after editing CommsScript.h or the faces.
+python3 tools/build_comms.py path/to/kokoro
+SF_PYTHONPATH=path/to/scikit-image blender -b --factory-startup --python-exit-code 1 --python blender/comms_portraits.py
+python3 tools/run_unreal.py unreal/import_audio.py --env SF_AUDIO=voice --log build/ue-voice.log --expect "radio lines"
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 22 SpaceFighter materials"
 # After editing one .ush file only: swap its code without rebuilding the graphs.
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --env SF_REFRESH_SHADERS=Capital --log build/ue-mats.log --expect "Refreshed shaders: Capital"
@@ -285,6 +293,7 @@ The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
+The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio, instrument and effects captures use a
@@ -345,6 +354,8 @@ folder is ignored by Git.
   to capture the stereo output in `build/review/mix/combat.wav` and check for
   clipping or silence. The offline mixer uses a fixed 30 Hz clock. Omit
   `--audio` to measure real frame times.
+- **`/Game/Audio/Voice/`** contains one 24 kHz clip per line of `CommsScript.h`. They follow
+  Voice Volume and lower the music while someone speaks.
 - **`/Game/Maps/MissionOne`** — default startup map (`MissionOneGameMode`).
   Stages `ASpaceEnvironment`, `AMissionOneDirector`, unbound
   `PostProcessVolume` (locked exposure + bloom + subtle vignette), orbital

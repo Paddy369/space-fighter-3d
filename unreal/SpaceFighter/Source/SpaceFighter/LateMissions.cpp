@@ -355,6 +355,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
             SpawnTugs(3, TEXT("Breacher Tug"), FVector(16000, 66000, 0), Lantern);
             WarpGroup(Theirs, {TEXT("hornet"), TEXT("hornet"), TEXT("dart"), TEXT("dart")}, FVector(20000, 58000, 0), Lantern);
             Announce(TEXT("BREACHER TUGS  —  EAST"), TEXT("Three tugs are running for the station. Destroy them before they dock."));
+            Story(TEXT("Tugs"));
         });
         After(40.f, [this]
         {
@@ -376,6 +377,12 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
         {
             WarpGroup(Theirs, {TEXT("anvil"), TEXT("bastion"), TEXT("anvil"), TEXT("corsair"), TEXT("corsair")}, FVector(58000, -14000, 0), Lantern);
             Announce(TEXT("THEY ARE THROWING EVERYTHING AT US"), TEXT("A Bastion leads the last assault. The relief fleet is close."));
+        });
+        After(104.f, [this]
+        {
+            // Captain Voss refuses the order, and part of the attack leaves with her.
+            Story(TEXT("Voss"), 0.f);
+            WithdrawEscorts(4);
         });
         Announce(TEXT("LAST LIGHT"), TEXT("Attacks will come from every side. Keep the station alive until relief arrives."),
                  TEXT("Protect Lantern Station until the relief fleet arrives"));
@@ -492,6 +499,7 @@ void AMissionOneDirector::OnBeaconTaken(int32 Index)
     else WarpGroup(Ours, {TEXT("sickle"), TEXT("manta"), TEXT("sickle"), TEXT("nautilus")}, Beacon.Where, Front);
     CallReserve(2, Beacon.Where + FVector(-9000, 0, 0), Front);
     Announce(FString::Printf(TEXT("BEACON %s IS OURS  —  %d / 3"), *Beacon.Name, Held), TEXT("Katuri reinforcements are coming through."));
+    if (Held == 1) Story(TEXT("Beacon"));
     if (Held == 2)
     {
         Phase = EMissionPhase::CombatWave2;
@@ -578,6 +586,8 @@ void AMissionOneDirector::UpdateRescue(float Dt)
         ObjectiveStations.Remove(Ref);
         ASpaceEffectActor::SpawnShieldRipple(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Ours), 5.f);
         Announce(Ship->DisplayName.ToUpper() + TEXT("  —  DRIVES ONLINE"), TEXT("They are back in the fight and joining your fleet."));
+        if (!bFlagD) Story(TEXT("Saved"));
+        bFlagD = true;
         ResolveGoal(Goal->Id, true);
     }
     for (const FMissionGoal& Goal : Goals) Saved += Goal.State == EGoalState::Done && Goal.Id != "hangar";
@@ -603,6 +613,7 @@ void AMissionOneDirector::UpdateRescue(float Dt)
         if (Carrier.Num() > 1) { Marks.Init(Carrier[1], 1); Goal.Ship = Carrier[1]; Goal.bMark = true; }
         Announce(TEXT("HUNTER CARRIER"), TEXT("The Haven that sent them is here. Sink it fast and its second squadron never launches."),
                  TEXT("Destroy the hunter carrier group"));
+        Story(TEXT("Carrier"), 1.5f);
         return;
     }
     if (Act == 1)
@@ -658,6 +669,7 @@ void AMissionOneDirector::UpdateBeacons(float Dt)
             WarpGroup(Theirs, {TEXT("lancer"), TEXT("haven"), TEXT("lancer"), TEXT("bulwark"), TEXT("twinboom"), TEXT("hornet"), TEXT("hornet"), TEXT("twinboom"), TEXT("hornet")}, FVector(96000, -12000, 0), BeaconSites[2]);
             CallReserve(4, BeaconSites[2] + FVector(-12000, 0, 0), FVector(96000, 0, 0));
             Announce(TEXT("THE NETWORK IS OURS"), TEXT("Command is sending a carrier group to take it back. Meet them at Gamma."));
+            Story(TEXT("Counter"));
         });
     }
     if (Act == 2 && GetAliveHostilesCount() == 0)
@@ -714,6 +726,7 @@ void AMissionOneDirector::UpdateHunt(float Dt, bool bEscaped)
         WarpGroup(Theirs, {TEXT("bulwark"), TEXT("lancer"), TEXT("bulwark"), TEXT("dart"), TEXT("dart"), TEXT("dart")}, Stop + FVector(-11000, -6000, 0), BaseLocation);
         CallReserve(3, FVector(-30000, 20000, 0), Stop);
         Announce(TEXT("THE SOVEREIGN JUMPED"), TEXT("Short hop, due east. Fresh tenders and escorts are forming up around it."));
+        Story(TEXT("Jump"), .1f);
     }
     else
     {
@@ -723,6 +736,7 @@ void AMissionOneDirector::UpdateHunt(float Dt, bool bEscaped)
         if (FMissionGoal* Goal = FindGoal("sovereign")) Goal->TimeLeft = 100.f;
         Announce(TEXT("WOLFPACK IN POSITION"), TEXT("Our ambush wing guessed right. Finish the flagship before its long-range drive is charged."),
                  TEXT("Destroy the TFS Sovereign before it escapes"));
+        Story(TEXT("Wolfpack"));
     }
 }
 
@@ -772,6 +786,7 @@ void AMissionOneDirector::UpdateLastStand(float Dt, bool bReliefDue)
         if (Command.Num() > 2) { Goal.Ship = Command[2]; Goal.bMark = true; Marks.Init(Command[2], 1); }
         Announce(TEXT("RELIEF FLEET ON STATION"), TEXT("You held. Now break their command group before it can withdraw."),
                  TEXT("Counterattack: destroy the command group"));
+        Story(TEXT("Relief"));
         return;
     }
     if (!Marks.Num() || !Marks[0].IsValid() || Marks[0]->bDestroyed) ResolveGoal("command", true);
@@ -797,6 +812,7 @@ void AMissionOneDirector::UpdateCrown(float Dt)
             WarpGroup(Ours, {TEXT("sickle"), TEXT("manta"), TEXT("calyx"), TEXT("sickle"), TEXT("talon"), TEXT("sickle"), TEXT("talon")}, FVector(34000, -88000, 0), Crown);
             WarpGroup(Theirs, {TEXT("lancer"), TEXT("bastion"), TEXT("lancer"), TEXT("bulwark"), TEXT("twinboom"), TEXT("bulwark")}, FVector(84000, 34000, 0), BaseLocation);
             Announce(TEXT("FIRST PYLON DOWN"), TEXT("Our second fleet is striking from the west. Terran reserves are answering."));
+            Story(TEXT("Pylon"));
         }
         else if (Act == 2)
         {
@@ -814,6 +830,7 @@ void AMissionOneDirector::UpdateCrown(float Dt)
             StationGroupLabel = TEXT("CROWN FORTRESS");
             if (FMissionGoal* Goal = FindGoal("crown")) Goal->bMark = true;
             Announce(TEXT("THE CROWN IS EXPOSED"), TEXT("The shield is gone. All ships, bring down the fortress!"), TEXT("Destroy the Crown Fortress"));
+            Story(TEXT("Exposed"));
         }
     }
     if (FMissionGoal* Tugs = FindGoal("tugs"))
@@ -848,12 +865,30 @@ void AMissionOneDirector::UpdateCrown(float Dt)
             CallReserve(6, FVector(10000, 30000, 0), FVector(104000, 16000, 0));
             Announce(TEXT("THE LAST ARMADA"), TEXT("Everything they have left is coming through. So is everything we have."),
                      TEXT("Destroy the last Terran armada"));
+            After(9.f, [this]
+            {
+                Story(TEXT("Armada"), 0.f);
+                After(5.f, [this]{ WithdrawEscorts(5); });
+            });
         });
     }
     if (Act == 5)
     {
         if (bFallen) ResolveGoal("heir", true);
         if (GetAliveHostilesCount() == 0) WinLateMission(TEXT("THE CROWN HAS FALLEN  —  THE WAR IS OVER"));
+    }
+}
+
+// Small Terran ships break off and jump away.
+void AMissionOneDirector::WithdrawEscorts(int32 Number)
+{
+    for (const auto& Foe : HostileShips)
+    {
+        if (Number <= 0) return;
+        if (!Foe.IsValid() || Foe->bDestroyed || Foe->bEscaped || Foe->bArriving || Foe->bIsTransport || Foe->IsStationary()
+            || Foe->GetShipLengthCm() > 4000.f) continue;
+        Foe->TriggerWarpOut();
+        --Number;
     }
 }
 

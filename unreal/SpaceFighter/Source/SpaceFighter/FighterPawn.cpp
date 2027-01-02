@@ -1,4 +1,5 @@
 #include "FighterPawn.h"
+#include "Comms.h"
 #include "FlightCombat.h"
 
 #include "AIShip.h"
@@ -499,6 +500,8 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
         CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
 		ASpaceEffectActor::SpawnHitSpark(GetWorld(), GetActorLocation(), FLinearColor(1.0f, 0.46f, 0.20f), 1.6f);
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("HullHit"), 0.33f, 0.1f);
+		if (CurrentHull > 0.f && CurrentHull < MaxHull * .3f)
+			UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_LowHull"), TEXT("Any_LowHullB")}, 45.f);
 	}
 
 	if (CurrentHull <= 0.f)

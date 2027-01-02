@@ -183,6 +183,8 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	void Story(const TCHAR* Moment, float Delay = .5f) const; // Speaks M<mission>_<Moment> from CommsScript.h.
+	EMissionPhase StoryPhase = EMissionPhase::IntroCutscene;
 	void CloseMissionMenu(bool bLaunch);
 	TArray<FFloatText> Floats;
 	static constexpr float ChainSeconds = 4.f;
@@ -312,6 +314,7 @@ private:
 	void UpdateLastStand(float Dt, bool bReliefDue);
 	void UpdateCrown(float Dt);
 	void WinLateMission(const FString& Title);
+	void WithdrawEscorts(int32 Number);
 	float GoalGrade() const;
 	TArray<FMissionGoal> Goals;
 	TArray<FWarpBeacon> Beacons;
@@ -338,6 +341,7 @@ private:
 	void UpdateSelfReviewCampaign(float Dt);
 	void UpdateEffectsReview(float Dt);
 	void UpdateProjectileReview(float Dt);
+	void UpdateCommsReview(float Dt);
 	void UpdateInstrumentReview(float Dt);
 	void UpdateFleetReview(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);

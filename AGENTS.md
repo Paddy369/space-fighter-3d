@@ -54,14 +54,17 @@ Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
 Review `core`, `fleet` and the fifteen `campaign` captures through M17. Run
 `python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 78 PCM sounds including
-six loops. Keep music layers synchronized at zero gain and persist Music Volume
+six loops, apart from the radio lines in `Audio/Voice`. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
-The mouse alone owns yaw and aim. Keep `A`/`D` as pure slides, and chase climbs driven by `GetNosePitch`. Add
+The mouse alone owns yaw and aim. Keep `A`/`D` as pure slides, and chase climbs driven by `GetNosePitch`. A `flight` campaign
+may retry one lost mission. It logs `used the only retry`, and a second loss fails. Add
 `-FlightFixtures` to a `flight` run to skip the campaign and test only the controls and AI fixtures.
 Keep horizontal navigation independent of E/Q evasion (E/Q holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling, the held-altitude control hit and the head-on duel.
 `CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
+`Comms.h/.cpp` plays the radio messages in `CommsScript.h` and `CommsPanel.cpp` draws the face cam. After editing a
+line, run `tools/build_comms.py` and import with `SF_AUDIO=voice`. Check it with the `comms` suite.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±45 m, `FormationAltitude` ±30 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
 batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in

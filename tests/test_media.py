@@ -150,6 +150,39 @@ class SpaceMediaTests(unittest.TestCase):
                         self.assertEqual(sha256(path.read_bytes()).hexdigest(), digest)
 
 
+class CommsTests(unittest.TestCase):
+    def setUp(self):
+        source = CONTENT.parent / "Source/SpaceFighter"
+        text = (source / "CommsScript.h").read_text()
+        self.lines = re.findall(r'\{TEXT\("(\w+)"\), ESpeaker::(\w+), TEXT\("([^"]+)"\)\}', text)
+        self.timing = {name: (float(length), mouth) for name, length, mouth in
+                       re.findall(r'\{TEXT\("(\w+)"\), ([\d.]+)f, TEXT\("(\d+)"\)\}', (source / "CommsTiming.inl").read_text())}
+        self.calls = "".join((source / f"{name}.cpp").read_text() for name in
+                             ("MissionOneDirector", "LateMissions", "FighterPawn"))
+
+    def test_every_line_has_a_voice_a_face_and_matching_lips(self):
+        ids = [line[0] for line in self.lines]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(set(ids), set(self.timing))
+        self.assertEqual(set(ids), {path.stem[3:] for path in (CONTENT / "Audio/Voice").glob("*.uasset")})
+        for name, speaker, text in self.lines:
+            with self.subTest(line=name):
+                length, mouth = self.timing[name]
+                self.assertAlmostEqual(len(mouth) / 20, length, delta=.06)
+                self.assertLessEqual(len(text), 116, "subtitle does not fit the panel")
+                self.assertTrue((CONTENT / f"Textures/T_Comms_{speaker}.uasset").exists())
+
+    def test_every_line_is_used(self):
+        moments = set(re.findall(r'Story\(TEXT\("(\w+)"\)', self.calls))
+        direct = set(re.findall(r'TEXT\("(Any_\w+)"\)', self.calls))
+        for name, _, _ in self.lines:
+            with self.subTest(line=name):
+                self.assertTrue(name in direct or name.split("_")[1] in moments)
+        for mission in range(1, 18):
+            for moment in ("Intro", "Win"):
+                self.assertIn(f"M{mission:02d}_{moment}", self.timing)
+
+
 class AudioTests(unittest.TestCase):
     def test_game_bank(self):
         names = {path.stem for path in (CONTENT / "Audio").glob("*.uasset")}

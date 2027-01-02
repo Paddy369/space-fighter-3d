@@ -46,5 +46,5 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 
 - Shots are crisp and clean, and each weapon keeps its own look.
 - Only a dying vessel moves in slow motion, never the whole battle.
-- Story missions get voiced radio messages with a futuristic face-cam overlay. Enemy
-  commanders speak too. Generated voices are fine, and the faces are invented.
+- Every mission has voiced radio messages with a face cam. Enemy commanders speak too. Captain
+  Voss slowly turns against Admiral Kane, and her ships leave M16 and M17. Voices are generated and faces invented.

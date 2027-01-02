@@ -635,6 +635,9 @@ void ASpaceFighterHUD::DrawHUD()
     else if (Mission && Mission->IsCutsceneActive())
     {
         FlightDisplay::Briefing(Display,*Mission);
+        const bool bIntro = Mission->Phase == EMissionPhase::IntroCutscene;
+        const float Bar = FMath::Max(88.f,Display.H*.094f);
+        FlightDisplay::DrawComms(Display,*GetWorld(),{34,Display.H-Bar-(bIntro ? 0 : 108)-182});
         LastWaveTitle.Empty();
     }
     else if (AFighterPawn* Pawn = Cast<AFighterPawn>(GetOwningPawn()))
@@ -679,6 +682,7 @@ void ASpaceFighterHUD::DrawHUD()
             FlightDisplay::RangePanel(Display,*Pawn);
         }
         FlightDisplay::DrawInstruments(Display,*Pawn,Mission);
+        FlightDisplay::DrawComms(Display,*GetWorld(),{26,Display.H-378});
     }
     if (Menu && Menu->IsFpsCounterEnabled())
     {

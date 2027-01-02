@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "Comms.h"
 #include "FleetCheckpoint.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
@@ -577,6 +578,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	ClearAllShips();
 	ResetScript();
+	if (auto* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>()) Radio->Clear();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Count);
 	MissionTitle = MissionMenu::Missions[CurrentMission - 1].Name;
 	RestoreFleet();
@@ -600,6 +602,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	MaxSuppliesLost = 6;
 	StationGroupLabel.Empty();
 	bFinaleActive = false;
+	StoryPhase = EMissionPhase::IntroCutscene;
+	Story(TEXT("Intro"), 1.2f);
 	bFlagA = bFlagB = bFlagC = bFlagD = bReinforcementsReady = false;
 	bAllEscapedNotice = bAlmostClearShown = false;
 
@@ -2781,6 +2785,9 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
 	}
 	Phase = EndPhase;
 	PhaseTime = 0.f;
+	if (auto* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>()) Radio->Clear();
+	if (EndPhase == EMissionPhase::Victory) Story(TEXT("Win"), 1.1f);
+	else UCommsSubsystem::Say(GetWorld(), TEXT("Any_Defeat"), 1.3f);
 	CaptionTitle = Title;
 	CaptionBody = Body;
 	TMap<FName,int32> Roster;
@@ -2851,7 +2858,11 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 		Kills++;
 		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 		const bool bCapital = Ship->bIsCarrier || Ship->IsStationary() || Ship->GetShipLengthCm() > 6000.f;
-		if (bCapital) UBattleAudio::Sting(GetWorld(), TEXT("StingCapital"));
+		if (bCapital)
+		{
+			UBattleAudio::Sting(GetWorld(), TEXT("StingCapital"));
+			UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Capital"), TEXT("Any_CapitalB"), TEXT("Any_CapitalC")}, 40.f);
+		}
 		const bool bPlayerCredit = Ship->WasCreditedToPlayer(Now);
 		if (bPlayerCredit)
 		{
@@ -2877,6 +2888,11 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 	{
 		SuppliesLost++;
 	}
+}
+
+void AMissionOneDirector::Story(const TCHAR* Moment, float Delay) const
+{
+	UCommsSubsystem::Say(GetWorld(), FString::Printf(TEXT("M%02d_%s"), CurrentMission, Moment), Delay);
 }
 
 void AMissionOneDirector::AddFloat(const FVector& Where, const FString& Text, FLinearColor Hue)
@@ -3128,6 +3144,11 @@ void AMissionOneDirector::UpdateSelfReview(float Dt)
 	if (ReviewSuite == TEXT("projectiles"))
 	{
 		UpdateProjectileReview(Dt);
+		return;
+	}
+	if (ReviewSuite == TEXT("comms"))
+	{
+		UpdateCommsReview(Dt);
 		return;
 	}
 	if (ReviewSuite == TEXT("campaign"))
@@ -3833,6 +3854,14 @@ void AMissionOneDirector::Tick(float DeltaTime)
 			RestartMission();
 			return;
 		}
+	}
+
+	if (Phase != StoryPhase)
+	{
+		StoryPhase = Phase;
+		if (Phase == EMissionPhase::CombatWave1) Story(TEXT("Wave1"), .6f);
+		if (Phase == EMissionPhase::CombatWave2) Story(TEXT("Wave2"), .6f);
+		if (Phase == EMissionPhase::CombatWave3) Story(TEXT("Wave3"), .6f);
 	}
 
 	switch (Phase)
