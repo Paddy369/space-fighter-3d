@@ -1,5 +1,6 @@
 #include "MissionMenu.h"
 
+#include "BattleAudio.h"
 #include "SafeSave.h"
 #include "FighterPawn.h"
 #include "FleetCheckpoint.h"
@@ -18,6 +19,7 @@ void AMissionOneDirector::OpenMissionMenu()
     GetEndlessRecord();
     LoadBattle();
     bBattleSetup = false;
+    MenuPage = MissionMenu::EPage::Map;
     LoadRecord();
     SavedMissions.Reset();
     SavedRosterLabels.Reset();
@@ -74,6 +76,7 @@ FString AMissionOneDirector::GetMissionRosterSummary(int32 Number) const
 
 void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
 {
+    ShowMenuPage(MissionMenu::EPage::Map);
     bLaunched = bLaunch;
     const int32 Selection = MissionSelection;
     MissionSelection = 0;
@@ -111,6 +114,18 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);
+    constexpr int32 Pages = int32(EPage::Count);
+    int32 Page = int32(MenuPage) + int32(Pressed(EKeys::Tab) || PC.WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder)) -
+        int32(PC.WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder));
+    for (int32 I = 0; Click && I < Pages; ++I) if (Tab(I).IsInside(MenuCursor)) Page = I;
+    if (Page != int32(MenuPage))
+    {
+        bBattleSetup = false;
+        ShowMenuPage(EPage((Page + Pages) % Pages));
+        UBattleAudio::PlayLocal(GetWorld(), TEXT("UITick"), .34f);
+        return;
+    }
+    if (MenuPage == EPage::Ships && !bMissionKey && UpdateArchive(PC)) return;
     if (MissionSelection == Custom && !bMissionKey && UpdateBattleSetup(PC)) return;
     bBattleSetup = false;
     if (Menu)
@@ -129,6 +144,7 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     {
         if (Click && OpenOptions.IsInside(MenuCursor))
         {
+            ShowMenuPage(EPage::Map);
             MissionSelection = 0;
             if (Menu) Menu->OpenPauseMenu(EPauseMenuTab::Options);
             return;

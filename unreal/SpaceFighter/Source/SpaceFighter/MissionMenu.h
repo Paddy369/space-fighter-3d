@@ -94,6 +94,11 @@ namespace MissionMenu
         const float Top = ListTop + (Number-1)*RowHeight + (Number > Count ? ListGap : 0.f);
         return FBox2D({-740,Top},{-300,Top+RowHeight-3});
     }
+    // The pages of the chooser. Add one before Count, with its name in PageNames.
+    enum class EPage : uint8 { Map, Ships, Count };
+    inline constexpr const TCHAR* PageNames[] = {TEXT("WAR MAP"), TEXT("SHIPS")};
+    static_assert(UE_ARRAY_COUNT(PageNames) == int32(EPage::Count));
+    inline FBox2D Tab(int32 Index) { return FBox2D({-276 + Index*124.,-414}, {-160 + Index*124.,-362}); }
     inline const FBox2D Map({-276,-338},{740,62});
     inline const FBox2D Hull({-740,318},{-300,380});
     inline const FBox2D Launch({414,312},{740,380});

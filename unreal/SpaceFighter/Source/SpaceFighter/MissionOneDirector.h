@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "FlightSchool.h"
+#include "MissionMenu.h"
+#include "ShipArchive.h"
 #include "ShipCatalog.h"
 #include "SpacePowerup.h"
 #include "MissionOneDirector.generated.h"
@@ -49,6 +51,8 @@ struct FWarpBeacon
 	bool bOurs = false;
 	bool bContested = false;
 };
+
+namespace FlightDisplay { class FDisplay; }
 
 UCLASS()
 class SPACEFIGHTER_API AMissionOneDirector : public AActor
@@ -171,6 +175,8 @@ public:
 	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
 	bool IsOpeningMenu() const { return bOpeningMenu; }
 	int32 GetMissionSelection() const { return MissionSelection; }
+	MissionMenu::EPage GetMenuPage() const { return MenuPage; }
+	void DrawArchive(FlightDisplay::FDisplay& D, FVector2D Centre, FVector2D Mouse) const;
 	FVector2D GetMenuCursor() const { return MenuCursor; }
 	bool HasMissionSave(int32 Number) const { return SavedMissions.Contains(Number); }
 	FString GetMissionRosterSummary(int32 Number) const;
@@ -356,6 +362,16 @@ private:
 	TObjectPtr<class UCustomBattleSetup> Battle;
 	bool bBattleSetup = false;
 	int32 BattleRow = 0;
+
+	// Ship archive (ShipArchive.cpp), a page of the mission chooser.
+	void ShowMenuPage(MissionMenu::EPage Page);
+	bool UpdateArchive(APlayerController& PC);
+	void PoseArchive(float Dt);
+	MissionMenu::EPage MenuPage = MissionMenu::EPage::Map;
+	ShipArchive::FState Archive;
+	bool bTurningShip = false;
+	UPROPERTY()
+	TObjectPtr<class AStaticMeshActor> ArchiveShip;
 
 	// Flight school (FlightSchool.cpp)
 	FlightSchool::FState School;

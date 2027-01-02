@@ -464,7 +464,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
         TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png"),
-        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_school.png"), TEXT("14_school_wing.png"), TEXT("15_battle_setup.png"), TEXT("16_battle.png")
+        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_school.png"), TEXT("14_school_wing.png"), TEXT("15_battle_setup.png"), TEXT("16_battle.png"), TEXT("17_archive.png"), TEXT("18_archive_station.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -605,8 +605,16 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         CloseMissionMenu(true);
         SkipIntro();
     }
+    if (Frame == 962 || Frame == 1002)
+    {
+        if (!MissionSelection) OpenMissionMenu();
+        ShowMenuPage(MissionMenu::EPage::Ships);
+        Archive.Index = Frame == 962 ? 6 : 27;
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(Frame == 1002, Frame == 1002);
+    }
+    if (MenuPage == MissionMenu::EPage::Ships) PoseArchive(Dt);
     if (Frame > 530 && Frame < 961 && !MissionSelection && Frame != 610) UpdateCombat(Dt);
-    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,600,690,708,960};
+    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,600,690,708,960,1000,1040};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

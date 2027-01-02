@@ -283,12 +283,21 @@ void FlightDisplay::MissionChooser(FDisplay& D, const AMissionOneDirector& M)
     using namespace MissionMenu;
     const FVector2D Centre(D.W*.5f, D.H*.5f), Mouse = M.GetMenuCursor();
     const float X = Centre.X, Y = Centre.Y;
-    D.Box(0, 0, D.W, D.H, Alpha(Ink,.54f));
-    D.Fade(X-764, Y-428, 1528, 856, Alpha(Panel,.99f), Alpha(Ink,.94f));
+    const bool bShips = M.GetMenuPage() == EPage::Ships;
+    if (!bShips) D.Box(0, 0, D.W, D.H, Alpha(Ink,.54f));
+    D.Fade(X-764, Y-428, 1528, bShips ? 78 : 856, Alpha(Panel,bShips ? .95f : .99f), Alpha(bShips ? Panel : Ink, bShips ? .95f : .94f));
     D.Fade(X-764, Y-428, 1528, 2, Cyan, Alpha(Cyan,.12f));
     Emblem(D, {X-712,Y-386}, 25, Cyan);
-    D.Label(FString::Printf(TEXT("KATURI EMPIRE    /    KFS VENGEANCE    /    %d MISSIONS"), Count), X-666, Y-407, 15, Cyan);
-    D.Title(TEXT("WAR MAP"), X-668, Y-378, 30, Ice);
+    D.Label(TEXT("KATURI EMPIRE    /    KFS VENGEANCE"), X-666, Y-407, 15, Cyan);
+    D.Title(PageNames[int32(M.GetMenuPage())], X-668, Y-378, 30, Ice);
+    for (int32 I = 0; I < int32(EPage::Count); ++I)
+    {
+        const FBox2D Box = Tab(I);
+        const bool bActive = I == int32(M.GetMenuPage()), bHot = Box.IsInside(Mouse);
+        D.Box(X+Box.Min.X, Y+Box.Min.Y, Box.GetSize().X, Box.GetSize().Y, Alpha(bActive ? Cyan : Track, bActive ? .24f : bHot ? .95f : .6f));
+        D.Box(X+Box.Min.X, Y+Box.Max.Y-3, Box.GetSize().X, 3, Alpha(Cyan, bActive ? 1.f : .25f));
+        D.Title(PageNames[I], X+Box.GetCenter().X, Y+Box.GetCenter().Y, 17, bActive || bHot ? Ice : Muted, EAlign::Center, 104);
+    }
 
     const FBox2D& Level = MissionMenu::Difficulty;
     const bool bLevelHot = Level.IsInside(Mouse);
@@ -305,6 +314,11 @@ void FlightDisplay::MissionChooser(FDisplay& D, const AMissionOneDirector& M)
     }
     else Button(D, Centre, Back, Gamepad::IsActive() ? TEXT("B    BACK") : TEXT("M    BACK"), Cyan, Mouse);
 
+    if (bShips)
+    {
+        M.DrawArchive(D, Centre, Mouse);
+        return DrawMenuCursor(D, Centre, Mouse);
+    }
     DrawList(D, M, Centre, Mouse);
     DrawMap(D, M, Centre, Mouse);
     DrawOrders(D, M, Centre, Mouse);
@@ -312,7 +326,8 @@ void FlightDisplay::MissionChooser(FDisplay& D, const AMissionOneDirector& M)
 
     if (M.GetBattleRow() != INDEX_NONE) D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Change the setup") :
         TEXT("UP / DOWN   Row        LEFT / RIGHT   Change        CLICK   Pick a sector on the map"), X-740, Y+406, 16, Muted);
-    else D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse / Difficulty") : TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty        CLICK   Select on the map"), X-740, Y+406, 16, Muted);
+    else D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse / Difficulty        LB / RB   Page") :
+        TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty        CLICK   Select on the map        TAB   Page"), X-740, Y+406, 16, Muted);
     D.Diamond({X+636,Y+406}, 4, Mint);
     D.Label(TEXT("Fleet save"), X+740, Y+406, 16, Muted, EAlign::Right);
     // The game hides the system cursor for mouse steering.

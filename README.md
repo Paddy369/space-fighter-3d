@@ -100,6 +100,9 @@ whether Lieutenant Rook joins. Your last setup is kept.
 The Long Night, also below the campaign, is an endless battle. Waves keep
 growing until your ship is destroyed, and your five best runs are kept.
 
+The **Ships** page beside the war map (`Tab`, or `LB`/`RB`) turns the model of every ship and shows its size,
+numbers, weapons and hangar. Turn it with the arrow keys, the right stick or by dragging.
+
 The mission list keeps your best grade for each mission. Three missions with an A or S unlock
 the fast, fragile **Mite**, six unlock the slow, heavy **Talon**. Press `H` there to change ship.
 
