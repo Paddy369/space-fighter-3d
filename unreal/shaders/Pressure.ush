@@ -1,13 +1,12 @@
+// One thin shock front with a faint wake. The line stays two to three pixels wide.
 float2 p = Coords*2-1;
 float r = length(p);
 float a = atan2(p.y,p.x)*.15915494;
 float3 noise = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,float2(3*a+Life*.05,r*.74-Life*.18),1).rgb;
-float distanceToFront = r-.78 + .11*(noise.r-.50);
-float width = max(.004,fwidth(r));
-float filament = exp2(-abs(distanceToFront)*.86/(width+.006));
-float veil = exp2(-abs(distanceToFront)*19)*(.26+noise.g*.72);
-float inner = exp2(-abs(distanceToFront+.08+noise.b*.022)*77)*noise.g;
-float3 light = lerp(RingTint.rgb,RingTint.rgb*float3(1,.23,.36),Life);
-float3 emission = light*(filament*(.65+.98*noise.b)+veil+inner);
-emission += float3(1.0,.75,.49)*exp2(-abs(distanceToFront)*46.0)*.20;
-return float4(emission*Gain,(1-smoothstep(.02,.61,Life))*(1-smoothstep(.87,.99,r)));
+float d = r-.86 + .035*(noise.r-.50);
+float px = max(.0015,fwidth(r));
+float front = (1-smoothstep(px*.4,px*1.5+.002,abs(d)))*smoothstep(.30,.72,noise.g);
+float wake = exp2(d*30)*step(d,0)*(.25+.75*noise.g);
+float3 light = lerp(float3(1,.95,.86),RingTint.rgb,saturate(Life*2.2));
+float3 emission = light*front*1.5 + RingTint.rgb*wake*.22;
+return float4(emission*Gain,(1-smoothstep(.03,.46,Life))*(1-smoothstep(.95,.995,r)));

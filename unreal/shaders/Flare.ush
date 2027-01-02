@@ -6,7 +6,8 @@ float gain = Shape.y;
 float3 tint = pow(saturate(Hue),1.42);
 float3 hot = .45 + .55*tint;
 float axis = exp2(-abs(p.y)*75.0 - abs(p.x)*4.3);
-float3 glow = tint * (.37*exp2(-r2*6.5) + 1.65*exp2(-r2*31));
+float aa = max(length(float2(fwidth(p.x),fwidth(p.y)))*.7, .004);
+float3 glow = tint * (.20*exp2(-r2*6.5) + 1.45*exp2(-r2*31));
 float3 core = hot * 2.45 * exp2(-r2*148);
 
 if (type < .5)
@@ -18,7 +19,7 @@ else if (type < 1.5)
     // Orbiting arcs make guided charges legible head-on.
     float angle = atan2(p.y,p.x) * 2 - Clock*15;
     float arc = exp2(-abs(r-.40-.048*cos(angle))*50);
-    glow += tint * (2.1*arc*saturate(.6+sin(angle)) + axis);
+    glow += tint * (2.1*arc*saturate(.6+sin(angle)) + .35*axis);
 }
 else if (type < 2.5)
 {
@@ -27,22 +28,58 @@ else if (type < 2.5)
 }
 else if (type < 4.5)
 {
-    // Hard star-shaped glint surrounded by a much wider saturated corona.
-    float spoke = exp2(-abs(abs(p.y)-abs(p.x))*49.0-5.0*r);
-    float vertical = exp2(-abs(p.x)*68.0-abs(p.y)*6.0);
-    glow += (1.7*axis + vertical + spoke)*tint;
-    core += hot*(.65*axis + 3.2*exp2(-r2*75));
+    // Hard four-point star with short diagonals. The quad carries its roll.
+    float2 a = abs(p);
+    float2 d = abs(float2(p.x+p.y,p.x-p.y))*.7071;
+    float cross1 = .055*pow(saturate(1-max(a.x,a.y)*1.08),1.5);
+    float cross2 = .060*pow(saturate(1-max(d.x,d.y)*2.1),1.5);
+    float star = max(1-smoothstep(cross1-aa*.5,cross1+aa,min(a.x,a.y)),
+                     1-smoothstep(cross2-aa*.5,cross2+aa,min(d.x,d.y)));
+    star *= 1-smoothstep(.80,.98,r);
+    float disc = 1-smoothstep(.13,.13+aa*2,r);
+    glow = tint*(.34*exp2(-r2*7)+.9*exp2(-r2*26)+2.1*star);
+    core = float3(1,1,1)*3.2*disc + hot*1.6*star*exp2(-r2*9);
 }
 else if (type < 5.5)
 {
-    float falloff = exp2(-p.y*p.y*24)*pow(1.0-Coords.x,1.45);
-    return float4((tint*2.85 + hot*exp2(-p.y*p.y*74))*falloff*gain,1);
+    // Needle spark. It starts white and cools to its own colour with age.
+    float u = Coords.x;
+    float w = .55*smoothstep(0,.16,u)*pow(1-u,1.2);
+    float py = max(fwidth(p.y),.004);
+    float body = (1-smoothstep(w-py,w+py,abs(p.y)))*saturate(w/(.3*py));
+    float3 heat = lerp(tint*2.2,float3(2.6,1.9,1.0),saturate(gain*1.8-.95));
+    return float4(heat*body*(.35+.65*(1-u))*saturate(gain*1.6),1);
 }
 else if (type < 6.5)
 {
     float aperture = exp2(-abs(r-.21)*44.0);
     glow = tint * (1.25*exp2(-r2*44) + .10*exp2(-r2*8.6) + .79*axis + .38*aperture);
     core = hot*1.42*exp2(-r2*178.0);
+}
+else if (type > 12.5)
+{
+    // Struck shield cells. The patch lies on the shell and a ring runs outward.
+    float age = 1-saturate(gain);
+    float2 s = float2(1,1.7320508);
+    float2 h = p*4.6 + s*40;
+    float2 h1 = fmod(h,s)-s*.5;
+    float2 h2 = fmod(h+s*.5,s)-s*.5;
+    float2 cell = abs(dot(h1,h1) < dot(h2,h2) ? h1 : h2);
+    float edge = .5-max(dot(cell,s*.5),cell.x);
+    float ha = max(length(float2(fwidth(p.x),fwidth(p.y)))*3.2,.01);
+    float lines = 1-smoothstep(.03,.03+ha,edge);
+    float ring = age*1.15;
+    float front = exp2(-abs(r-ring)*16);
+    float inside = (1-smoothstep(ring-.05,ring+.03,r));
+    float hit = exp2(-r2*26)*pow(1-age,2);
+    float3 cells = lerp(tint,1,.30)*lines*(1.9*front + .75*inside*(1-age));
+    return float4((cells + tint*(1.0*front+.16*inside) + lerp(tint,1,.4)*1.1*hit)*pow(1-age,.7)*(1-smoothstep(.82,.98,r)),1);
+}
+else if (type > 11.5)
+{
+    // Small halo behind the nose of a plain round.
+    glow = tint*(.24*exp2(-r2*9)+.55*exp2(-r2*40));
+    core = 0;
 }
 else
 {

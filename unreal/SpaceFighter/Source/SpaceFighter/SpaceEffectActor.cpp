@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FighterPawn.h"
+#include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -113,13 +114,15 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 	{
 		const bool bPickup = EffectType == ESpaceEffectType::PickupRing;
         PeakIntensity = !bPickup && ClaimCombatLightSlot(this) ? 120000.f * BaseScale : 0.f;
+		if (const auto* Menu = USpaceMenuSubsystem::Get(GetWorld())) PeakIntensity *= Menu->GetFlashIntensity();
 		FlashLight->SetAttenuationRadius(8500.f * BaseScale);
 		CoreMesh->SetStaticMesh(RingMesh->GetStaticMesh());
         CoreMesh->SetVisibility(!bPickup);
 		CoreMesh->SetTranslucentSortPriority(1);
 		CoreMesh->SetRelativeScale3D(FVector(26.f * BaseScale, 26.f * BaseScale, 1.f));
 		BlastRoll = FRandomStream(GetUniqueID()).FRandRange(-PI, PI);
-		RingMesh->SetVisibility(true);
+		bRing = bPickup || BaseScale >= 1.2f;
+		RingMesh->SetVisibility(bRing);
 		if (UMaterialInterface* ExpMat = GetCachedMaterial(CachedExpMat, TEXT("/Game/Materials/M_ExplosionCore.M_ExplosionCore")))
 		{
 			UMaterialInstanceDynamic* CoreMID = UMaterialInstanceDynamic::Create(ExpMat, CoreMesh);
@@ -130,18 +133,7 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 			UMaterialInstanceDynamic* RingMID = UMaterialInstanceDynamic::Create(RingMat, RingMesh);
 			RingMesh->SetMaterial(0, RingMID);
             if (bPickup) RingMID->SetVectorParameterValue(TEXT("RingTint"),Color);
-            else
-            {
-                PressureRing = NewObject<UStaticMeshComponent>(this);
-                PressureRing->SetupAttachment(RootComponent);
-                PressureRing->SetStaticMesh(RingMesh->GetStaticMesh());
-                PressureRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                PressureRing->SetCastShadow(false);
-                auto* Outer = UMaterialInstanceDynamic::Create(RingMat, PressureRing);
-                Outer->SetScalarParameterValue(TEXT("Gain"),.42f);
-                PressureRing->SetMaterial(0,Outer);
-                PressureRing->RegisterComponent();
-            }
+            else RingMID->SetScalarParameterValue(TEXT("Gain"),.8f);
 		}
 	}
 	else if (EffectType == ESpaceEffectType::ShieldRipple)
@@ -160,6 +152,19 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 
 	UpdateVisuals(0.f);
 	SetLifeSpan(Duration + 0.08f);
+}
+
+// Wrap the shell around the hull instead of a sphere around its length.
+void ASpaceEffectActor::FitShield()
+{
+	FVector Half = FVector::ZeroVector;
+	if (const auto* Ship = Cast<AAIShip>(ProtectedShip.Get())) Half = Ship->GetHullHalfExtents();
+	else if (const auto* Pilot = Cast<AFighterPawn>(ProtectedShip.Get())) Half = Pilot->GetHullHalfExtents();
+	if (Half.X < 1.) return;
+	const double Least = Half.GetMax() * .42;
+	CoreMesh->SetRelativeScale3D(FVector(FMath::Max(Half.X,Least)*1.24+60, FMath::Max(Half.Y,Least)*1.24+60,
+	                                     FMath::Max(Half.Z,Least)*1.24+60) / 50.);
+	SetActorRotation(ProtectedShip->GetActorRotation());
 }
 
 void ASpaceEffectActor::RefreshShieldRipple(const FLinearColor& Color, float InScale, const FVector& ContactAxis)
@@ -183,6 +188,15 @@ void ASpaceEffectActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	Elapsed += DeltaTime;
+	// Heavy ships come apart in a chain of smaller blasts.
+	while (Echoes > 0 && Elapsed >= NextEcho)
+	{
+		--Echoes;
+		NextEcho += FMath::FRandRange(.09f, .17f);
+		const FVector Offset = FMath::VRand() * FVector(1, 1, .4) * (BaseScale * 620.f);
+		const float Part = BaseScale * FMath::FRandRange(.26f, .42f);
+		if (auto* Blast = SpawnBlast(GetWorld(), GetActorLocation() + Offset, Part)) Blast->bRing = false;
+	}
 	if (Elapsed >= Duration && !Arrival.IsValid()) { Destroy(); return; }
 	if (Elapsed < 0.f) return;
 
@@ -263,16 +277,8 @@ void ASpaceEffectActor::UpdateVisuals(float T)
 		}
 		const float Diameter = (5.f + 48.f * FMath::Sqrt(FMath::Min(1.f, T / .61f))) * BaseScale;
 		RingMesh->SetRelativeScale3D(FVector(Diameter, Diameter, 1.f));
-		RingMesh->SetVisibility(T < .61f);
+		RingMesh->SetVisibility(bRing && T < .61f);
         RingMesh->SetWorldRotation(FRotationMatrix::MakeFromZ(FMath::Lerp(FVector::UpVector,ToEye,.35)).ToQuat());
-        if (PressureRing)
-        {
-            PressureRing->SetWorldRotation(Facing);
-            PressureRing->SetRelativeScale3D(FVector(Diameter*.72f,Diameter*.72f,1));
-            PressureRing->SetVisibility(T < .61f);
-            if (auto* Outer = Cast<UMaterialInstanceDynamic>(PressureRing->GetMaterial(0)))
-                Outer->SetScalarParameterValue(TEXT("Life"), T);
-        }
 		if (Ring) Ring->SetScalarParameterValue(TEXT("Life"), T);
 		FlashLight->SetIntensity(PeakIntensity * FMath::Square(1.f - FMath::Min(1.f, T * 1.9f)));
 	}
@@ -368,8 +374,15 @@ void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location
 		}
 	}
 
-	if (auto* Ripple = SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple,
-	                                      Color, Scale, .44f))
+	ASpaceEffectActor* Ripple = nullptr;
+	if (ShieldOwner && !Collapse)
+	{
+		// Ordinary hits light the cells around the contact point. See UBattleVFX::Strike.
+		UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+		return;
+	}
+	if (Ripple = SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple,
+	                                      Color, Scale, Collapse ? .30f : .44f); Ripple)
 	{
 		Ripple->ProtectedShip = ShieldOwner;
 		if (ShieldOwner)
@@ -383,6 +396,7 @@ void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location
             MID->SetScalarParameterValue(TEXT("Collapse"),Collapse ? 1.f : 0.f);
 		}
 	}
+	if (Ripple) Ripple->FitShield();
 	if (!Collapse) UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
 }
 
@@ -391,15 +405,33 @@ void ASpaceEffectActor::SpawnPickupRing(UWorld* World, FVector Location, FLinear
     SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::PickupRing, Color, .75f, .68f);
 }
 
-void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, float Scale)
+// Fireball and sparks only. Rockets pop, fighters burst and large hulls burn on.
+ASpaceEffectActor* ASpaceEffectActor::SpawnBlast(UWorld* World, const FVector& Location, float Scale)
 {
-	SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShipExplosion,
-	                    FLinearColor(1.0f, 0.56f, 0.16f), Scale, 1.15f);
-	if (!World) return;
-
+	if (!World) return nullptr;
+	const float Length = Scale < 1.2f ? .58f : Scale < 2.4f ? .90f : FMath::Min(1.35f + Scale * .12f, 2.1f);
 	if (UBattleVFX* FX = World->GetSubsystem<UBattleVFX>())
 	{
 		FX->Impact(Location, FLinearColor(1.f, .21f, .013f), Scale, true);
+	}
+	return SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShipExplosion,
+	                           FLinearColor(1.0f, 0.56f, 0.16f), Scale, Length);
+}
+
+void ASpaceEffectActor::SpawnSecondary(UWorld* World, const FVector& Location, float Scale)
+{
+	if (auto* Blast = SpawnBlast(World, Location, Scale)) Blast->bRing = false;
+	UBattleAudio::Play(World, TEXT("Explosion"), Location, 0.16f, 0.10f);
+}
+
+void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, float Scale)
+{
+	ASpaceEffectActor* Blast = SpawnBlast(World, Location, Scale);
+	if (!Blast) return;
+	if (Scale >= 2.4f)
+	{
+		Blast->Echoes = Scale >= 4.f ? 5 : 3;
+		Blast->NextEcho = .10f;
 	}
 
 	if (AFighterPawn* P = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(World, 0)))

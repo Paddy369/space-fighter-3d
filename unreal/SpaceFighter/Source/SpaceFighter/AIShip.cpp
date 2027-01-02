@@ -184,7 +184,8 @@ void AAIShip::ForceExplode(bool bSplashEnemies)
 	}
 	if (ShipLengthCm > 4500.f || IsStationary() || bIsCarrier || Spec.Role == EAITacticalRole::EscortScreen)
     {
-        DyingDuration = ShipLengthCm >= 6000.f || bIsCarrier || IsStationary() ? 2.3f : 1.4f;
+        DyingDuration = ShipLengthCm >= 6000.f || bIsCarrier || IsStationary() ? 4.2f : 3.f;
+        SnapTime = DyingDuration * .42f;
         DamageSmokeTimer = .05f;
         HullMesh->SetCustomPrimitiveDataFloat(4, 1.f);
         if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->Throttle(HullMesh, 0.f, false);
@@ -442,7 +443,7 @@ void AAIShip::FireAt(AActor* Target)
 		if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
 		{
 			OutRound = EFlightRound::Pulse;
-			OutColor = FLinearColor(0.012f, 0.84f, 0.035f);
+			OutColor = FLinearColor(1.0f, 0.60f, 0.03f);
 			OutSpeed = Cfg.TerranPulseSpeed;
 			OutCue = TEXT("Pulse");
 		}
@@ -463,14 +464,14 @@ void AAIShip::FireAt(AActor* Target)
 		else if (ShipKey == TEXT("corsair"))
 		{
 			OutRound = EFlightRound::Seeker;
-			OutColor = FLinearColor(0.06f, 0.90f, 0.18f);
+			OutColor = FLinearColor(1.0f, 0.33f, 0.02f);
 			OutSpeed = Cfg.TerranSeekerSpeed;
 			OutCue = TEXT("Seeker");
 		}
 		else if (ShipKey == TEXT("mite") || ShipKey == TEXT("sickle"))
 		{
 			OutRound = EFlightRound::Seeker;
-			OutColor = FLinearColor(1.0f, 0.26f, 0.12f);
+			OutColor = FLinearColor(0.08f, 1.0f, 0.62f);
 			OutSpeed = Cfg.KaturiSeekerSpeed;
 			OutCue = TEXT("Seeker");
 		}

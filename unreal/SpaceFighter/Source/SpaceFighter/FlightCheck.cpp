@@ -598,7 +598,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Pressure += GetWorld()->GetSubsystem<UFleetCommandSubsystem>()->GetPilotPressure();
         ++PressureFrames;
     }
-    if (Phase == EMissionPhase::Defeat) return Fail(TEXT("pilot or objective lost"));
+    if (Phase == EMissionPhase::Defeat) return Fail(Player->CurrentHull <= 0 ? TEXT("pilot lost") : TEXT("objective lost"));
     if (Phase == EMissionPhase::Victory)
     {
         const bool bExpectEnemyFire = CurrentMission != 4; // Escorts can die before firing in the Atlas convoy.

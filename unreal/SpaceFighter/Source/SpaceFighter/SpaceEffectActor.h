@@ -36,6 +36,8 @@ public:
 	static void SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color,
 	                              float Scale = 1.f, AActor* ShieldOwner = nullptr, AActor* DamageCauser = nullptr);
 	static void SpawnPickupRing(UWorld* World, FVector Location, FLinearColor Color);
+	// A minor blast on a burning hull: no shake, and a muffled cue.
+	static void SpawnSecondary(UWorld* World, const FVector& Location, float Scale);
     static void SpawnExplosion(UWorld* World, const FVector& Location, float Scale = 1.f);
 
 protected:
@@ -47,8 +49,6 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> RingMesh;
-    UPROPERTY()
-    TObjectPtr<UStaticMeshComponent> PressureRing;
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> FlashLight;
@@ -59,6 +59,11 @@ private:
 	float BlastRoll = 0.f;
 	int8 GateSide = 0;
 	void UpdateVisuals(float T);
+	void FitShield();
+	static ASpaceEffectActor* SpawnBlast(UWorld* World, const FVector& Location, float Scale);
+	bool bRing = false;
+	int32 Echoes = 0;
+	float NextEcho = 0.f;
 	FVector NormalScale = FVector::OneVector;
 	float Elapsed = 0.f;
 	float Duration = 0.2f;

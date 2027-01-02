@@ -1,114 +1,146 @@
 // UV0 is distance along the shot and signed distance across it. UV1 carries
-// an EShotStyle and exposure. The same coordinates continue around bends.
+// an EShotStyle and exposure. A style fraction of .25 marks a round that is
+// tracking the pilot. Output is premultiplied: opacity holds back the sky, so
+// a shot keeps its edge over a bright nebula.
 float u = Coords.x;
-float p = Coords.y * 2.0 - 1.0;
+float p = Coords.y*2.0 - 1.0;
 float y = abs(p);
-float style = round(Shape.x);
+float style = round(Shape.x - .1);
+float threat = step(.1, Shape.x-style);
 float gain = Shape.y;
-float pulse = Clock*14.0 - 22.0*u;
-float3 tint = pow(saturate(Hue), 1.34);
-float3 ionized = (tint + 0.006) * 0.88;
-float3 tail = tint.b > tint.r ? float3(.06,.045,1.0) : float3(1,.018,.002);
-if (tint.g > tint.b && tint.g > tint.r) tail = float3(.005,.62,.48);
-float3 hot = lerp(float3(1,1,1),tint,.56);
 float fade = 1-u;
-float core = 0, field = 0, rails = 0;
-float3 detail = 0;
-float2 noiseUV = float2(2*u-Clock*1.6,p*.18);
-float3 noise = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,noiseUV,1.0).rgb;
-float taper = .33+.67*fade;
-float dist = y/taper;
+// Width of one screen pixel across the ribbon. Every edge is filtered by it.
+float aa = max(fwidth(p), .004);
+float3 tint = pow(saturate(Hue), 1.25);
+float3 deep = tint*tint;
+float3 noise = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,float2(2*u-Clock*1.6,p*.18),1.0).rgb;
+
+float width = 0;        // half width of the white core
+float rim = .10;        // saturated band around it
+float glowTight = 9, glowGain = .34;
+float head = saturate(u/.07);
+float3 extra = 0;       // additive detail
+float cover = 0;        // opacity added by detail or smoke
+float3 smoke = 0;
 
 if (style < 0.5)
 {
-    // Flechette, with two pinched blue return filaments.
-    float split = abs(y - (0.035 + .235*sin(3.14159*u)));
-    core = 2.2 * exp2(-dist*dist*195) * pow(fade,2.1);
-    field = 2.75*exp2(-dist*dist*30)*pow(fade,2.45) + .36*exp2(-y*y*6)*fade*fade;
-    rails = .85*exp2(-split*split*515)*pow(fade,.81);
-    detail = lerp(tint,tail,saturate(u*1.45))*rails;
+    // Needle: pointed nose, long straight taper.
+    head = saturate(u/.16);
+    width = .19*pow(head,.8)*pow(fade,1.1);
+    rim = .15*fade*head;
 }
 else if (style < 1.5)
 {
-    // Narrow, long ultraviolet beam with intermittent branching streamers.
-    float thread = p - sin(47*u-Clock*40)*(.09+u*.14) - (noise.r-.5)*.49;
-    core = 2.5*exp2(-y*y*395)*pow(fade,.7);
-    field = 2.25*exp2(-dist*dist*18)*fade + .34*exp2(-y*y*5)*fade;
-    detail = float3(.035,.48,1.0) * exp2(-thread*thread*490)*fade * (1.3 + noise.g);
-    detail += float3(.46,.018,1.0) * exp2(-abs(y-.40)*44)*fade;
+    // Lance: a hair-thin rod between two rails that breaks into dashes.
+    float cut = smoothstep(.55,1.0,u);
+    float dash = smoothstep(.5*cut-.04, .5*cut+.04, abs(frac(u*13-Clock*3)-.5)+.001);
+    width = .085*saturate(u/.02)*dash*saturate(fade*7);
+    rim = .05;
+    float rail = 1-smoothstep(.016+aa*.3,.016+aa*1.3,abs(y-.40-.05*sin(u*19-Clock*21)));
+    extra = float3(.36,.20,1.0)*2.2*rail*pow(fade,.8)*saturate((u-.05)*9);
+    cover = .5*rail*fade;
+    glowGain = .26;
 }
 else if (style < 2.5)
 {
-    // Heavy ion slug. Short, dense body and expanding pressure bands.
-    float spine = y / (.14 + .26*exp2(-u*u*37));
-    core = 2.8*exp2(-spine*spine*7) * exp2(-u*u*14);
-    field = 2.1*exp2(-dist*dist*11)*fade + .55*exp2(-y*y*4)*fade*fade;
-    float wave = abs(frac(u*5.2 + y*y*0.68 - Clock*3.1)-0.5);
-    detail = lerp(tint,tail,.63)*exp2(-wave*wave*210 - y*y*3)*fade*1.7;
+    // Slug: a heavy faceted diamond that drags crisp pressure chevrons.
+    float shape = min(saturate(u/.13), saturate((.40-u)/.27));
+    width = .34*shape;
+    rim = .17*saturate(shape*3);
+    float wave = abs(frac(u*6.0 - y*.9 - Clock*2.6)-.5);
+    float band = 1-smoothstep(.055,.055+6*aa*.5,wave);
+    extra = lerp(tint,deep,.5)*2.4*band*smoothstep(.34,.46,u)*pow(fade,1.1)*(1-smoothstep(.50,.62,y+u*.15));
+    cover = .4*band*smoothstep(.34,.46,u)*fade*(1-smoothstep(.5,.62,y));
+    glowTight = 6;
 }
 else if (style < 3.5)
 {
-    // Paired helices around the high-energy salvo.
-    float winding = sin(17.5*u - Clock*19) * (0.24 + 0.18*u);
-    float strand = p - winding;
-    float other = p + winding;
-    core = 2.2*exp2(-dist*dist*155)*fade*fade;
-    field = 1.8*exp2(-dist*dist*19)*fade + .44*exp2(-y*y*5)*fade;
-    detail = 1.8*fade*(float3(.12,.07,1.0)*exp2(-strand*strand*310)
-                        + tint * exp2(-other*other*310));
-    tail = float3(.42,.006,1.0);
+    // Overcharged salvo: solid spear wound by two strands.
+    float swing = (.30+.16*u)*saturate(u*9);
+    float a = abs(p - sin(17.5*u - Clock*19)*swing);
+    float b = abs(p + sin(17.5*u - Clock*19)*swing);
+    float line1 = 1-smoothstep(.035,.035+aa*1.2,a);
+    float line2 = 1-smoothstep(.035,.035+aa*1.2,b);
+    width = .15*sqrt(head)*fade;
+    rim = .12*fade;
+    extra = (float3(.34,.16,1)*2.6*line1 + lerp(tint,1,.25)*2.6*line2)*pow(fade,.7);
+    cover = .6*max(line1,line2)*fade;
+    glowTight = 5; glowGain = .42;
 }
 else if (style < 4.5)
 {
-    // Snub-nosed light fighter pulse.
-    core = 1.65*exp2(-dist*dist*110 - u*u*26);
-    field = 2.3*exp2(-dist*dist*11 - u*u*7) + .77*exp2(-y*y*24)*fade;
-    detail = tail * exp2(-abs(y-.24)*42)*fade;
+    // Light fighter pulse: a blunt teardrop with a split tail.
+    float shape = sqrt(saturate(u/.16))*saturate((.62-u)/.46);
+    width = .27*shape;
+    rim = .17*saturate(shape*3);
+    float fork = 1-smoothstep(.05,.05+aa*1.3,abs(y-.10-.24*u));
+    extra = tint*2.0*fork*smoothstep(.30,.5,u)*fade;
+    cover = .5*fork*smoothstep(.30,.5,u)*fade;
 }
 else if (style < 5.5)
 {
-    // Two twisting strands follow the missile's sampled path.
-    float twist = .3*sin(16*u - Clock*9.5) * (.44+.56*fade);
-    core = 1.65*exp2(-dist*dist*184)*pow(fade,3);
-    field = 1.68*exp2(-dist*dist*13)*fade*fade;
-    detail = lerp(tint,tail,.4)*exp2(-pow(abs(y-abs(twist)),2)*325)*fade*1.4;
+    // Seeker: a bright bead. Two sharp strands follow its sampled path.
+    float shape = sqrt(saturate(u/.03))*saturate((.15-u)/.10);
+    width = .25*shape;
+    rim = .13*saturate(shape*3);
+    float twist = .30*sin(16*u - Clock*9.5)*saturate(u*8);
+    float line1 = 1-smoothstep(.03,.03+aa*1.3,abs(p-twist));
+    float line2 = 1-smoothstep(.03,.03+aa*1.3,abs(p+twist));
+    extra = (tint*2.3*line1 + lerp(tint,1,.45)*1.5*line2)*pow(fade,1.2)*saturate(u*12);
+    cover = .55*max(line1,line2)*fade;
+    glowGain = .30*pow(fade,2);
 }
 else if (style < 6.5)
 {
-    // A compact motor, a hot plume and a ragged, cooling vapour wake.
-    float jet = p + (noise.r-0.5)*(.17 + .53*u);
-    float2 billowUV = float2(2.84*u - Clock*.83 + noise.r*.39, p*.39 + noise.g*.28);
-    float3 billow = Texture2DSampleLevel(NoiseMap,NoiseMapSampler,billowUV,1.4).rgb;
-    float density = .25 + noise.g + (billow.r-.5)*.8;
-    float fog = exp2(-abs(jet)*abs(jet)*6) * pow(abs(billow.r*noise.g),1.4);
-    float plume = smoothstep(.028,.39,u);
-    core = 2.6*exp2(-jet*jet*103 - u*u*28);
-    field = 1.8*density*exp2(-jet*jet*22)*pow(fade,3.8) + .32*exp2(-y*y*7)*fade;
-    detail = float3(.82,.76,.80) * (fog*2.8+.027) * (.28+plume) * fade;
-    detail += tail*.82*exp2(-abs(jet)*15)*fade;
+    // Rocket: short hot motor, then separate puffs that stay put in space.
+    float shape = saturate(u/.012)*saturate((.17-u)/.15);
+    width = .15*shape;
+    rim = .12*shape;
+    float cell = u*10 - Clock*26;
+    float seed = frac(sin(floor(cell)*12.99)*437.58);
+    float2 q = float2((frac(cell)-.5)*1.15, (p-(seed-.5)*.34)*1.25/(.55+.75*u));
+    float puff = length(q) + (noise.g-.5)*.34;
+    float body = (1-smoothstep(.36,.50,puff))*smoothstep(.10,.22,u)*pow(fade,1.35);
+    float cooling = exp2(-u*9);
+    smoke = lerp(float3(.13,.125,.14),float3(1.5,.48,.10),cooling)*body*(.72+.5*noise.r);
+    cover = body*.62;
+    glowGain = .55*pow(fade,8);
+    glowTight = 12;
 }
 else if (style > 7.5)
 {
-    // Twinboom. Keep the white filament readable at tactical zoom while
-    // the red corona cools into two thin, rippling shock fronts.
-    float beam = 1.0 - smoothstep(.56, 1.0, u);
-    float radius = .072 + .022 * cos(Clock*38 - 26*u);
-    float ridge = y - (.24 + .11*sin(23*u + Clock*24)) * taper;
-    float packet = exp2(-180*pow(abs(frac(u*3.0+Clock*2.7)-.5),2));
-    hot = float3(1,.94,.83);
-    tail = float3(1,.002,.095);
-    core = exp2(-y*y/(radius*radius)) * (3.4+packet) * beam;
-    field = (2.1*exp2(-dist*dist*20)+.58*exp2(-y*y*5))*beam;
-    detail = float3(1,.13,.025)*exp2(-ridge*ridge*440)*beam*(.35+packet);
+    // Twin laser: solid beam, hot rim and two travelling shock threads.
+    float live = 1-smoothstep(.56,1.0,u);
+    width = (.115+.014*cos(Clock*38-26*u))*live;
+    rim = .10*live;
+    float ridge = abs(y-.27-.06*sin(23*u+Clock*24));
+    float packet = exp2(-90*pow(abs(frac(u*3.0+Clock*2.7)-.5),2));
+    extra = float3(1,.22,.06)*2.2*(1-smoothstep(.014,.014+aa*1.3,ridge))*(.35+packet)*live;
+    glowTight = 5; glowGain = .55*live;
+    tint = lerp(tint,float3(1,.03,.05),.6);
+    deep = float3(.9,.004,.07);
 }
 else
 {
-    // Short, forward-facing muzzle jet with a fluted edge.
-    core = 2.4*exp2(-dist*dist*92)*fade;
-    field = 2.6*exp2(-dist*dist*9)*fade + .6*exp2(-y*y*4)*fade;
-    detail = tint*exp2(-abs(y-.5*fade)*23)*fade;
+    // Muzzle jet: fluted, forward-facing flame.
+    width = .30*pow(fade,1.4)*saturate(u/.04);
+    rim = .22*fade;
+    extra = tint*1.4*(1-smoothstep(.04,.04+aa*1.3,abs(y-.55*fade)))*fade*fade;
+    glowGain = .5*fade;
 }
 
-float3 body = lerp(ionized,tail,saturate(u*1.32)) * field;
-float softEdge = smoothstep(0,.026+.065*y,u)*(1-smoothstep(.79,1.0,y))*(1-smoothstep(.90,1.0,u));
-return float4((body + hot*core + detail) * gain * softEdge, 1);
+// Keep the core at least two and a half pixels wide, then fade what is thinner.
+float solid = saturate(width/(.75*aa));
+width = max(width, lerp(1.25,.55,saturate(u*1.4))*aa)*step(.0001,width);
+float core = (1-smoothstep(width-aa*.6, width+aa*.6, y))*solid;
+float band = (1-smoothstep(width+rim-aa*.6, width+rim+aa*.9, y))*solid;
+float shade = (1-smoothstep(width+rim, width+rim+.20+aa, y))*solid;
+float beat = 1+threat*(.55+.55*sin(Clock*26));
+float glow = exp2(-y*y*glowTight)*glowGain*pow(fade,1.6)*beat*smoothstep(0,.07,u);
+float3 hot = lerp(float3(1,1,1),tint,.20+.72*smoothstep(.12,.85,u))*lerp(3.2,2.2,u);
+float3 light = lerp(lerp(tint,deep,saturate(u*1.3))*2.1*beat, hot, core)*band;
+light += tint*glow + extra + smoke;
+float border = (1-smoothstep(.84,1.0,y))*(1-smoothstep(.93,1.0,u));
+float alpha = saturate(max(band*.92, max(cover, shade*.42*fade)))*saturate(gain)*border;
+return float4(light*gain*border, alpha);

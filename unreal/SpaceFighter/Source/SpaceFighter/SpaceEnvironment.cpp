@@ -280,7 +280,11 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         It->Settings.bOverride_ColorGain = true;
         It->Settings.ColorGain = Grade.Gain;
         It->Settings.bOverride_BloomIntensity = true;
-        It->Settings.BloomIntensity = Grade.Bloom;
+        It->Settings.BloomIntensity = Grade.Bloom*.62f;
+        It->Settings.bOverride_BloomThreshold = true;
+        It->Settings.BloomThreshold = 1.5f;
+        It->Settings.bOverride_Sharpen = true;
+        It->Settings.Sharpen = .35f;
     }
     GrainColor = FLinearColor::LerpUsingHSV(FLinearColor(.32f,.56f,.78f),Sky.Tint,.45f);
     for (int32 I=0; I<Wisps.Num(); ++I)
@@ -297,7 +301,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     SkyMID->SetVectorParameterValue(TEXT("SkyRotation"), FLinearColor(FMath::Cos(Angle), FMath::Sin(Angle), Sky.Aspect));
     SkyMID->SetVectorParameterValue(TEXT("SkyCentre"), Sky.Centre);
     SkyMID->SetVectorParameterValue(TEXT("SkyTint"), Sky.Tint);
-    SkyMID->SetScalarParameterValue(TEXT("SkyBrightness"), Sky.Exposure);
+    SkyMID->SetScalarParameterValue(TEXT("SkyBrightness"), Sky.Exposure*.84f);
     SkyMID->SetVectorParameterValue(TEXT("HorizonTint"), Sky.Tint * .29f);
     SkyMID->SetScalarParameterValue(TEXT("GalaxyPhase"), .16f + .137f * Sector);
     if (DustMID) DustMID->SetVectorParameterValue(TEXT("CloudColor"), Sky.Tint*.33f);

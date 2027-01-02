@@ -1,4 +1,4 @@
-"""Author 22 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
+"""Author 23 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
 
 import os
 import sys
@@ -204,7 +204,7 @@ def custom_expression(mat, name, shader, inputs, extra=None):
 def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
     """Embed the HLSL in a regular material asset. No run-time source file dependency."""
     mat = make_material(name, blend, two_sided=two_sided)
-    if blend == ADD:
+    if blend == ADD or name == "M_PlasmaBolt":
         mat.set_editor_property("enable_responsive_aa", True)
     if name == "M_StarPoint":
         mat.set_editor_property("used_with_instanced_static_meshes", True)
@@ -345,7 +345,8 @@ PARTICLE = {
 
 
 def build_plasma_bolt():
-    shader_material("M_PlasmaBolt", "Projectile", {**PARTICLE, "NoiseMap": "T_PlasmaNoise"}, ADD, True)
+    shader_material("M_PlasmaBolt", "Projectile", {**PARTICLE, "NoiseMap": "T_PlasmaNoise"},
+                    ue.BlendMode.BLEND_ALPHA_COMPOSITE, True)
 
 
 def build_energy_orb():
@@ -595,6 +596,40 @@ def build_capital_hull_master():
     finalize(mat)
 
 
+def build_wreck_hull():
+    """Masked half of a painted hull. The game copies the ship's own maps in when it breaks."""
+    mat = make_material("M_WreckHull", ue.BlendMode.BLEND_MASKED, ue.MaterialShadingModel.MSM_DEFAULT_LIT, two_sided=True)
+    uv = expr(mat, ue.MaterialExpressionTextureCoordinate, -1100, 0)
+    maps = {}
+    for row, (name, texture, kind) in enumerate((
+            ("MacroBaseColor", "T_Hull_Panel_Color", None),
+            ("MacroORM", "T_HullDetail_Roughness", ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR),
+            ("MacroNormal", "T_HullDetail_Normal", ue.MaterialSamplerType.SAMPLERTYPE_NORMAL))):
+        node = expr(mat, ue.MaterialExpressionTextureSampleParameter2D, -800, -300 + 260*row)
+        node.set_editor_property("parameter_name", name)
+        node.set_editor_property("texture", load_tex(texture))
+        if kind is not None:
+            node.set_editor_property("sampler_type", kind)
+        connect(uv, "", node, "UVs")
+        maps[name] = node
+    node = custom_expression(mat, "M_WreckHull", "Wreck", {
+        "Albedo": [maps["MacroBaseColor"], "RGB"],
+        "LocalPoint": ue.MaterialExpressionLocalPosition,
+        "HalfSize": ue.MaterialExpressionPreSkinnedLocalBounds,
+        "Clock": ue.MaterialExpressionTime,
+        "Cut": 0.0, "Side": 1.0, "Dissolve": 0.0, "Cooling": 0.0,
+        "NoiseMap": "T_PlasmaNoise",
+    }, {"Glow": ue.CustomMaterialOutputType.CMOT_FLOAT3, "Mask": ue.CustomMaterialOutputType.CMOT_FLOAT1})
+    for source, pin, dest in ((node, "", ue.MaterialProperty.MP_BASE_COLOR), (node, "Glow", ue.MaterialProperty.MP_EMISSIVE_COLOR),
+                              (node, "Mask", ue.MaterialProperty.MP_OPACITY_MASK),
+                              (maps["MacroORM"], "G", ue.MaterialProperty.MP_ROUGHNESS),
+                              (maps["MacroORM"], "B", ue.MaterialProperty.MP_METALLIC),
+                              (maps["MacroNormal"], "RGB", ue.MaterialProperty.MP_NORMAL)):
+        if not MEL.connect_material_property(source, pin, dest):
+            raise RuntimeError(f"Failed to connect wreck output {pin}")
+    finalize(mat)
+
+
 def main():
     if os.environ.get("SF_REFRESH_SHADERS"):
         refresh_shaders()
@@ -622,6 +657,7 @@ def main():
         build_shield_hit,
         build_fleet_hull,
         build_capital_hull_master,
+        build_wreck_hull,
     )
     selected = set(filter(None, os.environ.get("SF_MATERIALS", "").split(",")))
     available = {fn.__name__.removeprefix("build_") for fn in authors}

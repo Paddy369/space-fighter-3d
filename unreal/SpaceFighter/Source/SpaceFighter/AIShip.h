@@ -179,6 +179,13 @@ private:
     TOptional<float> TacticalHeight;
     int32 BurstLeft = 0, BurstSize = 0, EmergencyCraft = 0;
     float DyingTime = 0.f, DyingDuration = 0.f;
+    // A large hull snaps in two. Each half burns away on its own course.
+    void BreakHull();
+    UPROPERTY()
+    TObjectPtr<class UStaticMeshComponent> WreckHalves[2];
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> WreckSkins[2];
+    float SnapTime = 0.f;
     TArray<FName> DamageSockets;
 	TArray<FName> WeaponSockets;
 	TArray<FName> BaySockets;

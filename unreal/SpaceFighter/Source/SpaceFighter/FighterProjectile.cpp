@@ -281,7 +281,12 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 			BeamDamageTime = 0.f;
 			if (Applied > 0.f)
 			{
-				ASpaceEffectActor::SpawnHitSpark(GetWorld(), BeamEnd, ActiveColor, .85f);
+				if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+				{
+					const auto* HitPilot = Cast<AFighterPawn>(Victim);
+					FX->Strike(BeamEnd, Hit.ImpactNormal, ActiveColor, .9f, Shield || (HitPilot && HitPilot->CurrentShield > 0),
+					           VictimShip ? VictimShip->GetVelocityVector() : HitPilot ? HitPilot->GetVelocityVector() : FVector::ZeroVector);
+				}
 				if (AFighterPawn* Pawn = Cast<AFighterPawn>(Shooter))
 				{
 					const AAIShip* Ship = Cast<AAIShip>(Victim);
@@ -476,6 +481,8 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
 	const FVector ImpactLoc = Hit.ImpactPoint.IsZero() ? GetActorLocation() : FVector(Hit.ImpactPoint);
 	const auto* Ship = Cast<AAIShip>(OtherActor);
     const bool Shield = Ship && Ship->CurrentShield > 0;
+    const auto* HitPilot = Cast<AFighterPawn>(OtherActor);
+    const bool bPilotShield = HitPilot && HitPilot->CurrentShield > 0;
     const bool Lance = bPlayerOwned && Style == EShotStyle::Beam;
     const float Applied = UGameplayStatics::ApplyDamage(
         OtherActor, Lance && !Shield ? Damage*1.15f : Damage, GetInstigatorController(), this, UDamageType::StaticClass());
@@ -485,18 +492,6 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
 		{
 			const bool bKill = Cast<AAIShip>(OtherActor) && Cast<AAIShip>(OtherActor)->bDestroyed;
 			OwnerPawn->NotifyHitConfirmed(bKill, Shield, Shield && Ship->CurrentShield <= 0);
-            if (bKill && Style == EShotStyle::Salvo && Ship->GetShipLengthCm() > 4500 &&
-                FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(this),1.f))
-            {
-                UWorld* World = GetWorld();
-                UGameplayStatics::SetGlobalTimeDilation(World,.82f);
-                FTimerHandle Restore;
-                World->GetTimerManager().SetTimer(Restore, FTimerDelegate::CreateWeakLambda(World, [World]()
-                {
-                    if (FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World),.82f))
-                        UGameplayStatics::SetGlobalTimeDilation(World,1.f);
-                }), .06f*.82f, false);
-            }
             // A blocking hit stops projectile movement. Continue with a fresh, single-use round.
             if (Lance && !bPierced && Ship && Ship->GetShipLengthCm() <= 2000)
             {
@@ -534,7 +529,15 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
 	}
 	else
 	{
-		ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, ActiveColor, 1.35f);
+		if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+		{
+			const FVector Outward = Hit.ImpactNormal.IsNearlyZero()
+				? (ImpactLoc - OtherActor->GetActorLocation()).GetSafeNormal() : FVector(Hit.ImpactNormal);
+			const auto* Pilot = Cast<AFighterPawn>(OtherActor);
+			const FVector Drift = Ship ? Ship->GetVelocityVector() : Pilot ? Pilot->GetVelocityVector() : FVector::ZeroVector;
+			const float Size = Style == EShotStyle::Salvo ? 2.f : FMath::Clamp(FMath::Sqrt(Damage/26.f)*1.1f, .75f, 1.9f);
+			FX->Strike(ImpactLoc, Outward, ActiveColor, Size, Shield || bPilotShield, Drift);
+		}
 	}
 	Destroy();
 }

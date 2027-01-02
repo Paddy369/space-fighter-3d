@@ -40,10 +40,15 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `UBattleVFX` — batches engine exhaust, curved trails, missile bodies,
   muzzle flares, glints and shrapnel into four mesh sections per world.
   `EShotStyle` selects the visual treatment independently of damage, guidance
-  and collision. The `ProceduralMeshComponent` plugin must be enabled.
-- `ASpaceEffectActor` — warp apertures, hit-directed hexagonal shields, and
-  explosions with an expanding pressure wave and a 64-frame fire and smoke
-  sequence. `ASpacePowerup` draws five camera-facing acquisition symbols.
+  and collision. Every shot has a hard core of at least 2.5 pixels, a saturated rim and
+  its own outline. `M_PlasmaBolt` is premultiplied, so a shot also covers a bright sky.
+  Hostile fire is red to amber and friendly fire cyan to violet. Rounds that track the
+  pilot pulse, and allied fire is drawn at 68%. `Strike` marks a hit: lit cells on a
+  shield, or sparks along the surface normal and a cooling scorch on a hull. The `ProceduralMeshComponent` plugin must be enabled.
+- `ASpaceEffectActor` — warp apertures, the shell of a breaking shield fitted to the
+  hull, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
+  secondary blasts depend on the scale: rockets pop in about half a second, heavy ships burn for
+  two. `ASpacePowerup` draws five camera-facing acquisition symbols.
 - `UBattleAudio` — a bank of 57 PCM sounds with alternate takes,
   spatial placement, distance filtering and close-pass flybys. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
@@ -61,6 +66,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   multi-socket firing), `Combat`, `Rammer` (`Wasp`), and `Retreat` behaviors,
   plus coordinated escort and strike launches. See `FleetTactics.cpp` for
   formation steering, targeting support, hangar timing and capital wrecks.
+  Fires walk along a dying capital, then `BreakHull` swaps in two `M_WreckHull` halves
+  that drift apart and burn away. Only the wreck itself moves in slow motion.
 - `AMissionOneDirector` — orchestrates the **17-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
   *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M17
@@ -131,7 +138,7 @@ python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nani
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
 python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 28 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 22 materials and 28-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 23 materials and 28-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
@@ -269,6 +276,9 @@ selection screens, a tactical climb, a chase dive, release at the configured
 hold or return setting and the top of a loop reversal. The headless `flight` check also exercises a mid-climb
 release and late-battle E/Q dodges and the loop reversal. Its watchdog from M12 on allows 360 s and checks
 for 60 s without a kill. These limits apply only to the automated pilot.
+The `projectiles` suite shows every shot at tactical and wide zoom over dark and bright
+skies, shield and hull impacts, five explosion sizes and a breaking carrier. Run it at
+2560×1440 after any weapon or effect change.
 The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
@@ -289,7 +299,7 @@ python3 tools/self_review.py --tag packaged --suite campaign --app "path/to/Spac
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
 and non-black, prints `telemetry.json` (average FPS, frame time, altitude and excess above flight limits,
-loaded materials `22/22`, entity counts, player pixel size, cutscene phase
+loaded materials `23/23`, entity counts, player pixel size, cutscene phase
 check), and flags any `Failed to compile Material` errors or
 `missing usage flag Nanite` warnings in `unreal.log`.
 

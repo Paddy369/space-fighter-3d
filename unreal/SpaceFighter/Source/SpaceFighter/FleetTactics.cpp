@@ -8,6 +8,8 @@
 #include "FlightCombat.h"
 #include "GameConfig.h"
 #include "MissionOneDirector.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/StaticMeshComponent.h"
 #include "SpaceEffectActor.h"
 
 FVector AAIShip::BayLocation(int32 Index) const
@@ -132,27 +134,81 @@ void AAIShip::CheckStationPhase()
     }
 }
 
+// Fires walk along the hull, it breaks, and only the wreck itself slows down.
 void AAIShip::TickWreck(float Dt)
 {
+    const float Before = DyingTime;
     DyingTime += Dt;
     if (DyingTime >= DyingDuration)
     {
-        ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), Spec.ExplosionScale*1.15f);
-        HullMesh->SetVisibility(false, true);
         Destroy();
         return;
     }
+    if (Before < SnapTime && DyingTime >= SnapTime)
+    {
+        ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), Spec.ExplosionScale*1.05f);
+        BreakHull();
+    }
+    const bool bBroken = DyingTime >= SnapTime;
+    const float Since = DyingTime - SnapTime;
+    // The moment of the break plays at a third of the speed for this vessel alone.
+    const float Pace = bBroken ? FMath::Lerp(.30f, 1.f, FMath::SmoothStep(.35f, 1.1f, Since)) : FMath::Lerp(1.f, .45f, DyingTime/SnapTime);
     if (!IsStationary())
     {
-        AddActorWorldOffset(Velocity * Dt * .55f);
-        HullMesh->AddLocalRotation(FRotator(-6*Dt, 0, 14*Dt));
+        AddActorWorldOffset(Velocity * Dt * .55f * Pace);
+        if (!bBroken) HullMesh->AddLocalRotation(FRotator(-3*Dt, 0, 9*Dt));
     }
-    if ((DamageSmokeTimer -= Dt) <= 0 && DyingTime < .85f*DyingDuration)
+    if (WreckSkins[0] && bBroken)
     {
-        DamageSmokeTimer = FMath::FRandRange(.24f, .36f);
-        const FVector Point = DamageSockets.IsEmpty() ? BayLocation(NextBayIndex++) :
-            HullMesh->GetSocketLocation(DamageSockets[FMath::RandHelper(DamageSockets.Num())]);
-        ASpaceEffectActor::SpawnExplosion(GetWorld(), Point, FMath::FRandRange(.55f, .95f));
+        const float T = Since/(DyingDuration-SnapTime);
+        for (int32 I=0; I<2; ++I)
+        {
+            const float Side = I ? -1.f : 1.f;
+            WreckHalves[I]->AddLocalOffset(FVector(Side*ShipLengthCm*.17f, Side*ShipLengthCm*.03f, -Side*ShipLengthCm*.012f) * Dt * Pace);
+            WreckHalves[I]->AddLocalRotation(FRotator(Side*7.f, Side*6.f, Side*-11.f) * Dt * Pace);
+            WreckSkins[I]->SetScalarParameterValue(TEXT("Cooling"), FMath::SmoothStep(0.f, .6f, T));
+            WreckSkins[I]->SetScalarParameterValue(TEXT("Dissolve"), FMath::SmoothStep(.42f, 1.f, T));
+        }
+    }
+    if ((DamageSmokeTimer -= Dt) <= 0 && DyingTime < .8f*DyingDuration)
+    {
+        // Before the break, blasts run from one end toward the cut.
+        DamageSmokeTimer = bBroken ? FMath::FRandRange(.30f, .5f) : FMath::Lerp(.26f, .10f, DyingTime/SnapTime);
+        const FVector Half = HullHalfExtents;
+        const float Along = bBroken ? FMath::FRandRange(-.8f, .8f) : FMath::Lerp(.85f, .05f, DyingTime/SnapTime) * (FMath::RandBool() ? 1.f : -1.f);
+        const FVector Local(Half.X*Along, Half.Y*FMath::FRandRange(-.5f, .5f), Half.Z*.5f);
+        ASpaceEffectActor::SpawnSecondary(GetWorld(), GetActorLocation() + GetActorQuat().RotateVector(Local),
+            FMath::Clamp(ShipLengthCm/9000.f, .5f, 1.15f) * FMath::FRandRange(.7f, 1.15f));
+    }
+}
+
+void AAIShip::BreakHull()
+{
+    auto* Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WreckHull.M_WreckHull"));
+    HullMesh->SetVisibility(false, true);
+    if (!Skin || !HullMesh->GetStaticMesh()) return;
+    const float Cut = FMath::FRandRange(-.16f, .16f);
+    for (int32 I=0; I<2; ++I)
+    {
+        auto* Half = NewObject<UStaticMeshComponent>(this);
+        Half->SetupAttachment(RootComponent);
+        Half->SetStaticMesh(HullMesh->GetStaticMesh());
+        Half->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Half->SetCastShadow(false);
+        auto* Paint = UMaterialInstanceDynamic::Create(Skin, this);
+        for (const TCHAR* Map : {TEXT("MacroBaseColor"), TEXT("MacroORM"), TEXT("MacroNormal")})
+        {
+            UTexture* Texture = nullptr;
+            if (const auto* Source = HullMesh->GetMaterial(0); Source && Source->GetTextureParameterValue(FName(Map), Texture) && Texture)
+                Paint->SetTextureParameterValue(FName(Map), Texture);
+        }
+        Paint->SetScalarParameterValue(TEXT("Cut"), Cut);
+        Paint->SetScalarParameterValue(TEXT("Side"), I ? -1.f : 1.f);
+        for (int32 Slot=0; Slot<HullMesh->GetNumMaterials(); ++Slot) Half->SetMaterial(Slot, Paint);
+        Half->RegisterComponent();
+        Half->SetWorldTransform(HullMesh->GetComponentTransform());
+        WreckHalves[I] = Half;
+        WreckSkins[I] = Paint;
     }
 }
 

@@ -29,6 +29,9 @@ public:
     void EmitRcsJet(FVector Origin, FVector Direction, float Scale);
     void WarpFlare(FVector Origin, FLinearColor Color);
     void BeamSparks(FVector Origin, FVector Normal);
+    // A round meeting a ship: cells light up on a shield, hot metal flies off a hull.
+    // Drift carries the mark along with the ship.
+    void Strike(FVector Origin, FVector Normal, FLinearColor Color, float Scale, bool bShield, FVector Drift);
     void Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion = false);
 
 private:

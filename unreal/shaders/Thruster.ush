@@ -15,9 +15,12 @@ if (boost > 1.5)
     float3 trail = lerp(Hue, float3(.26,.018,1),u);
     return float4((trail*jet + float3(.05,.46,1)*spine)*falloff*Shape.y*(1-smoothstep(.72,1.0,y)),1);
 }
+// Turbulence and shock cells fade out before they become finer than a pixel.
+float fine = 1-smoothstep(.05,.22,max(fwidth(Coords.y),fwidth(u)*2.2));
+noise = lerp(float3(.5,.5,.5),noise,fine);
 float taper = (1-.76*u) * (.88 + .21*noise.r);
 float width = y / max(.1,taper);
-float diamonds = .5+.5*cos(u*(28+boost*9) - Clock*3.1 + sin(u*13)*.38);
+float diamonds = .5+.5*fine*cos(u*(28+boost*9) - Clock*3.1 + sin(u*13)*.38);
 float spine = exp2(-width*width*(64-36*diamonds));
 float body = exp2(-width*width*12.5);
 float veil = exp2(-y*y*7.5);

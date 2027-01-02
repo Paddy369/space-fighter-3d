@@ -1,0 +1,14 @@
+// Half of a broken hull. The mask keeps one side of a jagged cut, then burns away.
+float along = LocalPoint.x/max(1.,HalfSize.x);
+float3 q = LocalPoint/max(1.,HalfSize.y);
+float n1 = Texture2DSample(NoiseMap,NoiseMapSampler,q.yz*.9+.13).r-.5;
+float n2 = Texture2DSample(NoiseMap,NoiseMapSampler,q.xy*1.7).g;
+float tear = (along - Cut - n1*.16)*Side;
+float burn = n2 - Dissolve*1.15;
+Mask = min(tear*40, burn*40);
+float hot = exp2(-max(tear,0)*lerp(26,60,Cooling))*lerp(1,.35,Cooling);
+float ember = exp2(-max(burn,0)*34)*step(.001,Dissolve);
+float flicker = .75+.25*sin(Clock*17+LocalPoint.y*.013);
+float charred = saturate(.35+.5*exp2(-max(tear,0)*3));
+Glow = float3(1,.30,.045)*(5.0*hot*flicker + 6.0*ember) + float3(1,.75,.4)*3.0*hot*hot*(1-Cooling);
+return float4(Albedo*(1-charred*.8),1);

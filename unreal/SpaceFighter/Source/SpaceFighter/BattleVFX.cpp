@@ -3,8 +3,10 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "GameConfig.h"
+#include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -113,6 +115,8 @@ namespace
         EShotStyle Style;
         FLinearColor Color;
         float Scale;
+        float Level = 1.f;
+        bool bThreat = false;
         float Fade = 1.f;
         float Age = 0.f;
     };
@@ -142,7 +146,7 @@ namespace
         TArray<TArray<FDriveSample>> Wakes;
     };
 
-    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core };
+    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch };
 
     struct FParticle
     {
@@ -153,6 +157,8 @@ namespace
         float Lifetime;
         EFlash Type;
         float Age = 0.f;
+        FVector Drift = FVector::ZeroVector;
+        float Roll = 0.f;
     };
 
     struct FShotProfile
@@ -168,13 +174,13 @@ namespace
         switch (Style)
         {
             case EShotStyle::TwinLaser: return {6900, 245, 410, 1.42f};
-            case EShotStyle::Beam:   return {4550, 259, 378, 1.15f};
-            case EShotStyle::Ion:    return {1660, 320, 458, 1.2f};
-            case EShotStyle::Salvo:  return {2460, 284, 422, 1.15f};
-            case EShotStyle::Pulse:  return {980,  300, 555, 1.2f};
-            case EShotStyle::Seeker: return {3370, 394, 640, 1.08f};
-            case EShotStyle::Rocket: return {3980, 362, 425, 1.05f};
-            default:                 return {1990, 252, 357, 1.f};
+            case EShotStyle::Beam:   return {4100, 250, 190, 1.05f};
+            case EShotStyle::Ion:    return {1750, 320, 360, 1.1f};
+            case EShotStyle::Salvo:  return {2300, 290, 360, 1.15f};
+            case EShotStyle::Pulse:  return {1150, 290, 260, 1.1f};
+            case EShotStyle::Seeker: return {2900, 330, 430, 1.05f};
+            case EShotStyle::Rocket: return {3300, 250, 300, 1.05f};
+            default:                 return {1350, 250, 230, 1.05f};
         }
     }
 }
@@ -198,10 +204,18 @@ struct FBattleVisuals
         return Cross.GetSafeNormal(UE_SMALL_NUMBER, Right);
     }
 
-    void Flare(FVector P, float Radius, FLinearColor Color, EFlash Type, float Gain, float Stretch = 1.f)
+    void Flare(FVector P, float Radius, FLinearColor Color, EFlash Type, float Gain, float Stretch = 1.f, float Roll = 0.f)
     {
-        const FVector Span = Right * Radius * Stretch;
-        Flares.Quad(P-Span, P+Span, Up*Radius, Up*Radius, Color, float(Type), Gain);
+        FVector X = Right, Y = Up;
+        if (Roll != 0.f)
+        {
+            float S, C;
+            FMath::SinCos(&S,&C,Roll);
+            X = Right*C + Up*S;
+            Y = Up*C - Right*S;
+        }
+        const FVector Span = X * Radius * Stretch;
+        Flares.Quad(P-Span, P+Span, Y*Radius, Y*Radius, Color, float(Type), Gain);
     }
 
     // A finned, rolling missile body. Stack short frusta along the flight
@@ -268,7 +282,7 @@ struct FBattleVisuals
         const float CmPerPixel = FVector::Distance(Start, Eye)/Focal;
         const float Width = FMath::Max(Base.HalfWidth * Trace.Scale, 6.4f * CmPerPixel);
         const float Halo = FMath::Max(Base.Halo * Trace.Scale, 9.5f * CmPerPixel);
-        const float Gain = Base.Gain * Trace.Fade;
+        const float Gain = Base.Gain * Trace.Fade * Trace.Level;
         if (Style == EShotStyle::TwinLaser)
         {
             if (!bAlive)
@@ -291,8 +305,9 @@ struct FBattleVisuals
         if (bAlive)
         {
             const EFlash Type = Style == EShotStyle::Seeker ? EFlash::Seeker :
-                                Style == EShotStyle::Rocket ? EFlash::Ignition : EFlash::Glint;
-            Flare(Start, Halo, Trace.Color, Type, Gain, Style == EShotStyle::Beam ? 1.8f : 1.f);
+                                Style == EShotStyle::Rocket ? EFlash::Ignition :
+                                Style == EShotStyle::Salvo || Style == EShotStyle::Ion ? EFlash::Glint : EFlash::Tip;
+            Flare(Start, Halo, Trace.Color, Type, Gain*(Trace.bThreat ? 1.35f : 1.f));
         }
         FVector A = Start;
         FVector LeftA = Side(A,Heading)*Width;
@@ -307,7 +322,7 @@ struct FBattleVisuals
             const FVector Tangent = (I > 0) ? (A-Trace.Path[I-1]).GetSafeNormal() : (A-B).GetSafeNormal();
             FVector LeftB = Side(B,Tangent)*Width;
             if (FVector::DotProduct(LeftB,LeftA) < 0) LeftB = -LeftB;
-            Ribbons.Quad(A, B, LeftA, LeftB, Trace.Color, float(Style), Gain, Travel/Length, (Travel+Step)/Length);
+            Ribbons.Quad(A, B, LeftA, LeftB, Trace.Color, float(Style)+(Trace.bThreat ? .25f : 0.f), Gain, Travel/Length, (Travel+Step)/Length);
             Travel += Step;
             if (Travel >= Length - .1f)
             {
@@ -404,6 +419,15 @@ struct FBattleVisuals
     {
         const float T = Particle.Age/Particle.Lifetime;
         const float Glow = (1.f-T)*(1.f-T);
+        if (Particle.Type == EFlash::Patch)
+        {
+            const FVector Normal = Particle.Velocity;
+            const FVector X = FVector::CrossProduct(FMath::Abs(Normal.Z) < .9 ? FVector::UpVector : FVector::ForwardVector,Normal).GetSafeNormal()*Particle.Size;
+            const FVector Y = FVector::CrossProduct(Normal,X.GetSafeNormal())*Particle.Size;
+            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
+            Flares.Quad(P-X,P+X,Y,Y,Particle.Color,float(Particle.Type),1-T);
+            return;
+        }
         if (Particle.Type == EFlash::Guide)
         {
             const FVector SideAxis = Side(Particle.Origin, Particle.Velocity)*26;
@@ -422,18 +446,18 @@ struct FBattleVisuals
             // points on the same trajectory, so streaks align with motion.
             const float Drag = Debris ? .55f : 2.2f;
             const float Front = (1.f-FMath::Exp(-Drag*Particle.Age))/Drag;
-            const float Back = (1.f-FMath::Exp(-Drag*FMath::Max(Particle.Age-.047f,0.f)))/Drag;
-            const FVector A = Particle.Origin + Particle.Velocity*Front;
-            const FVector B = Particle.Origin + Particle.Velocity*Back;
+            const float Back = (1.f-FMath::Exp(-Drag*FMath::Max(Particle.Age-(Debris ? .075f : .062f),0.f)))/Drag;
+            const FVector A = Particle.Origin + Particle.Velocity*Front + Particle.Drift*Particle.Age;
+            const FVector B = Particle.Origin + Particle.Velocity*Back + Particle.Drift*Particle.Age;
             const FVector Axis = Side(A,Particle.Velocity);
-            const float W = FMath::Max(Particle.Size*(1-.55f*T),float(FVector::Distance(A,Eye)/Focal)*2.0f);
+            const float W = FMath::Max(Particle.Size*(1-.55f*T)*FMath::Min(1.f,.35f+5.f*T),float(FVector::Distance(A,Eye)/Focal)*2.4f);
             Flares.Quad(A+Particle.Velocity.GetSafeNormal()*W,B,Axis*W,Axis*W,Particle.Color,float(EFlash::Spark),(1-T)*(Debris ? .5f+.5f*FMath::Abs(FMath::Sin(Particle.Age*18+Particle.Size)) : 1.f));
         }
         else
         {
             const bool bMuzzle = Particle.Type == EFlash::Muzzle;
             const float Radius = Particle.Size * (bMuzzle ? 1.f-.35f*T : 0.63f+T);
-            Flare(Particle.Origin, Radius, Particle.Color, Particle.Type, Glow, bMuzzle ? 1.22f : 1.52f);
+            Flare(Particle.Origin + Particle.Drift*Particle.Age, Radius, Particle.Color, Particle.Type, Glow, 1.f, Particle.Roll);
             if (bMuzzle)
             {
                 const FVector Direction = Particle.Velocity;
@@ -487,6 +511,9 @@ void UBattleVFX::TraceRound(AFighterProjectile* Shot, FLinearColor Color, float 
     Trace.Style = Shot->GetStyle();
     Trace.Scale = Scale;
     Trace.Color = Color;
+    // Your own shots lead, threats pulse and the rest of your fleet steps back.
+    const AFighterPawn* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
+    if (Pilot && Shot->GetOwner() && !Shot->IsPlayerOwned() && Shot->SourceFaction == Pilot->GetFaction()) Trace.Level = .68f;
     Trace.Head = Shot->GetActorLocation();
     Trace.Forward = Shot->GetActorForwardVector();
     Trace.Path.Add(Trace.Head - Trace.Forward * 85.0);
@@ -526,7 +553,54 @@ void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, 
 void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale)
 {
     if (!State) return;
-    State->Particles.Add({Origin,Heading.GetSafeNormal(),Color,490.f*Scale,.105f,EFlash::Muzzle});
+    auto& Flash = State->Particles.Add_GetRef({Origin,Heading.GetSafeNormal(),Color,430.f*Scale*State->Random.FRandRange(.85f,1.2f),.075f,EFlash::Muzzle});
+    Flash.Roll = State->Random.FRandRange(-PI,PI);
+}
+
+static float FlashLevel(const UWorld* World)
+{
+    const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(World);
+    return Menu ? Menu->GetFlashIntensity() : 1.f;
+}
+
+void UBattleVFX::Strike(FVector Origin, FVector Normal, FLinearColor Color, float Scale, bool bShield, FVector Drift)
+{
+    if (!State) return;
+    auto& Parts = State->Particles;
+    auto& Rng = State->Random;
+    Normal = Normal.GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
+    auto Add = [&](FParticle Part, float Roll = 0.f)
+    {
+        if (Parts.Num() >= 1200) return;
+        Part.Drift = Drift;
+        Part.Roll = Roll;
+        Parts.Add(Part);
+    };
+    if (bShield)
+    {
+        // Tip the patch toward the camera so that it also reads from above.
+        const FVector Facing = (Normal + (State->Eye-Origin).GetSafeNormal()*.8).GetSafeNormal();
+        Add({Origin,Facing,FMath::Lerp(FLinearColor(.05f,.66f,1.f),Color,.18f),820.f*Scale,.34f,EFlash::Patch});
+        for (int32 I=0; I<5; ++I)
+        {
+            const FVector Along = FVector::VectorPlaneProject(Rng.VRand(),Normal).GetSafeNormal() + Normal*.25;
+            Add({Origin,Along*Rng.FRandRange(2200.f,4600.f),FLinearColor(.25f,.85f,1.f),20.f*Scale,.20f,EFlash::Spark});
+        }
+        return;
+    }
+    Add({Origin,FVector::ZeroVector,FMath::Lerp(FLinearColor(1,.55f,.16f),Color,.22f),
+         520.f*Scale*FMath::Lerp(.7f,1.f,FlashLevel(GetWorld())),.13f,EFlash::Hit},Rng.FRandRange(-PI,PI));
+    const int32 Count = FMath::Clamp(FMath::RoundToInt(13.f*Scale),9,30);
+    for (int32 I=0; I<Count; ++I)
+    {
+        const FVector Direction = (Normal + Rng.VRand()*.72).GetSafeNormal();
+        const bool bChunk = I%6 == 0;
+        Add({Origin,Direction*Rng.FRandRange(bChunk ? 1200.f : 3200.f,bChunk ? 2600.f : 9800.f)*FMath::Min(Scale,1.8f),
+             bChunk ? FLinearColor(1,.30f,.03f) : FLinearColor(1,.55f,.13f),
+             (bChunk ? 44.f : Rng.FRandRange(14.f,26.f))*Scale,bChunk ? .75f : Rng.FRandRange(.16f,.42f),EFlash::Spark});
+    }
+    // A scorch keeps glowing on the plating for a moment.
+    Add({Origin,FVector::ZeroVector,FLinearColor(1,.24f,.03f),230.f*Scale,.85f,EFlash::Tip});
 }
 
 void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion)
@@ -535,19 +609,19 @@ void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bE
     auto& Parts = State->Particles;
     auto& Rng = State->Random;
     constexpr int32 MaxParticles = 1200;
-    Parts.Add({Origin,FVector::ZeroVector,Color,(bExplosion ? 1550.f : 710.f)*Scale,
-               bExplosion ? .23f : .19f, bExplosion ? EFlash::Blast : EFlash::Hit});
+    Parts.Add_GetRef({Origin,FVector::ZeroVector,Color,(bExplosion ? 1250.f : 470.f)*Scale,
+               bExplosion ? .20f : .14f, bExplosion ? EFlash::Blast : EFlash::Hit}).Roll = bExplosion ? 0.f : Rng.FRandRange(-PI,PI);
     if (bExplosion)
     {
-        Parts.Add({Origin, FVector::ZeroVector, FLinearColor(1,.87f,.62f), 2100.f*Scale, .09f, EFlash::Core});
-        if (Scale >= 2.5f)
+        Parts.Add({Origin, FVector::ZeroVector, FLinearColor(1,.87f,.62f), 1900.f*Scale*FlashLevel(GetWorld()), .10f, EFlash::Core});
+        if (Scale >= .93f)
         {
-            const int32 Count = FMath::Min(Rng.RandRange(45,90), MaxParticles-Parts.Num());
+            const int32 Count = FMath::Min(Scale >= 2.5f ? Rng.RandRange(45,90) : FMath::RoundToInt(9.f*Scale), MaxParticles-Parts.Num());
             for (int32 I=0; I<Count; ++I)
             {
                 const bool Ember = I%4 == 0;
                 const FVector Velocity = Rng.VRand() * (Ember ? 940.0 : Rng.FRandRange(3500, 11500));
-                const float Size = static_cast<float>(Rng.FRandRange(25, 84));
+                const float Size = static_cast<float>(Rng.FRandRange(25, Scale >= 2.5f ? 84 : 52));
                 const float Lifetime = Ember ? static_cast<float>(Rng.FRandRange(2.2, 3.4)) : 1.6f;
                 Parts.Add({Origin, Velocity, FLinearColor(1, .32f, .04f), Size, Lifetime, EFlash::Debris});
             }
@@ -562,7 +636,7 @@ void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bE
         Direction.Z *= .62;
         const float Speed = Rng.FRandRange(2400.f, bExplosion ? 12600.f : 5900.f);
         const float Lifetime = Rng.FRandRange(.17f,bExplosion ? 1.46f : .39f);
-        const float Size = Rng.FRandRange(16.f,bExplosion ? 59.f : 39.f);
+        const float Size = I%7 == 0 ? Rng.FRandRange(28.f,44.f) : Rng.FRandRange(9.f,20.f);
         const FLinearColor Tint = bExplosion && I%3 == 0 ? FLinearColor(1.f,.64f,.105f) : Color;
         Parts.Add({Origin,Direction*Speed*FMath::Min(Scale,2.1f),Tint,Size*Scale,Lifetime,EFlash::Spark});
     }
@@ -573,6 +647,7 @@ void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
     if (!State || World != GetWorld() || TickType != LEVELTICK_All || World->IsPaused()) return;
     const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(World,0);
     if (!Camera) return;
+    const APawn* Pilot = UGameplayStatics::GetPlayerPawn(World,0);
     const FRotationMatrix Frame(Camera->GetCameraRotation());
     FBattleVisuals& FX = *State;
     FX.Eye = Camera->GetCameraLocation();
@@ -589,6 +664,7 @@ void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
             Trace.Head = Source->GetActorLocation();
             Trace.Forward = Source->GetActorForwardVector();
             Trace.Style = Source->GetStyle();
+            Trace.bThreat = Source->Tracks(Pilot);
         }
         FX.DrawShot(Trace, Source != nullptr, Dt);
         if (Trace.Fade <= 0.f) FX.Shots.RemoveAtSwap(I,1,EAllowShrinking::No);
