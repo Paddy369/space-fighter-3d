@@ -196,9 +196,9 @@ python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complet
 python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
 python tools\run_unreal.py unreal\apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --expect "Applied shared hull shader to 28 painted ships"
 
-# 5. Verify MissionOne map, 23 materials, and 28-vessel catalog
+# 5. Verify MissionOne map, 24 materials, and 28-vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
-    --expect "MissionOne map, 23 materials and 28-vessel catalog verified"
+    --expect "MissionOne map, 24 materials and 28-vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `

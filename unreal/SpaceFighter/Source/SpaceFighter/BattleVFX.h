@@ -36,6 +36,8 @@ public:
     // A round meeting a ship: cells light up on a shield, hot metal flies off a hull.
     // Drift carries the mark along with the ship.
     void Strike(FVector Origin, FVector Normal, FLinearColor Color, float Scale, bool bShield, FVector Drift);
+    // Lights the cells of a struck shield on the hull mesh itself.
+    void ShieldSkin(UStaticMeshComponent* Hull, FVector Contact, FLinearColor Color, bool bFails);
     void Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion = false);
 
 private:

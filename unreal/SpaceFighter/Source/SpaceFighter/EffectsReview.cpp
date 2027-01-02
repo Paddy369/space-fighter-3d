@@ -130,8 +130,9 @@ void AMissionOneDirector::UpdateEffectsReview(float Dt)
             }
             else if (ReviewStep == 6)
             {
-                SpawnFleetShip(TEXT("vesper"), EShipFaction::Katuri, FVector::ZeroVector, FRotator(0,43,0), true);
-                ASpaceEffectActor::SpawnShieldRipple(World, FVector::ZeroVector, FLinearColor(.03f,.63f,1.f), 1.65f);
+                AAIShip* Craft = SpawnFleetShip(TEXT("vesper"), EShipFaction::Katuri, FVector::ZeroVector, FRotator(0,43,0), true);
+                if (auto* FX = World->GetSubsystem<UBattleVFX>(); FX && Craft)
+                    FX->ShieldSkin(Craft->HullMesh, FVector(480,760,0), FLinearColor(.03f,.63f,1.f), false);
                 ASpaceEffectActor::SpawnHitSpark(World, FVector(480,760,0), FLinearColor(.07f,.76f,1.f), 1.25f);
             }
             else if (ReviewStep == 7 || ReviewStep == 8)

@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FighterPawn.h"
+#include "FighterProjectile.h"
 #include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -21,7 +22,6 @@ namespace
 	TWeakObjectPtr<UMaterialInterface> CachedExpMat;
 	TWeakObjectPtr<UMaterialInterface> CachedRingMat;
 	TWeakObjectPtr<UMaterialInterface> CachedShieldMat;
-	TMap<TWeakObjectPtr<AActor>, TWeakObjectPtr<ASpaceEffectActor>> ActiveShieldRipples;
 	TArray<TWeakObjectPtr<ASpaceEffectActor>> ActiveLitEffects;
 
 	UMaterialInterface* GetCachedMaterial(TWeakObjectPtr<UMaterialInterface>& Slot, const TCHAR* Path)
@@ -154,36 +154,6 @@ void ASpaceEffectActor::InitEffect(ESpaceEffectType InType, const FLinearColor& 
 	SetLifeSpan(Duration + 0.08f);
 }
 
-// Wrap the shell around the hull instead of a sphere around its length.
-void ASpaceEffectActor::FitShield()
-{
-	FVector Half = FVector::ZeroVector;
-	if (const auto* Ship = Cast<AAIShip>(ProtectedShip.Get())) Half = Ship->GetHullHalfExtents();
-	else if (const auto* Pilot = Cast<AFighterPawn>(ProtectedShip.Get())) Half = Pilot->GetHullHalfExtents();
-	if (Half.X < 1.) return;
-	const double Least = Half.GetMax() * .42;
-	CoreMesh->SetRelativeScale3D(FVector(FMath::Max(Half.X,Least)*1.24+60, FMath::Max(Half.Y,Least)*1.24+60,
-	                                     FMath::Max(Half.Z,Least)*1.24+60) / 50.);
-	SetActorRotation(ProtectedShip->GetActorRotation());
-}
-
-void ASpaceEffectActor::RefreshShieldRipple(const FLinearColor& Color, float InScale, const FVector& ContactAxis)
-{
-	BaseScale = FMath::Max(0.25f, InScale);
-	Elapsed = 0.f;
-	Duration = 0.44f;
-	CoreMesh->SetRelativeScale3D(FVector(18.f * BaseScale));
-	FlashLight->SetLightColor(Color);
-	if (auto* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
-	{
-		MID->SetVectorParameterValue(TEXT("ShieldColor"), Color);
-		MID->SetVectorParameterValue(TEXT("Contact"), FLinearColor(ContactAxis));
-		MID->SetScalarParameterValue(TEXT("Life"), 0.f);
-	}
-	SetLifeSpan(Duration + 0.08f);
-	UpdateVisuals(0.f);
-}
-
 void ASpaceEffectActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -239,7 +209,6 @@ void ASpaceEffectActor::UpdateVisuals(float T)
 {
 	if (EffectType == ESpaceEffectType::ShieldRipple)
 	{
-		if (const AActor* Ship = ProtectedShip.Get()) SetActorLocation(Ship->GetActorLocation());
 		FlashLight->SetIntensity(PeakIntensity * FMath::Square(1.f - T));
 		if (auto* MID = Cast<UMaterialInstanceDynamic>(CoreMesh->GetMaterial(0)))
 		{
@@ -347,57 +316,24 @@ void ASpaceEffectActor::SpawnShieldRipple(UWorld* World, const FVector& Location
 	Axis = (Axis.GetSafeNormal2D() + FVector::UpVector * .32).GetSafeNormal();
 
 	const auto* Ship = Cast<AAIShip>(ShieldOwner);
-    const auto* Pilot = Cast<AFighterPawn>(ShieldOwner);
-    const bool Collapse = (Ship && Ship->CurrentShield <= 0) || (Pilot && Pilot->CurrentShield <= 0);
-    if (ShieldOwner)
-    {
-        // Coalesce repeated hits onto one active ripple per ship instead of stacking actors/lights.
-		if (TWeakObjectPtr<ASpaceEffectActor>* Existing = ActiveShieldRipples.Find(ShieldOwner))
-		{
-			if (ASpaceEffectActor* Live = Existing->Get(); IsValid(Live))
-			{
-				Live->SetActorLocation(ShieldOwner->GetActorLocation());
-				Live->RefreshShieldRipple(Color, Scale, Axis);
-                if (auto* MID = Cast<UMaterialInstanceDynamic>(Live->CoreMesh->GetMaterial(0)))
-                    MID->SetScalarParameterValue(TEXT("Collapse"),Collapse ? 1.f : 0.f);
-				if (!Collapse) UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
-				return;
-			}
-			ActiveShieldRipples.Remove(ShieldOwner);
-		}
-		if (ActiveShieldRipples.Num() > 64)
-		{
-			for (auto It = ActiveShieldRipples.CreateIterator(); It; ++It)
-			{
-				if (!It.Key().IsValid() || !It.Value().IsValid()) It.RemoveCurrent();
-			}
-		}
-	}
-
-	ASpaceEffectActor* Ripple = nullptr;
-	if (ShieldOwner && !Collapse)
+	const auto* Pilot = Cast<AFighterPawn>(ShieldOwner);
+	if (Ship || Pilot)
 	{
-		// Ordinary hits light the cells around the contact point. See UBattleVFX::Strike.
-		UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+		const bool bFails = (Ship ? Ship->CurrentShield : Pilot->CurrentShield) <= 0;
+		const FVector Half = Ship ? Ship->GetHullHalfExtents() : Pilot->GetHullHalfExtents();
+		FVector Contact = ShieldOwner->GetActorLocation() + Axis*Half.Size2D()*.55;
+		if (const auto* Shot = Cast<AFighterProjectile>(DamageCauser))
+			Contact = Shot->GetStyle() == EShotStyle::TwinLaser ? Shot->GetBeamEnd() : Shot->GetActorLocation();
+		if (auto* FX = World ? World->GetSubsystem<UBattleVFX>() : nullptr)
+			FX->ShieldSkin(Ship ? Ship->HullMesh : Pilot->HullMesh, Contact, Color, bFails);
+		if (!bFails) UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
 		return;
 	}
-	if (Ripple = SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple,
-	                                      Color, Scale, Collapse ? .30f : .44f); Ripple)
-	{
-		Ripple->ProtectedShip = ShieldOwner;
-		if (ShieldOwner)
-		{
-			Ripple->AddTickPrerequisiteActor(ShieldOwner);
-			ActiveShieldRipples.Add(ShieldOwner, Ripple);
-		}
-		if (auto* MID = Cast<UMaterialInstanceDynamic>(Ripple->CoreMesh->GetMaterial(0)))
-		{
+	// Free-standing shells, as around the objectives.
+	if (auto* Shell = SpawnEffectInternal(World, Location, FRotator::ZeroRotator, ESpaceEffectType::ShieldRipple, Color, Scale, .44f))
+		if (auto* MID = Cast<UMaterialInstanceDynamic>(Shell->CoreMesh->GetMaterial(0)))
 			MID->SetVectorParameterValue(TEXT("Contact"), FLinearColor(Axis));
-            MID->SetScalarParameterValue(TEXT("Collapse"),Collapse ? 1.f : 0.f);
-		}
-	}
-	if (Ripple) Ripple->FitShield();
-	if (!Collapse) UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
+	UBattleAudio::Play(World, TEXT("ShieldHit"), Location, 0.19f);
 }
 
 void ASpaceEffectActor::SpawnPickupRing(UWorld* World, FVector Location, FLinearColor Color)

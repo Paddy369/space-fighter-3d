@@ -3164,6 +3164,7 @@ void AMissionOneDirector::WriteReviewTelemetry()
 		TEXT("M_ExplosionCore"),
 		TEXT("M_ShockwaveRing"),
 		TEXT("M_ShieldHit"),
+		TEXT("M_ShieldSkin"),
 		TEXT("M_WreckHull"),
 		TEXT("M_FleetHull"),
 		TEXT("M_CapitalHull_Master"),

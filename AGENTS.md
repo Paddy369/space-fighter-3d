@@ -15,7 +15,7 @@ the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep
 station thresholds and capital wrecks. Keep carrier defaults in `ShipCatalog.cpp`
 and `SpaceFighterConfig.ini` aligned. Fortress uses four radial launch offsets.
 Hull CPD 0–3 holds station geometry, 4–7 holds damage, hit, bay/coil and
-warp state, and 8–23 holds the wounds of broken ship parts (`ShipParts.cpp`). Rebuild both hull shaders when editing `HullState.ush`, then use
+warp state, 8–23 the wounds of broken ship parts (`ShipParts.cpp`) and 24–31 the shield overlay. Rebuild both hull shaders when editing `HullState.ush`, then use
 `SF_CAPITAL_SHIP=painted` to rebind the shared material on painted meshes.
 
 Cross-platform build, review,

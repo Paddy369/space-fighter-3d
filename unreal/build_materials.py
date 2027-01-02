@@ -1,4 +1,4 @@
-"""Author 23 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
+"""Author 24 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
 
 import os
 import re
@@ -13,7 +13,8 @@ TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 DEST = "/Game/Materials"
 
 # First float of each per-component input. The scars are the latest four broken ship parts.
-CUSTOM_DATA = {"Station": 0, "ShipState": 4, "Scar0": 8, "Scar1": 12, "Scar2": 16, "Scar3": 20}
+CUSTOM_DATA = {"Station": 0, "ShipState": 4, "Scar0": 8, "Scar1": 12, "Scar2": 16, "Scar3": 20,
+               "SkinHit": 24, "SkinHue": 28}
 SCARS = {f"Scar{i}": (0., 0., 0.) for i in range(4)}
 
 def make_material(name, blend_mode=ue.BlendMode.BLEND_OPAQUE, shading_model=ue.MaterialShadingModel.MSM_UNLIT, two_sided=False):
@@ -222,7 +223,7 @@ def custom_expression(mat, name, shader, inputs, extra=None):
     return node
 
 
-def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
+def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False, inflate=0.):
     """Embed the HLSL in a regular material asset. No run-time source file dependency."""
     mat = make_material(name, blend, two_sided=two_sided)
     if blend == ADD or name == "M_PlasmaBolt":
@@ -241,6 +242,12 @@ def shader_material(name, shader, inputs, blend=OPAQUE, two_sided=False):
             raise RuntimeError(f"Could not split shader output from {name}")
         if not MEL.connect_material_property(split, "", dest):
             raise RuntimeError(f"Could not connect {name} to {dest}")
+    if inflate:
+        # Lift the shell off the surface it covers.
+        lift = expr(mat, ue.MaterialExpressionMultiply, -120, 500)
+        connect(expr(mat, ue.MaterialExpressionVertexNormalWS, -400, 500), "", lift, "A")
+        connect(const1(mat, inflate, -400, 600), "", lift, "B")
+        MEL.connect_material_property(lift, "", ue.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     finalize(mat)
 
 
@@ -442,6 +449,19 @@ def build_shield_hit():
         "Contact": (1.0,0.0,0.36),
         "Life": 0.15,
     }, ADD)
+
+
+def build_shield_skin():
+    shader_material("M_ShieldSkin", "ShieldSkin", {
+        "LocalPoint": ue.MaterialExpressionLocalPosition,
+        "LocalNormal": ue.MaterialExpressionPreSkinnedNormal,
+        "HalfSize": ue.MaterialExpressionPreSkinnedLocalBounds,
+        "WorldNormal": ue.MaterialExpressionVertexNormalWS,
+        "ToEye": ue.MaterialExpressionCameraVectorWS,
+        "Clock": ue.MaterialExpressionTime,
+        "GridTex": "T_HexShield",
+        "SkinHit": (0., 0., 0.), "SkinHue": (0., 0., 0.),
+    }, ue.BlendMode.BLEND_ALPHA_COMPOSITE, inflate=36.)
 
 
 def build_fleet_hull():
@@ -676,6 +696,7 @@ def main():
         build_explosion_core,
         build_shockwave_ring,
         build_shield_hit,
+        build_shield_skin,
         build_fleet_hull,
         build_capital_hull_master,
         build_wreck_hull,

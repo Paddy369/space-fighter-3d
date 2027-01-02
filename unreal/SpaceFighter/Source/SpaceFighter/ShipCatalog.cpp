@@ -190,7 +190,7 @@ void FShipCatalog::ApplyFinishes(UStaticMeshComponent* Hull)
     if (MeshName == TEXT("SM_Terran_Fortress")) Station = FVector4f(90.3f,9074.f,16.f,0.f);
     Hull->SetCustomPrimitiveDataVector4f(0,Station);
     Hull->SetCustomPrimitiveDataVector4f(4, FVector4f(0,0,0,0));
-    for (int32 Scar=8; Scar<24; Scar+=4) Hull->SetCustomPrimitiveDataVector4f(Scar, FVector4f(0,0,0,0));
+    for (int32 Scar=8; Scar<32; Scar+=4) Hull->SetCustomPrimitiveDataVector4f(Scar, FVector4f(0,0,0,0));
 
     static const TSet<FName> FinishNames = {
         TEXT("Ceramic"), TEXT("Alloy"), TEXT("Graphite"), TEXT("Titanium"),

@@ -161,6 +161,14 @@ namespace
         float Roll = 0.f;
     };
 
+    struct FShieldSkin
+    {
+        TWeakObjectPtr<UStaticMeshComponent> Hull;
+        FVector3f Contact;
+        float Life;
+        float Age = 0.f;
+    };
+
     struct FShotProfile
     {
         float Tail;
@@ -194,6 +202,7 @@ struct FBattleVisuals
     TArray<FShotTrace> Shots;
     TArray<FThrusterSet> Drives;
     TArray<FParticle> Particles;
+    TArray<FShieldSkin> Skins;
     FRandomStream Random{19461};
     FVector Eye, Right, Up;
     float Focal = 1300.f;
@@ -419,15 +428,6 @@ struct FBattleVisuals
     {
         const float T = Particle.Age/Particle.Lifetime;
         const float Glow = (1.f-T)*(1.f-T);
-        if (Particle.Type == EFlash::Patch)
-        {
-            const FVector Normal = Particle.Velocity;
-            const FVector X = FVector::CrossProduct(FMath::Abs(Normal.Z) < .9 ? FVector::UpVector : FVector::ForwardVector,Normal).GetSafeNormal()*Particle.Size;
-            const FVector Y = FVector::CrossProduct(Normal,X.GetSafeNormal())*Particle.Size;
-            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
-            Flares.Quad(P-X,P+X,Y,Y,Particle.Color,float(Particle.Type),1-T);
-            return;
-        }
         if (Particle.Type == EFlash::Guide)
         {
             const FVector SideAxis = Side(Particle.Origin, Particle.Velocity)*26;
@@ -591,9 +591,8 @@ void UBattleVFX::Strike(FVector Origin, FVector Normal, FLinearColor Color, floa
     };
     if (bShield)
     {
-        // Tip the patch toward the camera so that it also reads from above.
-        const FVector Facing = (Normal + (State->Eye-Origin).GetSafeNormal()*.8).GetSafeNormal();
-        Add({Origin,Facing,FMath::Lerp(FLinearColor(.05f,.66f,1.f),Color,.18f),820.f*Scale,.34f,EFlash::Patch});
+        // ShieldSkin lights the hull. Only a small flash stands on the contact point.
+        Add({Origin,FVector::ZeroVector,FMath::Lerp(FLinearColor(.05f,.66f,1.f),Color,.18f),330.f*Scale,.10f,EFlash::Hit},Rng.FRandRange(-PI,PI));
         for (int32 I=0; I<5; ++I)
         {
             const FVector Along = FVector::VectorPlaneProject(Rng.VRand(),Normal).GetSafeNormal() + Normal*.25;
@@ -614,6 +613,27 @@ void UBattleVFX::Strike(FVector Origin, FVector Normal, FLinearColor Color, floa
     }
     // A scorch keeps glowing on the plating for a moment.
     Add({Origin,FVector::ZeroVector,FLinearColor(1,.24f,.03f),230.f*Scale,.85f,EFlash::Tip});
+}
+
+void UBattleVFX::ShieldSkin(UStaticMeshComponent* Hull, FVector Contact, FLinearColor Color, bool bFails)
+{
+    if (!State || !Hull) return;
+    static TWeakObjectPtr<UMaterialInterface> Overlay;
+    if (!Overlay.IsValid()) Overlay = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ShieldSkin.M_ShieldSkin"));
+    FShieldSkin* Skin = State->Skins.FindByPredicate([Hull](const FShieldSkin& Item) { return Item.Hull == Hull; });
+    if (!Skin)
+    {
+        Skin = &State->Skins.AddDefaulted_GetRef();
+        Skin->Hull = Hull;
+        Hull->SetOverlayMaterial(Overlay.Get());
+    }
+    // Let a ripple get going before the next round of a burst replaces it.
+    else if (!bFails && Skin->Age < .09f) return;
+    Skin->Contact = FVector3f(Hull->GetComponentTransform().InverseTransformPosition(Contact));
+    Skin->Age = 0.f;
+    Skin->Life = bFails ? .55f : .38f;
+    Color = FMath::Lerp(FLinearColor(.02f,.42f,1.f), Color, .10f);
+    Hull->SetCustomPrimitiveDataVector4f(28, FVector4f(Color.R, Color.G, Color.B, bFails ? 1.f : 0.f));
 }
 
 void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion)
@@ -688,6 +708,17 @@ void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
         FX.DrawParticle(Particle);
         Particle.Age += Dt;
         if (Particle.Age >= Particle.Lifetime) FX.Particles.RemoveAtSwap(I,1,EAllowShrinking::No);
+    }
+    for (int32 I = FX.Skins.Num()-1; I >= 0; --I)
+    {
+        FShieldSkin& Skin = FX.Skins[I];
+        UStaticMeshComponent* Hull = Skin.Hull.Get();
+        Skin.Age += Dt;
+        if (Hull) Hull->SetCustomPrimitiveDataVector4f(24, FVector4f(Skin.Contact, FMath::Min(1.f, Skin.Age/Skin.Life)));
+        // Keep the overlay a little longer, since swapping it rebuilds the draw commands.
+        if (Hull && Skin.Age < Skin.Life + 1.f) continue;
+        if (Hull) Hull->SetOverlayMaterial(nullptr);
+        FX.Skins.RemoveAtSwap(I,1,EAllowShrinking::No);
     }
     for (int32 I = FX.Drives.Num()-1; I >= 0; --I)
     {

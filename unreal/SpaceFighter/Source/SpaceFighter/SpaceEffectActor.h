@@ -26,7 +26,6 @@ public:
 	ASpaceEffectActor();
 
 	void InitEffect(ESpaceEffectType InType, const FLinearColor& Color, float InScale, float InDuration);
-	void RefreshShieldRipple(const FLinearColor& Color, float InScale, const FVector& ContactAxis);
 
 	static void WarpIn(AAIShip* Ship, float Delay);
 	static void SpawnWarpFlash(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale = 1.f);
@@ -55,11 +54,9 @@ private:
 
 	ESpaceEffectType EffectType = ESpaceEffectType::WarpFlash;
 	TWeakObjectPtr<AAIShip> Arrival;
-	TWeakObjectPtr<AActor> ProtectedShip;
 	float BlastRoll = 0.f;
 	int8 GateSide = 0;
 	void UpdateVisuals(float T);
-	void FitShield();
 	static ASpaceEffectActor* SpawnBlast(UWorld* World, const FVector& Location, float Scale);
 	bool bRing = false;
 	int32 Echoes = 0;
