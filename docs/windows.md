@@ -140,6 +140,8 @@ ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
    powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 \
    -UeRoot '$WIN_UE' -SkipImport -Package"
 
+# If the packaged game is open, add -PackageDir 'build\win64-next' to build beside it.
+
 # Full ship-import path (use whenever any ship in build/published/ was added/updated, or on a fresh host):
 ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
   "Set-Location E:\Projects\space-fighter-3d; \

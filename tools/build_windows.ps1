@@ -9,6 +9,7 @@
 #>
 param(
     [string]$UeRoot = "",
+    [string]$PackageDir = "build\win64-package",
     [switch]$Package,
     [switch]$SelfReview,
     [switch]$OpenEditor,
@@ -20,7 +21,7 @@ $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $ProjectFile = Join-Path $RepoRoot "unreal\SpaceFighter\SpaceFighter.uproject"
-$ArchiveDir = Join-Path $RepoRoot "build\win64-package"
+$ArchiveDir = Join-Path $RepoRoot $PackageDir
 
 function Resolve-Python {
     $candidates = @(
