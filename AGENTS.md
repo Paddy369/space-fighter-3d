@@ -34,6 +34,8 @@ Run commands from the repository root with Python 3.11 or newer.
 
 Generated files under `build/` and Unreal's `Content/Generated/` are
 replaceable. Publishing overwrites `art/ships/<ship>.blend`, so keep hand edits in a copy.
+Git LFS stores every `.blend`. Run `git lfs install` once per machine, and after merging a branch from before
+LFS run `git add --renormalize art/ships` so its masters move there too.
 
 ## Coding and modelling conventions
 

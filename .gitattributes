@@ -1,5 +1,4 @@
 * text=auto eol=lf
-*.blend binary
 *.fbx binary
 *.glb binary
 *.uasset binary

@@ -42,6 +42,9 @@ and use the arrow keys to change ships. Toggle **Sockets**, **Collision** or
 
 ## Choose a master
 
+The masters are stored with [Git LFS](https://git-lfs.com). Run `git lfs install` once before cloning, or
+`git lfs pull` in a clone that only has the small pointer files.
+
 The tracked Blender 5.2 scenes contain both detail levels, the packed 4K
 textures, attachment points and collision hulls.
 Each ship points along +X. Lengths are design choices in metres.

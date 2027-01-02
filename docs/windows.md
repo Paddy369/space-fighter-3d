@@ -22,7 +22,8 @@ Commit and push your working branch so the remote repository contains:
 
 ## 2. Prerequisites on Windows 11
 
-1. **Git for Windows** — https://git-scm.com/download/win
+1. **Git for Windows** — https://git-scm.com/download/win (includes Git LFS). The build does not need the
+   Blender masters, so set `$env:GIT_LFS_SKIP_SMUDGE = 1` before cloning to save about 2 GB of LFS traffic.
 2. **Python 3.11+** — https://www.python.org/downloads/ *(check "Add python.exe to PATH")*
 3. **Unreal Engine 5.9** — installed via Epic Games Launcher
 4. **Visual Studio 2022 Community** with these workloads/components checked:
@@ -126,6 +127,9 @@ ssh -n "$WIN_HOST" "Set-Location E:\Projects\space-fighter-3d; \
   (Get-ChildItem build\published -Filter ship.json -Recurse).Count"
 rm -f /tmp/sf_published.tar
 ```
+
+If someone is working in the Windows checkout, leave it alone. Clone `$WIN_HTTPS` into a folder of its own,
+sync `build/published/` there and build from that folder.
 
 ### Step 3 — Compile, import, verify & package `SpaceFighter.exe` on Windows
 
