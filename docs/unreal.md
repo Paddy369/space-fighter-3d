@@ -58,6 +58,9 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `Weapon_`, `Engine_` and `Bay_` sockets. Hull hits near a part wear it down. A lost battery slows
   the fire, a lost drive slows the ship, and a carrier without bays cannot launch. The target lock
   marks every part, and CPD 8–23 holds the latest four wounds for `HullState.ush`. Tune it with the `Part*` keys under `[AI]`.
+- `Gamepad.h/.cpp` — the gamepad layout, menu buttons, stick curve and rumble. `AFighterPawn::ReadPadAim`
+  drives the normal cursor aim with the right stick and adds the aim assist. The `flight` check simulates the
+  sticks. Nobody has tried it with a physical controller yet, so check the feel and the rumble first.
 - `EndlessMode.cpp` — The Long Night, menu entry 18 (`MissionMenu::Endless`). Builds waves from a growing
   budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
@@ -412,6 +415,7 @@ folder is ignored by Git.
 | Escape / right click | Back out of the chooser or pause sub-menus |
 | `Esc` / `P` | Pause and open the in-game menu (Resume, Restart/Reset, Bindings, Options, Quit) |
 | `Space` / `Enter` | Skip opening cutscene or advance on victory |
+| Gamepad | Fixed layout in `Gamepad.cpp`, listed in the README. Any key or mouse movement switches back |
 | `R` (on results screen) | Retry mission after Victory/Defeat (in-flight reset via `Esc` menu) |
 
 See the [game plan](game-plan.md) for the missions and open work.

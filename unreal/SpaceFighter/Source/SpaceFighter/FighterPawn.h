@@ -238,6 +238,11 @@ private:
 	FVector WorldAimPoint = FVector(10000.f, 0.f, 0.f);
 	FVector2D AimCursorScreen = FVector2D::ZeroVector;
 	bool bHasMouseAim = false;
+	// The right stick moves a virtual cursor in chase view and points the nose in tactical view.
+	bool ReadPadAim(const class APlayerController& PC, float Dt);
+	FVector2D PadCursor = FVector2D(.5, .5);
+	FVector PadHeading = FVector::ZeroVector;
+	bool bPadOnTarget = false;
 	float FlyLift = 0.f; // Climb (+) or dive (-) asked for by the chase cursor.
 	TOptional<FVector2D> ReviewCursor; // 0-1 screen position, stands in for the mouse in checks.
 

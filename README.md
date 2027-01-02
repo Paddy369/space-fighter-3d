@@ -148,6 +148,11 @@ AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
 - **Esc / P** pause and open the in-game menu (Resume, Restart/Reset, Select Mission, Key Bindings, Options, Quit)
 - **Space / Enter** skip intro cutscene or advance on victory, **R** retry on results screen
 
+A gamepad works at any time and the labels switch with it. The left stick thrusts and slides, the
+right stick aims with some assistance. **RT** fires, **LT** boosts, **A** fires the salvo, **B** loops,
+**X** locks a target, **Y** changes weapon, **RB / LB** climb and dive, the **D-pad** orders wings,
+**R3** changes the camera, **L3** the radar, **View** opens the missions and **Menu** pauses.
+
 ### Campaign progression
 
 In Defilers, the first Darts arrive at least 445 m away. Slide with A / D

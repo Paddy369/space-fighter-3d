@@ -4,6 +4,7 @@
 #include "FleetCheckpoint.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMenu.h"
+#include "Gamepad.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "MissionOneDirector.h"
@@ -98,10 +99,10 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     const float Scale = FMath::Min(Width / 1600.f, Height / 900.f);
     float X, Y;
     MenuCursor = FVector2D(-2000,-2000);
-    if (Scale > 0 && PC.GetMousePosition(X,Y))
+    if (!Gamepad::IsActive() && Scale > 0 && PC.GetMousePosition(X,Y))
         MenuCursor = FVector2D(X - Width*.5f, Y - Height*.5f) / Scale;
 
-    auto Pressed = [&PC](FKey Key) { return PC.WasInputKeyJustPressed(Key); };
+    auto Pressed = [&PC](FKey Key) { return Gamepad::Pressed(PC, Key); };
     USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);

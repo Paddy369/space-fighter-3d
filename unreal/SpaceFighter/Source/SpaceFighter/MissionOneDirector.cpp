@@ -1,6 +1,7 @@
 #include "MissionOneDirector.h"
 #include "GameConfig.h"
 #include "GameMenu.h"
+#include "Gamepad.h"
 #include "MissionMenu.h"
 #include "PilotRefits.h"
 #include "FlightCombat.h"
@@ -3879,21 +3880,21 @@ void AMissionOneDirector::Tick(float DeltaTime)
 			return;
 		}
 		if (Phase == EMissionPhase::IntroCutscene &&
-			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Enter)))
+			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
 		{
 			SkipIntro();
 			return;
 		}
 		if (Phase == EMissionPhase::Victory) UpdateRefitChoice(*PC);
 		if (Phase == EMissionPhase::Victory &&
-			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Enter)))
+			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
 		{
 			if (CurrentMission < MissionMenu::Count) StartMission(CurrentMission + 1);
 			else OpenMissionMenu();
 			return;
 		}
 		if ((Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat) &&
-			PC->WasInputKeyJustPressed(EKeys::R))
+			Gamepad::Pressed(*PC, EKeys::R))
 		{
 			RestartMission();
 			return;

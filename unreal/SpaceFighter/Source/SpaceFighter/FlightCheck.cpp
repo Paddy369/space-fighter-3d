@@ -13,6 +13,8 @@
 #include "MissionMenu.h"
 #include "FleetCheckpoint.h"
 #include "PilotRefits.h"
+#include "Gamepad.h"
+#include "Camera/CameraComponent.h"
 #include "GameConfig.h"
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
@@ -367,10 +369,41 @@ void AMissionOneDirector::CheckFlight(float Dt)
             UE_LOG(LogTemp, Display, TEXT("Controls t=%.2f pos=%s yaw=%.1f nose=%.1f speed=%.0f"), ReviewTimeSum, *Here.ToCompactString(), Yaw, Player->GetNosePitch(), Player->Velocity.Size());
         }
         if (ReviewFramesLeft < 3 || ReviewTimeSum < 6.f) return;
-        if (Here.Z < 600.) return Fail(TEXT("chase flight ignored a raised crosshair"));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck slide keys and crosshair flight passed"));
-        Key(EKeys::W, false);
-        Player->ReviewCursor.Reset();
+        static float PadYaw = 0.f;
+        if (ReviewFramesLeft == 3)
+        {
+            if (Here.Z < 600.) return Fail(TEXT("chase flight ignored a raised crosshair"));
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck slide keys and crosshair flight passed"));
+            Key(EKeys::W, false);
+            Player->ReviewCursor.Reset();
+            PadYaw = Yaw;
+            ++ReviewFramesLeft;
+        }
+        // The right stick turns the nose in chase view, then points it in tactical view.
+        auto Axis = [PC](FKey Each, float Value) { PC->InputKey(FInputKeyEventArgs::CreateSimulated(Each, IE_Axis, Value, 1)); };
+        if (ReviewFramesLeft == 4)
+        {
+            Axis(EKeys::Gamepad_RightX, 1.f);
+            if (ReviewTimeSum < 7.f) return;
+            if (!Gamepad::IsActive()) return Fail(TEXT("the gamepad was not noticed"));
+            if (FMath::FindDeltaAngleDegrees(PadYaw, Yaw) < 40.f) return Fail(TEXT("the right stick did not turn the ship"));
+            Player->SetCameraStyle(ECameraStyle::Tactical25D);
+            ++ReviewFramesLeft;
+        }
+        if (ReviewFramesLeft == 5)
+        {
+            Axis(EKeys::Gamepad_RightX, -1.f);
+            Axis(EKeys::Gamepad_LeftX, 1.f);
+            Key(EKeys::Gamepad_LeftStick_Up, true);
+            if (ReviewTimeSum < 9.f) return;
+            const FVector Wanted = -Player->Camera->GetRightVector().GetSafeNormal2D();
+            if (FVector::DotProduct(Player->GetActorForwardVector(), Wanted) < .98) return Fail(TEXT("the nose did not follow the stick in tactical view"));
+            if (FVector::DotProduct(Player->Velocity, Player->GetActorRightVector()) < 800.) return Fail(TEXT("the left stick did not slide"));
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck gamepad flight passed"));
+            Key(EKeys::Gamepad_LeftStick_Up, false);
+            Gamepad::Release();
+            Player->SetCameraStyle(ECameraStyle::ActionChase);
+        }
         ReviewStage = 7;
         ReviewFramesLeft = 0;
         ReviewTimeSum = 0.f;

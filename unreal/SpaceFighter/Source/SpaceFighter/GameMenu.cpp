@@ -1,4 +1,5 @@
 #include "GameMenu.h"
+#include "Gamepad.h"
 #include "BattleAudio.h"
 
 #include "Engine/Engine.h"
@@ -244,6 +245,7 @@ FString USpaceMenuSubsystem::FormatKeyShort(const FKey& Key)
 
 FString USpaceMenuSubsystem::GetKeyLabel(EFlightAction Action, bool bIncludeSecondary) const
 {
+	if (Gamepad::IsActive()) return Gamepad::Label(Action);
 	const FString First = FormatKeyShort(GetPrimaryKey(Action));
 	const FKey Sec = GetSecondaryKey(Action);
 	if (bIncludeSecondary && Sec.IsValid())
@@ -257,16 +259,18 @@ bool USpaceMenuSubsystem::IsActionDown(const APlayerController& PC, EFlightActio
 {
 	const FKey First = GetPrimaryKey(Action);
 	const FKey Sec = GetSecondaryKey(Action);
+	const FKey Pad = Gamepad::ForAction(Action);
 	return (First.IsValid() && PC.IsInputKeyDown(First)) ||
-	       (Sec.IsValid() && PC.IsInputKeyDown(Sec));
+	       (Sec.IsValid() && PC.IsInputKeyDown(Sec)) || (Pad.IsValid() && PC.IsInputKeyDown(Pad));
 }
 
 bool USpaceMenuSubsystem::WasActionPressed(const APlayerController& PC, EFlightAction Action) const
 {
 	const FKey First = GetPrimaryKey(Action);
 	const FKey Sec = GetSecondaryKey(Action);
+	const FKey Pad = Gamepad::ForAction(Action);
 	return (First.IsValid() && PC.WasInputKeyJustPressed(First)) ||
-	       (Sec.IsValid() && PC.WasInputKeyJustPressed(Sec));
+	       (Sec.IsValid() && PC.WasInputKeyJustPressed(Sec)) || (Pad.IsValid() && PC.WasInputKeyJustPressed(Pad));
 }
 
 bool USpaceMenuSubsystem::IsKeyBoundToAnyAction(const FKey& Key) const
@@ -805,12 +809,12 @@ void USpaceMenuSubsystem::UpdatePauseMenu(APlayerController& PC)
 	const float Scale = FMath::Min(Width / 1600.f, Height / 900.f);
 	float MX = 0.f, MY = 0.f;
 	MenuCursor = FVector2D(-2000.0, -2000.0);
-	if (Scale > 0.f && PC.GetMousePosition(MX, MY))
+	if (!Gamepad::IsActive() && Scale > 0.f && PC.GetMousePosition(MX, MY))
 	{
 		MenuCursor = FVector2D(MX - Width * 0.5f, MY - Height * 0.5f) / Scale;
 	}
 
-	auto Pressed = [&PC](const FKey& Key) { return PC.WasInputKeyJustPressed(Key); };
+	auto Pressed = [&PC](const FKey& Key) { return Gamepad::Pressed(PC, Key); };
 
 	// Listening for a new keybinding captures the very next input cleanly.
 	if (ActiveTab == EPauseMenuTab::Bindings && ListeningAction >= 0)
@@ -990,12 +994,12 @@ void USpaceMenuSubsystem::Tick(float DeltaTime)
 	{
 		SmoothedFps = FMath::Lerp(SmoothedFps, 1.f / DeltaTime, 0.1f);
 	}
-	if (bSelfReviewMode) return;
-
 	UWorld* World = GetWorld();
 	if (!World) return;
 	APlayerController* PC = World->GetFirstPlayerController();
 	if (!PC) return;
+	Gamepad::Track(*PC);
+	if (bSelfReviewMode) return;
 
 	AMissionOneDirector* Director = nullptr;
 	if (TActorIterator<AMissionOneDirector> It(World); It) Director = *It;
@@ -1012,7 +1016,7 @@ void USpaceMenuSubsystem::Tick(float DeltaTime)
 	if (!bPaused)
 	{
 		const bool bCutscene = Director && Director->IsCutsceneActive();
-		if (PC->WasInputKeyJustPressed(EKeys::Escape) ||
+		if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) ||
 		    (!bCutscene && PC->WasInputKeyJustPressed(EKeys::P)))
 		{
 			OpenPauseMenu(EPauseMenuTab::Main);

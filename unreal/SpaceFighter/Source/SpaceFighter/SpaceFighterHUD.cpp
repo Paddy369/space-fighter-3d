@@ -12,6 +12,7 @@
 #include "MissionOneDirector.h"
 #include "GameConfig.h"
 #include "MissionMenu.h"
+#include "Gamepad.h"
 #include "FleetCheckpoint.h"
 #include "TargetShip.h"
 
@@ -161,9 +162,9 @@ namespace FlightDisplay
         const bool Hot = Launch.IsInside(Mouse);
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,Launch.GetSize().X,Launch.GetSize().Y,Alpha(Cyan,Hot ? .32f : .16f));
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,4,Launch.GetSize().Y,Cyan);
-        D.Title(TEXT("ENTER    /    LAUNCH MISSION"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
+        D.Title(Gamepad::IsActive() ? TEXT("A    /    LAUNCH MISSION") : TEXT("ENTER    /    LAUNCH MISSION"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
                 22,Hot ? Ice : Cyan,EAlign::Center);
-        D.Label(TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty"),X-600,Y+335,17,Muted);
+        D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse / Difficulty") : TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty"),X-600,Y+335,17,Muted);
         D.Diamond({X-160,Y+335},4,Mint);
         D.Label(TEXT("Fleet save"),X-145,Y+335,17,Muted);
         const FString RosterInfo = M.GetMissionRosterSummary(Selected);
@@ -203,7 +204,7 @@ namespace FlightDisplay
         }
         if (Intro)
         {
-            D.Label(TEXT("M    MISSIONS         SPACE  /  ENTER"),D.W-118,Bar*.5f,16,Muted,EAlign::Right);
+            D.Label(Gamepad::IsActive() ? TEXT("VIEW    MISSIONS         A") : TEXT("M    MISSIONS         SPACE  /  ENTER"),D.W-118,Bar*.5f,16,Muted,EAlign::Right);
             D.Box(D.W-101,Bar*.5f-12,1,24,Alpha(Cyan,.48f));
             D.Title(TEXT("SKIP"),D.W-33,Bar*.5f,17,Hue,EAlign::Right);
         }
@@ -231,8 +232,9 @@ namespace FlightDisplay
                 *M.MissionGrade,PilotKills,M.Kills-M.StartKills-PilotKills,Seconds/60,Seconds%60),
                 D.W*.5f,D.H-100,20,Hue,EAlign::Center,D.W-120);
             D.Label(M.DebriefFleet,D.W*.5f,D.H-69,17,Ice,EAlign::Center,D.W-120);
-            D.Label(Won && M.CurrentMission < MissionMenu::Count ? TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS") :
-                    TEXT("R   RETRY          M   MISSIONS"),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
+            D.Label(Won && M.CurrentMission < MissionMenu::Count ?
+                    (Gamepad::IsActive() ? TEXT("A   NEXT MISSION          X   REPLAY          VIEW   MISSIONS") : TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS")) :
+                    (Gamepad::IsActive() ? TEXT("X   RETRY          VIEW   MISSIONS") : TEXT("R   RETRY          M   MISSIONS")),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
         }
     }
 
@@ -495,15 +497,15 @@ namespace FlightDisplay
             };
             const TPair<FString, FString> Summary[] = {
                 { KeyOf(EFlightAction::Thrust) + TEXT(" / ") + KeyOf(EFlightAction::Brake), TEXT("Thrust / Brake") },
-                { TEXT("MOUSE / ") + KeyOf(EFlightAction::TurnLeft) + TEXT(" ") + KeyOf(EFlightAction::TurnRight), TEXT("Steer and aim / Slide") },
+                { Gamepad::IsActive() ? FString(TEXT("R-STICK / L-STICK")) : TEXT("MOUSE / ") + KeyOf(EFlightAction::TurnLeft) + TEXT(" ") + KeyOf(EFlightAction::TurnRight), TEXT("Steer and aim / Slide") },
                 { KeyOf(EFlightAction::Flip), TEXT("180° loop reversal") },
                 { KeyOf(EFlightAction::Climb) + TEXT(" / ") + KeyOf(EFlightAction::Dive), TEXT("Climb / Dive (holds altitude)") },
                 { KeyOf(EFlightAction::Boost), TEXT("Afterburner boost") },
-                { KeyOf(EFlightAction::ToggleCamera) + TEXT(" / WHEEL / N"), TEXT("Camera / Zoom / Radar range") },
+                { KeyOf(EFlightAction::ToggleCamera) + (Gamepad::IsActive() ? TEXT(" / — / L3") : TEXT(" / WHEEL / N")), TEXT("Camera / Zoom / Radar range") },
                 { KeyOf(EFlightAction::FirePrimary, true), TEXT("Fire primary weapon") },
                 { KeyOf(EFlightAction::FireSalvo, true), TEXT("Fire twin salvo") },
                 { KeyOf(EFlightAction::TargetLock, true), TEXT("Cycle target lock") },
-                { TEXT("F1–F4 / ") + KeyOf(EFlightAction::CycleWeaponNext), TEXT("Select / Cycle weapon") },
+                { (Gamepad::IsActive() ? TEXT("") : TEXT("F1–F4 / ")) + KeyOf(EFlightAction::CycleWeaponNext), TEXT("Select / Cycle weapon") },
                 { KeyOf(EFlightAction::MissionMenu), TEXT("Select mission") },
             };
             for (int32 I = 0; I < UE_ARRAY_COUNT(Summary); ++I)
@@ -514,7 +516,7 @@ namespace FlightDisplay
             }
 
             D.Box(X - 600, Y + 258, 1200, 1, Alpha(Muted, .30f));
-            D.Label(TEXT("UP / DOWN   Navigate       CLICK / ENTER   Select       ESC   Resume"),
+            D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Navigate       A   Select       B   Resume") : TEXT("UP / DOWN   Navigate       CLICK / ENTER   Select       ESC   Resume"),
                     X, Y + 286, 17, Ice, EAlign::Center);
             D.Label(TEXT("Webb imagery / NASA, ESA, CSA, STScI  ·  Planetary maps / NASA, Solar System Scope  ·  Full credits in ASSETS_CREDITS.md"),
                     X, Y + 324, 15, Muted, EAlign::Center, 1180);

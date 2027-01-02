@@ -1,5 +1,6 @@
 #include "FighterPawn.h"
 #include "PilotRefits.h"
+#include "Gamepad.h"
 #include "Comms.h"
 #include "FleetCommand.h"
 #include "FlightCombat.h"
@@ -205,6 +206,7 @@ void AFighterPawn::AddCameraShake(float Amount)
 	const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
 	const float Scale = Menu ? Menu->GetCameraShakeScale() : 1.f;
 	CameraShakeStrength = FMath::Clamp(CameraShakeStrength + Amount * Scale, 0.f, 650.f);
+	Gamepad::Rumble(Cast<APlayerController>(GetController()), Amount * Scale / 320.f, .12f + Amount / 1500.f);
 }
 
 void AFighterPawn::AddCameraKick(const FVector& Direction, float Amount)
@@ -238,6 +240,43 @@ void AFighterPawn::SetCutsceneControl(bool bInCutscene)
 		CancelFlip();
 		HullMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	}
+}
+
+bool AFighterPawn::ReadPadAim(const APlayerController& PC, float Dt)
+{
+	const FVector2D Stick = Gamepad::Stick(PC, true);
+	if (CameraStyle == ECameraStyle::ActionChase)
+	{
+		// Turn more slowly while the crosshair rests on a target.
+		const double Ease = bPadOnTarget ? .6 : 1.;
+		const FVector2D Goal(.5 + Stick.X*.35*Ease, .5 - Stick.Y*.42*Ease);
+		PadCursor = FMath::Vector2DInterpTo(PadCursor, Goal, Dt, 11.f);
+		PadHeading = GetActorForwardVector();
+		return true;
+	}
+	PadCursor = FVector2D(.5, .5);
+	const FVector Here = GetActorLocation();
+	if (!Stick.IsNearlyZero() && Camera)
+		PadHeading = (Camera->GetRightVector()*Stick.X + Camera->GetUpVector()*Stick.Y).GetSafeNormal2D();
+	if (PadHeading.IsNearlyZero()) PadHeading = GetActorForwardVector().GetSafeNormal2D();
+	WorldAimPoint = Here + PadHeading*FMath::Max(9000.f, ShipLengthCm*3.f);
+	// Pull the aim onto the lead point nearest to the stick's direction.
+	double Best = FMath::Cos(FMath::DegreesToRadians(9.));
+	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
+	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+		{
+			const AAIShip* Ship = Ptr.Get();
+			if (!Ship || Ship->bDestroyed || Ship->bArriving || Ship->bEscaped || FVector::Dist2D(Here, Ship->GetActorLocation()) > 34000.) continue;
+			const FVector Lead = ComputeLeadPoint(Ship);
+			const double Match = FVector::DotProduct((Lead - Here).GetSafeNormal2D(), PadHeading);
+			if (Match <= Best) continue;
+			Best = Match;
+			WorldAimPoint = Lead;
+		}
+	FVector2D Screen;
+	if (PC.ProjectWorldLocationToScreen(WorldAimPoint, Screen)) AimCursorScreen = Screen;
+	return true;
 }
 
 float AFighterPawn::RefitScale(const TCHAR* Key) const
@@ -1183,14 +1222,16 @@ void AFighterPawn::Tick(float DeltaTime)
 	};
 
 	if (ActionPressed(EFlightAction::ToggleCamera, EKeys::C)) ToggleCameraStyle();
-	if (PC->WasInputKeyJustPressed(EKeys::N)) CycleRadarZoomMode();
+	if (PC->WasInputKeyJustPressed(EKeys::N) || PC->WasInputKeyJustPressed(EKeys::Gamepad_LeftThumbstick)) CycleRadarZoomMode();
 	if (PC->WasInputKeyJustPressed(EKeys::F1)) SelectWeaponMode(EPilotWeaponMode::Pulse);
 	if (PC->WasInputKeyJustPressed(EKeys::F2)) SelectWeaponMode(EPilotWeaponMode::Beam);
 	if (PC->WasInputKeyJustPressed(EKeys::F3)) SelectWeaponMode(EPilotWeaponMode::Bolt);
 	if (PC->WasInputKeyJustPressed(EKeys::F4)) SelectWeaponMode(EPilotWeaponMode::Rockets);
 	static const FKey OrderKeys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four};
+	static const FKey OrderPads[] = {EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left};
 	for (int32 I = 0; I < 4; ++I)
-		if (PC->WasInputKeyJustPressed(OrderKeys[I]) && !(Menu && Menu->IsKeyBoundToAnyAction(OrderKeys[I]))) OrderWings(I);
+		if (PC->WasInputKeyJustPressed(OrderPads[I]) ||
+			(PC->WasInputKeyJustPressed(OrderKeys[I]) && !(Menu && Menu->IsKeyBoundToAnyAction(OrderKeys[I])))) OrderWings(I);
 	if (ActionPressed(EFlightAction::CycleWeaponNext, EKeys::F)) CycleWeaponMode(1);
 	if (ActionPressed(EFlightAction::CycleWeaponPrev, EKeys::Z)) CycleWeaponMode(-1);
 	const bool bUnboundMiddleClick = PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton) &&
@@ -1222,32 +1263,40 @@ void AFighterPawn::Tick(float DeltaTime)
 
 	// One owner per axis: the mouse turns the nose and aims, the keys only slide.
 	// Without mouse aim the same two keys steer, since nothing else could.
-	const bool bAllowMouseAim = !Menu || Menu->IsMouseAimEnabled();
+	const bool bPad = Gamepad::IsActive();
+	const bool bAllowMouseAim = bPad || !Menu || Menu->IsMouseAimEnabled();
 	const float SideKeys = float(ActionDown(EFlightAction::TurnRight, EKeys::D, EKeys::Right))
 		- float(ActionDown(EFlightAction::TurnLeft, EKeys::A, EKeys::Left));
 	float KeyYaw = bAllowMouseAim ? 0.f : SideKeys;
-	float Slide = bAllowMouseAim ? SideKeys : 0.f;
+	float Slide = bPad ? float(Gamepad::Stick(*PC, false).X) : bAllowMouseAim ? SideKeys : 0.f;
 
 	float MouseX = 0.f, MouseY = 0.f;
 	bHasMouseAim = false;
+	TOptional<FVector2D> Virtual = ReviewCursor;
+	if (bPad && ReadPadAim(*PC, Dt)) Virtual = PadCursor;
+	int32 ViewW = 0, ViewH = 0;
+	PC->GetViewportSize(ViewW, ViewH);
+	const bool bHeadless = Virtual.IsSet() && (ReviewCursor.IsSet() || ViewW <= 0);
+	if (bHeadless) { ViewW = 1600; ViewH = 900; }
 	auto ReadCursor = [&]()
 	{
-		if (!ReviewCursor.IsSet()) return PC->GetMousePosition(MouseX, MouseY);
+		if (!Virtual.IsSet()) return PC->GetMousePosition(MouseX, MouseY);
 		// Headless checks have no viewport, so place the cursor on a virtual 1600x900 one.
-		MouseX = ReviewCursor->X * 1600.f;
-		MouseY = ReviewCursor->Y * 900.f;
+		MouseX = Virtual->X * ViewW;
+		MouseY = Virtual->Y * ViewH;
 		return true;
 	};
 	auto CursorRay = [&](FVector& Origin, FVector& Dir)
 	{
-		if (!ReviewCursor.IsSet()) return PC->DeprojectScreenPositionToWorld(MouseX, MouseY, Origin, Dir);
+		if (!bHeadless) return PC->DeprojectScreenPositionToWorld(MouseX, MouseY, Origin, Dir);
 		const double Reach = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * .5f));
 		Origin = Camera->GetComponentLocation();
-		Dir = (Camera->GetForwardVector() + Camera->GetRightVector() * ((ReviewCursor->X * 2. - 1.) * Reach)
-			+ Camera->GetUpVector() * ((1. - ReviewCursor->Y * 2.) * Reach * 9. / 16.)).GetSafeNormal();
+		Dir = (Camera->GetForwardVector() + Camera->GetRightVector() * ((Virtual->X * 2. - 1.) * Reach)
+			+ Camera->GetUpVector() * ((1. - Virtual->Y * 2.) * Reach * 9. / 16.)).GetSafeNormal();
 		return true;
 	};
-	if (bAllowMouseAim && CameraStyle == ECameraStyle::Tactical25D && ReadCursor())
+	if (bPad && CameraStyle == ECameraStyle::Tactical25D) bHasMouseAim = true; // ReadPadAim has set the aim point.
+	else if (bAllowMouseAim && CameraStyle == ECameraStyle::Tactical25D && ReadCursor())
 	{
 		AimCursorScreen = FVector2D(MouseX, MouseY);
 		FVector RayOrigin, RayDir;
@@ -1288,9 +1337,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 	else if (bAllowMouseAim && CameraStyle == ECameraStyle::ActionChase && ReadCursor())
 	{
-		int32 VPW = 0, VPH = 0;
-		if (ReviewCursor.IsSet()) VPW = 1600;
-		else PC->GetViewportSize(VPW, VPH);
+		const int32 VPW = ViewW;
 		AimCursorScreen = FVector2D(MouseX, MouseY);
 		if (VPW > 0)
 		{
@@ -1307,7 +1354,8 @@ void AFighterPawn::Tick(float DeltaTime)
 			{
 				// Fire where the cursor points. Converge on a hull or lead marker beneath it.
 				WorldAimPoint = RayOrigin + RayDir * 36000.;
-				double Best = FMath::Cos(FMath::DegreesToRadians(2.2));
+				double Best = FMath::Cos(FMath::DegreesToRadians(bPad ? 5. : 2.2));
+				bPadOnTarget = false;
 				auto Snap = [&](const FVector& Point)
 				{
 					const double Match = FVector::DotProduct(RayDir, (Point - RayOrigin).GetSafeNormal());
@@ -1315,6 +1363,7 @@ void AFighterPawn::Tick(float DeltaTime)
 					{
 						Best = Match;
 						WorldAimPoint = Point;
+						bPadOnTarget = bPad;
 					}
 				};
 				const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;

@@ -3,6 +3,7 @@
 #include "BattleAudio.h"
 #include "FighterPawn.h"
 #include "FlightDisplay.h"
+#include "Gamepad.h"
 #include "GameFramework/PlayerController.h"
 #include "MissionMenu.h"
 #include "MissionOneDirector.h"
@@ -50,8 +51,8 @@ void AMissionOneDirector::UpdateRefitChoice(const APlayerController& PC)
     int32 Pick = INDEX_NONE;
     for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); ++I) if (PC.WasInputKeyJustPressed(Keys[I])) Pick = I;
     const int32 Count = RefitOffer.Num();
-    if (Count && PC.WasInputKeyJustPressed(EKeys::Left)) Pick = (RefitChoice + Count - 1) % Count;
-    if (Count && PC.WasInputKeyJustPressed(EKeys::Right)) Pick = (RefitChoice + 1) % Count;
+    if (Count && Gamepad::Pressed(PC, EKeys::Left)) Pick = (RefitChoice + Count - 1) % Count;
+    if (Count && Gamepad::Pressed(PC, EKeys::Right)) Pick = (RefitChoice + 1) % Count;
     if (!RefitOffer.IsValidIndex(Pick) || Pick == RefitChoice) return;
     ChooseRefit(Pick);
     UBattleAudio::PlayLocal(GetWorld(), TEXT("UIConfirm"), .4f);
@@ -68,7 +69,7 @@ namespace FlightDisplay
         const float Top = Bottom - Height - 20.f;
         float X = D.W*.5f - (Offer.Num()*(Width + Gap) - Gap)*.5f;
         D.Title(TEXT("REFIT YOUR SHIP"), X, Top - 21, 20, Ice);
-        D.Label(TEXT("1 - 3   CHOOSE"), X + Offer.Num()*(Width + Gap) - Gap, Top - 21, 16, Muted, EAlign::Right);
+        D.Label(Gamepad::IsActive() ? TEXT("D-PAD   CHOOSE") : TEXT("1 - 3   CHOOSE"), X + Offer.Num()*(Width + Gap) - Gap, Top - 21, 16, Muted, EAlign::Right);
         for (int32 I = 0; I < Offer.Num(); ++I, X += Width + Gap)
         {
             const PilotRefits::FRefit& Refit = PilotRefits::All[Offer[I]];
