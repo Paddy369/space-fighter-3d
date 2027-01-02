@@ -566,7 +566,7 @@ void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, 
 void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale)
 {
     if (!State) return;
-    auto& Flash = State->Particles.Add_GetRef({Origin,Heading.GetSafeNormal(),Color,430.f*Scale*State->Random.FRandRange(.85f,1.2f),.075f,EFlash::Muzzle});
+    auto& Flash = State->Particles.Add_GetRef({Origin,Heading.GetSafeNormal(),Color,float(430.f*Scale*State->Random.FRandRange(.85f,1.2f)),.075f,EFlash::Muzzle});
     Flash.Roll = State->Random.FRandRange(-PI,PI);
 }
 
@@ -610,7 +610,7 @@ void UBattleVFX::Strike(FVector Origin, FVector Normal, FLinearColor Color, floa
         const bool bChunk = I%6 == 0;
         Add({Origin,Direction*Rng.FRandRange(bChunk ? 1200.f : 3200.f,bChunk ? 2600.f : 9800.f)*FMath::Min(Scale,1.8f),
              bChunk ? FLinearColor(1,.30f,.03f) : FLinearColor(1,.55f,.13f),
-             (bChunk ? 44.f : Rng.FRandRange(14.f,26.f))*Scale,bChunk ? .75f : Rng.FRandRange(.16f,.42f),EFlash::Spark});
+             float((bChunk ? 44.f : Rng.FRandRange(14.f,26.f))*Scale),bChunk ? .75f : float(Rng.FRandRange(.16f,.42f)),EFlash::Spark});
     }
     // A scorch keeps glowing on the plating for a moment.
     Add({Origin,FVector::ZeroVector,FLinearColor(1,.24f,.03f),230.f*Scale,.85f,EFlash::Tip});

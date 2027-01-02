@@ -7,7 +7,7 @@
 namespace
 {
     constexpr uint32 Mark = 0x53465331; // "SFS1"
-    constexpr int32 HeaderSize = 2*sizeof(uint32);
+    constexpr int32 SaveHeaderSize = 2*sizeof(uint32);
 
     FString CopyOf(const FString& Slot) { return Slot + TEXT("_Copy"); }
 
@@ -16,10 +16,10 @@ namespace
         TArray<uint8> Data;
         if (!UGameplayStatics::DoesSaveGameExist(Slot, 0) || !UGameplayStatics::LoadDataFromSlot(Data, Slot, 0)) return nullptr;
         uint32 Header[2] = {};
-        if (Data.Num() > HeaderSize) FMemory::Memcpy(Header, Data.GetData(), HeaderSize);
+        if (Data.Num() > SaveHeaderSize) FMemory::Memcpy(Header, Data.GetData(), SaveHeaderSize);
         if (Header[0] == Mark)
         {
-            Data.RemoveAt(0, HeaderSize);
+            Data.RemoveAt(0, SaveHeaderSize);
             if (FCrc::MemCrc32(Data.GetData(), Data.Num()) != Header[1]) return nullptr;
             return UGameplayStatics::LoadGameFromMemory(Data);
         }
@@ -35,7 +35,7 @@ bool SafeSave::Write(USaveGame* Save, const FString& Slot)
     if (!Save || !UGameplayStatics::SaveGameToMemory(Save, Body)) return false;
     const uint32 Header[2] = {Mark, FCrc::MemCrc32(Body.GetData(), Body.Num())};
     TArray<uint8> Data;
-    Data.Append(reinterpret_cast<const uint8*>(Header), HeaderSize);
+    Data.Append(reinterpret_cast<const uint8*>(Header), SaveHeaderSize);
     Data.Append(Body);
     const bool bMain = UGameplayStatics::SaveDataToSlot(Data, Slot, 0);
     const bool bCopy = UGameplayStatics::SaveDataToSlot(Data, CopyOf(Slot), 0);
