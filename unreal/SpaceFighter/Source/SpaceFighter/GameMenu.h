@@ -166,8 +166,8 @@ namespace PauseMenuLayout
 
 	inline FBox2D MedalCell(int32 Index)
 	{
-		const FVector2D Corner(-150. + (Index % 5) * 150., -215. + (Index / 5) * 155.);
-		return FBox2D(Corner, Corner + FVector2D(144., 148.));
+		const FVector2D Corner(-150. + (Index % 5) * 150., -215. + (Index / 5) * 117.);
+		return FBox2D(Corner, Corner + FVector2D(144., 111.));
 	}
 
 	inline const FBox2D HeaderBack({415.f, -335.f}, {600.f, -279.f});

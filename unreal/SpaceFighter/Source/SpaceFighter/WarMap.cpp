@@ -36,7 +36,7 @@ namespace
         {7, {0,-34}, EAlign::Center}, {8, {0,38}, EAlign::Center}, {9, {0,-30}, EAlign::Center}, {10, {0,38}, EAlign::Center},
         {11, {24,10}, EAlign::Left}, {12, {24,4}, EAlign::Left}, {13, {22,8}, EAlign::Left}, {14, {0,28}, EAlign::Center},
         {15, {0,28}, EAlign::Center}, {16, {0,-32}, EAlign::Center}, {17, {0,-26}, EAlign::Center}, {18, {0,-58}, EAlign::Center},
-        {20, {-20,26}, EAlign::Left}, {21, {24,0}, EAlign::Left},
+        {20, {-20,26}, EAlign::Left}, {21, {40,-12}, EAlign::Left},
     };
 
     FLinearColor GradeHue(const FString& Grade)

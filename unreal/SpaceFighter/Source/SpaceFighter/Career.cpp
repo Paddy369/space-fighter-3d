@@ -23,6 +23,14 @@ namespace
         return Count;
     }
 
+    int32 CountOf(R Record, EShipFaction Side)
+    {
+        int32 Count = 0;
+        for (const auto& Each : Record.Destroyed)
+            if (const FShipSpec* Spec = FShipCatalog::Find(Each.Key); Spec && Spec->Faction == Side) Count += Each.Value;
+        return Count;
+    }
+
     bool InCampaign(B Now, int32 From) { return Now.Mission >= From && Now.Mission <= MissionMenu::Count; }
 
     int32 CountGrade(R Record, const TCHAR* Grade)
@@ -44,6 +52,10 @@ const Career::FMedal Career::Medals[] = {
     {TEXT("nobody"), TEXT("NO ONE LEFT"), TEXT("Meet every goal of Mission 13."), 1, 3, [](R, B Now){ return Now.bVictory && Now.Mission == 13 && Now.bAllGoals; }},
     {TEXT("passage"), TEXT("SAFE CONDUCT"), TEXT("Lose none of Captain Voss's ships in Mission 17."), 1, 5, [](R, B Now){ return Now.bVictory && Now.Mission == 17 && Now.bAllGoals; }},
     {TEXT("rook"), TEXT("LAST DANCE"), TEXT("Beat Lieutenant Rook five times."), 1, 7, [](R Record, B){ return Record.AceWins >= 5; }},
+    {TEXT("weeds"), TEXT("GARDENER"), TEXT("Destroy 60 Syrrith ships yourself."), 1, 5, [](R Record, B){ return CountOf(Record, EShipFaction::Syrrith) >= 60; }},
+    {TEXT("stones"), TEXT("STONECUTTER"), TEXT("Destroy 60 Ozuun ships yourself."), 1, 6, [](R Record, B){ return CountOf(Record, EShipFaction::Ozuun) >= 60; }},
+    {TEXT("drill"), TEXT("LIVE FIRE"), TEXT("Win a custom battle on Hard or Nightmare."), 1, 4, [](R, B Now){ return Now.bVictory && Now.Mission == MissionMenu::Custom && Now.Difficulty >= 2; }},
+    {TEXT("sectors"), TEXT("EVERY SECTOR"), TEXT("Win every mission of the campaign."), 2, 8, [](R Record, B){ return Record.Grades.Num() >= MissionMenu::Count; }},
     {TEXT("centurion"), TEXT("CENTURION"), TEXT("Destroy 500 ships yourself."), 2, 8, [](R Record, B){ return Career::Kills(Record) >= 500; }},
     {TEXT("night"), TEXT("NIGHT WATCH"), TEXT("Reach wave 12 in The Long Night."), 2, 6, [](R, B Now){ return Now.Mission == MissionMenu::Endless && Now.Wave >= 12; }},
     {TEXT("ten"), TEXT("TEN STARS"), TEXT("Hold grade S in ten missions."), 2, 10, [](R Record, B){ return CountGrade(Record, TEXT("S")) >= 10; }},
@@ -188,8 +200,8 @@ namespace FlightDisplay
             Count += bWon;
             D.Box(X+Cell.Min.X,Y+Cell.Min.Y,Cell.GetSize().X,Cell.GetSize().Y,Alpha(bActive ? Cyan : Track,bActive ? .20f : .36f));
             if (bActive) D.Box(X+Cell.Min.X,Y+Cell.Max.Y-3,Cell.GetSize().X,3,Cyan);
-            Medal(D,Career::Medals[I],FVector2D(X,Y)+Cell.GetCenter()+FVector2D(0,-8),32,bWon);
-            D.Title(Career::Medals[I].Name,X+Cell.GetCenter().X,Y+Cell.Max.Y-20,14,bWon ? Ice : Muted,EAlign::Center,Cell.GetSize().X-10);
+            Medal(D,Career::Medals[I],FVector2D(X,Y)+Cell.GetCenter()+FVector2D(0,-6),25,bWon);
+            D.Title(Career::Medals[I].Name,X+Cell.GetCenter().X,Y+Cell.Max.Y-15,14,bWon ? Ice : Muted,EAlign::Center,Cell.GetSize().X-10);
         }
         D.Box(X-600,Y+258,1200,1,Alpha(Muted,.30f));
         if (Selected >= 0 && Selected < Career::MedalCount)

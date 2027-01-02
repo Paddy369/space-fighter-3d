@@ -131,7 +131,7 @@ and hurt every ship around them. Ion storms take the shields of everyone inside.
 Large rocks give cover. They stop shots and beams from both sides and hurt ships that touch them, but
 you can fly over or under them. Medium rocks break under fire, and sometimes leave a pickup when you break them.
 
-**Service Record** in the pause menu keeps your kills, duels and flight time, and shows 16 medals. New
+**Service Record** in the pause menu keeps your kills, duels and flight time, and shows 20 medals. New
 medals appear on the debrief.
 
 After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to

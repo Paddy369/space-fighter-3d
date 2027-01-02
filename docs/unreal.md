@@ -346,7 +346,7 @@ for 60 s without a kill. These limits apply only to the automated pilot.
 The `projectiles` suite shows every shot at tactical and wide zoom over dark and bright
 skies, shield and hull impacts, five explosion sizes and a breaking carrier. Run it at
 2560×1440 after any weapon or effect change.
-The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
+The `fleet` suite captures 48 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
