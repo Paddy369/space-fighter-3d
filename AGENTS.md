@@ -67,7 +67,7 @@ for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clea
 line, run `tools/build_comms.py` and import with `SF_AUDIO=voice`. Check it with the `comms` suite.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±45 m, `FormationAltitude` ±30 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
-batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
+batched non-colliding asteroids and dust for both maps. `SolidRocks.cpp` places the solid rocks that give cover. Keep its `Sites` clear of fixed spawns, lanes and beacons. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
 `MissionMenu.h` and `MissionOneDirector.cpp` drive all 18 campaign missions (including M11–M12 large-scale fleet battles).
 `LateMissions.cpp` holds the scripts for M13–M18, except M17 in `SafePassage.cpp`: goals, timed events, warp beacons and the veteran reserve. Sample one

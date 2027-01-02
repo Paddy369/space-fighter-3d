@@ -132,6 +132,7 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 
 	const EShipFaction Enemy = InFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Collision->SetCollisionResponseToChannel(FlightCombat::RockChannel(), ECR_Block);
 	if (bPlayerOwned)
 	{
 		Collision->SetCollisionObjectType(FlightCombat::PlayerRoundChannel());
@@ -257,6 +258,7 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	FHitResult Hit;
 	FCollisionObjectQueryParams Objects;
 	Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(TargetFaction));
+	Objects.AddObjectTypesToQuery(FlightCombat::RockChannel());
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(TwinBeam), false, Shooter);
 	GetWorld()->SweepSingleByObjectType(Hit, Tip, BeamEnd, FQuat::Identity, Objects,
 	                                    FCollisionShape::MakeSphere(75.f), Query);

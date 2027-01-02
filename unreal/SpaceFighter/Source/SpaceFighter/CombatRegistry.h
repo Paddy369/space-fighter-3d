@@ -8,6 +8,7 @@
 class AAIShip;
 class AFighterProjectile;
 class ASpacePowerup;
+class ASolidRock;
 
 /**
  * Per-world flat registry and lazy 2D spatial hash grid for ships, hostile
@@ -41,6 +42,10 @@ public:
 	const TArray<TWeakObjectPtr<AFighterProjectile>>& GetHostileRounds() const { return HostileRounds; }
 	const TArray<TWeakObjectPtr<ASpacePowerup>>& GetPowerups() const { return Powerups; }
 
+	void RegisterRock(ASolidRock* Rock);
+	void UnregisterRock(ASolidRock* Rock);
+	const TArray<TWeakObjectPtr<ASolidRock>>& GetRocks() const { return Rocks; }
+
 	int32 CountAliveFaction(EShipFaction Faction, bool bIgnoreCutscene = true) const;
 
 	void QueryShipsNear(const FVector& Pos, float Radius, TArray<AAIShip*>& OutShips);
@@ -65,6 +70,7 @@ private:
 	TArray<TWeakObjectPtr<AFighterProjectile>> HostileRounds;
     TArray<TWeakObjectPtr<AFighterProjectile>> Beams;
 	TArray<TWeakObjectPtr<ASpacePowerup>> Powerups;
+	TArray<TWeakObjectPtr<ASolidRock>> Rocks;
 
 	TMap<int64, TArray<AAIShip*>> ShipGrid;
 	TMap<int64, TArray<AFighterProjectile*>> RoundGrid;

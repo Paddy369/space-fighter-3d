@@ -66,6 +66,11 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `BonusGoals.cpp` — the optional goal of M1–M12: losses, kills by the pilot, stations or time. `LateMissions.cpp` sets the later ones.
 - `SafeSave.h/.cpp` — every save has a checksum and a second copy, `<slot>_Copy`, read when the main file is damaged.
 - `Hazards.h/.cpp` — mines and ion storms. The `MineFields` and `Storms` tables place them per mission.
+- `SolidRocks.h/.cpp` — large solid rocks at flight height, placed by the `Sites` table. They block rounds, beams
+  and lines of fire on `FlightCombat::RockChannel()`, and every AI ship steers round them in `AvoidRocks`. A ship
+  that would appear inside one is moved aside and logged (`moved ... off a rock`), so check that log after moving
+  a site or a fixed spawn. `RockShape.h` holds the carved form they share with the belt, and `RockCheck.cpp` the
+  `flight` fixtures for cover, contact and avoidance.
   Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
@@ -315,7 +320,7 @@ The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
-The `parts` suite shoots a Bastion and a Haven apart. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
+The `parts` suite shoots a Bastion and a Haven apart, then shows the sector hazards, boss attacks and solid rocks. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio, instrument and effects captures use a

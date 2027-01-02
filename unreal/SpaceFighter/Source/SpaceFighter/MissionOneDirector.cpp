@@ -4,6 +4,7 @@
 #include "GameMenu.h"
 #include "Gamepad.h"
 #include "Hazards.h"
+#include "SolidRocks.h"
 #include "MissionMenu.h"
 #include "PilotHulls.h"
 #include "PilotRefits.h"
@@ -514,6 +515,12 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	Ship->HomeLocation = BaseLocation;
 	Ship->JumpPointLocation = JumpPointLocation;
 	Ship->ConfigureShip(Key, Faction, Callsign);
+	if (!bCutscene && !bFromBay)
+	{
+		const FVector Spot = SolidRocks::FindClear(GetWorld(), Ship->GetActorLocation(), Ship->GetHullHalfExtents().X + 1500.);
+		if (!Spot.Equals(Ship->GetActorLocation(), 1.)) UE_LOG(LogTemp, Display, TEXT("%s moved %.0f cm off a rock at %s"), *Key.ToString(), FVector::Dist(Spot, Ship->GetActorLocation()), *Ship->GetActorLocation().ToCompactString());
+		Ship->SetActorLocation(Spot);
+	}
 	const bool bStoryboard = bSelfReviewMode && ReviewSuite != TEXT("flight");
 	if (!bCutscene && !bFromBay && !Ship->IsStationary())
     {
@@ -554,7 +561,7 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	}
 	else if (CurrentMission > 3 && !Ship->IsStationary() && Phase != EMissionPhase::IntroCutscene)
 	{
-		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Location, FShipCatalog::FactionAccent(Faction));
+		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Faction));
 	}
 	if (!bCutscene && Phase == EMissionPhase::IntroCutscene)
 	{

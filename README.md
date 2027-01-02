@@ -99,6 +99,8 @@ the fast, fragile **Mite**, six unlock the slow, heavy **Talon**. Press `H` ther
 
 Some sectors are dangerous by themselves. Mines go off when you come close or when they are shot,
 and hurt every ship around them. Ion storms take the shields of everyone inside. Use both against the Terrans.
+Large rocks give cover. They stop shots and beams from both sides and hurt ships that touch them, but
+you can fly over or under them. Medium rocks break under fire, and sometimes leave a pickup when you break them.
 
 After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to
 three times. Replaying a mission restores the refits you first took into it.

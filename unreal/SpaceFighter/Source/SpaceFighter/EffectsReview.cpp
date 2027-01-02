@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "FleetCheckpoint.h"
 #include "Hazards.h"
+#include "SolidRocks.h"
 #include "BattleVFX.h"
 #include "MissionMenu.h"
 
@@ -308,8 +309,9 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
 {
     static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png"),
         TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png"),
-        TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png")};
-    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510};
+        TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png"),
+        TEXT("13_rocks.png"), TEXT("14_rocks_chase.png"), TEXT("15_rock_break.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510, 580, 630, 648};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -374,6 +376,21 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
         ClearAllShips();
         BossOutpost = SpawnFleetShip(TEXT("bastion"), EShipFaction::Terran, FVector(-4500, 2500, 0), FRotator(0, 200, 0), false, false, TEXT("TFS Sovereign"));
     }
+    if (Frame == 516) // The real field of a mission, with a duel across it.
+    {
+        ClearAllShips();
+        BossMove = EBossMove::None;
+        SolidRocks::Spawn(*GetWorld(), 8);
+        Player->ResetFlightState(FTransform(FVector(-12000, 3000, 0)));
+        for (const bool bFriend : {true, false})
+            if (AAIShip* Ship = SpawnFleetShip(bFriend ? TEXT("sickle") : TEXT("halberd"), bFriend ? EShipFaction::Katuri : EShipFaction::Terran,
+                FVector(bFriend ? -14000 : 9500, bFriend ? 9500 : 10500, 0), FRotator(0, bFriend ? 0 : 180, 0), false)) Ship->SetActorTickEnabled(true);
+    }
+    if (Frame == 584) Player->ToggleCameraStyle();
+    if (Frame > 516 && Frame % 5 == 0) Player->FirePrimary();
+    if (Frame == 634)
+        for (TActorIterator<ASolidRock> It(GetWorld()); It; ++It)
+            if (It->IsBreakable()) UGameplayStatics::ApplyDamage(*It, 1000.f, nullptr, this, nullptr);
     if (Frame > 402 && BossOutpost.IsValid())
     {
         BossOutpost->CurrentHull = BossOutpost->MaxHull * (Frame < 470 ? .6f : .2f);

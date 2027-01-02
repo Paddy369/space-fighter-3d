@@ -251,6 +251,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 return Fail(TEXT("same-plane hull contact failed to register collision"));
 
             if (const TCHAR* Broken = CheckParts()) return Fail(Broken);
+            if (const TCHAR* Broken = CheckRockContact()) return Fail(Broken);
 
             // A ship ahead must outrank a closer one behind the pilot.
             const FVector Here = Player->GetActorLocation();
@@ -598,7 +599,16 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (ReviewFramesLeft < 3 || ReviewTimeSum < 15.5f) return;
         if (Command->GetOrder() != EWingOrder::Free) return Fail(TEXT("the attack order outlived its target"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck wing orders passed"));
-        ClearAllShips();
+        BeginRockCheck();
+        return;
+    }
+
+    if (ReviewStage == 9)
+    {
+        FString Broken;
+        const bool bDone = CheckRocks(Broken);
+        if (!Broken.IsEmpty()) return Fail(*Broken);
+        if (!bDone) return;
         if (bFixturesOnly)
         {
             UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));

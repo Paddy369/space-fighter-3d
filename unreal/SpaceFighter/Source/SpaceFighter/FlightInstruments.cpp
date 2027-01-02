@@ -9,6 +9,7 @@
 #include "GameMenu.h"
 #include "MissionOneDirector.h"
 #include "Hazards.h"
+#include "SolidRocks.h"
 #include "SpacePowerup.h"
 #include "TargetShip.h"
 
@@ -75,6 +76,15 @@ namespace FlightDisplay
             D.Disc(P,Size,FLinearColor(.25f,.35f,1.f,.34f),FLinearColor(.3f,.2f,.9f,.06f));
             D.Arc(P,Size,0,360,FLinearColor(.4f,.5f,1.f,.55f),1.2f);
         }
+        if (const auto* Field = UCombatRegistrySubsystem::Get(Pawn.GetWorld()))
+            for (const auto& Ref : Field->GetRocks())
+            {
+                const float Size = Ref.IsValid() ? Ref->GetReach()*((R-6)/Range) : 0.f;
+                if (!Ref.IsValid() || FVector::Dist2D(Ref->GetActorLocation(),Origin) > Range-Ref->GetReach()*.5) continue;
+                const FVector2D P = Plot(Ref->GetActorLocation());
+                D.Disc(P,Size,FLinearColor(.50f,.43f,.35f,.55f),FLinearColor(.34f,.29f,.24f,.45f));
+                D.Arc(P,Size,0,360,FLinearColor(.78f,.68f,.55f,.8f),1.2f);
+            }
         for (TActorIterator<ASpaceMine> It(Pawn.GetWorld()); It; ++It)
         {
             const FVector2D P = Plot(It->GetActorLocation());

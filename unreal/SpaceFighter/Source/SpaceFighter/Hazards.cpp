@@ -14,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MissionMenu.h"
+#include "SolidRocks.h"
 #include "SpaceEffectActor.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -225,6 +226,7 @@ void AIonStorm::Tick(float Dt)
 void Hazards::Spawn(UWorld& World, int32 Mission, const FVector& Pilot)
 {
     Clear(World);
+    SolidRocks::Spawn(World, Mission);
     FRandomStream Dice(Mission*1009 + 7);
     for (const FMineField& Field : MineFields)
     {
@@ -235,6 +237,7 @@ void Hazards::Spawn(UWorld& World, int32 Mission, const FVector& Pilot)
             const float Turn = (I + Dice.FRandRange(-.3f, .3f))*360.f/Field.Count;
             FVector Where = Field.Centre + FRotator(0, Turn, 0).RotateVector(FVector(Field.Spread*Dice.FRandRange(.35f, 1.f), 0, 0));
             Where.Z = Dice.FRandRange(-1400.f, 1400.f);
+            Where = SolidRocks::FindClear(&World, Where, 1500.);
             if (FVector::Dist2D(Where, Pilot) < ASpaceMine::BlastRange*2.) continue;
             World.SpawnActor<ASpaceMine>(Where, FRotator(0, Turn, 0));
         }
@@ -248,6 +251,7 @@ void Hazards::Clear(UWorld& World)
 {
     for (TActorIterator<ASpaceMine> It(&World); It; ++It) It->Destroy();
     for (TActorIterator<AIonStorm> It(&World); It; ++It) It->Destroy();
+    SolidRocks::Clear(World);
 }
 
 bool Hazards::InStorm(const UWorld* World, const FVector& Point)

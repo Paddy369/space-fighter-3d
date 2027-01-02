@@ -3,6 +3,7 @@
 #include "AIShip.h"
 #include "Engine/World.h"
 #include "FighterProjectile.h"
+#include "SolidRocks.h"
 #include "SpacePowerup.h"
 
 UCombatRegistrySubsystem* UCombatRegistrySubsystem::Get(const UWorld* World)
@@ -62,6 +63,16 @@ void UCombatRegistrySubsystem::UnregisterPowerup(ASpacePowerup* Pickup)
 {
 	if (!Pickup) return;
 	Powerups.RemoveSingleSwap(Pickup);
+}
+
+void UCombatRegistrySubsystem::RegisterRock(ASolidRock* Rock)
+{
+	Rocks.AddUnique(Rock);
+}
+
+void UCombatRegistrySubsystem::UnregisterRock(ASolidRock* Rock)
+{
+	Rocks.Remove(Rock);
 }
 
 int32 UCombatRegistrySubsystem::CountAliveFaction(EShipFaction Faction, bool bIgnoreCutscene) const

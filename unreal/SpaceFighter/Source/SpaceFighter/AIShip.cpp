@@ -16,6 +16,7 @@
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
+#include "SolidRocks.h"
 #include "SpaceEffectActor.h"
 
 AAIShip::AAIShip()
@@ -359,6 +360,8 @@ AActor* AAIShip::AcquireTarget()
     if (!IsTargetValid(Focus)) Focus = SquadFocusTarget.Get();
     if (!IsTargetValid(Focus) && SquadLeader.IsValid() && !SquadLeader->bDestroyed && SquadLeader.Get() != this)
         Focus = SquadLeader->CachedTarget.Get();
+    // Ships behind a rock can wait.
+    auto Hidden = [&](const AActor* Cand){ return SolidRocks::Blocks(GetWorld(), MyLoc, Cand->GetActorLocation()); };
     const EShipFaction HostileSide = Faction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 
 	auto ScoreShip = [&](AAIShip* Cand)
@@ -400,6 +403,7 @@ AActor* AAIShip::AcquireTarget()
             if (Cand == Existing) Dist *= .82f;
         }
         if (Cand->IncomingDamageMultiplier < .4f) Dist *= 3.f; // Shielded from outside: shoot the source instead.
+        if (Dist < BestScore && bInRange && Hidden(Cand)) Dist *= 1.9f;
         if (Dist < BestScore)
 		{
 			BestScore = Dist;
@@ -436,6 +440,7 @@ AActor* AAIShip::AcquireTarget()
                 if (const auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>(); Command && !bGuard)
                     if (Player != Existing ? Command->IsPilotCrowded() : Command->IsPilotSwarmed() && FMath::FRand() < .3f) Dist *= 4.f;
                 if (bGuard) Dist = FVector::Dist2D(ParentCarrier->GetActorLocation(), Player->GetActorLocation())*.45f;
+				if (Range <= Spec.WeaponRange && Hidden(Player)) Dist *= 1.9f;
 				if (Dist < BestScore)
 				{
 					BestScore = Dist;
@@ -738,6 +743,7 @@ void AAIShip::Tick(float DeltaTime)
     {
         LaunchClearTimer -= Dt;
         HullMesh->SetRelativeRotation(FRotator(0,0,OrbitDir*26*FMath::Sin(LaunchClearTimer*4.18f)));
+        HoldOffRocks();
         AddActorWorldOffset(Velocity*Dt);
         return;
     }
@@ -747,6 +753,10 @@ void AAIShip::Tick(float DeltaTime)
         SquadFocusTarget.Reset();
         Behavior = EAIBehavior::Combat;
     }
+
+    // Hold fire while a rock covers the target.
+    if (FireCooldown <= .15f && CachedTarget.IsValid() && TwinState != ETwinboomState::Charging && SolidRocks::Blocks(GetWorld(), GetActorLocation(), CachedTarget->GetActorLocation()))
+        FireCooldown = Spec.Role == EAITacticalRole::LaserKiter ? .75f : .15f;
 
     // Stationary outposts stay anchored and fire 360° defense volleys.
 	if (Behavior == EAIBehavior::StationaryOutpost || (bCutsceneShip && Behavior == EAIBehavior::Combat))
@@ -983,6 +993,7 @@ void AAIShip::Tick(float DeltaTime)
     }
 
     DesiredDir.Z = 0.f;
+    AvoidRocks(DesiredDir, DesiredSpeed, Dt);
 	if (!DesiredDir.IsNearlyZero())
 	{
 		const FRotator CurrentRot(0.f, GetActorRotation().Yaw, 0.f);
@@ -1082,6 +1093,7 @@ void AAIShip::Tick(float DeltaTime)
     const double MaxVertSpeed = Cfg.AIVerticalMaxSpeed/1100. *
         (Spec.Role == Role::CapitalLine || bIsCarrier ? 650 : Spec.Role == Role::Bomber || Spec.Role == Role::LaserKiter ? 1500 : 2200);
     Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 2.8, -MaxVertSpeed, MaxVertSpeed);
+    HoldOffRocks();
     AceRoll = FMath::Max(0.f, AceRoll - Dt);
     HullMesh->SetRelativeRotation(FRotator(Velocity.Z*.004, 0, VisualBankDeg + 360.f*FMath::SmoothStep(0.f, .7f, AceRoll)*OrbitDir));
     AddActorWorldOffset(Velocity * Dt, false);

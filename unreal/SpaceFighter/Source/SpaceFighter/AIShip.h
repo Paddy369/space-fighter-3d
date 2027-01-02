@@ -6,6 +6,7 @@
 #include "AIShip.generated.h"
 
 class UStaticMeshComponent;
+class ASolidRock;
 enum class ETwinboomState : uint8 { Positioning, Charging, Sweeping, PeelOffCool };
 enum class ECarrierOrder : uint8 { Free, EscortCarrier, StrikeWing };
 
@@ -143,6 +144,7 @@ public:
 	void MakeCarrierCraft();
 	// Scripted durability. Hostile ships still scale with the difficulty.
 	void SetDurability(float Hull, float Shield);
+	double BounceOff(const FVector& Out, double Depth); // Leaves a rock and returns the impact speed.
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
 	bool WasCreditedToPlayer(float WorldTime) const;
@@ -177,6 +179,11 @@ private:
     float HoldDistance(const AActor* Other) const;
     bool KeepsStandoff() const;
     void HoldStandoff(const AActor* Other, FVector& Course) const;
+    void AvoidRocks(FVector& Heading, float Speed, float Dt); // These four are in SolidRocks.cpp.
+    void HoldOffRocks();
+    double RockGirth() const;
+    bool ClearsRock(const ASolidRock& Rock) const;
+    float AvoidSide = 1.f, AvoidTime = 0.f;
     static float RingBearing(float Dist, float Ring);
     FVector LeadPursuit(const AActor* Target, float Seconds) const;
     float BreakTime = 0.f;
