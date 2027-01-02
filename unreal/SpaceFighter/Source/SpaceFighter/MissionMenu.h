@@ -83,16 +83,27 @@ namespace MissionMenu
     inline constexpr int32 School = Count + 2;
 
     // All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
-    inline constexpr float RowHeight = 544.f / Total;
+    inline constexpr float ListTop = -338.f, ListGap = 34.f; // The gap sets the extras apart.
+    inline constexpr float RowHeight = (643.f - ListGap) / Total;
     inline FBox2D Row(int32 Number)
     {
-        const float Top = -234.f + (Number-1)*RowHeight;
-        return FBox2D({-600,Top},{-80,Top+RowHeight-3});
+        const float Top = ListTop + (Number-1)*RowHeight + (Number > Count ? ListGap : 0.f);
+        return FBox2D({-740,Top},{-300,Top+RowHeight-3});
     }
-    inline const FBox2D Hull({-16,218},{252,286});
-    inline const FBox2D Launch({268,218},{594,286});
-    inline const FBox2D Difficulty({-60,-335},{235,-279}); // The left half steps down, the right half up.
-    inline const FBox2D Back({415,-335},{600,-279});
-    inline const FBox2D OpenOptions({255,-335},{420,-279});
-    inline const FBox2D OpenQuit({436,-335},{600,-279});
+    inline const FBox2D Map({-276,-338},{740,62});
+    inline const FBox2D Hull({-740,318},{-300,380});
+    inline const FBox2D Launch({414,312},{740,380});
+    inline const FBox2D Difficulty({110,-414},{400,-362}); // The left half steps down, the right half up.
+    inline const FBox2D Back({590,-414},{740,-362});
+    inline const FBox2D OpenOptions({420,-414},{580,-362});
+    inline const FBox2D OpenQuit({600,-414},{740,-362});
+
+    // Where each mission lies on the war map, from its top left corner.
+    inline constexpr float Route[][2] = {
+        {78,306}, {126,272}, {206,322}, {278,268}, {322,232}, {392,290}, {466,236}, {536,306}, {592,262},
+        {654,304}, {716,238}, {782,186}, {706,138}, {610,104}, {500,128}, {396,84}, {760,48}, {930,122},
+    };
+    static_assert(UE_ARRAY_COUNT(Route) == Count);
+    inline constexpr float NodeRadius = 15.f;
+    inline FVector2D Node(int32 Number) { return Map.Min + FVector2D(Route[Number-1][0], Route[Number-1][1]); }
 }

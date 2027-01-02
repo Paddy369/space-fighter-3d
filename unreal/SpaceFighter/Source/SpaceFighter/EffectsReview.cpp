@@ -562,9 +562,11 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         }
         OpenMissionMenu();
         MissionSelection = MissionMenu::Endless;
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(true, true);
     }
     if (Frame == 326)
     {
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(false, false);
         CloseMissionMenu(true);
         SkipIntro();
         EndlessWave = 8;

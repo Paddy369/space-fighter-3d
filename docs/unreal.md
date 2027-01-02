@@ -72,6 +72,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing
   budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
   Add other extras after it, so that these numbers stay the same.
+- `WarMap.cpp` — draws the mission chooser: the list, the star map and the orders. `MissionMenu.h` holds the
+  layout and the `Route` of map positions, one for each campaign mission. Sector labels are in `Places`.
 - `FlightSchool.h/.cpp` — Flight School (`MissionMenu::School`, entry 20): thirteen lessons that wait for
   their controls, and the lesson card on the HUD. `ModesCheck.cpp` flies them in the headless `flight` check
   (only this part with `-FlightOnly=20`).

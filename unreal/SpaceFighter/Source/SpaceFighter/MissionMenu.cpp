@@ -67,7 +67,7 @@ FString AMissionOneDirector::GetMissionRosterSummary(int32 Number) const
     {
         return *Summary;
     }
-    return TEXT("Local forces only");
+    return Number > MissionMenu::Count ? TEXT("Simulated ships") : TEXT("Local forces only");
 }
 
 void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
@@ -155,7 +155,7 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
         const double Now = FPlatformTime::Seconds();
         for (int32 I = 1; I <= Total; ++I)
         {
-            if (Row(I).IsInside(MenuCursor))
+            if (Row(I).IsInside(MenuCursor) || (I <= Count && FVector2D::Distance(Node(I), MenuCursor) < NodeRadius))
             {
                 if (MissionSelection == I && LastMenuClickMission == I && (Now - LastMenuClickTime) < 0.42)
                 {

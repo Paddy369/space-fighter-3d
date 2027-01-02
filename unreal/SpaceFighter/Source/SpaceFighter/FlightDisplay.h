@@ -286,6 +286,27 @@ namespace FlightDisplay
         }
     };
 
+    // Twin swept wings and a central ship, repeated in the cockpit and briefings.
+    inline void Emblem(FDisplay& D, FVector2D Center, float Size, FLinearColor Color)
+    {
+        for (float S : {-1.f,1.f})
+        {
+            D.Tri(Center+FVector2D(S,-.42)*Size,Center+FVector2D(.36*S,.52)*Size,
+                  Center+FVector2D(.25*S,.06)*Size,Color);
+            D.Tri(Center+FVector2D(.17*S,.52)*Size,Center+FVector2D(0,-.96)*Size,
+                  Center+FVector2D(0,.29)*Size,Ice);
+        }
+    }
+
+    inline void DrawMenuCursor(FDisplay& D, FVector2D Center, FVector2D Mouse)
+    {
+        if (Mouse.X < -1500.0) return;
+        const FVector2D P = Center + Mouse;
+        D.Tri(P, P + FVector2D(0, 24), P + FVector2D(18, 16), Ink);
+        D.Tri(P, P + FVector2D(2, 20), P + FVector2D(15, 14), Ice);
+    }
+
+    void MissionChooser(FDisplay& D, const AMissionOneDirector& M);
     void DrawComms(FDisplay& D, const UWorld& World, FVector2D At);
     void DrawEpilogue(FDisplay& D, AMissionOneDirector& M);
     void DrawLesson(FDisplay& D, const AMissionOneDirector& M);

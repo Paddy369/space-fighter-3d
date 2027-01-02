@@ -184,6 +184,7 @@ public:
 	const class UEndlessRecord* GetEndlessRecord();
 	FString GetGrade(int32 Mission) const; // Empty until the mission is won.
 	int32 CountTopGrades() const;
+	bool HasPassedSchool() const;
 	int32 GetPilotHull() const; // See PilotHulls.h.
 	void CyclePilotHull();
 	const class UEndlessRecord* PeekEndlessRecord() const { return EndlessRecord; }

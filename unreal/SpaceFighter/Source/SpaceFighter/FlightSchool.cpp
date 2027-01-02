@@ -227,6 +227,11 @@ void AMissionOneDirector::UpdateSchool(float Dt)
     UE_LOG(LogTemp, Display, TEXT("Flight school passed in %.0fs"), MissionElapsedSec);
 }
 
+bool AMissionOneDirector::HasPassedSchool() const
+{
+    return CampaignRecord && CampaignRecord->bSchool;
+}
+
 // Losing the mock fight only starts it again.
 void AMissionOneDirector::RetrySchool()
 {

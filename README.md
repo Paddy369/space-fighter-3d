@@ -80,9 +80,9 @@ The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
 runtime C++ module (`SpaceFighter`), space materials and planetary textures,
 and 84 [sounds and music stems](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
 into the [mission chooser](docs/renders/mission-selection.png) in
-`/Game/Maps/MissionOne` with the furthest saved mission highlighted. Click a
-row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
-press **Enter** to start its briefing. Use **M** during play to browse without
+`/Game/Maps/MissionOne` with the furthest saved mission highlighted. Its war map shows
+the route from Sirius Prime to the Crown and your grade in every sector. Click a row or a sector to read the
+orders, tactical brief and fleet status. Click **Launch** or press **Enter** to start the briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the eighteen operations.
 
