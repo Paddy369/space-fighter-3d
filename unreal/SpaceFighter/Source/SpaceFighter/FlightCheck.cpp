@@ -1128,7 +1128,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     }
     for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It)
     {
-        if (It->SourceFaction == EShipFaction::Terran)
+        if (Factions::IsFoe(It->SourceFaction))
         {
             bSawEnemyFire = true;
             if (It->GetStyle() == EShotStyle::TwinLaser) bSawTwinLaser = true;

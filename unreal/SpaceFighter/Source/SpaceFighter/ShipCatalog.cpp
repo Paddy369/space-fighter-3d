@@ -220,7 +220,9 @@ void FShipCatalog::ApplyFinishes(UStaticMeshComponent* Hull)
         TEXT("Ceramic"), TEXT("Alloy"), TEXT("Graphite"), TEXT("Titanium"),
         TEXT("Solar"), TEXT("Visor"), TEXT("Ice"), TEXT("Flame"),
         TEXT("Carapace"), TEXT("Vermilion"), TEXT("Wine"), TEXT("Tendon"),
-        TEXT("Indigo"), TEXT("Gold"), TEXT("Ocellus"), TEXT("Pearl")
+        TEXT("Indigo"), TEXT("Gold"), TEXT("Ocellus"), TEXT("Pearl"),
+        TEXT("Emerald"), TEXT("Jade"), TEXT("Night"), TEXT("Ivory"), TEXT("Rib"), TEXT("Spring"),
+        TEXT("Amethyst"), TEXT("Obsidian"), TEXT("Quartz"), TEXT("Inlay"), TEXT("Violet")
     };
     const auto& Slots = Hull->GetStaticMesh()->GetStaticMaterials();
     for (int32 I=0; I<Slots.Num(); ++I)

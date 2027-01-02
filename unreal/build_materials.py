@@ -517,7 +517,7 @@ def build_fleet_finishes(parent):
             kind = 1
         if name in ("Carapace", "Vermilion", "Wine", "Tendon", "Indigo", "Gold"):
             kind = 2
-        if name in ("Ice", "Flame", "Visor", "Ocellus", "Pearl"):
+        if name in ("Ice", "Flame", "Visor", "Ocellus", "Pearl", "Spring", "Violet"):
             kind = 3
 
         label = f"MI_{name}"
