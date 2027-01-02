@@ -2,14 +2,28 @@
 
 What to improve next. Finished items are removed. Each item gives the finding, its cause and the change.
 
+## Missions and story
+
+| Item | Finding | Change |
+| --- | --- | --- |
+| M1. Bonus goals | Only M13–M17 have them, so the first twelve missions play the same way each time. | One optional goal for each of M1–M12, tied to what makes that mission special. It counts for the grade. |
+| M2. Ending | M17 closes with one line of text. | An epilogue: the Crown breaks up, the surviving fleet jumps home and Veyra, Tiko and Voss speak a last time. Then credits with the pilot's grades. |
+| M3. Victory shots | Each victory shows the same overhead orbit. | A short flight along the surviving fleet, picked from several camera moves. |
+| M4. Voss's choice | Captain Voss turns against Kane only over the radio. | A new mission between M15 and M16: cover her defecting ships on their way out. |
+
 ## Gameplay
 
-### Larger features, in order of value
+| Item | Finding | Change |
+| --- | --- | --- |
+| G1. Flagship phases | The Sovereign and the Crown Fortress fight the same way at every health level. | New attacks at set health levels, each with a clear warning. |
+| G2. Solid asteroids | There is no cover against fire. | Rocks that stop shots. The AI needs to steer around them first. |
 
-| Feature | Why | Time |
-| --- | --- | ---: |
-| G9. Solid asteroids | Cover against fire. The AI needs to steer around them first. | 2 h |
+## Sound
 
+| Item | Finding | Change |
+| --- | --- | --- |
+| S1. Hazard sounds | Mines and ion storms borrow the rocket warning and the shield break. | A mine beep that speeds up, a mine blast, thunder and a storm hum. |
+| S2. Distant battle | A large battle is silent away from the pilot. | A low rumble layer that follows the number of ships fighting nearby. |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M17 on the three harder levels. The loss was M17 on the third level. Almost all damage
