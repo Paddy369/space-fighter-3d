@@ -95,10 +95,10 @@ def batteries(k):
     for i in range(6):
         t = .2 + i * .085
         k.shard((X * (1 - t) + 1.5, Y * t + 4., -3.2), 7., .55, None, DARK)
-    for x, y in ((28., 15.5), (-9., 20.)):
+    for x, y, z in ((28., 15.5, 9.6), (-9., 20., 13.4)):  # The rear pair fires over the heart.
         for d in (-1.5, 1.5):
-            k.shard((x, y + d, 9.6), 15., 1.0, 1.25, "stone_lilac", inlay=mark)
-        k.stone(Stone.column((x - 9.5, y, 8.0), (x - 9.5, y, 9.2), 3.2, 4, taper=.8, up=(1, 0, 0)), DARK, "Mount", c=.012, inlay={"top": lambda f: border(f, .06, 1, step=.2)})
+            k.shard((x, y + d, z), 15., 1.0, 1.25, "stone_lilac", inlay=mark)
+        k.stone(Stone.column((x - 9.5, y, z - 3.4), (x - 9.5, y, z - .4), 3.2, 4, taper=.8, up=(1, 0, 0)), DARK, "Mount", c=.012, inlay={"top": lambda f: border(f, .06, 1, step=.2)})
     k.prefix = "Bow_"
     k.lens((47.5, 0, 4.9), 1.5, .6, aim=(.32, 0, 1), up=(1, 0, 0), sides=4, stretch=2.2)
 
@@ -123,7 +123,7 @@ def build():
 
 
 LIVERY = {}
-SOCKETS = tuple((f"{n}_{side}", (x, s * y, z), yaw) for n, x, y, z, yaw in (("Engine_Core", -61., 4.3, -.2, 180), ("Engine_Side", -53.8, 11.4, -.2, 180), ("Weapon_Aft", -8.5, 20., 9.6, 0), ("Weapon_Fore", 28.5, 15.5, 9.6, 0)) for side, s in (("L", 1), ("R", -1)))
+SOCKETS = tuple((f"{n}_{side}", (x, s * y, z), yaw) for n, x, y, z, yaw in (("Engine_Core", -61., 4.3, -.2, 180), ("Engine_Side", -53.8, 11.4, -.2, 180), ("Weapon_Aft", -8.5, 20., 13.4, 0), ("Weapon_Fore", 28.5, 15.5, 9.6, 0)) for side, s in (("L", 1), ("R", -1)))
 COLLISION = [((-33, -23, -11), (29, 23, 9), 9.), ((-14, -11, 8), (14, 11, 20), 4.), ((30, -14, -5.5), (46, 14, 5), 5.), ((45, -7, -2.5), (59, 7, 2.5), 2.4), ((-52, -14, -5), (-34, 14, 5), 4.5), ((-61, -8, -3.2), (-50, 8, 3.), 1.5),
              ((-17, 26, -5.5), (17, 39, 5), 5.), ((-17, -39, -5.5), (17, -26, 5), 5.), ((-7, 38, -2), (7, 47, 2.), 1.9), ((-7, -47, -2), (7, -38, 2.), 1.9)]
 SHOTS = {"concept": ((103., -86., 75.), (0, 0, -3.), 45), "bow": ((108., -36., 36.), (16., 0, 0), 42), "tail": ((-106., -50., 46.), (-18., 0, 0), 42), "deck": ((40., -42., 42.), (4., -6., 6.), 42), "plan": ((0, 0, 215.), (0, .01, 0), 50)}

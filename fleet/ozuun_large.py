@@ -81,11 +81,11 @@ def onyx(s):
             stone(s, f"Battery/{i}", "Quartz", [(33 - 6 * i, 17 + 5 * i, .3, .2, .2), (40 - 6 * i, 17 + 5 * i, .3, 1.2, 1.4), (48 - 6 * i, 17 + 5 * i, .3, .1, .1)])
             stone(s, f"Battery/{i}_Setting", "Inlay", [(39 - 6 * i, 17 + 5 * i, .3, 1.3, 1.5), (40 - 6 * i, 17 + 5 * i, .3, 1.4, 1.6)], detail=True)
         shard(s, "Fore", 28.5, 15.5, 9.6, 15, 1.)
-        shard(s, "Aft", -8.5, 20, 9.6, 15, 1.)
+        shard(s, "Aft", -8.5, 20, 13.4, 15, 1.)
         for i in range(5):
             tie(s, f"Battery_{i}", (37 - 6 * i, 11 + 5 * i, .2), (37.4 - 6 * i, 17 + 5 * i, .4))
-        for name, x, y in (("Fore", 20, 15.5), ("Aft", -17, 20)):
-            tie(s, name, (x, y - .2, 2), (x + .4, y + .2, 9.5))
+        for name, x, y, z in (("Fore", 20, 15.5, 9.5), ("Aft", -17, 20, 13.3)):
+            tie(s, name, (x, y - .2, 2), (x + .4, y + .2, z))
         drive(s, "Core", -56, 4.3, -.2, 2.9)
         drive(s, "Side", -50, 11.4, -.2, 2.1)
         box(s, (-16, 24, -5), (16, 40, 5))

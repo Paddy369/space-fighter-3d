@@ -1,6 +1,6 @@
 """Helpers for the large Ozuun hulls: light rows, grown crystal and stepped slabs on top of `ozuun_kit`."""
 
-from math import cos, hypot, pi, radians, sin, tau
+from math import cos, hypot, radians, sin
 import random
 
 import numpy as np
