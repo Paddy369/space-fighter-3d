@@ -32,10 +32,11 @@ def check_ship(record):
     box = mesh.get_bounding_box()
     size = box.max - box.min
     centre = (box.max + box.min) * 0.5
-    for axis, expected, c in zip((size.x, size.y, size.z), info["size_cm"], (centre.x, centre.y, centre.z)):
+    for label, axis, expected, c in zip("XYZ", (size.x, size.y, size.z), info["size_cm"], (centre.x, centre.y, centre.z)):
         if abs(axis - expected) > max(2.0, expected * 0.01):
             raise RuntimeError(f"{name} bounds mismatch: got {size}, expected {info['size_cm']}")
-        if abs(c) > max(2.0, expected * 0.01):
+        # Authored hulls put their origin on the flight axis, so a tall deck may shift the box in Z.
+        if abs(c) > max(2.0, expected * 0.01) and not (label == "Z" and info.get("authored")):
             raise RuntimeError(f"{name} not centered on origin: centre={centre}")
 
     if MESHES.get_lod_count(mesh) < 2:

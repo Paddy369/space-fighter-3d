@@ -71,13 +71,18 @@ def _clear_stale_subfolders(folder: str, name: str):
             stale.unlink()
 
 
-def _save_textures(folder: str, started: float):
-    """Save every imported texture and reject one left over from an earlier layout."""
+def _save_textures(folder: str, name: str, started: float, authored: bool):
+    """Save every imported texture. Reject one that is missing or left over from an earlier layout."""
     ASSETS.save_directory(folder, only_if_is_dirty=False, recursive=True)
     disk = ROOT / "unreal/SpaceFighter/Content" / folder.removeprefix("/Game/")
     for path in disk.rglob("Textures/*.uasset"):
         if path.stat().st_mtime < started - 1:
             raise RuntimeError(f"Stale texture after import: {path}")
+    if authored:
+        # The editor can keep deleted textures of a mesh on its open map in memory and never write the new ones.
+        found = {path.stem.rsplit("_", 1)[-1] for path in (disk / name / "Textures").glob("*.uasset")}
+        if missing := {"BaseColor", "ORM", "Normal", "Emissive"} - found:
+            raise RuntimeError(f"{name} saved without {sorted(missing)}. Import it again")
 
 
 def import_ship(record):
@@ -137,7 +142,7 @@ def import_ship(record):
             texture = ASSETS.load_asset(path)
             if isinstance(texture, ue.Texture2D):
                 texture.set_editor_property("never_stream", True)
-    _save_textures(folder, started)
+    _save_textures(folder, name, started, bool(info.get("authored")))
     ue.log(f"Fleet imported {mesh.get_path_name()} with {len(info['sockets'])} sockets")
 
 

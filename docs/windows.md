@@ -166,7 +166,7 @@ What `-Published -Package` runs automatically on the Windows host:
    `Content\Generated\Ships\{Katuri_*,Terran_*}` and runs `import_fleet.py`
    (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all 28 vessels.
 3. Disables Nanite on all 28 ship meshes (`fix_ship_materials.py`).
-4. Applies `M_CapitalHull_Master` detail instances to all 26 painted ships
+4. Applies `M_CapitalHull_Master` detail instances to all 28 painted ships
    (`SF_CAPITAL_SHIP=painted`).
 5. Verifies `MissionOne`, 22 parent materials, 57 PCM sounds, and all 28 vessels
    (`verify_mission_one.py`).

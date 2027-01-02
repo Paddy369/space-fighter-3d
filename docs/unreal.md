@@ -124,7 +124,9 @@ python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
 python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 57 SpaceFighter audio assets"
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 22 SpaceFighter materials"
-python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/ue-painted.log --expect "Applied shared hull shader to 26 painted ships"
+# After editing one .ush file only: swap its code without rebuilding the graphs.
+python3 tools/run_unreal.py unreal/build_materials.py --rhi --env SF_REFRESH_SHADERS=Capital --log build/ue-mats.log --expect "Refreshed shaders: Capital"
+python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/ue-painted.log --expect "Applied shared hull shader to 28 painted ships"
 python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 28 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
 python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 28 ships"
@@ -293,7 +295,7 @@ folder is ignored by Git.
   directly into the assets. To rebuild an individual material, pass
   `--env SF_MATERIALS=space_backdrop` to the material build command.
   `unreal/apply_capital_detail.py` applies `M_CapitalHull_Master` detail
-  instances to 26 painted ships in the published fleet. Both hull masters
+  instances to 28 painted ships in the published fleet. Both hull masters
   embed `HullState.ush` and sample `MPC_SectorAtmosphere` for rim color.
   Custom primitive data 4–7 controls damage, impact flash, bay or coil glow
   and warp progress. Rebuild both masters after changing that include.

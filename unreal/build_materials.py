@@ -96,14 +96,39 @@ def atmosphere():
     return collection
 
 
+def shader_code(shader):
+    code = (SHADERS / f"{shader}.ush").read_text(encoding="utf-8")
+    for name in ("HullState", "Orbit"):
+        include = f'#include "{name}.ush"'
+        if include in code:
+            code = code.replace(include, (SHADERS / f"{name}.ush").read_text(encoding="utf-8"))
+    return code
+
+
+def refresh_shaders():
+    """Swap edited shader text into the existing graphs. UE 5.9 can crash when it clears a material that is in use."""
+    wanted = set(filter(None, os.environ["SF_REFRESH_SHADERS"].split(",")))
+    for path in ASSETS.list_assets(DEST, recursive=False):
+        ASSETS.load_asset(path)
+    done = set()
+    for node in ue.ObjectIterator(ue.MaterialExpressionCustom):
+        shader, mat = str(node.get_editor_property("description")), node.get_outer()
+        if shader not in wanted or not isinstance(mat, ue.Material) or not mat.get_path_name().startswith(DEST):
+            continue
+        node.set_editor_property("code", shader_code(shader))
+        MEL.recompile_material(mat)
+        if not ASSETS.save_loaded_asset(mat, only_if_is_dirty=False):
+            raise RuntimeError(f"Failed to save {mat.get_name()}")
+        done.add(shader)
+    if done != wanted:
+        raise RuntimeError(f"No material uses {wanted - done}")
+    ue.log(f"Refreshed shaders: {','.join(sorted(done))}")
+
+
 def custom_expression(mat, name, shader, inputs, extra=None):
     node = expr(mat, ue.MaterialExpressionCustom, -400, 0)
     node.set_editor_property("description", shader)
-    code = (SHADERS / f"{shader}.ush").read_text(encoding="utf-8")
-    code = code.replace('#include "HullState.ush"', (SHADERS / "HullState.ush").read_text(encoding="utf-8"))
-    if '#include "Orbit.ush"' in code:
-        code = code.replace('#include "Orbit.ush"', (SHADERS / "Orbit.ush").read_text(encoding="utf-8"))
-    node.set_editor_property("code", code)
+    node.set_editor_property("code", shader_code(shader))
     node.set_editor_property("output_type", ue.CustomMaterialOutputType.CMOT_FLOAT4)
 
     if extra:
@@ -571,6 +596,9 @@ def build_capital_hull_master():
 
 
 def main():
+    if os.environ.get("SF_REFRESH_SHADERS"):
+        refresh_shaders()
+        return
     authors = (
         build_space_backdrop,
         build_sirius_prime,

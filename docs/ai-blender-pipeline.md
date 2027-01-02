@@ -120,7 +120,8 @@ python3 tools/ship_pipeline.py --ship vesper --stage inspect
 
 ## Terran FBX Refinement Pipeline (`blender/refine_terran_ship.py`)
 
-Retired for the current fleet: all 15 Terran hulls are authored (next section).
+Retired for the current fleet: all 28 hulls are authored (next section). Stages 1 to 3
+above are kept for reference; running them would publish the old models again.
 Keep it only for a future hull that starts from an AI mesh.
 
 Terran AI-generated FBX models (`build/ai_ships/models_fbx/*.fbx`) follow a
@@ -143,9 +144,9 @@ Key behaviour:
 
 ---
 
-## Authored Terran hulls (`blender/terran_hull.py`)
+## Authored hulls (`blender/terran_hull.py`)
 
-All 15 Terran hulls use this route. It replaces decimated FBX meshes with modelled parts:
+All 15 Terran and 13 Katuri hulls use this route. It replaces decimated FBX meshes with modelled parts:
 
 - `blender/hardsurface.py` is the modelling kit: thin engraved skins, slabs,
   canopies, vents, pipes, lofts and turned parts. Every part unfolds exactly,
@@ -189,6 +190,19 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Haven | 112,836 | 47,680 | 20 px/m |
 | Outpost | 85,636 | 37,872 | 21 px/m |
 | Fortress | 130,624 | 52,736 | 15 px/m |
+| Mite | 61,884 | 23,052 | 203 px/m |
+| Nymph | 100,272 | 32,446 | 205 px/m |
+| Wasp | 62,804 | 23,478 | 215 px/m |
+| Vesper | 121,100 | 40,832 | 193 px/m |
+| Scarab | 83,484 | 29,888 | 162 px/m |
+| Talon | 141,572 | 45,660 | 93 px/m |
+| Sickle | 109,716 | 41,068 | 101 px/m |
+| Manta | 141,192 | 45,660 | 43 px/m |
+| Nautilus | 131,344 | 43,248 | 36 px/m |
+| Calyx | 151,576 | 48,544 | 33 px/m |
+| Chrysalis | 220,212 | 71,748 | 22 px/m |
+| Citadel | 126,396 | 47,436 | 20 px/m |
+| Starbase 69 | 192,296 | 72,626 | 12 px/m |
 
 QA skips the 500-island limit for these hulls, since each panel owns one clean
 chart. It also skips the Stage 1 image check for the Fortress, which has no
@@ -244,6 +258,28 @@ bellies and buried cores less atlas space, so decks stay sharp. A test checks th
 no curved skin dips below its core at either detail level; if it fails, raise the
 core inset or end the core earlier at a pointed bow.
 
+### Katuri hulls (`blender/katuri_kit.py`)
+
+The Katuri follow the same seven rules with different shapes: rounded limbs, pods
+and tanks, saturated red, violet, blue and green paint, honeycomb seams, faceted
+colour patches and small amber and green lamps. `KaturiKit` extends the Terran kit.
+
+| Call | Use |
+| --- | --- |
+| `Limb`, `wing(ribs, p)` | Body that bends along a path; a wing built from ribs |
+| `shell(x0, x1, y, z, ry, rz, mat)` | Skinned pod with a core, nose and tail |
+| `honey` | Honeycomb seam layout, passed as `lines` |
+| `bulb(...)` | Side tank held by clamps, on the Calyx and Chrysalis |
+| `claw(path, width, thick, ...)` | Tracked arm with lamp discs and ports, on the Citadel and Starbase 69 |
+| `stern(...)`, `notched(...)` | Stepped block stern; stern with open engine bays |
+| `jet`, `turbine`, `cluster`, `cannon` | Drives and guns |
+| `bulkhead(body, x, face, count)` | Dark machinery wall that closes an open end |
+
+The kit sets `follow`, which subdivides skins where a limb bends, and sinks each core
+below the deepest flat cell of its skins. Starbase 69 has no concept painting; its
+design follows the Citadel. All shots are named `concept`, `bow`, `tail` and `deck`,
+except on the Vesper.
+
 ### Workflow for the next ship
 
 1. **Read the brief.** Open the concept at full size, the current QA contact
@@ -272,8 +308,12 @@ Problems already solved, worth recognising: glow on random plates means a stale
 emissive map or lights packed beside armour. Missing stencils mean streamed
 mips. Camouflage-like wear means the edge mask covers whole box sides. Open or
 degenerate edges usually come from a turned profile that does not start and end
-on the axis. Cyan glow on paint means its blue exceeds 1.4 times its red, which
+on the axis. Normals that oppose their face come from folded tips; `harden_folds()` gives
+those triangles hard edges. Cyan glow on paint means its blue exceeds 1.4 times its red, which
 the hull shader reads as lit ports.
+
+Run the hull tests for a few ships with `SF_HULLS=mite,wasp`. One process per ship
+checks the whole fleet much faster than a single run.
 
 To add a ship, write `<ship>_design.py` with `build()`, `SOCKETS`, `COLLISION`,
 `LIVERY` (bands, soot, rust) and optional close-up `SHOTS`, then register it in
@@ -287,7 +327,7 @@ Never cram a 146 m carrier into a single unique 2K texture. Capitals combine the
 The importer turns Nanite off, since it replaces the authored LODs with a reduced
 mesh. It stops with an error if an authored hull misses the shared shader, which
 carries damage, hit flashes, warp and lamp brightness. `self_review.py` must report
-zero Nanite warnings. All 15 authored hulls run the campaign captures at 60 FPS
+zero Nanite warnings. All authored hulls run the campaign captures at 60 FPS
 (16.6 ms at 1600×900 on the Mac).
 
 The published fleet importer binds `M_CapitalHull_Master` to painted hulls
@@ -295,7 +335,7 @@ with an ORM map, preserving emissive maps where present. The instance name
 is `MI_<Ship>_CapitalHull`. Detail tiling scales as `max(8.0, length_m / 6.0)`
 with reduced normal strength below 50 m and on every authored hull. The master shares `HullState.ush`
 with `M_FleetHull` so small craft can display hit flashes and charge effects.
-After a material rebuild, reapply all 27 instances with
+After a material rebuild, reapply all 28 instances with
 `python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/painted.log`.
 The Windows published build runs the same pass.
 

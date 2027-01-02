@@ -34,6 +34,23 @@ FINISHES = {
     "hull_bronze": Finish((.190, .125, .058), .35, .44, vary=.05),
     "hull_cobalt": Finish((.080, .096, .150), .15, .42, vary=.03),
     "hull_violet": Finish((.096, .080, .152), .20, .42, vary=.04),
+    # Katuri livery: saturated coats over the same worn metal.
+    "hull_ember": Finish((.40, .066, .016), .10, .45, wear=.6, vary=.04),
+    "hull_scarlet": Finish((.345, .050, .026), .10, .45, wear=.6, vary=.04),
+    "hull_coral": Finish((.44, .100, .052), .10, .46, wear=.6, vary=.04),
+    "hull_maroon": Finish((.200, .018, .026), .14, .44, wear=.6, vary=.05),
+    "hull_magenta": Finish((.330, .034, .074), .10, .43, wear=.6, vary=.04),
+    "hull_grape": Finish((.215, .045, .235), .12, .43, wear=.6, vary=.04),
+    "hull_teal": Finish((.050, .185, .245), .14, .43, wear=.6, vary=.04),
+    "hull_azure": Finish((.046, .130, .250), .16, .43, wear=.6, vary=.05),
+    "hull_indigo": Finish((.055, .060, .230), .16, .42, wear=.6, vary=.04),
+    "hull_leaf": Finish((.045, .175, .080), .12, .45, wear=.6, vary=.05),
+    "hull_moss": Finish((.105, .170, .048), .12, .48, wear=.6, vary=.05),
+    "hull_lime": Finish((.175, .215, .030), .10, .46, wear=.6, vary=.05),
+    "hull_gold": Finish((.50, .235, .022), .10, .45, wear=.6, vary=.04),
+    "hull_ochre": Finish((.47, .190, .020), .10, .46, wear=.6, vary=.04),
+    "hull_ruby": Finish((.245, .020, .014), .05, .22, wear=.6, vary=.04),
+    "hull_nebula": Finish((.105, .022, .190), .30, .24, wear=.6, vary=.0),
     "plum": Finish((.078, .062, .088), .60, .40, wear=.5, vary=.06),
     "frame": Finish((.118, .120, .122), .60, .38, wear=.8, vary=.05),
     "barrel": Finish((.060, .060, .063), .80, .36, wear=.5, vary=.10),
@@ -53,6 +70,8 @@ FINISHES = {
     "laser": Finish((1., .045, .02), 0., .1, 3., wear=0., vary=0.),
     "blue_glow": Finish((.25, .60, 1.), 0., .4, 3., wear=0., vary=0.),
     "drive_glow": Finish((1., .36, .10), 0., .5, 3., wear=0., vary=0.),
+    "violet_glow": Finish((.52, .16, 1.), 0., .3, 3., wear=0., vary=0.),
+    "rose_glow": Finish((1., .36, .30), 0., .4, 3., wear=0., vary=0.),
     "lamp_green": Finish((.16, 1., .22), 0., .2, 2.5, wear=0., vary=0.),
     "lamp_amber": Finish((1., .42, .05), 0., .2, 2.5, wear=0., vary=0.),
     "lamp_red": Finish((1., .05, .03), 0., .2, 2.5, wear=0., vary=0.),
@@ -61,6 +80,11 @@ FINISHES = {
 }
 
 
+# Faceted camouflage: two extra tones per coat, laid down in clustered polygons.
+MOTTLE = {"hull_ember": ((.33, .034, .012), (.45, .112, .024)), "hull_scarlet": ((.41, .080, .018), (.26, .020, .014)), "hull_coral": ((.38, .066, .038), (.50, .155, .090)),
+          "hull_magenta": ((.400, .070, .060), (.265, .024, .070)), "hull_leaf": ((.075, .225, .070), (.034, .135, .080)), "hull_moss": ((.150, .215, .060), (.060, .120, .045)), "hull_lime": ((.130, .185, .028), (.215, .235, .045)),
+          "hull_azure": ((.065, .165, .275), (.050, .095, .235)), "hull_teal": ((.062, .215, .270), (.040, .150, .215)), "hull_gold": ((.47, .165, .020), (.56, .300, .040)),
+          "hull_ochre": ((.43, .120, .020), (.54, .260, .030)), "hull_grape": ((.265, .060, .250), (.160, .036, .205)), "hull_nebula": ((.040, .035, .230), (.260, .030, .170))}
 SOLAR = np.array((.62, .33, .035), dtype=np.float32)
 BARE = np.array((.56, .55, .535), dtype=np.float32)
 SOOT = np.array((.022, .019, .017), dtype=np.float32)
@@ -70,7 +94,7 @@ RUST = np.array((.150, .052, .018), dtype=np.float32)
 FLAG = np.array(((.36, .030, .022), (.56, .55, .52), (.100, .112, .165), (.100, .112, .165)), dtype=np.float32)
 COLORS = {"solar": SOLAR, "amber": np.array((.50, .245, .030), dtype=np.float32), "green": np.array((.055, .120, .085), dtype=np.float32),
           "slate": np.array((.072, .092, .139), dtype=np.float32), "light": np.array((.40, .41, .415), dtype=np.float32), "shade": np.array((.19, .197, .205), dtype=np.float32), "red": np.array((.33, .04, .025), dtype=np.float32), "navy": np.array((.098, .118, .165), dtype=np.float32),
-          "white": np.array((.50, .50, .49), dtype=np.float32), "dark": np.array((.05, .052, .056), dtype=np.float32)}
+          "white": np.array((.50, .50, .49), dtype=np.float32), "dark": np.array((.05, .052, .056), dtype=np.float32), **{name[5:]: np.array(FINISHES[name].rgb, dtype=np.float32) for name in FINISHES if name.startswith("hull_") and name[5:] not in ("amber", "solar", "green", "slate", "light", "shade", "red", "navy", "white", "dark")}}
 INKS = {"dark": (.035, .038, .042), "red": (.42, .035, .02), "solar": tuple(SOLAR), "white": (.62, .63, .63)}
 
 # Stroke lettering on a 4 by 6 grid. Pairs of points make bars.
@@ -121,6 +145,24 @@ def fbm(p, freq, seed, octaves=3):
         norm += amp
         amp *= .55
     return total / norm
+
+
+def polygons(u, v, size, seed):
+    """Random value per jittered Voronoi cell, for crisp polygonal paint patches."""
+    gu, gv = np.floor(u / size), np.floor(v / size)
+    fu, fv = u / size - gu, v / size - gv
+    gu, gv = gu.astype(np.int32), gv.astype(np.int32)
+    best, pick = np.full(u.shape, 9., dtype=np.float32), np.zeros(u.shape, dtype=np.float32)
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            h = ((gu + i) * 374761393 + (gv + j) * 668265263 + seed * 974711).astype(np.uint32)
+            h = (h ^ (h >> 13)) * np.uint32(1274126177)
+            h ^= h >> 16
+            a, b, c = (((h >> k) & 1023).astype(np.float32) / 1023 for k in (0, 10, 20))
+            d = (fu - i - a) ** 2 + (fv - j - b) ** 2
+            near = d < best
+            best, pick = np.where(near, d, best), np.where(near, c, pick)
+    return pick
 
 
 def edge_distance(u, v, outline):
@@ -286,11 +328,27 @@ def paint(parts, maps, atlas, livery, log=print):
             # Repainted patches with crisp worn outlines, in the concept's muted two-tone.
             patch = step(.535, .55, cloud[s] * .62 + broad[s] * .38)
             other = step(.60, .612, cloud[s] * .35 + fbm(P[s] * np.float32(1.), 1.9, 131 + i, 3).astype(np.float32) * .65)
-            rgb[s] *= (1 + (patch * .12 - other * .17) * hull)[:, None]
+            tones, fin_rgb = MOTTLE.get(part.mat), FINISHES[part.mat].rgb
+            soft = .45 if tones else 1.
+            rgb[s] *= (1 + (patch * .12 - other * .17) * hull * soft)[:, None]
+            if tones:
+                # Two sizes of polygons, gathered into drifts by slow noise.
+                for size_, seed_, reach in ((.42, 500, .62), (.20, 510, .50)):
+                    pick_ = polygons(A / g, B / g, size_, seed_ + i)
+                    drift = broad[s] * .55 + cloud[s] * .45
+                    for tone_, mask in zip(tones, (pick_ * .55 + drift * .75 > .80, pick_ * .55 - drift * .75 > -.16)):
+                        ink(mask.astype(np.float32) * face, tone_, reach)
         for item in style.get("decals", ()):
             kind, x, t, *rest = item
             du, dv = A - np.float32(x), B - place(t)
-            if kind == "field":
+            if kind == "facet":
+                # Panel in another coat, with cut corners and its own seam.
+                w, h, color = rest
+                q = np.maximum(np.maximum(abs(du) - w / 2, abs(dv) - h / 2), (abs(du + dv * .35) + abs(dv) - (w + h) * .40) * .7)
+                other_ = COLORS[color] * (1 + .5 * (np.floor(polygons(A / g, B / g, .2, 610 + i) * 3)[:, None] / 3 - .33))
+                ink(solid_(q), other_, .92)
+                groove(q)
+            elif kind == "field":
                 # Coloured paint block with chipped borders.
                 w, h, color, *cut = rest
                 q = box_distance(A, B, x, place(t), w, h)
@@ -345,7 +403,7 @@ def paint(parts, maps, atlas, livery, log=print):
                 q = np.maximum(box_distance(A, B, x, place(t), w, h), abs(np.mod(dv, h * .5) - h * .25) - h * .15)
                 ink(solid_(q) * (noise(cell, 9) > .38), (.045, .047, .05), .85)
             elif kind == "text":
-                h, text = rest
+                h, text, *tone_ = rest
                 n = part.frame.n
                 up = np.array((0, 1., 0)) if abs(n[2]) > .45 else np.array((0, 0, 1.))
                 right = unit_(np.cross(up, n))
@@ -355,7 +413,7 @@ def paint(parts, maps, atlas, livery, log=print):
                     spot = body.on(x, t) * np.array((1, -1 if spot[1] < 0 else 1, 1))
                 here = P[s] - spot.astype(np.float32)
                 cover = (1 - step(-aa * .6, aa * .6, lettering(here @ right.astype(np.float32), here @ up.astype(np.float32), text, h))) * face
-                ink(cover * step(.14, .22, chips[s]), INKS["dark"])
+                ink(cover * step(.14, .22, chips[s]), INKS[tone_[0] if tone_ else "dark"])
             elif kind == "seat":
                 w, h = rest
                 # Padded back, headrest and harness of a seat seen from above, softly lit in amber.
@@ -405,7 +463,7 @@ def paint(parts, maps, atlas, livery, log=print):
             hole = solid_(np.maximum(abs(du) - .018, abs(dv) - .010)) * (pick < .10) * (rim > .06)
             np.maximum(line, hole * .9, out=line)
             stain = step(.60, .67, fine[s] * .45 + fbm(P[s] * np.array((1.2, 7., 7.), dtype=np.float32), 1., 211, 3).astype(np.float32) * .55)
-            ink(stain * face, (.24, .175, .105) if part.mat not in ("hull_amber", "hull_sand") else (.15, .070, .025), .32 if part.mat != "hull_amber" else .5)
+            ink(stain * face, np.array(fin_rgb) * .45 if tones else (.24, .175, .105) if part.mat not in ("hull_amber", "hull_sand") else (.15, .070, .025), .32 if part.mat != "hull_amber" else .5)
             # A narrow grimy halo makes each seam readable from afar without widening the groove.
             if lines:
                 rgb[s] *= (1 - (1 - step(0, .055 * g, dist)) * (.10 + .22 * cloud[s]))[:, None]

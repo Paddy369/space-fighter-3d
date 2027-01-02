@@ -174,8 +174,8 @@ try {
             Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
                 "tools\run_unreal.py", "unreal\apply_capital_detail.py",
                 "--env", "SF_CAPITAL_SHIP=painted",
-                "--expect", "Applied shared hull shader to 26 painted ships"
-            )) -Label "Apply shared hull shader to 26 painted ships"
+                "--expect", "Applied shared hull shader to 28 painted ships"
+            )) -Label "Apply shared hull shader to 28 painted ships"
         }
     }
 

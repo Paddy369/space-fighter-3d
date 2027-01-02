@@ -6,10 +6,11 @@
 in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
 `fleet/geometry.py` and finishes in `fleet/model.py`. Blender scripts live in
 `blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
-`blender/refine_terran_ship.py`, and `blender/qa_render.py`). Authored Terran
+`blender/refine_terran_ship.py`, and `blender/qa_render.py`). Authored
 hulls use `blender/terran_hull.py` with the `hardsurface.py` kit, `hull_paint.py`
-finishes and one `<ship>_design.py` each. All 15 Terran
-hulls are done; never rebuild them with `refine_terran_ship.py`. Follow the design
+finishes and one `<ship>_design.py` each; Katuri designs
+add `katuri_kit.py`. All 28 hulls are done; never rebuild them with
+`refine_terran_ship.py` or `process_ai_ship.py`. Follow the design
 philosophy in `docs/ai-blender-pipeline.md`: smooth thin skins, engraved hairline
 seams, low fittings, and a `concept` shot checked beside the concept art. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
@@ -53,7 +54,7 @@ a stable, descriptive name such as `Engine_Wing_L`.
 
 Run `python3 -m unittest discover -s tests -v`. Put regression cases in
 `tests/test_*.py` using `unittest`. `tests/test_hardsurface.py` needs
-numpy and skips without it. Every catalogue entry must pass mesh,
+numpy and skips without it; `SF_HULLS=mite,wasp` limits it to some ships. Every catalogue entry must pass mesh,
 scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`

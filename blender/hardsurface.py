@@ -266,9 +266,11 @@ class Body:
         along = self.on(hi, t) - self.on(lo, t)
         around = self.on(x, t + dt) - self.on(x, t - dt)
         n = unit(np.cross(around, along))
+        return n if n @ (self.on(x, t) - self.middle(x)) > 0 else -n
+
+    def middle(self, x):
         row = self.keys(x)
-        centre = vec(x, self.y + row[6], row[3])
-        return n if n @ (self.on(x, t) - centre) > 0 else -n
+        return vec(x, self.y + row[6], row[3])
 
     def at(self, x, t, h=0.):
         p = self.on(x, t) + self.normal(x, t) * h if h else self.on(x, t)
@@ -352,6 +354,8 @@ class Kit:
     def __init__(self, seed=7, g=1., tints=("shade", "light")):
         """`g` scales generated surface details for larger ships. `tints` colours their paint patches."""
         self.g, self.tints = g, tints
+        self.follow = False  # Katuri limbs also subdivide along their path.
+        self.lines = layout  # Panel-line generator for covers and panels.
         self.parts = []
         self.rng = random.Random(seed)
         self.counts = {}
@@ -451,7 +455,7 @@ class Kit:
 
     # -- Fine skins --------------------------------------------------------
     def panel(self, frame, poly, mat="hull_skin", size=(1.25, .8), h=.014, c=.005, name="Panel", base=.05, seams=None, decals=(),
-              busy=1., g=None, tints=None, jog=.5, **kw):
+              busy=1., g=None, tints=None, jog=.5, lines=None, **kw):
         """One thin plate for a whole facet. Panel lines and service details are engraved by the painter."""
         g, tints = g or self.g, tints or self.tints
         poly = ccw(poly)
@@ -461,7 +465,7 @@ class Kit:
 
         def fits(u, v):
             return all((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0]) > .05 * g * hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges)
-        lines, cells = layout(self.rng, box, size, jog) if seams is None else (list(seams), [])
+        lines, cells = (lines or self.lines)(self.rng, box, size, jog) if seams is None else (list(seams), [])
         small = min(hypot(q[0] - p[0], q[1] - p[1]) for p, q in edges)
         return self.plate(frame, poly, h, min(c, small * .2), mat, name, base=base, seams=tuple(lines),
                           decals=tuple(dress(self.rng, cells, g, busy, tints, fits)) + tuple(decals), **kw)
@@ -501,15 +505,18 @@ class Kit:
         return made
 
     def cover(self, body, rear, front, t0, t1, mat="hull_skin", size=(1.3, .9), h=.012, c=.005, name="Skin", decals=(), seams=(), busy=1., g=None,
-              tints=None, jog=.5, **kw):
+              tints=None, jog=.5, lines=None, **kw):
         """Curved `sheet` with generated panel lines. Decals use body coordinates (x, t)."""
         g, tints = g or self.g, tints or self.tints
         lo = lambda e, f: float(e) if np.isscalar(e) else f(p[1] for p in e)
         x0, x1 = lo(rear, min), lo(front, max)
         girth = float(np.mean([body.girth(x) for x in np.linspace(x0, x1, 7)]))
-        lines, cells = layout(self.rng, (x0, x1, t0 * girth, t1 * girth), size, jog)
+        lines, cells = (lines or self.lines)(self.rng, (x0, x1, t0 * girth, t1 * girth), size, jog)
         flat_ = lambda path: tuple((u, v / girth) for u, v in path)
         marks = tuple((kind, u, v / girth, *rest) for kind, u, v, *rest in dress(self.rng, cells, g, busy, tints))
+        # Keep generated marks clear of lettering and repainted panels.
+        busy_ = [(d[1], d[2], (len(d[4]) * .42 + .6) * d[3], 1.6 * d[3]) if d[0] == "text" else (d[1], d[2], d[3] * .6, d[4] * .6) for d in decals if d[0] in ("text", "facet")]
+        marks = tuple(m for m in marks if not any(abs(m[1] - x) < w + .3 * g and abs(m[2] - t) * girth < v + .2 * g for x, t, w, v in busy_))
         return self.sheet(body, rear, front, t0, t1, h, c, mat, name, seams=tuple(map(flat_, lines)) + tuple(seams), decals=marks + tuple(decals), **kw)
 
     def slab(self, plan, z0, z1, cut=.1, mat="hull_skin", rim=None, under=None, skip=(), rims=None, core="under", name="Slab", size=(1.25, .8),
@@ -614,9 +621,20 @@ class Kit:
             ns = [body.normal(*p) for p in points]
             return sum(np.degrees(np.arccos(np.clip(a @ b, -1, 1))) for a, b in zip(ns, ns[1:]))
 
-        def spread(lines, m):
+        def course(line):
+            """Turn per step along the hull. Flat tops of bent limbs keep one normal, so `follow` also reads the heading."""
+            steps = np.array([turn(line[i:i + 2]) for i in range(len(line) - 1)])
+            if self.follow:
+                d = np.diff([body.on(*p) for p in line], axis=0)
+                d /= np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+                veer = np.degrees(np.arccos(np.clip((d[1:] * d[:-1]).sum(1), -1, 1)))
+                steps = np.maximum(steps, (np.append(veer, 0) + np.insert(veer, 0, 0)) / 2)
+            return steps
+
+        def spread(lines, m, steps=None):
             """Fractions that share the turn of some sampled lines evenly over m cells, so tight curves stay round."""
-            steps = sum(np.array([turn(line[i:i + 2]) for i in range(len(line) - 1)]) for line in lines)
+            if steps is None:
+                steps = sum(np.array([turn(line[i:i + 2]) for i in range(len(line) - 1)]) for line in lines)
             steps = steps + .35 * steps.mean() + 1e-6
             total = np.concatenate([[0.], np.cumsum(steps)])
             return np.interp(np.linspace(0, total[-1], m + 1), total, np.linspace(0, 1, len(total)))
@@ -629,9 +647,10 @@ class Kit:
                 worst = max(turn([(x, a + (b - a) * i / 8) for i in range(9)]) for x in (xr(tm), mid, xf(tm)))
                 m = max(1, int(np.ceil(worst / limit)))
                 ts += [float(a + (b - a) * f) for f in spread([[(x, a + (b - a) * i / 24) for i in range(25)] for x in (xr(tm), mid, xf(tm))], m)[1:]]
-            bow = max(turn([(x, t) for x in np.linspace(xr(t), xf(t), 9)]) for t in (t0 + .01, tm, t1 - .01))
+            paths = [course([(x, t) for x in np.linspace(xr(t), xf(t), 25)]) for t in (t0 + .01, tm, t1 - .01)]
+            bow = max(p.sum() for p in paths) if self.follow else max(turn([(x, t) for x in np.linspace(xr(t), xf(t), 9)]) for t in (t0 + .01, tm, t1 - .01))
             nu, nv = max(2, int(np.ceil(bow / limit))), len(ts) - 1
-            along = spread([[(x, t) for x in np.linspace(xr(t), xf(t), 25)] for t in (t0 + .01, tm, t1 - .01)], nu)
+            along = spread(None, nu, sum(paths))
 
             def grid(shrink, height):
                 rows = []
@@ -814,6 +833,10 @@ class Kit:
                     part.density *= .4
                 elif part.frame is not None and part.frame.n[2] < -.4:
                     part.density *= .55
+        for p in self.parts:
+            # Turned parts on the mirror plane are whole already, so their mirror image would only overlap them.
+            if p.kind == "lathe" and abs(p.frame.o[1]) < 1e-6 and abs(p.frame.n[1]) < 1e-6:
+                p.style["solo"] = True
         for p in [p for p in self.parts if p.unique]:
             self.parts.append(p.starboard())
         return self

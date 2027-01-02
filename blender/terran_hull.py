@@ -27,7 +27,8 @@ import hardsurface
 import hull_paint
 
 AUTHORED = {key: f"{key}_design" for key in (
-    "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas", "halberd", "lancer", "bastion", "haven", "outpost", "fortress")}
+    "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas", "halberd", "lancer", "bastion", "haven", "outpost", "fortress",
+    "vesper", "mite", "nymph", "wasp", "scarab", "talon", "sickle", "manta", "nautilus", "calyx", "citadel", "chrysalis", "starbase")}
 PAD = 3
 
 
@@ -97,7 +98,7 @@ def make_mesh(name, parts, lod, atlas, size, only=None):
             ids.append(i)
 
     for i, part in enumerate(parts):
-        for flip in (False,) if part.unique else (False, True):
+        for flip in (False,) if part.unique or part.style.get("solo") else (False, True):
             if only is None or only(i, flip):
                 emit(i, part, flip)
     mesh = bpy.data.meshes.new(name)
@@ -154,9 +155,33 @@ def triangulate(obj):
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    # Pointed tips leave slivers below a tenth of a square millimetre: fold them along their shortest edge.
+    for _ in range(4):
+        thin = {min(f.edges, key=lambda e: e.calc_length()) for f in bm.faces if f.calc_area() < 1.2e-7}
+        thin = [e for e in thin if e.calc_length() < .004]
+        if not thin:
+            break
+        bmesh.ops.collapse(bm, edges=thin, uvs=True)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
+
+
+def harden_folds(mesh):
+    """Give hard edges to triangles whose smoothed corner normals point against their own face, as at folded tips."""
+    for _ in range(6):
+        n = len(mesh.polygons)
+        face, corner = np.empty(n * 3, np.float32), np.empty(len(mesh.loops) * 3, np.float32)
+        mesh.polygons.foreach_get("normal", face)
+        mesh.corner_normals.foreach_get("vector", corner)
+        facing = (corner.reshape(n, 3, 3) * face.reshape(n, 1, 3)).sum(2)
+        bad = np.where((facing < .05).any(1))[0]
+        if not len(bad):
+            return
+        for i in bad:
+            for k in mesh.polygons[i].loop_indices:
+                mesh.edges[mesh.loops[k].edge_index].use_edge_sharp = True
+        mesh.update()
 
 
 def collection(name):
@@ -486,6 +511,7 @@ def main():
     far.objects.link(distant)
     for obj in (hull, distant):
         triangulate(obj)
+        harden_folds(obj.data)
         obj.data.attributes.remove(obj.data.attributes["part"])
         obj.data.materials.clear()
         obj.data.materials.append(mat)

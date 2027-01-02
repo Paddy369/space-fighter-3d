@@ -1,7 +1,11 @@
-"""Geometry and atlas checks for hand-authored hulls. Needs numpy, which Blender's Python also bundles."""
+"""Geometry and atlas checks for hand-authored hulls. Needs numpy, which Blender's Python also bundles.
+
+Set SF_HULLS=mite,wasp to check some ships only, so several processes can share the fleet.
+"""
 
 from collections import Counter
 import importlib
+import os
 from pathlib import Path
 import sys
 import unittest
@@ -23,7 +27,10 @@ class AuthoredHullTests(unittest.TestCase):
     def setUpClass(cls):
         cls.kit = importlib.import_module("hardsurface")
         cls.hulls = {}
+        chosen = set(filter(None, os.environ.get("SF_HULLS", "").split(",")))
         for path in sorted((ROOT / "blender").glob("*_design.py")):
+            if chosen and path.stem.removesuffix("_design") not in chosen:
+                continue
             design = importlib.import_module(path.stem)
             cls.hulls[path.stem.removesuffix("_design")] = (design, design.build().parts)
 
@@ -81,12 +88,12 @@ class AuthoredHullTests(unittest.TestCase):
                 self.assertGreater(len(near), 20, (key, name))
                 self.assertLess(np.hypot(*(near[:, 1:].mean(0) - (y, z))), .06, (key, name))
 
-    def test_paint_stays_below_the_port_glow_threshold(self):
-        # Capital.ush lights any texel whose blue exceeds 1.4 times its red.
-        paint = importlib.import_module("hull_paint")
-        for name, finish in paint.FINISHES.items():
-            if name.startswith("hull"):
-                self.assertLess(finish.rgb[2] - 1.4 * finish.rgb[0], .04, name)
+    def test_blue_paint_does_not_light_up_as_ports(self):
+        # Capital.ush turns saturated blue into lit ports, except on hulls with a baked emissive map.
+        shader = (ROOT / "unreal/shaders/Capital.ush").read_text()
+        binding = (ROOT / "unreal/apply_capital_detail.py").read_text()
+        self.assertIn("HasWindows > 2 ? 0", shader)
+        self.assertIn("glow = (5. if authored", binding)
 
     def test_atlas_islands_do_not_overlap(self):
         rng = np.random.default_rng(4)

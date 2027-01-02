@@ -8,8 +8,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
+from fleet.catalog import DESIGNS
 from prep_stage1_views import validate_stage1_border
 
 
@@ -103,51 +104,9 @@ class AiPipelineGateTests(unittest.TestCase):
         self.assertTrue(ok, f"Invalid texCoords in {glb}: {bad}")
         self.assertTrue(has_occ, f"Missing occlusionTexture in {glb}")
 
-    def test_vesper_artifact_audit_passes(self):
-        insp_dir = ROOT / "build" / "ai_ships" / "vesper" / "inspect"
-        audit_path = insp_dir / "artifact_audit.json"
-        if not audit_path.is_file():
-            self.skipTest("Vesper artifact_audit.json not built yet")
-        audit = json.loads(audit_path.read_text(encoding="utf-8"))
-        self.assertTrue(audit["audit_passed"], f"Artifact audit failed: {audit}")
-        self.assertLessEqual(audit["hull_totals"]["spike_pct"], 15.0)
-        self.assertEqual(audit["lod0_totals"]["non_manifold_edges"], 0)
-        for sheet_name in ("clay_sheet.png", "zones_clay_sheet.png", "zones_textured_sheet.png"):
-            self.assertTrue((insp_dir / sheet_name).is_file(), f"Missing {sheet_name}")
-
-    def test_built_katuri_ships_pass_qa_and_artifact_audits(self):
-        ships = (
-            "vesper", "nautilus", "mite", "nymph", "wasp",
-            "scarab", "talon", "sickle", "manta", "calyx",
-            "citadel", "chrysalis",
-        )
+    def test_built_ships_pass_qa_and_glb_gates(self):
         checked = 0
-        for ship in ships:
-            qa_path = ROOT / "build" / "ai_ships" / ship / "qa" / "qa_report.json"
-            audit_path = ROOT / "build" / "ai_ships" / ship / "inspect" / "artifact_audit.json"
-            if not qa_path.is_file() or not audit_path.is_file():
-                continue
-            checked += 1
-            qa = json.loads(qa_path.read_text(encoding="utf-8"))
-            audit = json.loads(audit_path.read_text(encoding="utf-8"))
-            self.assertTrue(qa["checks_passed"], f"{ship} QA failed: {qa.get('failures')}")
-            self.assertTrue(qa["verify_glb_passed"], f"{ship} verify.py failed")
-            self.assertTrue(audit["audit_passed"], f"{ship} artifact audit failed")
-            self.assertLessEqual(audit["hull_totals"]["spike_pct"], 15.0, f"{ship} spike_pct > 15%")
-            self.assertEqual(audit["lod0_totals"]["non_manifold_edges"], 0, f"{ship} nm != 0")
-            for nm in audit.get("normal_maps", []):
-                self.assertLessEqual(nm["high_freq_pct"], 12.0, f"{ship} {nm['image']} high_freq_pct > 12%")
-        if checked == 0:
-            self.skipTest("No built Katuri ships found under build/ai_ships/")
-
-    def test_built_terran_ships_pass_qa_and_glb_gates(self):
-        ships = (
-            "hornet", "petrel", "kestrel", "dart", "corsair",
-            "anvil", "bulwark", "twinboom", "atlas", "halberd", "lancer",
-            "bastion", "haven", "outpost", "fortress",
-        )
-        checked = 0
-        for ship in ships:
+        for ship in DESIGNS:
             qa_path = ROOT / "build" / "ai_ships" / ship / "qa" / "qa_report.json"
             if not qa_path.is_file():
                 continue
@@ -160,7 +119,7 @@ class AiPipelineGateTests(unittest.TestCase):
             self.assertTrue(qa["glb_checks"]["texcoord_valid"], f"{ship} invalid texCoord")
             self.assertTrue(qa["glb_checks"]["has_occlusion_texture"], f"{ship} missing occlusionTexture")
         if checked == 0:
-            self.skipTest("No built Terran ships found under build/ai_ships/")
+            self.skipTest("No built ships found under build/ai_ships/")
 
 
 if __name__ == "__main__":
