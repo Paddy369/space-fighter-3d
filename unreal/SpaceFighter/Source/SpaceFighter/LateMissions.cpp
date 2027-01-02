@@ -903,6 +903,7 @@ void AMissionOneDirector::WinLateMission(const FString& Title)
     EnterEndPhase(EMissionPhase::Victory, Title, CurrentMission < MissionMenu::Count ?
         FString::Printf(TEXT("Press SPACE for Mission %d: %s (or R to Replay)."), CurrentMission + 1, MissionMenu::Missions[CurrentMission].Name) :
         FString(TEXT("Sirius Prime is avenged and the survivors are going home. Press R to Replay or M for Missions.")));
+    StartEpilogue();
 }
 
 float AMissionOneDirector::GoalGrade() const

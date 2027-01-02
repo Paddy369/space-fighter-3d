@@ -287,6 +287,7 @@ namespace FlightDisplay
     };
 
     void DrawComms(FDisplay& D, const UWorld& World, FVector2D At);
+    void DrawEpilogue(FDisplay& D, AMissionOneDirector& M);
     void DrawRefits(FDisplay& D, const AMissionOneDirector& M, float Bottom);
     void DrawContacts(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC);
     void DrawGoalMarkers(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const AMissionOneDirector& Mission);

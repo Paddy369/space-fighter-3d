@@ -596,6 +596,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	ClearAllShips();
 	ResetScript();
+	EpilogueTime = -1.f;
 	if (auto* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>()) Radio->Clear();
 	if (auto* Command = GetWorld()->GetSubsystem<UFleetCommandSubsystem>()) Command->ClearOrder();
 	CurrentMission = FMath::Clamp(MissionNumber, 1, MissionMenu::Total);
@@ -3898,6 +3899,12 @@ void AMissionOneDirector::Tick(float DeltaTime)
 			SkipIntro();
 			return;
 		}
+		if (Phase == EMissionPhase::Victory && IsEpilogue() &&
+			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
+		{
+			EndEpilogue();
+			return;
+		}
 		if (Phase == EMissionPhase::Victory) UpdateRefitChoice(*PC);
 		if (Phase == EMissionPhase::Victory &&
 			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
@@ -3949,6 +3956,7 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		break;
 	case EMissionPhase::Victory:
 		if (bFinaleActive) UpdateM10Finale(Dt);
+		else if (IsEpilogue()) UpdateEpilogue(Dt);
 		else UpdateEndOrbit(Dt);
 		break;
 	case EMissionPhase::Defeat:

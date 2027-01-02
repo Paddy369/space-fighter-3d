@@ -385,7 +385,9 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
         {TEXT("01_cutscene.png"), TEXT("M01_Intro"), 1, 2.2f, 0}, {TEXT("02_opening.png"), TEXT("M01_Wave2"), 1, .2f, 1},
         {TEXT("03_hostile.png"), TEXT("M01_Wave2"), 1, 2.6f, 1}, {TEXT("04_admiral.png"), TEXT("M11_Wave3"), 11, 1.8f, 1},
         {TEXT("05_wingman.png"), TEXT("M13_Saved"), 13, 1.5f, 2}, {TEXT("06_voss.png"), TEXT("M17_Armada"), 17, 3.4f, 1},
-        {TEXT("07_debrief.png"), TEXT("M12_Win"), 12, 2.f, 3}
+        {TEXT("07_debrief.png"), TEXT("M12_Win"), 12, 2.f, 3},
+        {TEXT("08_crown.png"), nullptr, 17, 6.6f, 4}, {TEXT("09_homeward.png"), nullptr, 17, 11.f, 4},
+        {TEXT("10_fleets.png"), nullptr, 17, 15.8f, 4}, {TEXT("11_jump.png"), nullptr, 17, 19.5f, 4}, {TEXT("12_record.png"), nullptr, 17, 32.f, 4}
     };
     UCommsSubsystem* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>();
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
@@ -394,6 +396,23 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
     ReviewTimeSum += Dt;
     ReviewFrameCount++;
     const int32 Frame = ReviewFramesLeft++;
+    if (View.Scene == 4) // The ending plays through once.
+    {
+        if (!IsEpilogue())
+        {
+            StartMission(17);
+            SkipIntro();
+            EnterEndPhase(EMissionPhase::Victory,TEXT("THE WAR IS OVER"),FString());
+            StartEpilogue();
+        }
+        UpdateEpilogue(Dt);
+        if (EpilogueTime < View.Time) return;
+        RecordReviewShotTelemetry(View.Name,TEXT("Comms"));
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / View.Name,true,false);
+        ReviewStage = ReviewFramesLeft = 0;
+        ++ReviewStep;
+        return;
+    }
     if (Frame == 0)
     {
         StartMission(View.Mission);

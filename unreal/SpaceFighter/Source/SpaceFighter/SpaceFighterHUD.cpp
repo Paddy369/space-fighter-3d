@@ -203,7 +203,7 @@ namespace FlightDisplay
 
     static void Briefing(FDisplay& D, const AMissionOneDirector& M)
     {
-        const bool Intro = M.Phase == EMissionPhase::IntroCutscene;
+        const bool Intro = M.Phase == EMissionPhase::IntroCutscene || M.IsEpilogue();
         const bool Won = M.Phase == EMissionPhase::Victory;
         const float Bar = FMath::Max(88.f,D.H*.094f);
         const float Lower = D.H - (Intro ? Bar : Bar+108.f);
@@ -247,7 +247,8 @@ namespace FlightDisplay
             D.Label(Line,D.W*.5f,Y,FMath::Min(24.f,Step*.85f),Ice,EAlign::Center,D.W-180);
             Y += Step;
         }
-        if (Won) DrawRefits(D,M,Lower);
+        if (Won && !Intro) DrawRefits(D,M,Lower);
+        if (M.IsEpilogue()) DrawEpilogue(D,const_cast<AMissionOneDirector&>(M));
         if (!Intro)
         {
             const int32 Seconds = FMath::FloorToInt(M.MissionElapsedSec);
@@ -267,7 +268,7 @@ namespace FlightDisplay
                 }
             if (Won && Offered)
                 D.Label(FString::Printf(TEXT("BONUS %s   /   %s"),Done == Offered ? TEXT("COMPLETE") : TEXT("MISSED"),*BonusText),
-                    D.W*.5f,D.H-128,16,Done == Offered ? Mint : Muted,EAlign::Center,D.W-120);
+                    D.W*.5f,D.H-123,16,Done == Offered ? Mint : Muted,EAlign::Center,D.W-120);
             D.Label(Won && M.CurrentMission < MissionMenu::Count ?
                     (Gamepad::IsActive() ? TEXT("A   NEXT MISSION          X   REPLAY          VIEW   MISSIONS") : TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS")) :
                     (Gamepad::IsActive() ? TEXT("X   RETRY          VIEW   MISSIONS") : TEXT("R   RETRY          M   MISSIONS")),D.W*.5f,D.H-27,17,Hue,EAlign::Center);

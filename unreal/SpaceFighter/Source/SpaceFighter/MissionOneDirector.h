@@ -81,6 +81,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
 	int32 PlayerKills = 0;
+	const TMap<int32, FString>& GetGrades();
+	bool IsEpilogue() const { return EpilogueTime >= 0.f; }
+	float GetEpilogueTime() const { return EpilogueTime; }
 
 	float MissionElapsedSec = 0.f;
 
@@ -330,6 +333,14 @@ private:
 	static const TCHAR* GetLateMissionArrival(int32 Mission);
 	void ResetScript();
 	void AddBonusGoal();
+	void StartEpilogue();
+	void UpdateEpilogue(float Dt);
+	void EndEpilogue();
+	float EpilogueTime = -1.f; // Negative when the ending is not playing.
+	int32 EpilogueStep = 0;
+	TArray<FName> Homeward;
+	TArray<TWeakObjectPtr<AAIShip>> EpilogueFleet;
+	TArray<FVector> EpilogueOffsets;
 	void UpdateBonusGoal(float Dt);
 	void ScoreBonusKill(const AAIShip* Ship, bool bPilot);
 	bool CloseBonusGoal(bool bVictory);

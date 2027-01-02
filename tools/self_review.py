@@ -84,6 +84,7 @@ SUITES = {
     "comms": (
         "01_cutscene.png", "02_opening.png", "03_hostile.png", "04_admiral.png",
         "05_wingman.png", "06_voss.png", "07_debrief.png",
+        "08_crown.png", "09_homeward.png", "10_fleets.png", "11_jump.png", "12_record.png",
     ),
 }
 

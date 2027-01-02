@@ -6,7 +6,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| M2. Ending | M17 closes with one line of text. | An epilogue: the Crown breaks up, the surviving fleet jumps home and Veyra, Tiko and Voss speak a last time. Then credits with the pilot's grades. |
 | M3. Victory shots | Each victory shows the same overhead orbit. | A short flight along the surviving fleet, picked from several camera moves. |
 | M4. Voss's choice | Captain Voss turns against Kane only over the radio. | A new mission between M15 and M16: cover her defecting ships on their way out. |
 
@@ -48,6 +47,7 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 
 - Shots are crisp and clean, and each weapon keeps its own look.
 - Only a dying vessel moves in slow motion, never the whole battle.
+- After M17 the Crown breaks up, the survivors and Voss's ships fly home together and the grades of all missions are shown.
 - Every campaign mission has a bonus goal. It raises the grade and never fails the mission.
 - The pulse gun heats up. Releasing the trigger near the top vents it and charges the next 14 shots.
 - Mines in M4, M9 and M13 and ion storms in M5, M11, M14 and The Long Night. Both hurt the Terrans too.
