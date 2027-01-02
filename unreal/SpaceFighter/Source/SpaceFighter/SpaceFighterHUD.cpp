@@ -268,7 +268,8 @@ namespace FlightDisplay
                     BonusText = Goal.Text.ToUpper();
                 }
             if (Won && Offered)
-                D.Label(FString::Printf(TEXT("BONUS %s   /   %s"),Done == Offered ? TEXT("COMPLETE") : TEXT("MISSED"),*BonusText),
+                D.Label(Offered > 1 ? FString::Printf(TEXT("BONUS GOALS   %d / %d"),Done,Offered) :
+                    FString::Printf(TEXT("BONUS %s   /   %s"),Done == Offered ? TEXT("COMPLETE") : TEXT("MISSED"),*BonusText),
                     D.W*.5f,D.H-123,16,Done == Offered ? Mint : Muted,EAlign::Center,D.W-120);
             D.Label(Won && M.CurrentMission < MissionMenu::Count ?
                     (Gamepad::IsActive() ? TEXT("A   NEXT MISSION          X   REPLAY          VIEW   MISSIONS") : TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS")) :

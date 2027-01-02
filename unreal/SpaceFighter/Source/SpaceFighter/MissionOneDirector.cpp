@@ -2528,6 +2528,8 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 	}
 
 	if (CurrentMission >= 13) return UpdateLateMission(Dt);
+	RunTimeline();
+	UpdateSecondAct(Dt);
 
 	const int32 AliveAllies = GetAliveAlliesCount();
 	const int32 Hostiles = GetAliveHostilesCount();

@@ -521,11 +521,8 @@ void AMissionOneDirector::OnBeaconTaken(int32 Index)
     }
 }
 
-void AMissionOneDirector::UpdateLateMission(float Dt)
+void AMissionOneDirector::RunTimeline()
 {
-    ActTime += Dt;
-    ReserveDelay -= Dt;
-
     TArray<TFunction<void()>> Due;
     for (int32 I = 0; I < Timeline.Num();)
     {
@@ -534,6 +531,13 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
         Timeline.RemoveAt(I);
     }
     for (const auto& Event : Due) Event();
+}
+
+void AMissionOneDirector::UpdateLateMission(float Dt)
+{
+    ActTime += Dt;
+    ReserveDelay -= Dt;
+    RunTimeline();
 
     TArray<FName, TInlineAllocator<4>> Expired;
     for (FMissionGoal& Goal : Goals)

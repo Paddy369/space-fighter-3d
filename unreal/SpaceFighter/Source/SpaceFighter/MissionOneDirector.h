@@ -333,6 +333,14 @@ private:
 	void UpdateM12Intro(float Dt);
 	void UpdateM10Finale(float Dt);
 
+	// Turns in Missions 3, 6 and 9 (SecondActs.cpp)
+	void UpdateSecondAct(float Dt);
+	void UpdateCourier();
+	void UpdateShuttles();
+	void UpdateAres(float Dt);
+	bool IsAresAiming() const; // At the pilot.
+	void RunTimeline();
+
 	// Mission 17 (SafePassage.cpp)
 	static constexpr int32 SafePassage = 17;
 	void SetupSafePassage();

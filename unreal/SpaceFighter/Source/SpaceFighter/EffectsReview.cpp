@@ -308,8 +308,9 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
 {
     static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png"),
         TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png"),
-        TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png")};
-    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510};
+        TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png"),
+        TEXT("13_ares_circle.png"), TEXT("14_ares_shot.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510, 564, 603};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -385,6 +386,19 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
         }
         TickBossAttack(*BossOutpost, Dt);
     }
+    if (Frame == 512)
+    {
+        ClearAllShips();
+        Player->ResetFlightState(FTransform(FVector(-9500, 1000, 0)));
+        ObjectiveStations.Add(SpawnFleetShip(TEXT("outpost"), EShipFaction::Terran, FVector(42000, 0, 0), FRotator::ZeroRotator, false));
+        for (const double Side : {-1., 1.}) SpawnFleetShip(TEXT("corsair"), EShipFaction::Terran, FVector(-6500, 4000*Side, 0), FRotator(0, 200, 0), false);
+        Act = 1;
+        ActTime = 6.49f;
+        CurrentMission = 9;
+        BossMove = EBossMove::None;
+    }
+    if (Frame > 512) UpdateAres(Dt);
+    if (Frame == 566) Player->ResetFlightState(FTransform(FVector(-16500, 1000, 0)));
     if (Frame == Frames[ReviewStep])
     {
         RecordReviewShotTelemetry(Names[ReviewStep],TEXT("Parts"));

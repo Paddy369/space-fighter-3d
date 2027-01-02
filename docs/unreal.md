@@ -108,6 +108,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `WarpGroup` adds Terran ships in proportion to the returning fleet.
   `ASpaceEnvironment::SetBeacon` draws the capture rings. AI pilots avoid
   targets whose `IncomingDamageMultiplier` is below 0.4.
+- `SecondActs.cpp` — the turns in M3 (the courier), M6 (the shuttles) and M9 (the Ares guns), each with its own
+  optional goal. The `parts` suite captures the guns as `13` and `14`.
 - `Interlude.cpp` — the scenes before M3, M8, M13 and M18, one camera move per spoken line. They play when the
   campaign advances or a mission is launched from the list, not on a retry. The `comms` suite captures them as `13`–`21`.
 - `Career.h/.cpp` — the service record: lifetime numbers and the `Medals` table, saved in `UCampaignRecord`.

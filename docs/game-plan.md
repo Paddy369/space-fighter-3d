@@ -10,13 +10,13 @@ systems behind them in the [Unreal guide](unreal.md).
 | --- | --- |
 | 01 Defilers | Defend Sirius Prime through a shorter three-stage attack. Practise strafing against Darts before bombers arrive. |
 | 02 The Gathering | Cover departing pairs across the doubled escort corridor. Get at least one ship through and clear the remaining raiders. |
-| 03 System’s Edge | Four Terran groups hold the corners of a wide sector. You arrive 490 m from the southeast picket, the fleet’s first fight, while two squads regroup at the outpost under Twinboom cover. |
+| 03 System’s Edge | Four Terran groups hold the corners of a wide sector. You arrive 490 m from the southeast picket, the fleet’s first fight, while two squads regroup at the outpost under Twinboom cover. When the outpost falls a courier runs with your position. If it jumps, a patrol answers. |
 | 04 Transport Alley | Stop every Atlas. A western Kestrel and eastern Corsair cover successive convoys. Destroy the escorts too. |
 | 05 Siege Lines | Break a two-sided Twinboom ambush, then face rocket wings and Lancers. A standalone start provides a five-ship wing. |
-| 06 Desperate Times | Keep at least one of two Citadels alive. Bombers give way to Lancers, Halberds and Bastions. |
+| 06 Desperate Times | Keep at least one of two Citadels alive. Bombers give way to Lancers, Halberds and Bastions. In the last wave a Citadel sends out four shuttles. Bonus: get three away. |
 | 07 Starbase 69 | Deliver at least six of twelve supplies. Twinbooms cross the convoy in the second wave. Protect the base and clear all raiders. |
 | 08 Carrier Battle | Destroy three Haven groups. Twinbooms screen the first and last groups. |
-| 09 God of War | Destroy all three Mars outposts and their defenders. A breach or the 40-second timer brings Twinboom reserves. |
+| 09 God of War | Destroy all three Mars outposts and their defenders. A breach or the 40-second timer brings Twinboom reserves. From 14 s on, guns on the surface fire into a marked circle as long as an outpost stands. They hit Terrans too. Bonus: never get caught. |
 | 10 Apocalypse Now | Break through the Twinboom pickets. Destroy the fortress, the outpost and the home fleet including its reserves. |
 | 11 Crimson Armada | Deep-space fleet battle across the Proxima Rift: 14 local Katuri warships + veterans against three massive Terran armadas (50+ vessels). |
 | 12 Apocalypse Outpost | Total war against twin Apocalypse Fortresses, three orbital outposts, and three waves of heavy Terran battlefleets (58+ targets). |

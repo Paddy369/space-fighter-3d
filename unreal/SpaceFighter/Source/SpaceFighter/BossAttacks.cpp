@@ -117,6 +117,7 @@ void AMissionOneDirector::TickBossAttack(AAIShip& Boss, float Dt)
 
 FString AMissionOneDirector::GetBossWarning() const
 {
+    if (IsAresAiming()) return TEXT("ARES GUNS   /   LEAVE THE CIRCLE");
     if (BossMove == EBossMove::None || (BossMove == EBossMove::Broadside && BossClock > Warning)) return FString();
     return BossMove == EBossMove::Broadside ? TEXT("BROADSIDE   /   LEAVE THE LINES") :
         bBossHit ? FString() : FString(TEXT("SHOCKWAVE   /   CLIMB OR DIVE"));
