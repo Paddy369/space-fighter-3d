@@ -4,11 +4,6 @@ All 28 ships are authored in Python from their concept art, baked in Blender 5.2
 one 4K PBR atlas each, and published as glTF for Unreal. See [art direction](art-direction.md)
 for the look of each faction and [the fleet sheet](fleet.jpg) for the current hulls.
 
-> **Do not publish from the older tools.** `shipyard.py --ship <key> --publish`,
-> `process_ai_ship.py`, `refine_terran_ship.py`, `refine_rodin_vesper.py` and
-> `tools/ship_pipeline.py` build earlier versions of the ships and would replace
-> the authored ones in `build/published/`.
-
 Author with +X forward, +Y to port and +Z up, one Blender unit per metre. The exporter
 converts to Unreal centimetres as `100 × (X, -Y, Z)` and reverses lateral yaw.
 
@@ -69,8 +64,8 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Starbase 69 | 192,296 | 72,626 | 12 px/m |
 
 QA skips the 500-island limit for these hulls, since each panel owns one clean
-chart. It also skips the Stage 1 image check for the Fortress, which has no
-concept painting; its design follows the Outpost and the catalogue silhouette.
+chart. The Fortress has no concept painting; its design follows the Outpost and
+the catalogue silhouette.
 `ship.json` marks them `authored`. The importer then keeps their textures
 resident (about 55 MB per ship) and raises lamp brightness. Review memory
 when adding more hulls. Clean imports also reject stale
@@ -229,7 +224,7 @@ blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py 
 `checks_passed` needs length within 2% of the catalogue, LOD1 at most 45% of LOD0, no
 degenerate or non-manifold faces, at most 50 open edges, valid UVs, an occlusion
 texture, sockets and collision hulls. It also runs `blender/verify.py`, which checks
-the binary files and that every normal faces outward. `tests/test_ai_pipeline_gates.py`
+the binary files and that every normal faces outward. `tests/test_ship_gates.py`
 reads the report of each built ship.
 
 ## Refresh the fleet sheet

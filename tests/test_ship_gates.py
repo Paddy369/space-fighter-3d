@@ -1,4 +1,4 @@
-"""Regression tests for AI ship pipeline QA gates (Stage 1 border & glTF texCoord/Occlusion)."""
+"""Regression tests for the ship QA reports and the glTF texCoord and occlusion gates."""
 
 import json
 from pathlib import Path
@@ -8,10 +8,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+sys.path.insert(0, str(ROOT))
 
 from fleet.catalog import DESIGNS
-from prep_stage1_views import validate_stage1_border
 
 
 def _make_glb_bytes(gltf_dict: dict) -> bytes:
@@ -49,22 +48,7 @@ def _check_glb_textures(glb_bytes: bytes):
     return len(bad) == 0, has_occ, bad
 
 
-class AiPipelineGateTests(unittest.TestCase):
-    def test_vesper_stage1_views_pass_border_gate(self):
-        vdir = ROOT / "build" / "ai_ships" / "vesper" / "stage1_views"
-        expected = ("front.png", "rear.png", "top.png", "bottom.png", "side.png")
-        for name in expected:
-            p = vdir / name
-            self.assertTrue(p.is_file(), f"Missing {p}")
-            res = validate_stage1_border(p)
-            self.assertTrue(res["ok"], f"{name} failed border gate: {res}")
-
-    def test_dark_space_concept_fails_border_gate(self):
-        raw_citadel = ROOT / "images" / "alien_renders" / "Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg"
-        self.assertTrue(raw_citadel.is_file())
-        res = validate_stage1_border(raw_citadel)
-        self.assertFalse(res["ok"], f"Dark space image unexpectedly passed border gate: {res}")
-
+class ShipGateTests(unittest.TestCase):
     def test_glb_gate_rejects_negative_texcoord(self):
         bad_glb = _make_glb_bytes({
             "asset": {"version": "2.0"},

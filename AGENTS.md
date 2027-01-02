@@ -6,9 +6,7 @@
 authored in `blender/<ship>_design.py` and built by `blender/terran_hull.py` with the
 `hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`.
 Follow `docs/ship-pipeline.md`: smooth thin skins, engraved hairline seams, low
-fittings, and a `concept` shot checked beside the concept art. Older generators
-(`shipyard.py --ship`, `process_ai_ship.py`, `refine_*.py`, `tools/ship_pipeline.py`) build
-earlier models; never publish from them. `fleet/terran.py`, `fleet/katuri.py`,
+fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`,
 `geometry.py` and `model.py` build only the portable stand-ins for tests. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses

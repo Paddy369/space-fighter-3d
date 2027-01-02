@@ -180,12 +180,9 @@ public:
 	FString GetCurrentShipName() const { return CurrentShipName; }
 	EShipFaction GetFaction() const { return CurrentFaction; }
 	ECameraStyle GetCameraStyle() const { return CameraStyle; }
-	int32 GetWeaponSocketCount() const { return WeaponSockets.Num(); }
-	int32 GetEngineSocketCount() const { return EngineSockets.Num(); }
 	bool IsInCutscene() const { return bCutsceneControl; }
 	bool IsBoosting() const { return bBoosting; }
 	bool IsFlipping() const { return FlipTime >= 0.f; }
-	FVector GetWorldAimPoint() const { return WorldAimPoint; }
 	FVector2D GetAimCursorScreen() const { return AimCursorScreen; }
 	bool HasMouseAim() const { return bHasMouseAim; }
 	float GetHitMarkerTimer() const { return HitMarkerTimer; }

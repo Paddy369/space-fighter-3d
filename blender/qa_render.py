@@ -1,4 +1,4 @@
-"""Stage 4 automated QA renderer, real space/studio lookdev, hard GLB/UV/topology gates, & contact sheet."""
+"""Render a published ship for review, check its GLB, UVs and topology, and build a contact sheet."""
 
 import argparse
 import json
@@ -300,7 +300,7 @@ def setup_space_lookdev(scene, qa_group, span):
 
 
 def build_contact_sheet(ship_key, out_dir: Path):
-    """Build 2x3 visual comparison board: Concept | Stage 1 | Hero Space / Top | Bottom | Rear."""
+    """Build 2x3 visual comparison board: Concept | Hero Space | Side / Top | Bottom | Rear."""
     if not VENV_PY.is_file():
         return None
     concept = Path("")
@@ -309,18 +309,12 @@ def build_contact_sheet(ship_key, out_dir: Path):
             continue
         manifest = json.loads(mp.read_text(encoding="utf-8"))
         if ship_key in manifest.get("ships", {}):
-            info = manifest["ships"][ship_key]
-            src_dir = ROOT / manifest.get("source_dir", mp.parent.relative_to(ROOT))
-            concept = src_dir / info.get("image", "")
+            concept = mp.parent / manifest["ships"][ship_key]
             break
-    ai_dir = ROOT / "build" / "ai_ships" / ship_key
-    stage1 = ai_dir / "stage1_turnaround.png"
-    if not stage1.is_file():
-        stage1 = ai_dir / "stage1_clean.png"
     panels = [
         ("CONCEPT", str(concept)),
-        ("STAGE 1", str(stage1)),
         ("HERO SPACE", str(out_dir / "hero_space.png")),
+        ("SIDE", str(out_dir / "side.png")),
         ("TOP", str(out_dir / "top.png")),
         ("BOTTOM", str(out_dir / "bottom.png")),
         ("REAR", str(out_dir / "rear.png")),
@@ -471,36 +465,6 @@ def main():
     if contact_sheet:
         rendered.append(contact_sheet)
 
-    # Run Stage 1 border validation inside QA so uncleaned space renders can never pass silently.
-    stage1_dir = ROOT / "build" / "ai_ships" / key / "stage1_views"
-    stage1_files = sorted(stage1_dir.glob("*.png")) if stage1_dir.is_dir() else []
-    if not stage1_files:
-        clean_fallback = ROOT / "build" / "ai_ships" / key / "stage1_clean.png"
-        if clean_fallback.is_file():
-            stage1_files = [clean_fallback]
-    stage1_checks = []
-    # A hull designed without a concept painting has no Stage 1 views to clean.
-    manifest = ROOT / "images" / "terrans_renders" / "manifest.json"
-    painted = manifest.is_file() and key in json.loads(manifest.read_text(encoding="utf-8"))["ships"]
-    authored = (ROOT / "blender" / f"{key}_design.py").is_file()
-    stage1_passed = authored and not painted and not stage1_files
-    if stage1_files and VENV_PY.is_file():
-        import subprocess
-        s1_out = subprocess.run(
-            [
-                str(VENV_PY), "-c",
-                "import json, sys; sys.path.insert(0, sys.argv[1]); "
-                "from pathlib import Path; from prep_stage1_views import validate_stage1_border; "
-                "print(json.dumps([validate_stage1_border(Path(p)) for p in sys.argv[2:]]))",
-                str(ROOT / "tools"),
-                *[str(p) for p in stage1_files],
-            ],
-            capture_output=True, text=True,
-        )
-        if s1_out.returncode == 0 and s1_out.stdout.strip():
-            stage1_checks = json.loads(s1_out.stdout.strip())
-            stage1_passed = all(c.get("ok") for c in stage1_checks)
-
     # Measure active BaseColor texture brightness (catches silent all-black bake regressions).
     albedo_mean = 0.0
     for mat in bpy.data.materials:
@@ -514,7 +478,7 @@ def main():
                         albedo_mean = float(arr.reshape((-1, 4))[:, :3].mean())
                     break
 
-    # Execute blender/verify.py directly inside Stage 4 so verify_glb_passed is never skipped or None.
+    # Execute blender/verify.py here so verify_glb_passed is never skipped or None.
     import subprocess
     ver_res = subprocess.run(
         [sys.executable, str(ROOT / "blender" / "verify.py"), "--root", str(pub_dir.parent), "--ship", key],
@@ -540,7 +504,7 @@ def main():
         failures.append(f"open_boundary_edges={lod0['open_boundary_edges']} > 50")
     if uv_cov < 0.55:
         failures.append(f"uv_coverage={uv_cov*100:.1f}% < 55.0%")
-    # Authored hulls give every modelled plate its own exact chart. The limit targets shattered AI unwraps.
+    # Authored hulls give every modelled plate its own exact chart. The limit targets shattered automatic unwraps.
     if uv_islands > 500 and not scene.get("authored_hull"):
         failures.append(f"uv_islands={uv_islands} > 500")
     if bake_miss_pct > 1.0:
@@ -554,9 +518,6 @@ def main():
     if not verify_glb_passed:
         tail = (ver_res.stderr or ver_res.stdout or "").strip().splitlines()
         failures.append(f"verify.py failed: {tail[-1] if tail else 'nonzero exit'}")
-    if not stage1_passed:
-        bad_s1 = [Path(c["path"]).name for c in stage1_checks if not c.get("ok")]
-        failures.append(f"stage1_border_failed: {bad_s1 or 'missing Stage 1 images'}")
     if orphaned_imgs:
         failures.append(f"orphaned packed images: {orphaned_imgs}")
     if len(groups["Sockets"].all_objects) == 0 or len(groups["Collision"].all_objects) == 0:
@@ -581,8 +542,6 @@ def main():
             "bake_miss_pct": round(bake_miss_pct, 3),
             "albedo_mean_rgb": round(albedo_mean, 4),
         },
-        "stage1_border_passed": stage1_passed,
-        "stage1_border_checks": stage1_checks,
         "glb_checks": glb_info,
         "verify_glb_passed": verify_glb_passed,
         "sockets": len(groups["Sockets"].all_objects),

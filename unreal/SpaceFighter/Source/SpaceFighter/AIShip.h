@@ -124,8 +124,6 @@ public:
 	FVector GetHullHalfExtents() const { return HullHalfExtents; }
 	void MakeCarrierCraft();
 	float GetShipLengthCm() const { return ShipLengthCm; }
-	float GetExplosionScale() const { return Spec.ExplosionScale; }
-	float GetContactDamage() const { return Spec.ContactDamage; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
 	bool WasCreditedToPlayer(float WorldTime) const;
 

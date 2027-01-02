@@ -170,7 +170,6 @@ public:
 	bool IsMouseAimEnabled() const { return bMouseAimEnabled; }
 	bool IsElevationInverted() const { return bInvertElevation; }
 	bool IsFpsCounterEnabled() const { return bShowFps; }
-	bool IsDefaultChaseCamera() const { return bDefaultChaseCamera; }
 	ECameraStyle GetPreferredCameraStyle() const;
 
 	EPauseMenuTab GetActiveTab() const { return ActiveTab; }
