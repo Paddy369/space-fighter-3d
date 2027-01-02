@@ -97,8 +97,8 @@ packages for other ships in that tree intact.
 
 | Source | Preparation | Import command |
 | --- | --- | --- |
-| Saved Blender masters | [Publish the scenes](pipeline.md#edit-an-existing-ship) to `build/published/` | `python3 tools/import_unreal.py --published` |
-| Python designs | `python3 -m fleet` creates `build/ships/` | `python3 tools/import_unreal.py` |
+| Authored ships | [Publish them](ship-pipeline.md) to `build/published/` | `python3 tools/import_unreal.py --published` |
+| Portable stand-ins (not the current designs) | `python3 -m fleet` creates `build/ships/` | `python3 tools/import_unreal.py` |
 | Custom / single-ship round trip | Pass `--source <dir>` or set `SF_IMPORT_SHIP=<key>` | `python3 tools/import_unreal.py --source build/roundtrip/published` |
 
 If Unreal is installed in a custom location, set `UE_EDITOR` to the full
@@ -271,8 +271,7 @@ python3 tools/self_review.py --tag hull_review --suite fleet --res 1920x1080
 python3 tools/self_review.py --tag ordnance --suite effects --audio
 python3 tools/self_review.py --tag core_final --suite core
 python3 tools/self_review.py --tag campaign_pass2 --suite campaign
-python3 tools/self_review.py --tag desktop_core_12m --suite core --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
-python3 tools/self_review.py --tag desktop_campaign_12m --suite campaign --app "/Users/paddy369/Desktop/Space Fighter 3D.app"
+python3 tools/self_review.py --tag packaged --suite campaign --app "path/to/Space Fighter 3D.app"
 ```
 
 `self_review.py` verifies all screenshots in the chosen suite are non-empty
@@ -367,4 +366,4 @@ folder is ignored by Git.
 | `Space` / `Enter` | Skip opening cutscene or advance on victory |
 | `R` (on results screen) | Retry mission after Victory/Defeat (in-flight reset via `Esc` menu) |
 
-See [next steps](game-plan.md) for the playtest checklist and follow-on milestones.
+See the [game plan](game-plan.md) for the missions and open work.

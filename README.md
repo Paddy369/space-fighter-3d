@@ -10,41 +10,40 @@ to shake a Twinboom's tracking lasers. Watch for guided weapons that can follow 
 [chase view](docs/renders/vertical-flight.png) shows nearby dust, drifting
 asteroid clusters and the altitude gauge.
 
-The new **Terran Twinboom** is a 24 m heavy interceptor with a laser on
+The **Terran Twinboom** is a 24 m heavy interceptor with a laser on
 each arm. A trigger pull starts two continuous beams for four seconds,
 followed by two seconds of cooling. AI pilots try to stay 290–400 m away.
-Their arms light up 0.6 seconds before the shot. The beams now bend toward
-a dodging target at 14° per second, so a small climb no longer shakes them.
+Their arms light up 0.6 seconds before the shot. The beams bend toward
+a dodging target at 14° per second, so a small climb does not shake them.
 Get in close, boost across the nose or loop away, then attack during their breakaway. The first encounter is in
 **System’s Edge**. To fly it yourself, cycle to the Twinboom in FlightRange
 with **[ / ]** and press **Left Click** or **Space**.
 
 [![Terran Twinboom firing its paired lasers in Unreal](docs/renders/twinboom.png)](art/ships/twinboom.blend)
 
-The fleet includes 15 Terran and 13 Katuri vessels. Open the
-[Blender masters](art/ships/) or use the [4K PBR pipeline](docs/ai-blender-pipeline.md),
-which covers how all 28 hulls are authored.
-The [original fleet sheet](docs/fleet.jpg) shows 25 of the designs.
+[![All 28 ships](docs/fleet.jpg)](docs/fleet.jpg)
+
+The fleet has 15 Terran and 13 Katuri vessels, all modelled from concept art with 4K PBR
+textures. Open the [Blender masters](art/ships/), or read how they are made in the
+[ship pipeline](docs/ship-pipeline.md).
 
 ## Inspect the fleet
 
-Run from the repository root with Python 3.11 or newer. The portable builder
-uses only the standard library.
+Publish a ship from its master, then build the offline viewer.
 
 ```sh
-python3 -m fleet
-python3 tools/hangar.py
+blender -b --factory-startup --python-exit-code 1 --python blender/shipyard.py -- --from-blend art/ships/vesper.blend
+python3 tools/hangar.py --source build/published --out build/Published.html
 ```
 
-Open `build/Hangar.html` in a WebGL 2 browser. Drag to orbit, scroll to zoom
+Open `build/Published.html` in a WebGL 2 browser. Drag to orbit, scroll to zoom
 and use the arrow keys to change ships. Toggle **Sockets**, **Collision** or
 **LOD 1** to inspect gameplay attachments, hulls and distant silhouettes.
-The viewer runs offline. It frames each ship individually.
 
 ## Choose a master
 
-The tracked Blender 5.2 scenes contain distinct parts, materials, both
-detail levels, attachment points, collision proxies, lights and three cameras.
+The tracked Blender 5.2 scenes contain both detail levels, the packed 4K
+textures, attachment points and collision hulls.
 Each ship points along +X. Lengths are design choices in metres.
 
 | Terran United Fleet (15) | Length | Katuri Empire (13) | Length |
@@ -65,20 +64,15 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Outpost](art/ships/outpost.blend) · orbital outpost | 155 | | |
 | [Fortress](art/ships/fortress.blend) · Earth Starbase | 210 | | |
 
-## Publish a change
+## Change a ship
 
-Edit a master in Blender, save it and publish the saved scene. This command
-writes game assets into `build/published/vesper/` and leaves the master intact.
+Each design lives in `blender/<ship>_design.py`. This command bakes it, saves the master
+and writes the game files to `build/published/vesper/`.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 --python blender/shipyard.py -- --from-blend art/ships/vesper.blend
+blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship vesper --publish
 python3 -m unittest discover -s tests -v
 ```
-
-To regenerate a design from Python, use `--ship vesper --publish` instead
-of `--from-blend art/ships/vesper.blend`. Regeneration writes a separate
-scene under `build/blender/`. See the [Blender pipeline](docs/pipeline.md)
-for the full fleet, rendering, validation and adding ships.
 
 ## Unreal Engine
 
@@ -151,13 +145,15 @@ See the [Unreal guide](docs/unreal.md) to compile, import, verify
 weapons, elevation (`AutoReturnToPlane`), AI multipliers, mission spawn spacing,
 thruster cues, and per-ship stats/scales without recompiling—use **RELOAD CONFIG**
 in the Options menu or restart the mission to apply changes.
-See the [game analysis & improvements log](docs/game-analysis-and-improvements.md)
-for the architecture, gameplay, and performance audit.
-See the [Windows 11 guide](docs/windows.md)
-for syncing and building `SpaceFighter.exe` with `tools/build_windows.ps1`.
-See the [Blender pipeline](docs/pipeline.md),
-[AI + Blender 4K PBR pipeline](docs/ai-blender-pipeline.md),
-[game plan](docs/game-plan.md), [RS2 gameplay audit](docs/rs2-gap-audit.md),
-[audiovisual upgrade log](docs/av-upgrade-progress.md),
-[art direction](docs/art-direction.md), and [contributor guidelines](AGENTS.md).
-The reference checkout is optional.
+
+## Documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Game plan](docs/game-plan.md) | Missions, grading and open work |
+| [Art direction](docs/art-direction.md) | Look of each faction and ship |
+| [Ship pipeline](docs/ship-pipeline.md) | Modelling, baking, publishing and QA |
+| [Unreal guide](docs/unreal.md) | C++ module, tactics, import, review and packaging |
+| [Windows guide](docs/windows.md) | Sync and build `SpaceFighter.exe` |
+| [Asset credits](ASSETS_CREDITS.md) | Sources and licences of images, sounds and fonts |
+| [Contributor guidelines](AGENTS.md) | Conventions and checks |

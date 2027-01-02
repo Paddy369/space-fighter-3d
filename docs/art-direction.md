@@ -1,80 +1,70 @@
 # Art direction
 
-A pilot should recognise a faction at a glance from above, and be able to
-identify drives, weapons and the command section as the camera moves in.
-The silhouettes come first. All lengths, vertical profiles, names, markings and
-construction details are new design decisions.
+Ships should look like realistic, high-detail spacecraft that follow their concept art.
+A pilot must recognise the faction from above at a glance, and find drives,
+weapons and cockpit as the camera moves in. [The fleet sheet](fleet.jpg) shows all
+28 current hulls. The modelling rules are under "Design philosophy" in the
+[ship pipeline](ship-pipeline.md#design-philosophy-smooth-skins-hairline-seams).
 
-Terran surfaces are smooth, thin skins with engraved hairline seams, small
-fittings and soft wear, as painted in `images/terrans_renders/`. Thick plates with
-wide gaps read as toy blocks. The full rules are under "Design philosophy" in
-`docs/ai-blender-pipeline.md`.
+## Both factions
 
-## Reference notes
+- Big, calm, thin skins with engraved hairline seams. Thick plates with wide gaps
+  look like toy blocks.
+- Small, low fittings. Dense pipes and machinery sit in joints and trenches.
+- Soft tonal paint patches, thin stains and chipped edges. Accents are few.
+- Glass shows dim instruments behind slim frames.
 
-The adjacent `../Real-Space` checkout at `987c72b` contains two atlases. In
-`src/gameapp.java`, the calls following each image load associate a sprite
-group with an atlas location. Match the group to the `initialize` call in
-`src/oSpaceship.java` to find the ship ID. The signs in `thrustors.I` put the
-drives on the left. The firing offsets and the story in `src/gamemission.java`
-help distinguish the hulls and sides.
+## Terran United Fleet
 
-Use the coordinates below to find a reference again. They are top-left
-pixel offsets in each sheet, with the bow facing right. The design names
-are local to this project.
+Light grey plating, straight panel breaks and dark mechanical joints. Blue, cream,
+rust or olive trim marks each class, with small flags, stencils and warm deck lamps.
+Engines burn orange.
 
-| Ship | Role | ID / group | Atlas x, y | Shape to preserve |
-| --- | --- | --- | --- | --- |
-| Terran Hornet | Assault fighter | 203 / n | 12, 159 | Stubby pill body with ribbed flank pods and wide visor |
-| Terran Petrel | Shuttle | 200 / k | 4, 55 | Broad forward cabin, narrow boom and T-stern crossbar |
-| Terran Kestrel | Interceptor | 202 / m | 7, 123 | Short fins and a narrow, pointed nose |
-| Terran Dart | Light interceptor | 201 / l | 5, 91 | Needle nose with oversized aft thruster pod |
-| Terran Corsair | Strike fighter | 212 / q | 47, 148 | Square-shouldered flank rail-pods and four drives |
-| Terran Anvil | Heavy bomber | 211 / p | 47, 96 | Wide slab hull with curved bow dome and triple drives |
-| Terran Bulwark | Heavy fighter | 213 / r | 95, 8 | Circular armour with two exposed drives |
-| Terran Twinboom | Heavy laser interceptor | Original | Terran concept manifest | Two broad rectangular arms, recessed cockpit, four stern drives and a forward laser on each arm |
-| Terran Atlas | Transport | 210 / o | 44, 55 | Rounded boxy cargo hull with twin stern drives |
-| Terran Halberd | Frigate | 221 / u | 150, 125 | Tapered prow, swept aft wings and shoulder gun pods |
-| Terran Lancer | Destroyer | 220 / t | 152, 10 | Long tapered bow and wide midship collar |
-| Terran Bastion | Capital ship | 222 / v | 8, 192 | Armoured crossbar ahead of a narrow waist |
-| Terran Haven | Fleet carrier | 223 / w | 390, 169 | Wide C-shaped bow curving around open stern launch deck |
-| Terran Outpost | Orbital outpost | 230 / II | 244, 136 | Heavy octagonal armoured station with radial docking arms and central beacon core |
-| Terran Earth Starbase (Fortress) | Colossal starbase | 231 / JI | 244, 210 | Massive multi-tiered domed fortress ringed by heavy gun bastions and hangar decks |
-| Katuri Mite | Scout interceptor | 101 / V | 16, 98 | Compact ovoid core with swept indigo crescent wings |
-| Katuri Nymph | Courier | 100 / U | 7, 60 | Bulbous pod with luminous dorsal dome and swept fins |
-| Katuri Wasp | Rammer | 103 / X | 10, 178 | Glowing warhead bulb with diverging forward lances |
-| Katuri Vesper | Pilot fighter | 150 / Y | 53, 54 | Fork around a luminous central eye |
-| Katuri Scarab | Light fighter | 102 / W | 11, 136 | Muscular twin mandibles framing open nose notch |
-| Katuri Talon | Heavy striker | 112 / z | 57, 151 | Swept-back V-wing delta blades with elongated beak |
-| Katuri Sickle | Heavy fighter | 111 / i | 55, 105 | Two curved limbs around open space |
-| Katuri Manta | Battleship | 120 / c | 108, 47 | Wide swept shoulders feeding a small forward head |
-| Katuri Nautilus | Cruiser | 121 / b | 111, 159 | Twin tail limbs, lateral turrets and bulbous head |
-| Katuri Calyx | Escort carrier | 122 / d | 233, 6 | Ribbed spine with one oversized pair of launch pods |
-| Katuri Citadel | Orbital defender | 130 / j | 322, 5 | Ringed carapace bastion with swept crescent arms and gold-banded command core |
-| Katuri Chrysalis | Carrier | 123 / f | 228, 117 | Two ribbed swells along one spine |
-| Katuri Starbase 69 | Colossal starbase | 131 / h | 322, 118 | Vast organic carapace starbase with four sweeping armoured claws and central cyan core |
+## Katuri Empire
 
-The reference is optional and read-only. Its `LICENSE` and `doc/license.txt`
-describe different terms. Keep the Java, sprites and audio outside this
-project. Build the designs from original geometry and colours.
+Rounded limbs, pods, tanks and claws in saturated scarlet, crimson, orange, violet,
+blue and green. Honeycomb seams, faceted colour patches and small amber and green
+lamps. Keep the openings between the arms clear at small sizes. Engines burn blue.
 
-## Terran United Fleet · ships1.gif
+## Ships
 
-Use cold silver plating, graphite joints, straight panel breaks and small
-yellow service marks. Group mechanical detail into dark bands between large,
-calm plates. Let exposed nozzles, armour steps and paired equipment carry
-the design into the side and rear views. Keep the centreline easy to read.
+Starbase 69 and the Fortress have no concept painting. They follow the Citadel and the Outpost.
 
-## Katuri · ships2.gif
+| Ship | Role | Length | Concept | Shape to preserve |
+| --- | --- | ---: | --- | --- |
+| Terran Hornet | Assault fighter | 12 m | [image](../images/terrans_renders/Gemini_Generated_Image_b7adfe20cf22d841.jpeg) | Rounded pill body, wide visor, ribbed rust and cream flank pods |
+| Terran Petrel | Shuttle | 13 m | [image](../images/terrans_renders/Gemini_Generated_Image_2ec38f06f681ad64.jpeg) | Broad cream cabin, narrow machinery neck, T-shaped stern |
+| Terran Kestrel | Interceptor | 14 m | [image](../images/terrans_renders/Gemini_Generated_Image_4219335f8ff011b9.jpeg) | Short pointed nose, half-round cream side armour, dark tail block |
+| Terran Dart | Light interceptor | 15 m | [image](../images/terrans_renders/Gemini_Generated_Image_08ee11e589975aea.jpeg) | Needle nose, big canopy, orange engine pods, short swept fins |
+| Terran Corsair | Strike fighter | 20 m | [image](../images/terrans_renders/Gemini_Generated_Image_97fe965bd10b3784.jpeg) | Boxy deck between two long blue side rails, domed bow |
+| Terran Anvil | Heavy bomber | 22 m | [image](../images/terrans_renders/Gemini_Generated_Image_fe6f1a168458a24d.jpeg) | Flat slab deck with olive trim, domed bow, twin long guns |
+| Terran Bulwark | Heavy fighter | 23 m | [image](../images/terrans_renders/Gemini_Generated_Image_dd6af0700566d4ac.jpeg) | Circular armour ring, offset drives, small forward cockpit |
+| Terran Twinboom | Heavy laser interceptor | 24 m | [image](../images/terrans_renders/Gemini_Generated_Image_9ca7dd660f22016d.jpeg) | Two long arms with a laser in each, recessed cockpit, four drives |
+| Terran Atlas | Transport | 28 m | [image](../images/terrans_renders/Gemini_Generated_Image_13ec8376b2fa9189.jpeg) | Wide rounded cargo hull, deck lamps, copper drives |
+| Terran Halberd | Frigate | 58 m | [image](../images/terrans_renders/Gemini_Generated_Image_5b8a06a06db24b23.jpeg) | Tapered prow, swept aft wings, violet shoulder gun pods |
+| Terran Lancer | Destroyer | 74 m | [image](../images/terrans_renders/Gemini_Generated_Image_c1abe9fd306232d2.jpeg) | Long ribbed bow, wide midship collar, finned stern |
+| Terran Bastion | Capital ship | 128 m | [image](../images/terrans_renders/Gemini_Generated_Image_472b61f82d544ebe.jpeg) | Broad crossbar bow, exposed truss waist, split stern hull |
+| Terran Haven | Fleet carrier | 136 m | [image](../images/terrans_renders/Gemini_Generated_Image_9da9108c9ab7d5e9.jpeg) | C-shaped deck curving around a flagged launch barrel |
+| Terran Outpost | Orbital outpost | 155 m | [image](../images/terrans_renders/Gemini_Generated_Image_a29f8d60a2c81e28.jpeg) | Round armoured station with radial docking arms |
+| Terran Fortress | Orbital starbase | 210 m | none | Tiered dome ringed by gun platforms and hangar arms |
+| Katuri Mite | Scout interceptor | 12 m | [image](../images/alien_renders/Gemini_Generated_Image_59f6a0225f1d45f8.jpeg) | Scarlet barrel body, top hatch, teal crescent wings, wide visor |
+| Katuri Nymph | Courier | 13 m | [image](../images/alien_renders/Gemini_Generated_Image_82e526aafaf968c8.jpeg) | Green pod, violet canopy, blue crescent side shells, antennae |
+| Katuri Wasp | Rammer | 15 m | [image](../images/alien_renders/Gemini_Generated_Image_7b6dc913f61040bb.jpeg) | Green glass-nosed head, crimson body, gold forward pincers |
+| Katuri Vesper | Pilot fighter | 16 m | [image](../images/alien_renders/Gemini_Generated_Image_42080d34cd80ec4e.jpeg) | Orange fork with crimson points around a teal pod, four drives |
+| Katuri Scarab | Light fighter | 17 m | [image](../images/alien_renders/Gemini_Generated_Image_b45f07f3629d9fc1.jpeg) | Two heavy scarlet lobes around a faceted cockpit |
+| Katuri Talon | Heavy striker | 24 m | [image](../images/alien_renders/Gemini_Generated_Image_328ea33787044f31.jpeg) | Scarlet V-wing with ribbed gold trays and a tube fuselage |
+| Katuri Sickle | Heavy fighter | 25 m | [image](../images/alien_renders/Gemini_Generated_Image_55e3487f7d978a86.jpeg) | Teal turret disc, twin guns, two open scarlet arcs |
+| Katuri Manta | Battleship | 81 m | [image](../images/alien_renders/Gemini_Generated_Image_be8a08c45dc91614.jpeg) | Wide scarlet wings, long neck, ball head with two teal pods |
+| Katuri Nautilus | Cruiser | 88 m | [image](../images/alien_renders/Gemini_Generated_Image_ed326be238e58a13.jpeg) | Crimson whale body, orange tail limbs, teal fins, red drive blocks |
+| Katuri Calyx | Escort carrier | 96 m | [image](../images/alien_renders/Gemini_Generated_Image_907c5659a3d4a391.jpeg) | Red spine with violet crescents, one pair of green clamped tanks |
+| Katuri Citadel | Orbital defender | 140 m | [image](../images/alien_renders/Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg) | Violet dome with lens eyes, two long lamp-lined claws |
+| Katuri Chrysalis | Carrier | 146 m | [image](../images/alien_renders/Gemini_Generated_Image_289a86730eceb344.jpeg) | Orange and crimson halves, four red clamped tanks |
+| Katuri Starbase 69 | Orbital starbase | 195 m | none | Ribbed violet and crimson shell, caged light dome, four claws |
 
-Grow the body in overlapping vermilion and carmine shells. Taper limbs to
-hooks. Use contrasting blue-green sensory organs and blue or violet joints,
-with warm ridges following the curves. Maintain clean openings between
-the arms at small screen sizes. The belly should have its own silhouette.
+## Review a design
 
-## Review a new design
-
-1. Read the overhead silhouette in greyscale at roughly 96 pixels.
-2. Check both three-quarter angles and the belly for flat profiles or gaps.
-3. Look down the weapon axes. Keep gun exits and engine trails clear of armour.
-4. Compare at true scale beside another hull before adjusting the camera.
+1. Compare the `concept` shot with the concept image side by side.
+2. Read the overhead silhouette at roughly 96 pixels.
+3. Check both three-quarter angles, the belly and the rear for gaps and flat areas.
+4. Look down the weapon axes. Keep gun exits and engine trails clear of armour.
+5. Judge it in Unreal at both detail levels beside another ship.

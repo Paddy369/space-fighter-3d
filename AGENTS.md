@@ -2,17 +2,14 @@
 
 ## Project structure
 
-`fleet/catalog.py` registers each ship, faction, role and length. Edit hulls
-in `fleet/terran.py` or `fleet/katuri.py`. Keep reusable mesh operations in
-`fleet/geometry.py` and finishes in `fleet/model.py`. Blender scripts live in
-`blender/` (including `blender/shipyard.py`, `blender/process_ai_ship.py`,
-`blender/refine_terran_ship.py`, and `blender/qa_render.py`). Authored
-hulls use `blender/terran_hull.py` with the `hardsurface.py` kit, `hull_paint.py`
-finishes and one `<ship>_design.py` each; Katuri designs
-add `katuri_kit.py`. All 28 hulls are done; never rebuild them with
-`refine_terran_ship.py` or `process_ai_ship.py`. Follow the design
-philosophy in `docs/ai-blender-pipeline.md`: smooth thin skins, engraved hairline
-seams, low fittings, and a `concept` shot checked beside the concept art. The Unreal
+`fleet/catalog.py` registers each ship, faction, role and length. All 28 ships are
+authored in `blender/<ship>_design.py` and built by `blender/terran_hull.py` with the
+`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`.
+Follow `docs/ship-pipeline.md`: smooth thin skins, engraved hairline seams, low
+fittings, and a `concept` shot checked beside the concept art. Older generators
+(`shipyard.py --ship`, `process_ai_ship.py`, `refine_*.py`, `tools/ship_pipeline.py`) build
+earlier models; never publish from them. `fleet/terran.py`, `fleet/katuri.py`,
+`geometry.py` and `model.py` build only the portable stand-ins for tests. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
 the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep the four-second beam duration aligned with the single shared audio cue.
@@ -25,29 +22,27 @@ warp state. Rebuild both hull shaders when editing `HullState.ush`, then use
 
 Cross-platform build, review,
 and sync tools live in `tools/`. See `docs/art-direction.md` before designing
-a new silhouette, `docs/ai-blender-pipeline.md` for refined 4K PBR ships, and
-`docs/windows.md` for remote Windows builds.
+a new silhouette and `docs/windows.md` for remote Windows builds.
 
 ## Build and inspect
 
 Run commands from the repository root with Python 3.11 or newer.
 
-- `python3 -m fleet` builds both detail levels, collision packages and socket
-  manifests in `build/ships/`. Add `--ship vesper` for one model.
-- `blender -b --factory-startup --python-exit-code 1 --python blender/shipyard.py -- --ship kestrel --publish`
-  generates an editable scene and publishes a copy for engine import.
+- `blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship kestrel --publish`
+  bakes one ship, saves its master in `art/ships/` and writes `build/published/kestrel/`.
+- `python3 -m fleet` builds the portable stand-ins in `build/ships/`.
 - Open `unreal/SpaceFighter/SpaceFighter.uproject` in UE 5.9. Run
   `unreal/import_fleet.py` from the editor's Python menu.
 
 Generated files under `build/` and Unreal's `Content/Generated/` are
-replaceable. Save hand-edited Blender masters elsewhere before regenerating.
+replaceable. Publishing overwrites `art/ships/<ship>.blend`, so keep hand edits in a copy.
 
 ## Coding and modelling conventions
 
 Use four spaces, snake_case functions and PascalCase classes. No formatter
 or linter is enforced. Keep `bpy` and `unreal` imports out of the portable
-mesh code. Author with +X forward and +Z up. Use `Ship.pair()` for port and
-starboard hardware. Name meshes `SM_<Faction>_<Name>` and give every socket
+mesh code. Author with +X forward and +Z up. Model the port half of a
+hull; the kit mirrors it. Name meshes `SM_<Faction>_<Name>` and give every socket
 a stable, descriptive name such as `Engine_Wing_L`.
 
 ## Testing
@@ -87,6 +82,7 @@ campaigns, test suites, or project milestones, update the affected docs
 (`README.md`, `docs/*.md`, and `AGENTS.md`) in the same task before
 committing. Remove or revise stale counts, obsolete workarounds, and
 completed next-step items so the docs always reflect the current repository.
+Do not add dated progress logs or audits. Git keeps the history.
 
 ## Commits and pull requests
 

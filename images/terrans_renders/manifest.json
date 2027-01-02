@@ -1,7 +1,7 @@
 {
   "faction": "Terran",
   "source_dir": "images/terrans_renders",
-  "notes": "1-to-1 mapping of Gemini-generated Terran concept renders to fleet/catalog.py keys. Stage 1 produces clean, delighted 5-view packs (3/4, top, bottom, side, front) on flat #EAEAEA background.",
+  "notes": "Concept image of each Terran ship, by fleet/catalog.py key. See docs/ship-pipeline.md. The other fields configure the earlier AI mesh tools.",
   "ships": {
     "dart": {
       "image": "Gemini_Generated_Image_08ee11e589975aea.jpeg",

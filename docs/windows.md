@@ -6,9 +6,9 @@ both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
 natively on Windows 11.
 
-**Blender is not required on Windows.** `python -m fleet` generates portable
-GLB ship packages using only the Python standard library, or pass `-Published`
-to import refined 4K PBR packages synced into `build\published\`. All Unreal
+**Blender is not required on Windows.** Sync the finished ships into
+`build\published\` and always pass `-Published`. Without it the script falls back to
+`python -m fleet`, which builds simple stand-ins instead of the real ships. All Unreal
 materials, textures, audio, and maps are already tracked in Git.
 
 ## 1. Before Cloning (on macOS)
@@ -39,8 +39,8 @@ Open **PowerShell** inside the cloned repository root:
 git clone <YOUR_REPO_URL>
 cd space-fighter-3d
 
-# Option A: Build ships + compile Editor + import + verify + open Unreal Editor
-powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -OpenEditor
+# Option A: Compile Editor + import published ships + verify + open Unreal Editor
+powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Published -OpenEditor
 
 # Option B: Build standalone SpaceFighter.exe (Win64 Shipping) using published 4K PBR ships
 powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Published -Package
@@ -83,29 +83,16 @@ WIN_UE="F:\Program Files\Epic Games\UE_5.9"
 WIN_HTTPS="https://github.com/Paddy369/space-fighter-3d.git"
 ```
 
-### Step 1 — Build and publish the Terran hulls on macOS
+### Step 1 — Publish changed ships on macOS
 
-Bake the 4K PBR maps, publish GLBs, and run QA with binary glTF verification.
-One ship takes about a minute and a half; two can run at once.
-
-```sh
-for ship in twinboom kestrel hornet dart petrel corsair anvil bulwark atlas \
-    halberd lancer bastion haven outpost fortress; do
-  blender -b --factory-startup --python-exit-code 1 --python blender/terran_hull.py -- --ship "$ship" --publish &&
-  blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py -- \
-    --blend "build/ai_ships/$ship/$ship.blend" \
-    --out "build/ai_ships/$ship/qa" \
-    --published "build/published/$ship" || break
-done
-/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B blender/verify.py --root build/published
-python3 -m unittest discover -s tests -v
-```
+Publish and check each changed ship as described in the [ship pipeline](ship-pipeline.md).
+One takes about a minute and a half, and two can run at once.
 
 ### Step 2 — Fast Git sync & incremental `build/published/` transfer
 
 All code and tracked Unreal assets (`Content/Maps/`, `Content/Materials/`,
 `Content/Textures/`, `Content/Audio/`, `Content/Fonts/`) sync through GitHub.
-Only large gitignored ship packages in `build/published/` (~2.2 GB for all 28
+Only large gitignored ship packages in `build/published/` (~3.5 GB for all 28
 ships) need manual transfer over LAN via `tar` + `scp -O`; `Content/Generated/`
 (~1.4 GB) is rebuilt automatically on Windows by `import_fleet.py`.
 
@@ -191,10 +178,11 @@ If you prefer running each step individually:
 $env:UE_ROOT = "C:\Program Files\Epic Games\UE_5.9"
 $env:UE_EDITOR = "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 
-# 1. Build all 28 portable GLB ship packages (stdlib-only)
-python -m fleet
+# 1. Sync build\published from macOS first (section 3b)
+$env:SF_IMPORT_PUBLISHED = "1"
+$env:SF_CLEAN_IMPORT = "1"
 
-# 2. Run unit tests (31 tests, WAV checks require local audio masters)
+# 2. Run unit tests (WAV checks require local audio masters)
 python -m unittest discover -s tests -v
 
 # 3. Compile SpaceFighterEditor (Win64 Development)
@@ -204,6 +192,7 @@ python -m unittest discover -s tests -v
 # 4. Import all 28 ships into /Game/Generated/Ships and disable Nanite
 python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete for 28 ships"
 python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
+python tools\run_unreal.py unreal\apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --expect "Applied shared hull shader to 28 painted ships"
 
 # 5. Verify MissionOne map, 22 materials, and 28-vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
@@ -229,7 +218,7 @@ python tools\self_review.py --suite campaign --tag win64_campaign --app "build\w
 - **Slow first shader compile / cook:** The very first launch or cook compiles D3D12 SM6 shaders and fills `DerivedDataCache`. Subsequent builds are much faster.
 - **Antivirus / Windows Defender slowdown:** Adding exclusions for `unreal\SpaceFighter\Intermediate` and `build\` noticeably speeds up C++ compiling and cooking.
 - **First run on Windows fails to open `SpaceFighter.exe`:** Make sure Visual C++ Redistributables (2015–2022 x64) are installed — Visual Studio 2022 installs them automatically.
-- **Missing ships inside `Content/Generated/`:** This folder is intentionally gitignored; step 4 (`import_fleet.py`) recreates it cleanly from `build\ships\`.
+- **Missing ships inside `Content/Generated/`:** This folder is intentionally gitignored; step 4 (`import_fleet.py`) recreates it from `build\published\`.
 - **`git pull` hangs at 0% CPU over non-interactive SSH to Windows:** When Git for Windows is configured to use `C:\Windows\System32\OpenSSH\ssh.exe`, nested SSH calls to `git@github.com` deadlock on stdio pipes inside non-interactive Windows `sshd` sessions right after `channel 0: open confirm`. Always run remote pulls with `ssh -n` against the HTTPS URL (`git pull --ff-only https://github.com/Paddy369/space-fighter-3d.git main; git update-ref refs/remotes/origin/main HEAD`) instead of `origin` over SSH. If an earlier `git pull` left stalled processes behind, inspect them with `Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'git|ssh' }` and terminate the hung `git`/`ssh` PIDs.
 
 ## Opening campaign regression check

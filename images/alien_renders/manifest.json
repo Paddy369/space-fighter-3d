@@ -1,7 +1,7 @@
 {
   "faction": "Katuri",
   "source_dir": "images/alien_renders",
-  "notes": "1-to-1 mapping of Gemini-generated Katuri concept renders to fleet/catalog.py keys. Organic base hull comes from Stage 2 TRELLIS.2; mechanicals, canopies, weapons, emitters, and satin PBR materials are refined directly in Blender (see docs/ai-blender-pipeline.md).",
+  "notes": "Concept image of each Katuri ship, by fleet/catalog.py key. See docs/ship-pipeline.md. The other fields configure the earlier AI mesh tools.",
   "ships": {
     "mite": {
       "image": "Gemini_Generated_Image_59f6a0225f1d45f8.jpeg",

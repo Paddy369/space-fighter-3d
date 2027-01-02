@@ -248,6 +248,19 @@ def frame_shots(design, length):
     SHOTS.update(getattr(design, "SHOTS", {}))
 
 
+def frame_ship(cam):
+    """Fit an orthographic camera around the near hull."""
+    turn = Vector((-.42, .62, -1.)).to_track_quat("-Z", "Y")
+    points = np.array([turn.inverted() @ v.co for o in bpy.data.collections["LOD0"].objects if o.type == "MESH" for v in o.data.vertices])
+    low, high = points.min(0), points.max(0)
+    size, middle = high - low, (high + low) / 2
+    render = bpy.context.scene.render
+    cam.data.ortho_scale = 1.06 * max(size[0], size[1] * render.resolution_x / render.resolution_y)
+    cam.rotation_euler = turn.to_euler()
+    cam.location = turn @ Vector((middle[0], middle[1], high[2] + 20))
+    cam.data.clip_end = size[2] + 100
+
+
 def render_shots(out, names, res=(1600, 1000), samples=64):
     """Space lighting: one hard sun, a cool rim and a faint banded sky for reflections."""
     scene = bpy.context.scene
@@ -291,6 +304,13 @@ def render_shots(out, names, res=(1600, 1000), samples=64):
     scene.view_settings.look = "AgX - Medium High Contrast"
     out.mkdir(parents=True, exist_ok=True)
     for name in names:
+        cam.data.type = "ORTHO" if name == "sheet" else "PERSP"
+        if name == "sheet":  # Whole ship from one fixed angle, for tools/fleet_sheet.py.
+            frame_ship(cam)
+            scene.render.filepath = str(out / f"{name}.png")
+            bpy.ops.render.render(write_still=True)
+            log(f"Rendered {name}")
+            continue
         pos, aim, lens = SHOTS[name]
         cam.location = pos
         cam.data.lens = lens
