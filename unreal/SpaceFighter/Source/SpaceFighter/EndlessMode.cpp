@@ -35,23 +35,17 @@ void AMissionOneDirector::SetupEndless()
     StartEndlessWave();
 }
 
-void AMissionOneDirector::StartEndlessWave()
+// Spends a budget on Terran ships. Only names the keys on offer, or is null for all of them.
+void AMissionOneDirector::BuyTerrans(int32 Budget, int32 Wave, const TCHAR* Only, TArray<const TCHAR*>& Ships)
 {
-    const int32 Wave = ++EndlessWave;
-    int32 Budget = 6 + 5*Wave + Wave*Wave*2/3;
-    TArray<const TCHAR*> Ships;
-    // A carrier leads every fifth wave.
-    if (Wave % 5 == 0)
-    {
-        for (int32 I = 0; I < FMath::Min(3, Wave/5); ++I) Ships.Add(TEXT("haven"));
-        Story(TEXT("Carrier"), 1.f);
-    }
     while (Budget > 0 && Ships.Num() < WaveShips)
     {
         // Keep enough back to fill the wave, but spend the rest on the largest hulls it can afford.
         const int32 Floor = Budget / FMath::Max(1, WaveShips - Ships.Num());
-        int32 Total = 0;
-        auto Fits = [&](const FOffer& Ship) { return Ship.FromWave <= Wave && Ship.Cost <= Budget && (Ship.Cost >= Floor || Ship.Cost >= 15); };
+        int32 Total = 0, Dearest = 0;
+        auto Offered = [&](const FOffer& Ship) { return Ship.FromWave <= Wave && Ship.Cost <= Budget && (!Only || FCString::Strstr(Only, Ship.Key)); };
+        for (const FOffer& Ship : Terrans) if (Offered(Ship)) Dearest = FMath::Max(Dearest, Ship.Cost);
+        auto Fits = [&](const FOffer& Ship) { return Offered(Ship) && Ship.Cost >= FMath::Min(Floor, Dearest); };
         for (const FOffer& Ship : Terrans) if (Fits(Ship)) Total += Ship.Weight;
         if (!Total) break;
         int32 Roll = FMath::RandRange(0, Total - 1);
@@ -63,10 +57,14 @@ void AMissionOneDirector::StartEndlessWave()
             break;
         }
     }
+}
 
+// Warps the ships in around the pilot, the first time always ahead. Returns the middle.
+FVector AMissionOneDirector::SpawnWave(const TArray<const TCHAR*>& Ships, int32 MinGroups)
+{
     const FVector Pilot = MissionElapsedSec > 0.f ? ObjectiveCentre() : BaseLocation;
     const FVector Centre = Pilot.GetClampedToMaxSize2D(60000.);
-    const int32 Groups = FMath::Max(Wave < 3 ? 1 : Wave < 8 ? 2 : 3, FMath::DivideAndRoundUp(Ships.Num(), GroupSize));
+    const int32 Groups = FMath::Max(MinGroups, FMath::DivideAndRoundUp(Ships.Num(), GroupSize));
     const float First = MissionElapsedSec > 0.f ? FMath::FRandRange(0.f, 360.f) : 0.f;
     for (int32 G = 0; G < Groups; ++G)
     {
@@ -75,6 +73,21 @@ void AMissionOneDirector::StartEndlessWave()
         const FVector Way = FVector::ForwardVector.RotateAngleAxis(First + 360.f*G/Groups, FVector::UpVector);
         if (Group.Num()) WarpGroup(EShipFaction::Terran, Group, Centre + Way*SpawnDistance, Centre);
     }
+    return Centre;
+}
+
+void AMissionOneDirector::StartEndlessWave()
+{
+    const int32 Wave = ++EndlessWave;
+    TArray<const TCHAR*> Ships;
+    // A carrier leads every fifth wave.
+    if (Wave % 5 == 0)
+    {
+        for (int32 I = 0; I < FMath::Min(3, Wave/5); ++I) Ships.Add(TEXT("haven"));
+        Story(TEXT("Carrier"), 1.f);
+    }
+    BuyTerrans(6 + 5*Wave + Wave*Wave*2/3, Wave, nullptr, Ships);
+    const FVector Centre = SpawnWave(Ships, Wave < 3 ? 1 : Wave < 8 ? 2 : 3);
     // Rook is part of the simulation too.
     if (Wave % 5 == 4)
     {
@@ -92,18 +105,25 @@ void AMissionOneDirector::StartEndlessWave()
     UE_LOG(LogTemp, Display, TEXT("Endless wave %d at %.0fs with %d ships, fleet %d"), Wave, MissionElapsedSec, EndlessShips, GetAliveAlliesCount());
 }
 
-void AMissionOneDirector::UpdateEndless(float Dt)
+// Keeps the goal up to date. True once the wave is destroyed.
+bool AMissionOneDirector::CountWave()
 {
     FMissionGoal& Goal = *FindGoal("wave");
     const int32 Left = GetAliveHostilesCount();
     Goal.Needed = FMath::Max(Goal.Needed, Left); // Carriers launch more.
     Goal.Count = Goal.Needed - Left;
+    return !Left;
+}
+
+void AMissionOneDirector::UpdateEndless(float Dt)
+{
+    const bool bCleared = CountWave();
     if (EndlessBreak > 0.f)
     {
         if ((EndlessBreak -= Dt) <= 0.f) StartEndlessWave();
         return;
     }
-    if (Left) return;
+    if (!bCleared) return;
 
     EndlessBreak = 5.f;
     const int32 Bonus = 500*EndlessWave;

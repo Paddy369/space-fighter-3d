@@ -343,6 +343,7 @@ void AMissionOneDirector::BeginPlay()
 	if (CutsceneCamera && CutsceneCamera->GetCameraComponent())
 	{
 		CutsceneCamera->GetCameraComponent()->FieldOfView = 62.f;
+		CutsceneCamera->GetCameraComponent()->SetConstraintAspectRatio(false); // Fill an ultrawide screen.
 	}
 
 	bSelfReviewMode = FParse::Param(FCommandLine::Get(), TEXT("SelfReview"));
@@ -698,7 +699,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 
 	if (TActorIterator<ASpaceEnvironment> EnvIt(GetWorld()); EnvIt)
 	{
-		EnvIt->SetSectorVisuals(CurrentMission <= MissionMenu::Count ? CurrentMission : CurrentMission == MissionMenu::School ? 1 : bSelfReviewMode ? 8 : FMath::RandRange(1, MissionMenu::Count));
+		EnvIt->SetSectorVisuals(CurrentMission <= MissionMenu::Count ? CurrentMission : CurrentMission == MissionMenu::School ? 1 :
+			CurrentMission == MissionMenu::Custom ? GetBattleSector() : bSelfReviewMode ? 8 : FMath::RandRange(1, MissionMenu::Count));
 		if (CurrentMission == 2)
 		{
 			EnvIt->SetJumpPoint(true, JumpPointLocation, FLinearColor(1.0f, 0.82f, 0.28f));
@@ -782,7 +784,7 @@ void AMissionOneDirector::FinishIntroIntoCombat()
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
 		Player->SetCutsceneControl(false);
-		Hazards::Spawn(*GetWorld(), CurrentMission, Player->GetActorLocation());
+		Hazards::Spawn(*GetWorld(), CurrentMission == MissionMenu::Custom ? GetBattleSector() : CurrentMission, Player->GetActorLocation());
 		Player->HullMesh->SetVisibility(true, true);
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{

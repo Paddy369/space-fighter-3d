@@ -94,6 +94,9 @@ reinforcements too, and bring more ships against a large veteran fleet.
 Flight School, below the campaign in the mission list, teaches each control with your own key bindings
 and ends with a small mock fight. Skip a lesson with Enter or leave through the mission list.
 
+Custom Battle lets you choose the sector, both fleets, the kind of enemy ships, one to five waves and
+whether Lieutenant Rook joins. Your last setup is kept.
+
 The Long Night, also below the campaign, is an endless battle. Waves keep
 growing until your ship is destroyed, and your five best runs are kept.
 

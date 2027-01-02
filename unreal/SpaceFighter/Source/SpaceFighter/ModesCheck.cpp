@@ -1,8 +1,9 @@
-// The part of the headless flight check that covers flight school.
+// The part of the headless flight check that covers flight school and the custom battle.
 #include "MissionOneDirector.h"
 
 #if WITH_EDITOR
 #include "AIShip.h"
+#include "CustomBattle.h"
 #include "FighterPawn.h"
 #include "FleetCheckpoint.h"
 #include "GameConfig.h"
@@ -10,7 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "MissionMenu.h"
 
-// Flies every lesson with real key presses. Returns what went wrong, if anything.
+// Flies every lesson and sets up, wins and loses a battle with real key presses. Returns what went wrong, if anything.
 const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
 {
     using FlightSchool::EStep;
@@ -59,8 +60,9 @@ const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
             CampaignRecord = nullptr;
             if (!bLeft || !bLost || !LoadRecord()->bSchool || LoadRecord()->Grades.Contains(CurrentMission)) return TEXT("flight school was not recorded as passed");
             UE_LOG(LogTemp, Display, TEXT("FlightCheck flight school passed in %.0fs"), MissionElapsedSec);
-            bDone = true;
-            return nullptr;
+            Beat = 0;
+            Next();
+            break;
         }
         if (Phase == EMissionPhase::Defeat || ReviewTimeSum > 30.f)
         {
@@ -114,6 +116,44 @@ const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
         UpdateCombat(Dt);
         break;
     }
+    case 3:
+    {
+        static const FKey Keys[] = {EKeys::Enter, EKeys::Right, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Left, EKeys::Down, EKeys::Right, EKeys::Enter};
+        if (!Beat)
+        {
+            OpenMissionMenu();
+            MissionSelection = MissionMenu::Custom;
+        }
+        if (Beat == 4 && GetBattleRow() != 0) return TEXT("the battle setup did not open");
+        const int32 Index = Beat/4;
+        if (Beat++ % 4 == 1 && Index < UE_ARRAY_COUNT(Keys)) Tap(Keys[Index]);
+        if (Index <= UE_ARRAY_COUNT(Keys)) break;
+        if (MissionSelection || CurrentMission != MissionMenu::Custom || UGameplayStatics::IsGamePaused(this)) return TEXT("the custom battle did not start");
+        Battle = nullptr;
+        if (LoadBattle()->Values != TArray<int32>{2, 2, 1, 0, 1, 1}) return TEXT("the battle setup was not kept");
+        SkipIntro();
+        if (GetAliveAlliesCount() != 8 || GetAliveHostilesCount() < 4) return TEXT("the custom battle has the wrong fleets");
+        Next();
+        break;
+    }
+    case 4:
+        if (Phase == EMissionPhase::Defeat) return TEXT("the custom battle was lost");
+        if (Phase == EMissionPhase::Victory)
+        {
+            if (EndlessWave != 2 || LoadRecord()->Grades.Contains(CurrentMission)) return TEXT("the custom battle ended too early or was graded");
+            RestartMission();
+            SkipIntro();
+            UGameplayStatics::ApplyDamage(Player, 1e6f, nullptr, this, nullptr);
+            if (Phase != EMissionPhase::Defeat) return TEXT("the custom battle could not be lost");
+            UE_LOG(LogTemp, Display, TEXT("FlightCheck custom battle passed"));
+            bDone = true;
+            break;
+        }
+        Player->CurrentHull = Player->MaxHull;
+        if (Beat++ % 90 == 89)
+            for (const auto& Foe : TArray(HostileShips)) if (Foe.IsValid() && !Foe->bArriving) Foe->ForceExplode();
+        UpdateCombat(Dt);
+        break;
     default: break;
     }
     if (ReviewTimeSum > 60.f) return TEXT("the modes check stalled");

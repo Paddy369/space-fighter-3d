@@ -17,7 +17,7 @@
 #include "Gamepad.h"
 #include "Hazards.h"
 #include "SafeSave.h"
-#include "FleetCheckpoint.h"
+#include "CustomBattle.h"
 #include "Camera/CameraComponent.h"
 #include "GameConfig.h"
 #include "SpacePowerup.h"
@@ -217,6 +217,14 @@ void AMissionOneDirector::CheckFlight(float Dt)
             LoadRecord()->Hull = *Hull;
         }
         if (OnlyMission == MissionMenu::School) return BeginModes();
+        // -FlightBattle=7,4,3,5,2,1 sets the rows of a custom battle with -FlightOnly=21.
+        if (FString Rows; FParse::Value(FCommandLine::Get(), TEXT("FlightBattle="), Rows, false))
+        {
+            TArray<FString> Values;
+            Rows.ParseIntoArray(Values, TEXT(","));
+            for (int32 I = 0; I < Values.Num() && I < LoadBattle()->Values.Num(); ++I) Battle->Values[I] = FCString::Atoi(*Values[I]);
+            Battle->Repair();
+        }
         StartMission(OnlyMission);
         return;
     }
@@ -765,7 +773,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         case 12: UpdateM12Intro(Dt); break;
         default: UpdateLateIntro(Dt); break;
         }
-        if (Phase == EMissionPhase::CombatWave1 && CurrentMission == MissionMenu::Endless) return;
+        if (Phase == EMissionPhase::CombatWave1 && CurrentMission > MissionMenu::Count) return;
         if (Phase == EMissionPhase::CombatWave1)
         {
             const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19};
@@ -882,7 +890,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 MobileSurvivors++;
         }
         ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors + Reserve.Num();
-        if (CurrentMission >= 13)
+        if (CurrentMission >= 13 && CurrentMission <= MissionMenu::Count)
         {
             // Replay the opening and lose it: the stranded ships, the timer, the station or the whole fleet.
             RestartMission();

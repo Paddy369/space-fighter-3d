@@ -10,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "CustomBattle.h"
 #include "FleetCheckpoint.h"
 #include "Hazards.h"
 #include "BattleVFX.h"
@@ -463,7 +464,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
         TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png"),
-        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_school.png"), TEXT("14_school_wing.png")
+        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_school.png"), TEXT("14_school_wing.png"), TEXT("15_battle_setup.png"), TEXT("16_battle.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -591,8 +592,21 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         StartLesson(FlightSchool::EStep::Gunnery);
     }
     if (Frame == 610) StartLesson(FlightSchool::EStep::Orders);
-    if (Frame > 530 && Frame < 700 && Frame != 610) UpdateCombat(Dt);
-    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,600,690};
+    if (Frame == 700)
+    {
+        OpenMissionMenu();
+        MissionSelection = MissionMenu::Custom;
+        LoadBattle()->Values = {7, 3, 2, 4, 2, 1};
+        bBattleSetup = true;
+        BattleRow = 3;
+    }
+    if (Frame == 714)
+    {
+        CloseMissionMenu(true);
+        SkipIntro();
+    }
+    if (Frame > 530 && Frame < 961 && !MissionSelection && Frame != 610) UpdateCombat(Dt);
+    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,600,690,708,960};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

@@ -1,6 +1,7 @@
 // The mission chooser: the list, the war map and the orders of the selected mission.
 #include "FlightDisplay.h"
 
+#include "CustomBattle.h"
 #include "Engine/Texture2D.h"
 #include "FleetCheckpoint.h"
 #include "GameConfig.h"
@@ -53,7 +54,7 @@ namespace
     {
         using namespace MissionMenu;
         const FVector2D At = Centre + Map.Min, Span = Map.GetSize();
-        const int32 Selected = M.GetMissionSelection();
+        const int32 Selected = M.GetMissionSelection() == Custom ? M.GetBattleSector() : M.GetMissionSelection();
         const float Pulse = .5f + .5f*FMath::Sin(FPlatformTime::Seconds()*3.2);
         static TWeakObjectPtr<UTexture2D> Sky;
         if (!Sky.IsValid()) Sky = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Textures/T_Sky_SolDeep.T_Sky_SolDeep"));
@@ -168,12 +169,50 @@ namespace
         }
     }
 
+    void DrawBattleSetup(FDisplay& D, const AMissionOneDirector& M, FVector2D Centre, FVector2D Mouse)
+    {
+        using namespace MissionMenu;
+        const UCustomBattleSetup* Setup = M.GetBattle();
+        if (!Setup) return;
+        const float L = Centre.X + Map.Min.X, R = Centre.X + Launch.Min.X, Y = Centre.Y;
+        const int32 Focus = M.GetBattleRow();
+        const bool bOpen = Focus != INDEX_NONE;
+        D.Label(TEXT("SIMULATION    /    BUILD YOUR OWN BATTLE"), L, Y+90, 18, Cyan);
+        int32 Shown = FMath::Max(0, Focus);
+        for (int32 I = 0; I < CustomBattle::Rows; ++I)
+        {
+            const FBox2D Box = CustomBattle::RowBox(I);
+            const FVector2D At = Centre + Box.Min, Span = Box.GetSize();
+            const float Mid = At.Y + Span.Y*.5f, Value = Centre.X + CustomBattle::ValueLeft, Right = At.X + Span.X;
+            const bool bHot = Box.IsInside(Mouse), bActive = Focus == I;
+            if (bHot) Shown = I;
+            D.Fade(At.X, At.Y, Span.X, Span.Y, Alpha(bActive ? Cyan : Track, bActive ? .24f : bHot ? .9f : .45f), Alpha(Cyan, bActive ? .10f : .02f));
+            if (bActive) D.Box(At.X, At.Y, 4, Span.Y, Cyan);
+            D.Title(CustomBattle::RowName(I), At.X + 18, Mid, 17, bActive ? Ice : bHot ? Ice : Muted, EAlign::Left, 200);
+            const FLinearColor Hue = bActive || bHot ? Cyan : Alpha(Cyan,.6f);
+            D.Title(TEXT("<"), Value + 20, Mid, 18, Hue, EAlign::Center);
+            D.Title(TEXT(">"), Right - 20, Mid, 18, Hue, EAlign::Center);
+            D.Title(CustomBattle::ValueText(I, I < Setup->Values.Num() ? Setup->Values[I] : 0), (Value + Right)*.5f, Mid, 18,
+                    I == CustomBattle::Rows-1 ? Amber : Ice, EAlign::Center, 330);
+        }
+        D.Box(R-14, Y+84, 1, 296, Alpha(Muted,.28f));
+        D.Label(CustomBattle::RowName(Shown), R, Y+96, 16, Amber);
+        TArray<FString> Lines;
+        D.Wrap(CustomBattle::RowHelp(Shown, Shown < Setup->Values.Num() ? Setup->Values[Shown] : 0), 19, 326, Lines);
+        for (int32 I = 0; I < Lines.Num(); ++I) D.Label(Lines[I], R, Y+128+I*25, 19, Ice, EAlign::Left, 326);
+        D.Label(!bOpen ? TEXT("Your last setup is kept.") : Gamepad::IsActive() ? TEXT("D-PAD   Change      B   List") : TEXT("ARROWS   Change      ESC   List"), R, Y+288, 16, Muted, EAlign::Left, 326);
+        const TCHAR* Text = bOpen ? (Gamepad::IsActive() ? TEXT("A   /   START") : TEXT("ENTER   /   START")) :
+            (Gamepad::IsActive() ? TEXT("A   /   SET UP") : TEXT("ENTER   /   SET UP"));
+        Button(D, Centre, Launch, Text, Cyan, Mouse, 22);
+    }
+
     void DrawOrders(FDisplay& D, const AMissionOneDirector& M, FVector2D Centre, FVector2D Mouse)
     {
         using namespace MissionMenu;
         const int32 Selected = M.GetMissionSelection();
         const FBrief& Brief = Missions[Selected-1];
         const float L = Centre.X + Map.Min.X, R = Centre.X + Launch.Min.X, Y = Centre.Y;
+        if (Selected == Custom) return DrawBattleSetup(D, M, Centre, Mouse);
         D.Label(Selected > Count ? FString(TEXT("SIMULATION    /    ")) + Brief.Task :
                 FString::Printf(TEXT("OPERATION   %02d    /    %s"), Selected, Brief.Sector), L, Y+92, 18, Cyan);
         D.Title(Brief.Name, L-2, Y+130, 36, Ice, EAlign::Left, 660);
@@ -271,7 +310,9 @@ void FlightDisplay::MissionChooser(FDisplay& D, const AMissionOneDirector& M)
     DrawOrders(D, M, Centre, Mouse);
     DrawHull(D, M, Centre, Mouse);
 
-    D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse / Difficulty") : TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty        CLICK   Select on the map"), X-740, Y+406, 16, Muted);
+    if (M.GetBattleRow() != INDEX_NONE) D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Change the setup") :
+        TEXT("UP / DOWN   Row        LEFT / RIGHT   Change        CLICK   Pick a sector on the map"), X-740, Y+406, 16, Muted);
+    else D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse / Difficulty") : TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty        CLICK   Select on the map"), X-740, Y+406, 16, Muted);
     D.Diamond({X+636,Y+406}, 4, Mint);
     D.Label(TEXT("Fleet save"), X+740, Y+406, 16, Muted, EAlign::Right);
     // The game hides the system cursor for mouse steering.

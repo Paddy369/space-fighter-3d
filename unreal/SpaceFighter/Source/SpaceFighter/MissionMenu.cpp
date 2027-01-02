@@ -16,6 +16,8 @@ void AMissionOneDirector::OpenMissionMenu()
     UGameplayStatics::SetGamePaused(this, true);
     MissionSelection = CurrentMission;
     GetEndlessRecord();
+    LoadBattle();
+    bBattleSetup = false;
     LoadRecord();
     SavedMissions.Reset();
     SavedRosterLabels.Reset();
@@ -75,6 +77,7 @@ void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
     bLaunched = bLaunch;
     const int32 Selection = MissionSelection;
     MissionSelection = 0;
+    bBattleSetup = false;
     bOpeningMenu = false;
     UGameplayStatics::SetGamePaused(this, !bLaunch && bReturnToPause);
     if (USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld()))
@@ -108,6 +111,8 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);
+    if (MissionSelection == Custom && !bMissionKey && UpdateBattleSetup(PC)) return;
+    bBattleSetup = false;
     if (Menu)
     {
         const bool bOnDifficulty = Click && Difficulty.IsInside(MenuCursor);
@@ -159,7 +164,8 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
             {
                 if (MissionSelection == I && LastMenuClickMission == I && (Now - LastMenuClickTime) < 0.42)
                 {
-                    CloseMissionMenu(true);
+                    if (I == Custom) bBattleSetup = true;
+                    else CloseMissionMenu(true);
                     return;
                 }
                 MissionSelection = I;

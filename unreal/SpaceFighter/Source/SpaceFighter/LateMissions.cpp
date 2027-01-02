@@ -60,6 +60,8 @@ namespace
             {TEXT("HOW LONG CAN YOU HOLD?"), TEXT("Friendly wings join every third wave. Your five best runs are kept."), {-14000, 0, 0}, 50000}}},
         {{-30000, 0, 0}, TEXT("Battle simulation  ·  Training range above Sirius Prime"), {
             {TEXT("FLIGHT SCHOOL"), TEXT("One control at a time, then a small mock fight. Nothing here can hurt you for long."), {-16000, 0, 0}, 40000}}},
+        {{-34000, 0, 0}, TEXT("Battle simulation  ·  Your own rules"), {
+            {TEXT("CUSTOM BATTLE"), TEXT("The simulated fleets are taking position."), {0, 0, 0}, 88000}}},
     };
 
     const FBriefing& BriefingFor(int32 Mission)
@@ -399,6 +401,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
     }
     else if (CurrentMission == MissionMenu::Endless) SetupEndless();
     else if (CurrentMission == MissionMenu::School) SetupSchool();
+    else if (CurrentMission == MissionMenu::Custom) SetupBattle();
     else if (CurrentMission == SafePassage) SetupSafePassage();
     else // Mission 18
     {
@@ -568,6 +571,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
     case SafePassage: UpdateSafePassage(Dt); break;
     case MissionMenu::Endless: UpdateEndless(Dt); break;
     case MissionMenu::School: UpdateSchool(Dt); break;
+    case MissionMenu::Custom: UpdateBattle(Dt); break;
     default: UpdateCrown(Dt); break;
     }
     if (Expired.Contains("speed")) ResolveGoal("speed", false);

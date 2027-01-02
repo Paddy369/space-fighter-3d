@@ -189,6 +189,9 @@ public:
 	void CyclePilotHull();
 	const class UEndlessRecord* PeekEndlessRecord() const { return EndlessRecord; }
 	int32 GetEndlessPlace() const { return EndlessPlace; }
+	const class UCustomBattleSetup* GetBattle() const { return Battle; }
+	int32 GetBattleSector() const;
+	int32 GetBattleRow() const { return bBattleSetup ? BattleRow : INDEX_NONE; } // None while the list has the focus.
 	const FlightSchool::FState& GetSchool() const { return School; }
 	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
 	int32 GetAliveAlliesCount() const;
@@ -339,6 +342,20 @@ private:
 	void UpdateSafePassage(float Dt);
 	bool GetLinkPoint(const FVector& From, FVector& Out) const;
 	TWeakObjectPtr<AAIShip> Meridian;
+
+	// Custom battle (CustomBattle.cpp). It shares the waves of EndlessMode.cpp.
+	static void BuyTerrans(int32 Budget, int32 Wave, const TCHAR* Only, TArray<const TCHAR*>& Ships);
+	FVector SpawnWave(const TArray<const TCHAR*>& Ships, int32 MinGroups);
+	bool CountWave();
+	class UCustomBattleSetup* LoadBattle();
+	bool UpdateBattleSetup(APlayerController& PC);
+	void SetupBattle();
+	void StartBattleWave();
+	void UpdateBattle(float Dt);
+	UPROPERTY()
+	TObjectPtr<class UCustomBattleSetup> Battle;
+	bool bBattleSetup = false;
+	int32 BattleRow = 0;
 
 	// Flight school (FlightSchool.cpp)
 	FlightSchool::FState School;
