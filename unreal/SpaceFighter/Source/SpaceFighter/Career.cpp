@@ -23,6 +23,8 @@ namespace
         return Count;
     }
 
+    bool InCampaign(B Now, int32 From) { return Now.Mission >= From && Now.Mission <= MissionMenu::Count; }
+
     int32 CountGrade(R Record, const TCHAR* Grade)
     {
         int32 Count = 0;
@@ -37,7 +39,7 @@ const Career::FMedal Career::Medals[] = {
     {TEXT("breaker"), TEXT("BREAKER"), TEXT("Shoot 30 batteries, drives or launch bays off large ships."), 0, 8, [](R Record, B){ return Record.PartsBroken >= 30; }},
     {TEXT("chain"), TEXT("CHAIN REACTION"), TEXT("Build a chain of eight kills."), 0, 7, [](R, B Now){ return Now.Chain >= 8; }},
     {TEXT("extra"), TEXT("EXTRA MILE"), TEXT("Meet ten bonus goals."), 0, 4, [](R Record, B){ return Record.BonusGoals >= 10; }},
-    {TEXT("untouched"), TEXT("UNTOUCHED"), TEXT("Win Mission 5 or later with a full hull."), 1, 4, [](R, B Now){ return Now.bVictory && Now.bFullHull && Now.Mission >= 5; }},
+    {TEXT("untouched"), TEXT("UNTOUCHED"), TEXT("Win Mission 5 or later with a full hull."), 1, 4, [](R, B Now){ return Now.bVictory && Now.bFullHull && InCampaign(Now, 5); }},
     {TEXT("giant"), TEXT("GIANT SLAYER"), TEXT("Destroy 25 carriers, battleships or stations yourself."), 1, 6, [](R Record, B){ return CountOf(Record, {TEXT("haven"), TEXT("bastion"), TEXT("outpost"), TEXT("fortress")}) >= 25; }},
     {TEXT("nobody"), TEXT("NO ONE LEFT"), TEXT("Meet every goal of Mission 13."), 1, 3, [](R, B Now){ return Now.bVictory && Now.Mission == 13 && Now.bAllGoals; }},
     {TEXT("passage"), TEXT("SAFE CONDUCT"), TEXT("Lose none of Captain Voss's ships in Mission 17."), 1, 5, [](R, B Now){ return Now.bVictory && Now.Mission == 17 && Now.bAllGoals; }},
@@ -45,7 +47,7 @@ const Career::FMedal Career::Medals[] = {
     {TEXT("centurion"), TEXT("CENTURION"), TEXT("Destroy 500 ships yourself."), 2, 8, [](R Record, B){ return Career::Kills(Record) >= 500; }},
     {TEXT("night"), TEXT("NIGHT WATCH"), TEXT("Reach wave 12 in The Long Night."), 2, 6, [](R, B Now){ return Now.Mission == MissionMenu::Endless && Now.Wave >= 12; }},
     {TEXT("ten"), TEXT("TEN STARS"), TEXT("Hold grade S in ten missions."), 2, 10, [](R Record, B){ return CountGrade(Record, TEXT("S")) >= 10; }},
-    {TEXT("nightmare"), TEXT("NIGHTMARE"), TEXT("Win Mission 11 or later on the hardest level."), 2, 9, [](R, B Now){ return Now.bVictory && Now.Mission >= 11 && Now.Difficulty >= 3; }},
+    {TEXT("nightmare"), TEXT("NIGHTMARE"), TEXT("Win Mission 11 or later on the hardest level."), 2, 9, [](R, B Now){ return Now.bVictory && InCampaign(Now, 11) && Now.Difficulty >= 3; }},
     {TEXT("peace"), TEXT("PEACE"), TEXT("End the war."), 2, 12, [](R, B Now){ return Now.bVictory && Now.Mission == MissionMenu::Count; }},
 };
 const int32 Career::MedalCount = UE_ARRAY_COUNT(Medals);
@@ -77,20 +79,22 @@ TArray<int32> Career::Finish(UCampaignRecord& Record, const FBattle& Battle)
 
 void AMissionOneDirector::CloseCareerBattle(bool bVictory, bool bBonus)
 {
+    NewMedals.Reset();
+    if (CurrentMission == MissionMenu::School) return;
     const auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
-    Career::FBattle Battle;
-    Battle.Mission = CurrentMission;
-    Battle.Difficulty = int32(FSpaceGameConfig::Get().Difficulty);
-    Battle.Chain = BestChain;
-    Battle.Wave = EndlessWave;
-    Battle.Seconds = MissionElapsedSec;
-    Battle.bVictory = bVictory;
-    Battle.bShipLost = Pilot && Pilot->CurrentHull <= 0.f;
-    Battle.bFullHull = Pilot && Pilot->CurrentHull >= Pilot->MaxHull;
-    Battle.bAllGoals = GoalGrade() >= 1.f;
-    Battle.bBonus = bBonus;
-    for (const FMissionGoal& Goal : Goals) Battle.bBonus |= Goal.bBonus && Goal.State == EGoalState::Done;
-    NewMedals = Career::Finish(*LoadRecord(), Battle);
+    Career::FBattle Fought;
+    Fought.Mission = CurrentMission;
+    Fought.Difficulty = int32(FSpaceGameConfig::Get().Difficulty);
+    Fought.Chain = BestChain;
+    Fought.Wave = EndlessWave;
+    Fought.Seconds = MissionElapsedSec;
+    Fought.bVictory = bVictory;
+    Fought.bShipLost = Pilot && Pilot->CurrentHull <= 0.f;
+    Fought.bFullHull = Pilot && Pilot->CurrentHull >= Pilot->MaxHull;
+    Fought.bAllGoals = GoalGrade() >= 1.f;
+    Fought.bBonus = bBonus;
+    for (const FMissionGoal& Goal : Goals) Fought.bBonus |= Goal.bBonus && Goal.State == EGoalState::Done;
+    NewMedals = Career::Finish(*LoadRecord(), Fought);
     BestChain = 0;
     SaveRecord();
 }

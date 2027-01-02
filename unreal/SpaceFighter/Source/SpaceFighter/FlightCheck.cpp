@@ -18,7 +18,7 @@
 #include "Gamepad.h"
 #include "Hazards.h"
 #include "SafeSave.h"
-#include "FleetCheckpoint.h"
+#include "CustomBattle.h"
 #include "Camera/CameraComponent.h"
 #include "GameConfig.h"
 #include "SpacePowerup.h"
@@ -170,6 +170,12 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->ResetFlightState(FTransform::Identity);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
     };
+    auto BeginModes = [this]
+    {
+        ReviewStage = 20;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+    };
     auto BeginDuel = [this, &Fail]()
     {
             ReviewStage = 5;
@@ -195,7 +201,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         static const FName Mix[] = {"mite", "scarab", "talon", "mite", "sickle", "manta", "scarab", "nautilus"};
         TArray<FName>& Roster = Checkpoints.FindOrAdd(OnlyMission);
         Roster.Reset();
-        int32 Veterans = OnlyMission == MissionMenu::Endless ? 0 : (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
+        int32 Veterans = OnlyMission > MissionMenu::Count ? 0 : (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
         FParse::Value(FCommandLine::Get(), TEXT("FlightVeterans="), Veterans);
         for (int32 I = 0; I < Veterans; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
         ExpectedVeterans = Roster.Num();
@@ -210,6 +216,15 @@ void AMissionOneDirector::CheckFlight(float Dt)
         {
             for (int32 I = 1; I <= MissionMenu::Count; ++I) LoadRecord()->Grades.Add(I, TEXT("A"));
             LoadRecord()->Hull = *Hull;
+        }
+        if (OnlyMission == MissionMenu::School) return BeginModes();
+        // -FlightBattle=7,4,3,5,2,1 sets the rows of a custom battle with -FlightOnly=21.
+        if (FString Rows; FParse::Value(FCommandLine::Get(), TEXT("FlightBattle="), Rows, false))
+        {
+            TArray<FString> Values;
+            Rows.ParseIntoArray(Values, TEXT(","));
+            for (int32 I = 0; I < Values.Num() && I < LoadBattle()->Values.Num(); ++I) Battle->Values[I] = FCString::Atoi(*Values[I]);
+            Battle->Repair();
         }
         StartMission(OnlyMission);
         return;
@@ -600,12 +615,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Command->GetOrder() != EWingOrder::Free) return Fail(TEXT("the attack order outlived its target"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck wing orders passed"));
         ClearAllShips();
-        if (bFixturesOnly)
-        {
-            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
-            FPlatformMisc::RequestExit(false);
-            return;
-        }
+        if (bFixturesOnly) return BeginModes();
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);
@@ -653,9 +663,17 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 if (Seconds < 8.f || Seconds > 40.f || PhaseTime != 0.f || GetAliveAlliesCount() + GetAliveHostilesCount())
                     return Fail(TEXT("a scene did not hand over to its briefing"));
             }
-            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
-            FPlatformMisc::RequestExit(false);
+            BeginModes();
         }
+        return;
+    }
+    if (ReviewStage == 20)
+    {
+        bool bDone = false;
+        if (const TCHAR* Broken = CheckModes(Dt, bDone)) return Fail(Broken);
+        if (!bDone) return;
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
+        FPlatformMisc::RequestExit(false);
         return;
     }
 
@@ -765,7 +783,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         case 12: UpdateM12Intro(Dt); break;
         default: UpdateLateIntro(Dt); break;
         }
-        if (Phase == EMissionPhase::CombatWave1 && CurrentMission == MissionMenu::Endless) return;
+        if (Phase == EMissionPhase::CombatWave1 && CurrentMission > MissionMenu::Count) return;
         if (Phase == EMissionPhase::CombatWave1)
         {
             const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19};
@@ -882,7 +900,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 MobileSurvivors++;
         }
         ExpectedVeterans = CurrentMission == 2 ? EscapedAllies : MobileSurvivors + Reserve.Num();
-        if (CurrentMission >= 13)
+        if (CurrentMission >= 13 && CurrentMission <= MissionMenu::Count)
         {
             // Replay the opening and lose it: the stranded ships, the timer, the station or the whole fleet.
             RestartMission();
@@ -1008,10 +1026,10 @@ void AMissionOneDirector::CheckFlight(float Dt)
             Fresh->Missions = MissionMenu::Count;
             CampaignRecord = Fresh;
             LoadRecord()->Destroyed = {{TEXT("haven"), 24}, {TEXT("dart"), 3}};
-            Career::FBattle Battle;
-            if (!Career::Finish(*LoadRecord(), Battle).IsEmpty()) return Fail(TEXT("a medal came too early"));
+            Career::FBattle Fought;
+            if (!Career::Finish(*LoadRecord(), Fought).IsEmpty()) return Fail(TEXT("a medal came too early"));
             ++LoadRecord()->Destroyed.FindOrAdd(TEXT("haven"));
-            if (Career::Finish(*LoadRecord(), Battle).Num() != 1 || Career::Finish(*LoadRecord(), Battle).Num())
+            if (Career::Finish(*LoadRecord(), Fought).Num() != 1 || Career::Finish(*LoadRecord(), Fought).Num())
                 return Fail(TEXT("25 capital kills did not earn exactly one medal"));
             SaveRecord();
             CampaignRecord = nullptr;

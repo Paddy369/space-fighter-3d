@@ -71,6 +71,20 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
 - `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing
   budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
+  Add other extras after it, so that these numbers stay the same.
+- `CustomBattle.h/.cpp` — Custom Battle (`MissionMenu::Custom`, entry 21): the setup rows in the chooser, their
+  save slot, and the waves, bought and warped in by `BuyTerrans` and `SpawnWave` of `EndlessMode.cpp`. Sample a
+  setup with `-FlightOnly=21 -FlightBattle=7,4,3,5,2,1` (sector, fleet, force, ships, waves and Rook, from zero).
+- `WarMap.cpp` — draws the mission chooser: the list, the star map and the orders. `MissionMenu.h` holds the
+  layout and the `Route` of map positions, one for each campaign mission. Sector labels are in `Places`.
+- `ShipArchive.h/.cpp` — the Ships page of the chooser. Shows the real hulls on a stage high above the battle
+  through the cutscene camera and gives the view back when it closes. Numbers come from `ShipCatalog`, roles,
+  weapon names and background lines from `Entries`. Keep the weapons aligned with `AAIShip::FireAt`. Further
+  pages go into `MissionMenu::EPage` and `PageNames`.
+- `FlightSchool.h/.cpp` — Flight School (`MissionMenu::School`, entry 20): thirteen lessons that wait for
+  their controls, and the lesson card on the HUD. The headless `flight` check runs `ModesCheck.cpp`: it flies
+  the lessons, sets up, wins and loses a custom battle, and opens every ship in the archive (only this part
+  with `-FlightOnly=20`).
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
 - `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.
@@ -310,7 +324,7 @@ runs for timings and fixed-step audio runs for the mix. The `effects`
 suite takes thirteen shots of the actual weapons, incoming rounds, shield,
 blast, cooling cloud, warp arrival, pickups, afterburners and the paired Twinboom lasers. The `instruments`
 suite checks the incoming warning, pause guide, victory, defeat and mission
-selection screens, a tactical climb, a chase dive, release at the configured
+selection screens, two flight school lessons, the custom battle setup and its battle, two ships in the archive, a tactical climb, a chase dive, release at the configured
 hold or return setting and the top of a loop reversal. The headless `flight` check also exercises a mid-climb
 release and late-battle E/Q dodges and the loop reversal. Its watchdog from M12 on allows 360 s and checks
 for 60 s without a kill. These limits apply only to the automated pilot.

@@ -1,5 +1,6 @@
 #include "MissionMenu.h"
 
+#include "BattleAudio.h"
 #include "SafeSave.h"
 #include "FighterPawn.h"
 #include "FleetCheckpoint.h"
@@ -16,6 +17,9 @@ void AMissionOneDirector::OpenMissionMenu()
     UGameplayStatics::SetGamePaused(this, true);
     MissionSelection = CurrentMission;
     GetEndlessRecord();
+    LoadBattle();
+    bBattleSetup = false;
+    MenuPage = MissionMenu::EPage::Map;
     LoadRecord();
     SavedMissions.Reset();
     SavedRosterLabels.Reset();
@@ -67,14 +71,16 @@ FString AMissionOneDirector::GetMissionRosterSummary(int32 Number) const
     {
         return *Summary;
     }
-    return TEXT("Local forces only");
+    return Number > MissionMenu::Count ? TEXT("Simulated ships") : TEXT("Local forces only");
 }
 
 void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
 {
+    ShowMenuPage(MissionMenu::EPage::Map);
     bLaunched = bLaunch;
     const int32 Selection = MissionSelection;
     MissionSelection = 0;
+    bBattleSetup = false;
     bOpeningMenu = false;
     UGameplayStatics::SetGamePaused(this, !bLaunch && bReturnToPause);
     if (USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld()))
@@ -109,6 +115,20 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);
+    constexpr int32 Pages = int32(EPage::Count);
+    int32 Page = int32(MenuPage) + int32(Pressed(EKeys::Tab) || PC.WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder)) -
+        int32(PC.WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder));
+    for (int32 I = 0; Click && I < Pages; ++I) if (Tab(I).IsInside(MenuCursor)) Page = I;
+    if (Page != int32(MenuPage))
+    {
+        bBattleSetup = false;
+        ShowMenuPage(EPage((Page + Pages) % Pages));
+        UBattleAudio::PlayLocal(GetWorld(), TEXT("UITick"), .34f);
+        return;
+    }
+    if (MenuPage == EPage::Ships && !bMissionKey && UpdateArchive(PC)) return;
+    if (MissionSelection == Custom && !bMissionKey && UpdateBattleSetup(PC)) return;
+    bBattleSetup = false;
     if (Menu)
     {
         const bool bOnDifficulty = Click && Difficulty.IsInside(MenuCursor);
@@ -125,6 +145,7 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     {
         if (Click && OpenOptions.IsInside(MenuCursor))
         {
+            ShowMenuPage(EPage::Map);
             MissionSelection = 0;
             if (Menu) Menu->OpenPauseMenu(EPauseMenuTab::Options);
             return;
@@ -156,11 +177,12 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
         const double Now = FPlatformTime::Seconds();
         for (int32 I = 1; I <= Total; ++I)
         {
-            if (Row(I).IsInside(MenuCursor))
+            if (Row(I).IsInside(MenuCursor) || (I <= Count && FVector2D::Distance(Node(I), MenuCursor) < NodeRadius))
             {
                 if (MissionSelection == I && LastMenuClickMission == I && (Now - LastMenuClickTime) < 0.42)
                 {
-                    CloseMissionMenu(true);
+                    if (I == Custom) bBattleSetup = true;
+                    else CloseMissionMenu(true);
                     return;
                 }
                 MissionSelection = I;

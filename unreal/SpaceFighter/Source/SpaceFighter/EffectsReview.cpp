@@ -10,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "CustomBattle.h"
 #include "FleetCheckpoint.h"
 #include "Hazards.h"
 #include "BattleVFX.h"
@@ -496,7 +497,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
         TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png"),
-        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_medals.png"), TEXT("14_record.png")
+        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_medals.png"), TEXT("14_record.png"), TEXT("15_school.png"), TEXT("16_school_wing.png"), TEXT("17_battle_setup.png"), TEXT("18_battle.png"), TEXT("19_archive.png"), TEXT("20_archive_station.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -595,9 +596,11 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         }
         OpenMissionMenu();
         MissionSelection = MissionMenu::Endless;
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(true, true);
     }
     if (Frame == 326)
     {
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(false, false);
         CloseMissionMenu(true);
         SkipIntro();
         EndlessWave = 8;
@@ -627,7 +630,37 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     }
     if (Frame == 534)
         if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->OpenPauseMenu(EPauseMenuTab::Career);
-    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,532,544};
+    if (Frame == 560)
+    {
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->ClosePauseMenu();
+        StartMission(MissionMenu::School);
+        SkipIntro();
+        StartLesson(FlightSchool::EStep::Gunnery);
+    }
+    if (Frame == 640) StartLesson(FlightSchool::EStep::Orders);
+    if (Frame == 730)
+    {
+        OpenMissionMenu();
+        MissionSelection = MissionMenu::Custom;
+        LoadBattle()->Values = {7, 3, 2, 4, 2, 1};
+        bBattleSetup = true;
+        BattleRow = 3;
+    }
+    if (Frame == 744)
+    {
+        CloseMissionMenu(true);
+        SkipIntro();
+    }
+    if (Frame == 992 || Frame == 1032)
+    {
+        if (!MissionSelection) OpenMissionMenu();
+        ShowMenuPage(MissionMenu::EPage::Ships);
+        Archive.Index = Frame == 992 ? 6 : 27;
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(Frame == 1032, Frame == 1032);
+    }
+    if (MenuPage == MissionMenu::EPage::Ships) PoseArchive(Dt);
+    if (Frame > 560 && Frame < 991 && !MissionSelection && Frame != 640) UpdateCombat(Dt);
+    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,532,544,630,720,738,990,1030,1070};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

@@ -6,21 +6,17 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| M5. War map | Missions are a plain list. Nothing shows the way from Sirius Prime to the Crown. | A star map beside the list: the route, finished sectors and the selected one. |
 
 ## Gameplay
 
 | Item | Finding | Change |
 | --- | --- | --- |
 | G2. Solid asteroids | There is no cover against fire. | Rocks at flight height that stop ships and shots. AI ships steer around them. |
-| G3. Flight school | New pilots meet heat, dodges, wing orders and lasers all at once. | A short guided lesson that waits for each control to be used. |
-| G4. Custom battle | Only fixed missions and waves exist. | A skirmish with a chosen size, enemy mix and sector. |
 
 ## Long-term goals
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| L2. Ship archive | The 28 ships can only be inspected outside the game. | An in-game archive that turns each model and lists its role and numbers. |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M18 on the three harder levels. The loss was M18 on the third level. Almost all damage

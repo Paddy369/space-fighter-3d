@@ -80,9 +80,9 @@ The [UE 5.9 project](unreal/SpaceFighter/SpaceFighter.uproject) includes a
 runtime C++ module (`SpaceFighter`), space materials and planetary textures,
 and 84 [sounds and music stems](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
 into the [mission chooser](docs/renders/mission-selection.png) in
-`/Game/Maps/MissionOne` with the furthest saved mission highlighted. Click a
-row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
-press **Enter** to start its briefing. Use **M** during play to browse without
+`/Game/Maps/MissionOne` with the furthest saved mission highlighted. Its war map shows
+the route from Sirius Prime to the Crown and your grade in every sector. Click a row or a sector to read the
+orders, tactical brief and fleet status. Click **Launch** or press **Enter** to start the briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
 The [campaign guide](docs/game-plan.md) lists the eighteen operations.
 
@@ -91,8 +91,17 @@ on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
 
-The Long Night, below the campaign in the mission list, is an endless battle. Waves keep
+Flight School, below the campaign in the mission list, teaches each control with your own key bindings
+and ends with a small mock fight. Skip a lesson with Enter or leave through the mission list.
+
+Custom Battle lets you choose the sector, both fleets, the kind of enemy ships, one to five waves and
+whether Lieutenant Rook joins. Your last setup is kept.
+
+The Long Night, also below the campaign, is an endless battle. Waves keep
 growing until your ship is destroyed, and your five best runs are kept.
+
+The **Ships** page beside the war map (`Tab`, or `LB`/`RB`) turns the model of every ship and shows its size,
+numbers, weapons and hangar. Turn it with the arrow keys, the right stick or by dragging.
 
 The mission list keeps your best grade for each mission. Three missions with an A or S unlock
 the fast, fragile **Mite**, six unlock the slow, heavy **Talon**. Press `H` there to change ship.

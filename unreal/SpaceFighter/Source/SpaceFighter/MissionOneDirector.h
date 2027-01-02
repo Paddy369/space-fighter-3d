@@ -2,6 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "FlightSchool.h"
+#include "MissionMenu.h"
+#include "ShipArchive.h"
 #include "ShipCatalog.h"
 #include "SpacePowerup.h"
 #include "MissionOneDirector.generated.h"
@@ -48,6 +51,8 @@ struct FWarpBeacon
 	bool bOurs = false;
 	bool bContested = false;
 };
+
+namespace FlightDisplay { class FDisplay; }
 
 UCLASS()
 class SPACEFIGHTER_API AMissionOneDirector : public AActor
@@ -173,6 +178,8 @@ public:
 	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
 	bool IsOpeningMenu() const { return bOpeningMenu; }
 	int32 GetMissionSelection() const { return MissionSelection; }
+	MissionMenu::EPage GetMenuPage() const { return MenuPage; }
+	void DrawArchive(FlightDisplay::FDisplay& D, FVector2D Centre, FVector2D Mouse) const;
 	FVector2D GetMenuCursor() const { return MenuCursor; }
 	bool HasMissionSave(int32 Number) const { return SavedMissions.Contains(Number); }
 	FString GetMissionRosterSummary(int32 Number) const;
@@ -186,10 +193,15 @@ public:
 	const class UEndlessRecord* GetEndlessRecord();
 	FString GetGrade(int32 Mission) const; // Empty until the mission is won.
 	int32 CountTopGrades() const;
+	bool HasPassedSchool() const;
 	int32 GetPilotHull() const; // See PilotHulls.h.
 	void CyclePilotHull();
 	const class UEndlessRecord* PeekEndlessRecord() const { return EndlessRecord; }
 	int32 GetEndlessPlace() const { return EndlessPlace; }
+	const class UCustomBattleSetup* GetBattle() const { return Battle; }
+	int32 GetBattleSector() const;
+	int32 GetBattleRow() const { return bBattleSetup ? BattleRow : INDEX_NONE; } // None while the list has the focus.
+	const FlightSchool::FState& GetSchool() const { return School; }
 	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
@@ -348,6 +360,38 @@ private:
 	bool GetLinkPoint(const FVector& From, FVector& Out) const;
 	TWeakObjectPtr<AAIShip> Meridian;
 
+	// Custom battle (CustomBattle.cpp). It shares the waves of EndlessMode.cpp.
+	static void BuyTerrans(int32 Budget, int32 Wave, const TCHAR* Only, TArray<const TCHAR*>& Ships);
+	FVector SpawnWave(const TArray<const TCHAR*>& Ships, int32 MinGroups);
+	bool CountWave();
+	class UCustomBattleSetup* LoadBattle();
+	bool UpdateBattleSetup(APlayerController& PC);
+	void SetupBattle();
+	void StartBattleWave();
+	void UpdateBattle(float Dt);
+	UPROPERTY()
+	TObjectPtr<class UCustomBattleSetup> Battle;
+	bool bBattleSetup = false;
+	int32 BattleRow = 0;
+
+	// Ship archive (ShipArchive.cpp), a page of the mission chooser.
+	void ShowMenuPage(MissionMenu::EPage Page);
+	bool UpdateArchive(APlayerController& PC);
+	void PoseArchive(float Dt);
+	MissionMenu::EPage MenuPage = MissionMenu::EPage::Map;
+	ShipArchive::FState Archive;
+	bool bTurningShip = false;
+	UPROPERTY()
+	TObjectPtr<class AStaticMeshActor> ArchiveShip;
+
+	// Flight school (FlightSchool.cpp)
+	FlightSchool::FState School;
+	void SetupSchool();
+	void UpdateSchool(float Dt);
+	void StartLesson(FlightSchool::EStep Step);
+	void RetrySchool();
+	void KeepDrones(int32 Number);
+
 	// Missions 13-18 (LateMissions.cpp)
 	struct FTimedEvent { float At; TFunction<void()> Run; };
 	static FVector GetLateMissionBase(int32 Mission);
@@ -416,6 +460,7 @@ private:
 	void UpdateSelfReview(float Dt);
 #if WITH_EDITOR
 	void CheckFlight(float Dt);
+	const TCHAR* CheckModes(float Dt, bool& bDone);
 	bool bSawEnemyFire = false;
 	bool bSawTwinLaser = false;
     float LastReviewKillTime = 0.f;

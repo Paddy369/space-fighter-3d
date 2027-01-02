@@ -65,13 +65,14 @@ for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clea
 `CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
 `Comms.h/.cpp` plays the radio messages in `CommsScript.h` and `CommsPanel.cpp` draws the face cam. After editing a
 line, run `tools/build_comms.py` and import with `SF_AUDIO=voice` (`SF_VOICE=M03_Exile` imports only the matching lines). Check it with the `comms` suite.
+`WarMap.cpp` draws the mission chooser and `ShipArchive.cpp` its Ships page. Give a new ship an entry there.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±45 m, `FormationAltitude` ±30 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
 batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
 `MissionMenu.h` and `MissionOneDirector.cpp` drive all 18 campaign missions (including M11–M12 large-scale fleet battles).
 `LateMissions.cpp` holds the scripts for M13–M18, except M17 in `SafePassage.cpp`: goals, timed events, warp beacons and the veteran reserve. Sample one
-mission with `-FlightOnly=N` (19 is the endless mode in `EndlessMode.cpp`), set its returning fleet with `-FlightVeterans=N` and check both 0 and a full roster. A returning fleet brings the refits picked on the way. `-FlightHits` logs every hit on the pilot.
+mission with `-FlightOnly=N` (19 is the endless mode in `EndlessMode.cpp`, 20 is flight school in `FlightSchool.cpp`, 21 the custom battle in `CustomBattle.cpp`), set its returning fleet with `-FlightVeterans=N` and check both 0 and a full roster. A returning fleet brings the refits picked on the way. `-FlightHits` logs every hit on the pilot.
 `GameConfig.h/.cpp` loads runtime balance overrides from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
 (staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start, arena reset, and Options reload.
 It also applies the selected difficulty (`[Difficulty.<level>]`, Easy is the base balance). Keep the code defaults, the INI and the table in

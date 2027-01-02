@@ -67,6 +67,8 @@ public:
     int32 BestChain = 0;
     UPROPERTY()
     float FlightSeconds = 0.f;
+    UPROPERTY()
+    bool bSchool = false; // Flight school passed.
 };
 
 // A snapshot of the ships carried into a mission, before its new reinforcements.
