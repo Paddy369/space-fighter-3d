@@ -11,6 +11,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FleetCheckpoint.h"
+#include "Hazards.h"
+#include "BattleVFX.h"
 #include "MissionMenu.h"
 
 #include "FighterPawn.h"
@@ -304,8 +306,9 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
 // A carrier and a battleship, whole and then with parts shot away.
 void AMissionOneDirector::UpdatePartsReview(float Dt)
 {
-    static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png")};
-    static const int32 Frames[] = {30, 46, 110, 150, 262};
+    static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png"),
+        TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -345,6 +348,26 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
         Player->ToggleCameraStyle();
         if (AAIShip* Rook = SpawnAce(Player->GetActorLocation() + FVector(9000, 15000, 0), 800.f, 500.f, true)) Rook->SetActorTickEnabled(true);
     }
+    if (Frame == 264)
+    {
+        ClearAllShips();
+        Player->ResetFlightState(FTransform(FVector(-15500, 0, 0)));
+        for (const FVector& Where : {FVector(-9000, -4200, 300), FVector(-5600, 1500, -500), FVector(-9500, 5600, 0)})
+            GetWorld()->SpawnActor<ASpaceMine>(Where, FRotator(20, 40, 0));
+        SpawnFleetShip(TEXT("corsair"), EShipFaction::Terran, FVector(-2600, 1200, 0), FRotator(0, 200, 0), false);
+    }
+    if (Frame == 292)
+        for (TActorIterator<ASpaceMine> It(GetWorld()); It; ++It)
+            if (It->GetActorLocation().X > -6000.) UGameplayStatics::ApplyDamage(*It, 5.f, nullptr, this, nullptr);
+    if (Frame == 306)
+    {
+        ClearAllShips();
+        if (auto* Storm = GetWorld()->SpawnActor<AIonStorm>(FVector(-9000, 3000, 0), FRotator::ZeroRotator)) Storm->Init(15000.f, FVector::ZeroVector);
+        SpawnFleetShip(TEXT("halberd"), EShipFaction::Terran, FVector(-5000, 3500, 0), FRotator(0, 200, 0), false);
+    }
+    if (Frame == 359 || Frame == 399) // A bolt on the captured frame.
+        if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->Lightning(FVector(-13500, 3500, -400), FVector(-6500, -500, 0), FLinearColor(.30f, .55f, 1.f));
+    if (Frame == 362) Player->ToggleCameraStyle();
     if (Frame == Frames[ReviewStep])
     {
         RecordReviewShotTelemetry(Names[ReviewStep],TEXT("Parts"));

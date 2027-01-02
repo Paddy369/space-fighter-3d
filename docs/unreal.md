@@ -61,6 +61,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `Gamepad.h/.cpp` — the gamepad layout, menu buttons, stick curve and rumble. `AFighterPawn::ReadPadAim`
   drives the normal cursor aim with the right stick and adds the aim assist. The `flight` check simulates the
   sticks. Nobody has tried it with a physical controller yet, so check the feel and the rumble first.
+- `Hazards.h/.cpp` — mines and ion storms. The `MineFields` and `Storms` tables place them per mission.
+  Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
 - `EndlessMode.cpp` — The Long Night, menu entry 18 (`MissionMenu::Endless`). Builds waves from a growing

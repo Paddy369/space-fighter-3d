@@ -4,6 +4,8 @@
 #include "CombatRegistry.h"
 #include "FighterPawn.h"
 #include "SpacePowerup.h"
+#include "Hazards.h"
+#include "EngineUtils.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
 #include "MissionOneDirector.h"
@@ -379,6 +381,25 @@ namespace FlightDisplay
                 D.Box(P.X-32,P.Y-32,64,16,Alpha(Ink,.76f));
                 D.Label(Labels[int32(Ref->PowerupType)],P.X,P.Y-24,13,Hue,EAlign::Center);
             }
+        }
+        for (TActorIterator<ASpaceMine> It(Pawn.GetWorld()); It; ++It)
+        {
+            const double Gap = FVector::Dist(Pilot,It->GetActorLocation());
+            FVector2D P;
+            if (Gap > 17000. || !Project(D,PC,It->GetActorLocation(),P) || P.X<20 || P.Y<30 || P.X>W-20 || P.Y>H-20) continue;
+            const float Near = 1.f-FMath::SmoothStep(8000.f,17000.f,float(Gap));
+            const float Size = It->IsArmed() ? 26.f+5.f*FMath::Sin(Pawn.GetWorld()->GetTimeSeconds()*40.f) : 24.f;
+            for (float Angle : {45.f,135.f,225.f,315.f}) D.Arc(P,Size,Angle-20,Angle+20,Alpha(Coral,.85f*Near),It->IsArmed() ? 3.f : 1.6f);
+            if (Near > .5f) D.Label(It->IsArmed() ? TEXT("ARMED") : TEXT("MINE"),P.X,P.Y-Size-10,13,Alpha(Coral,Near),EAlign::Center);
+        }
+        if (Hazards::InStorm(Pawn.GetWorld(),Pilot))
+        {
+            const FLinearColor Ion(.45f,.62f,1.f);
+            const float Beat = .72f+.28f*FMath::Sin(Pawn.GetWorld()->GetTimeSeconds()*6.f);
+            D.Box(W*.5f-168,H*.25f-16,336,32,Alpha(Ink,.8f));
+            D.Title(TEXT("ION STORM   /   SHIELDS OFFLINE"),W*.5f,H*.25f,17,Alpha(Ion,Beat),EAlign::Center);
+            D.Fade(0,0,90,H,Alpha(Ion,.20f*Beat),Alpha(Ion,0));
+            D.Fade(W-90,0,90,H,Alpha(Ion,0),Alpha(Ion,.20f*Beat));
         }
         for (const FEdge& Edge : Edges)
         {

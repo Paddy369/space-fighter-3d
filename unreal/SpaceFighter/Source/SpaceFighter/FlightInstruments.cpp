@@ -8,6 +8,7 @@
 #include "FlightCombat.h"
 #include "GameMenu.h"
 #include "MissionOneDirector.h"
+#include "Hazards.h"
 #include "SpacePowerup.h"
 #include "TargetShip.h"
 
@@ -64,6 +65,21 @@ namespace FlightDisplay
             const FVector Delta = Point-Origin;
             return C + FVector2D(Delta.Y,-Delta.X).GetClampedToMaxSize(Range)*((R-6)/Range);
         };
+        for (TActorIterator<AIonStorm> It(Pawn.GetWorld()); It; ++It)
+        {
+            // Shade the part of the storm that is in range.
+            const FVector Delta = It->GetActorLocation()-Origin;
+            const float Size = It->GetRadius()*((R-6)/Range);
+            if (Delta.Size2D() > Range-It->GetRadius()*.5f) continue;
+            const FVector2D P = Plot(It->GetActorLocation());
+            D.Disc(P,Size,FLinearColor(.25f,.35f,1.f,.34f),FLinearColor(.3f,.2f,.9f,.06f));
+            D.Arc(P,Size,0,360,FLinearColor(.4f,.5f,1.f,.55f),1.2f);
+        }
+        for (TActorIterator<ASpaceMine> It(Pawn.GetWorld()); It; ++It)
+        {
+            const FVector2D P = Plot(It->GetActorLocation());
+            if (FVector::Dist2D(It->GetActorLocation(),Origin) < Range) D.Line(P+FVector2D(-2,-2),P+FVector2D(2,2),Coral,1.4f), D.Line(P+FVector2D(-2,2),P+FVector2D(2,-2),Coral,1.4f);
+        }
         if (M)
         {
             D.Arc(Plot(M->BaseLocation),8,0,360,Alpha(Cyan,.56f));

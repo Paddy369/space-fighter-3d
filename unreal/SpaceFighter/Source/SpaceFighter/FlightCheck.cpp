@@ -15,6 +15,7 @@
 #include "PilotHulls.h"
 #include "PilotRefits.h"
 #include "Gamepad.h"
+#include "Hazards.h"
 #include "Camera/CameraComponent.h"
 #include "GameConfig.h"
 #include "SpacePowerup.h"
@@ -48,6 +49,23 @@ const TCHAR* AMissionOneDirector::CheckParts()
     }
     if (Haven->WeaponSockets.Num() || Haven->BaySockets.Num() || Haven->bDestroyed) return TEXT("broken parts still work");
     Haven->Destroy();
+
+    // A shot mine hurts the Terrans beside it, and a storm empties the shields of both sides.
+    const FVector Site(0, -360000, 0);
+    AAIShip* Victim = SpawnFleetShip(TEXT("halberd"), EShipFaction::Terran, Site + FVector(3000, 0, 0), FRotator::ZeroRotator, false);
+    AAIShip* Friend = SpawnFleetShip(TEXT("sickle"), EShipFaction::Katuri, Site + FVector(0, 60000, 0), FRotator::ZeroRotator, false);
+    auto* Mine = GetWorld()->SpawnActor<ASpaceMine>(Site, FRotator::ZeroRotator);
+    auto* Storm = GetWorld()->SpawnActor<AIonStorm>(Site + FVector(0, 60000, 0), FRotator::ZeroRotator);
+    Storm->Init(15000.f, FVector::ZeroVector);
+    UGameplayStatics::ApplyDamage(Mine, 5.f, nullptr, this, nullptr);
+    Mine->Tick(.2f);
+    const float Before = Friend->CurrentShield;
+    Storm->Tick(.5f);
+    if (Victim->CurrentShield >= Victim->MaxShield) return TEXT("a mine did not hurt the ship beside it");
+    if (Friend->CurrentShield > Before - 20.f) return TEXT("a storm did not drain shields");
+    Storm->Destroy();
+    Victim->Destroy();
+    Friend->Destroy();
 
     AAIShip* Rook = SpawnAce(FVector(0, -300000, 0), 400.f, 0.f, true);
     if (!Rook || Rook->AcquireTarget() != UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) return TEXT("the ace ignored the pilot");

@@ -194,6 +194,7 @@ public:
 	bool HasMouseAim() const { return bHasMouseAim; }
 	float GetHitMarkerTimer() const { return HitMarkerTimer; }
 	float GetTimeSinceHit() const { return TimeSinceHit; }
+	void DrainShield(float Amount); // An ion storm: no hit, but no recharge either.
 	float GetKillMarkerTimer() const { return KillMarkerTimer; }
 	float GetDamageFlashTimer() const { return DamageFlashTimer; }
 	AAIShip* GetLockedTarget() const { return LockedTarget.Get(); }

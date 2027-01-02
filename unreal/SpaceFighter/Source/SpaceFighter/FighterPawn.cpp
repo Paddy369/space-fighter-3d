@@ -280,6 +280,14 @@ bool AFighterPawn::ReadPadAim(const APlayerController& PC, float Dt)
 	return true;
 }
 
+void AFighterPawn::DrainShield(float Amount)
+{
+	const bool bHad = CurrentShield > 0.f;
+	CurrentShield = FMath::Max(0.f, CurrentShield - Amount);
+	TimeSinceHit = FMath::Min(TimeSinceHit, 1.f);
+	if (bHad && CurrentShield <= 0.f) UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldBreak"), .3f);
+}
+
 float AFighterPawn::GunScale() const
 {
 	const float Refit = RefitScale(TEXT("damage"));

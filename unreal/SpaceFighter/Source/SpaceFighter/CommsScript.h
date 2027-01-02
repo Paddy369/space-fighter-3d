@@ -109,6 +109,8 @@ inline constexpr FCommsLine CommsLines[] = {
     {TEXT("M18_Help"), ESpeaker::Tiko, TEXT("Mind if we join the simulation? Forming up!")},
     {TEXT("M18_Ace"), ESpeaker::Rook, TEXT("They even simulated me? I am flattered.")},
     {TEXT("M18_AceOut"), ESpeaker::Rook, TEXT("The real one would have won that.")},
+    {TEXT("Any_Mines"), ESpeaker::Tiko, TEXT("Mines! Shoot them from a distance, or lure the Terrans in.")},
+    {TEXT("Any_Storm"), ESpeaker::Veyra, TEXT("Ion storm ahead. Shields will not hold in there. Not yours, and not theirs.")},
     {TEXT("Any_LowHull"), ESpeaker::Tiko, TEXT("Vengeance, you are on fire! Get out of there!")},
     {TEXT("Any_LowHullB"), ESpeaker::Veyra, TEXT("Your hull is failing. Break off and let the shield recover.")},
     {TEXT("Any_Capital"), ESpeaker::Tiko, TEXT("Scratch one big one!")},

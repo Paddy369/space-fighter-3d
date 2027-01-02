@@ -2,6 +2,7 @@
 #include "GameConfig.h"
 #include "GameMenu.h"
 #include "Gamepad.h"
+#include "Hazards.h"
 #include "MissionMenu.h"
 #include "PilotHulls.h"
 #include "PilotRefits.h"
@@ -469,6 +470,7 @@ void AMissionOneDirector::DeployVeterans()
 
 void AMissionOneDirector::ClearAllShips()
 {
+	Hazards::Clear(*GetWorld());
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
 		It->Destroy();
@@ -773,6 +775,7 @@ void AMissionOneDirector::FinishIntroIntoCombat()
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
 		Player->SetCutsceneControl(false);
+		Hazards::Spawn(*GetWorld(), CurrentMission, Player->GetActorLocation());
 		Player->HullMesh->SetVisibility(true, true);
 		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{

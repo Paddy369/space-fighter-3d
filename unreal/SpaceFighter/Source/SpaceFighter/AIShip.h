@@ -90,6 +90,7 @@ public:
 	bool bArriving = false;
 	bool bAce = false;       // Lieutenant Rook: hunts the pilot alone.
 	bool bAceFlees = false;  // Breaks off when beaten instead of dying.
+	void DrainShield(float Amount) { CurrentShield = FMath::Max(0.f, CurrentShield - Amount); TimeSinceHit = FMath::Min(TimeSinceHit, 1.f); }
 	void MakeAce(float Hull, float Shield, bool bFlees);
 	bool bClearToJump = false;
 

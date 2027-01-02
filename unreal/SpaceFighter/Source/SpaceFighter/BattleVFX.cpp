@@ -146,7 +146,7 @@ namespace
         TArray<TArray<FDriveSample>> Wakes;
     };
 
-    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch };
+    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch, Arc };
 
     struct FParticle
     {
@@ -432,6 +432,12 @@ struct FBattleVisuals
         {
             const FVector SideAxis = Side(Particle.Origin, Particle.Velocity)*26;
             Ribbons.Quad(Particle.Origin, Particle.Origin+Particle.Velocity, SideAxis, SideAxis, Particle.Color, 8.f, .12f);
+            return;
+        }
+        if (Particle.Type == EFlash::Arc)
+        {
+            const FVector Width = Side(Particle.Origin, Particle.Velocity)*Particle.Size;
+            Ribbons.Quad(Particle.Origin, Particle.Origin+Particle.Velocity, Width, Width, Particle.Color, 0.f, 2.2f*(1.f-T), .18f, .30f); // The even middle of a needle round.
             return;
         }
         if (Particle.Type == EFlash::Aperture || Particle.Type == EFlash::Core)
@@ -724,4 +730,21 @@ void UBattleVFX::BeamSparks(FVector Origin, FVector Normal)
     if (!State) return;
     for (int32 I=0; I<5 && State->Particles.Num()<1200; ++I)
         State->Particles.Add({Origin,(Normal+State->Random.VRand()*.85)*4200,FLinearColor(1,.45f,.08f),42.f,.28f,EFlash::Spark});
+}
+
+void UBattleVFX::Lightning(FVector From, FVector To, FLinearColor Color)
+{
+    if (!State) return;
+    constexpr int32 Steps = 9;
+    const FVector Along = (To - From)/Steps;
+    FVector Last = From;
+    for (int32 I = 1; I <= Steps && State->Particles.Num() < 1200; ++I)
+    {
+        const FVector Next = I == Steps ? To : From + Along*I + State->Random.VRand()*Along.Size()*.55;
+        const float Life = State->Random.FRandRange(.09f, .2f);
+        State->Particles.Add({Last, Next - Last, Color, 170.f, Life, EFlash::Arc});
+        Last = Next;
+    }
+    State->Particles.Add({From, {}, Color, 1500.f, .16f, EFlash::Seeker});
+    State->Particles.Add({To, {}, Color, 800.f, .12f, EFlash::Seeker});
 }
