@@ -601,8 +601,10 @@ void AAIShip::FireAt(AActor* Target)
 			Dir = GetActorForwardVector().GetSafeNormal2D();
 		}
 
-		ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Origin + Dir * 90.f, Dir, Color,
-		                                    ShipLengthCm > 4500.f ? 1.35f : 0.85f);
+		const EShotStyle Style = Cue == TEXT("CapitalTurret") ? EShotStyle::Ion : EShotStyle::Cannon;
+		ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Origin + Dir * 90.f, Dir, Color, ShipLengthCm > 4500.f ? 1.35f : 0.85f,
+		                                    Round == EFlightRound::Rocket ? EShotStyle::Rocket : Round == EFlightRound::Seeker ? EShotStyle::Seeker :
+		                                    Round == EFlightRound::Pulse ? EShotStyle::Pulse : Style, Velocity);
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -614,7 +616,7 @@ void AAIShip::FireAt(AActor* Target)
 			Bolt->InitProjectile(this, Dir * BoltSpeed, Color, Faction,
 			                     DamagePerShot,
 			                     ShipLengthCm > 4500.f ? 1.45f : 0.88f,
-			                     Cue == TEXT("CapitalTurret") ? EShotStyle::Ion : EShotStyle::Cannon);
+			                     Style);
 			Bolt->ConfigureRound(Round, Target);
 		}
 	};

@@ -146,7 +146,7 @@ namespace
         TArray<TArray<FDriveSample>> Wakes;
     };
 
-    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch, Arc };
+    enum class EFlash : uint8 { Glint, Seeker, Ignition, Muzzle, Hit, Spark, Engine, Blast, Debris, Guide, Aperture, Core, Tip, Patch, Arc, Collar, Jet }; // The shader draws up to Collar.
 
     struct FParticle
     {
@@ -434,6 +434,24 @@ struct FBattleVisuals
             Ribbons.Quad(Particle.Origin, Particle.Origin+Particle.Velocity, SideAxis, SideAxis, Particle.Color, 8.f, .12f);
             return;
         }
+        if (Particle.Type == EFlash::Collar)
+        {
+            // Around the barrel, tipped toward the camera so that it also reads from above.
+            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
+            const FVector Facing = (Particle.Velocity + (Eye-P).GetSafeNormal()*1.1).GetSafeNormal();
+            const FVector X = FVector::CrossProduct(Facing,Particle.Velocity).GetSafeNormal(UE_SMALL_NUMBER,Right)*Particle.Size;
+            const FVector Y = FVector::CrossProduct(Facing,X.GetSafeNormal())*Particle.Size;
+            Flares.Quad(P-X,P+X,Y,Y,Particle.Color,float(Particle.Type),1-T);
+            return;
+        }
+        if (Particle.Type == EFlash::Jet)
+        {
+            // Roll holds the slenderness of the flame.
+            const FVector P = Particle.Origin + Particle.Drift*Particle.Age;
+            const FVector Half = Side(P,Particle.Velocity)*Particle.Size*Particle.Roll*(1-.5f*T);
+            Ribbons.Quad(P,P+Particle.Velocity*Particle.Size*(.75f+.25f*T),Half,Half,Particle.Color,7.f,Glow);
+            return;
+        }
         if (Particle.Type == EFlash::Arc)
         {
             const FVector Width = Side(Particle.Origin, Particle.Velocity)*Particle.Size;
@@ -467,8 +485,9 @@ struct FBattleVisuals
             if (bMuzzle)
             {
                 const FVector Direction = Particle.Velocity;
-                const FVector Half = Side(Particle.Origin,Direction) * Radius * .54f;
-                Ribbons.Quad(Particle.Origin,Particle.Origin+Direction*Radius*1.35f,
+                const FVector Start = Particle.Origin + Particle.Drift*Particle.Age;
+                const FVector Half = Side(Start,Direction) * Radius * .54f;
+                Ribbons.Quad(Start,Start+Direction*Radius*1.35f,
                              Half,Half,Particle.Color,7.f,Glow);
             }
         }
@@ -563,11 +582,50 @@ void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, 
     }
 }
 
-void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale)
+void UBattleVFX::Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale, EShotStyle Style, FVector Drift)
 {
-    if (!State) return;
-    auto& Flash = State->Particles.Add_GetRef({Origin,Heading.GetSafeNormal(),Color,430.f*Scale*State->Random.FRandRange(.85f,1.2f),.075f,EFlash::Muzzle});
-    Flash.Roll = State->Random.FRandRange(-PI,PI);
+    if (!State || State->Particles.Num() > 1190) return;
+    auto& Rng = State->Random;
+    Heading = Heading.GetSafeNormal();
+    const FVector Across = FVector::CrossProduct(FVector::UpVector,Heading).GetSafeNormal(UE_SMALL_NUMBER,FVector::RightVector);
+    auto Add = [&](EFlash Type, FVector Direction, float Size, float Life, float Roll, FLinearColor Hue)
+    {
+        auto& Part = State->Particles.Add_GetRef({Origin,Direction,Hue,Size*Scale,Life,Type});
+        Part.Roll = Roll;
+        Part.Drift = Drift;
+    };
+    const FLinearColor Hot(1,.50f,.12f);
+    switch (Style)
+    {
+    case EShotStyle::Beam: // A lance punches a ring and leaves a needle of light.
+        Add(EFlash::Collar,Heading,330.f,.12f,0.f,Color);
+        Add(EFlash::Jet,Heading,980.f,.09f,.10f,Color);
+        break;
+    case EShotStyle::Ion: // Heavy recoil vents to both sides.
+        Add(EFlash::Collar,Heading,560.f,.17f,0.f,Color);
+        Add(EFlash::Jet,Heading,520.f,.09f,.42f,Color);
+        for (float Side : {-1.f,1.f}) Add(EFlash::Jet,(Across*Side-Heading*.45).GetSafeNormal(),430.f,.13f,.20f,Color);
+        break;
+    case EShotStyle::Salvo:
+        Add(EFlash::Muzzle,Heading,430.f,.09f,Rng.FRandRange(-PI,PI),Color);
+        Add(EFlash::Collar,Heading,620.f,.20f,0.f,Color);
+        for (float Side : {-1.f,1.f}) Add(EFlash::Jet,(Across*Side+Heading*.35).GetSafeNormal(),460.f,.11f,.16f,FLinearColor(.5f,.22f,1));
+        break;
+    case EShotStyle::Rocket: // The motor lights behind the tube.
+        Add(EFlash::Jet,-Heading,680.f,.16f,.20f,Hot);
+        for (int32 I=0; I<5; ++I)
+            Add(EFlash::Spark,(Rng.VRand()*.45-Heading)*Rng.FRandRange(2600.f,5200.f),22.f,Rng.FRandRange(.16f,.34f),0.f,Hot);
+        break;
+    case EShotStyle::Seeker:
+        Add(EFlash::Collar,Heading,300.f,.15f,0.f,Color);
+        Add(EFlash::Jet,-Heading,330.f,.11f,.30f,Color);
+        break;
+    case EShotStyle::Pulse:
+        Add(EFlash::Jet,Heading,430.f,.07f,.30f,Color);
+        break;
+    default:
+        Add(EFlash::Muzzle,Heading,400.f*Rng.FRandRange(.85f,1.15f),.07f,Rng.FRandRange(-PI,PI),Color);
+    }
 }
 
 static float FlashLevel(const UWorld* World)

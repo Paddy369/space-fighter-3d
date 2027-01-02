@@ -56,6 +56,16 @@ else if (type < 6.5)
     glow = tint * (1.25*exp2(-r2*44) + .10*exp2(-r2*8.6) + .79*axis + .38*aperture);
     core = hot*1.42*exp2(-r2*178.0);
 }
+else if (type > 14.5)
+{
+    // Gas collar round a barrel: a crisp ring that opens, thins and breaks up.
+    float age = 1-saturate(gain);
+    float ring = .30+.52*sqrt(age);
+    float w = .060*(1-age)+.012;
+    float body = 1-smoothstep(w-aa*.5,w+aa,abs(r-ring));
+    float gaps = smoothstep(age*.9-.2,age*.9,.5+.5*cos(atan2(p.y,p.x)*6));
+    return float4((lerp(tint,1,.55*(1-age))*2.4*body*gaps + tint*.5*exp2(-abs(r-ring)*16))*(1-age)*(1-smoothstep(.88,1,r)),1);
+}
 else if (type > 12.5)
 {
     // Struck shield cells. The patch lies on the shell and a ring runs outward.

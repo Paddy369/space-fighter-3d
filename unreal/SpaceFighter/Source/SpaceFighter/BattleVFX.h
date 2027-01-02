@@ -7,6 +7,7 @@
 class AFighterProjectile;
 class UStaticMeshComponent;
 struct FBattleVisuals;
+enum class EShotStyle : uint8;
 
 // One renderer per game world. Shots own the simulation, and a trail can
 // dissipate for a few frames after its source actor has been destroyed.
@@ -24,7 +25,8 @@ public:
     void AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, float Scale);
     void CutEngine(UStaticMeshComponent* Hull, FName Socket);
     void Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, float Strafe = 0.f);
-    void Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale);
+    // Each weapon leaves the barrel in its own way. Drift carries the flash along with the ship.
+    void Muzzle(FVector Origin, FVector Heading, FLinearColor Color, float Scale, EShotStyle Style, FVector Drift);
     void BayFlare(FVector Origin, FLinearColor Color, float Alpha);
     void BeamCharge(FVector Origin, FVector Aim, float Alpha);
     void EmitRcsJet(FVector Origin, FVector Direction, float Scale);

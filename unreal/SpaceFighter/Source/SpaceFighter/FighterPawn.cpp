@@ -1033,7 +1033,7 @@ void AFighterPawn::FirePrimary()
 		{
 			Dir = FallbackDir.GetSafeNormal();
 		}
-		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale);
+		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 140.f, Dir, BoltColor, 1.05f * BoltScale, Style, Velocity);
 		for (int32 T = 0; T < TandemCount; ++T)
 		{
 			FActorSpawnParameters Params;
@@ -1098,7 +1098,7 @@ void AFighterPawn::FireSalvo()
 		{
 			Dir = FallbackDir.GetSafeNormal();
 		}
-		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 180.f, Dir, SalvoColor, 1.85f);
+		ASpaceEffectActor::SpawnMuzzleFlash(World, Origin + Dir * 180.f, Dir, SalvoColor, 1.5f, EShotStyle::Salvo, Velocity);
 		FActorSpawnParameters Params;
 		Params.Owner = this;
 		Params.Instigator = this;
@@ -1660,7 +1660,7 @@ void AFighterPawn::Tick(float DeltaTime)
         {
             const FVector Tip = WeaponSockets.IsValidIndex(I) ? HullMesh->GetSocketLocation(WeaponSockets[I]) :
                 GetActorLocation()+GetActorForwardVector()*HullHalfExtents.X+GetActorRightVector()*(I ? 240.f : -240.f);
-            ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Tip, GetActorForwardVector(), FLinearColor(1,.08f,.53f), 1.4f);
+            ASpaceEffectActor::SpawnMuzzleFlash(GetWorld(), Tip, GetActorForwardVector(), FLinearColor(1,.08f,.53f), 1.4f, EShotStyle::Cannon, Velocity);
         }
         SalvoTimer = SalvoCooldown;
 	}

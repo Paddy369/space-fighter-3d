@@ -45,7 +45,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   Hostile fire is red to amber and friendly fire cyan to violet. Rounds that track the
   pilot pulse, and allied fire is drawn at 68%. `Strike` marks a hit: sparks along the surface normal and a cooling scorch on a hull.
   On a shield, `ShieldSkin` lays `M_ShieldSkin` over the ship's own mesh as an overlay, so the cells follow the hull. CPD 24–31 carry
-  the contact point, age, colour and collapse, and the overlay is removed a second later. The `ProceduralMeshComponent` plugin must be enabled.
+  the contact point, age, colour and collapse, and the overlay is removed a second later. `Muzzle` gives every weapon its own flash: a star, a ring, side vents or a
+  backblast. The `ProceduralMeshComponent` plugin must be enabled.
 - `ASpaceEffectActor` — warp apertures with a hairline rim and broken inner rings, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
   secondary blasts depend on the scale: rockets pop in about half a second, heavy ships burn for
   two. `ASpacePowerup` draws five camera-facing acquisition symbols.

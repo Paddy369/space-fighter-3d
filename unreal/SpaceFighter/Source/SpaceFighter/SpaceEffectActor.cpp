@@ -292,11 +292,11 @@ void ASpaceEffectActor::SpawnWarpFlash(UWorld* World, const FVector& Location, c
 }
 
 void ASpaceEffectActor::SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction,
-                                         const FLinearColor& Color, float Scale)
+                                         const FLinearColor& Color, float Scale, EShotStyle Style, const FVector& Drift)
 {
 	if (World)
 	{
-		if (UBattleVFX* FX = World->GetSubsystem<UBattleVFX>()) FX->Muzzle(Location, Direction, Color, Scale);
+		if (UBattleVFX* FX = World->GetSubsystem<UBattleVFX>()) FX->Muzzle(Location, Direction, Color, Scale, Style, Drift);
 	}
 }
 

@@ -7,6 +7,7 @@
 class AAIShip;
 class UPointLightComponent;
 class UStaticMeshComponent;
+enum class EShotStyle : uint8;
 
 UENUM()
 enum class ESpaceEffectType : uint8
@@ -30,7 +31,7 @@ public:
 	static void WarpIn(AAIShip* Ship, float Delay);
 	static void SpawnWarpFlash(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale = 1.f);
 	static void SpawnMuzzleFlash(UWorld* World, const FVector& Location, const FVector& Direction,
-	                             const FLinearColor& Color, float Scale = 1.f);
+	                             const FLinearColor& Color, float Scale, EShotStyle Style, const FVector& Drift);
 	static void SpawnHitSpark(UWorld* World, const FVector& Location, const FLinearColor& Color, float Scale = 1.f);
 	static void SpawnShieldRipple(UWorld* World, const FVector& Location, const FLinearColor& Color,
 	                              float Scale = 1.f, AActor* ShieldOwner = nullptr, AActor* DamageCauser = nullptr);

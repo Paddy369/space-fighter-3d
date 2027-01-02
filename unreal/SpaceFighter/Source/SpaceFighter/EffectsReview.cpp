@@ -182,7 +182,7 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
         {TEXT("05_impacts_late.png"), 3, 24000, 1, 9}, {TEXT("06_blasts_start.png"), 3, 40500, 2, 3},
         {TEXT("07_blasts_peak.png"), 3, 40500, 2, 9}, {TEXT("08_blasts_late.png"), 3, 40500, 2, 20},
         {TEXT("09_wreck_start.png"), 3, 40500, 3, 24}, {TEXT("10_wreck_break.png"), 3, 40500, 3, 58},
-        {TEXT("11_wreck_late.png"), 3, 40500, 3, 84}
+        {TEXT("11_wreck_late.png"), 3, 40500, 3, 84}, {TEXT("12_muzzles.png"), 3, 15000, 4, 2}
     };
     if (ReviewStep >= UE_ARRAY_COUNT(Views))
     {
@@ -283,6 +283,16 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
                         EShipFaction::Katuri,20.f,1.2f,Style);
                 ++I;
             }
+        }
+        else if (View.Scene == 4)
+        {
+            struct FGun { EShotStyle Key; FLinearColor Value; };
+            const FGun Guns[] = {
+                {EShotStyle::Cannon,{.005f,.67f,1}}, {EShotStyle::Beam,{.24f,.065f,1}}, {EShotStyle::Ion,{1,.55f,.008f}}, {EShotStyle::Salvo,{1,.015f,.57f}},
+                {EShotStyle::Rocket,{1,.14f,.02f}}, {EShotStyle::Seeker,{.05f,1,.2f}}, {EShotStyle::Pulse,{1,.3f,.05f}}};
+            if (auto* FX = World->GetSubsystem<UBattleVFX>())
+                for (int32 I=0; I<UE_ARRAY_COUNT(Guns); ++I)
+                    FX->Muzzle(FVector(I < 4 ? 1800 : -2000,(I%4-1.5f)*3600,0),FRotator(0,20,0).Vector(),Guns[I].Value,1.5f,Guns[I].Key,FVector::ZeroVector);
         }
         else if (View.Scene == 2)
         {
