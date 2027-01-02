@@ -1,5 +1,6 @@
 // Special attacks of the Terran flagships and fortresses. Each is announced and can be dodged.
 #include "MissionOneDirector.h"
+#include "MissionMenu.h"
 
 #include "AIShip.h"
 #include "BattleAudio.h"
@@ -21,7 +22,7 @@ namespace
 
 void AMissionOneDirector::UpdateBossAttacks(float Dt)
 {
-    AAIShip* Boss = CurrentMission == 12 || CurrentMission == 15 || CurrentMission == 17 ? BossOutpost.Get() : nullptr;
+    AAIShip* Boss = CurrentMission == 12 || CurrentMission == 15 || CurrentMission == SafePassage || CurrentMission == MissionMenu::Count ? BossOutpost.Get() : nullptr;
     if (!Boss || Boss->bDestroyed || Boss->bArriving)
     {
         BossMove = EBossMove::None;

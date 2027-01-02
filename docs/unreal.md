@@ -61,7 +61,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `Gamepad.h/.cpp` — the gamepad layout, menu buttons, stick curve and rumble. `AFighterPawn::ReadPadAim`
   drives the normal cursor aim with the right stick and adds the aim assist. The `flight` check simulates the
   sticks. Nobody has tried it with a physical controller yet, so check the feel and the rumble first.
-- `Epilogue.cpp` — the ending after M17: the Crown, the flight home and the grade list. The `comms` suite captures it as `08`–`12`.
+- `Epilogue.cpp` — the ending after M18: the Crown, the flight home and the grade list. The `comms` suite captures it as `08`–`12`.
 - `BossAttacks.cpp` — the broadside and the shockwave of the large bosses. A shockwave only hits at its own height.
 - `BonusGoals.cpp` — the optional goal of M1–M12: losses, kills by the pilot, stations or time. `LateMissions.cpp` sets the later ones.
 - `SafeSave.h/.cpp` — every save has a checksum and a second copy, `<slot>_Copy`, read when the main file is damaged.
@@ -69,12 +69,12 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
-- `EndlessMode.cpp` — The Long Night, menu entry 18 (`MissionMenu::Endless`). Builds waves from a growing
+- `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing
   budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
 - `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.
-  He only hunts the pilot, rolls away when hit and warps out at 30% hull, except in M17.
+  He only hunts the pilot, rolls away when hit and warps out at 30% hull, except in M18.
 - `UCommsSubsystem` — voiced radio messages with a face cam. `Say` queues a story line,
   `Chatter` plays one only on a free channel. `CommsPanel.cpp` draws the speaker, whose mouth
   follows `CommsTiming.inl`. The lines are in `CommsScript.h`, and the director speaks
@@ -95,19 +95,20 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   formation steering, targeting support, hangar timing and capital wrecks.
   Fires walk along a dying capital, then `BreakHull` swaps in two `M_WreckHull` halves
   that drift apart and burn away. Only the wreck itself moves in slow motion.
-- `AMissionOneDirector` — orchestrates the **17-mission campaign**
+- `AMissionOneDirector` — orchestrates the **18-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
-  *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M17
+  *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M18
   in `LateMissions.cpp`) with overhead 2D-style
   warp-in cutscenes, skip/advance (`Space`/`Enter`), mission selection (`M`),
   multi-station objective tracking, transport convoy victory/defeat rules
   (M4 & M7), and the **M10 Apocalypse Now orbital bombardment cutscene**.
-- `LateMissions.cpp` — the M13–M17 part of `AMissionOneDirector`. `AddGoal` and
+- `LateMissions.cpp` — the M13–M18 part of `AMissionOneDirector`. `AddGoal` and
   `ResolveGoal` drive the HUD objective list, `After` queues timed events,
   `WarpGroup` brings in either side and `CallReserve` deploys waiting veterans.
   `WarpGroup` adds Terran ships in proportion to the returning fleet.
   `ASpaceEnvironment::SetBeacon` draws the capture rings. AI pilots avoid
   targets whose `IncomingDamageMultiplier` is below 0.4.
+- `SafePassage.cpp` — M17: linking up with the defecting ships, the escort and the jammed gate.
 - `ATargetShip` — destructible/respawnable target used in `FlightRange` with
   `M_EnginePlume` exhausts and shockwave explosions.
 - `ASpaceFighterHUD` — native-resolution type, mission and station status,
@@ -177,7 +178,7 @@ python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log 
 ### Twinboom and mission selection
 
 The chooser opens at startup with the furthest saved mission selected.
-The seventeen briefs and shared click regions live in `MissionMenu.h`.
+The eighteen briefs and shared click regions live in `MissionMenu.h`.
 Opening it during combat freezes the battle. Back restores
 the previous pause state, and launching restores the selected checkpoint.
 In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
@@ -296,7 +297,7 @@ the other options. Use `AAIShip::SetDurability` for scripted health so it scales
 ## Self-review pipeline
 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
-The fifteen `campaign` frames cover missions 4–17 and the starbases. M11 to M17
+The sixteen `campaign` frames cover missions 4–18 and the starbases. M11 to M18
 each start with a synthetic 40-ship veteran fleet. The runner reports the
 first nine seconds of frame times separately for each battle. Use real-time
 runs for timings and fixed-step audio runs for the mix. The `effects`
@@ -380,7 +381,7 @@ folder is ignored by Git.
 - **`/Game/Maps/MissionOne`** — default startup map (`MissionOneGameMode`).
   Stages `ASpaceEnvironment`, `AMissionOneDirector`, unbound
   `PostProcessVolume` (locked exposure + bloom + subtle vignette), orbital
-  four light sources, and `PlayerStart` for all 17 campaign missions.
+  four light sources, and `PlayerStart` for all 18 campaign missions.
 - **`/Game/Maps/FlightRange`** — quick target-practice range
   (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
   destructible `Katuri Vesper` at `(10000, 0, 0)`.

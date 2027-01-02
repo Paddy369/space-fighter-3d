@@ -84,9 +84,9 @@ namespace FlightDisplay
         {
             D.Arc(Plot(M->BaseLocation),8,0,360,Alpha(Cyan,.56f));
             const int32 Mission = M->CurrentMission;
-            if (Mission == 2 || Mission == 4 || Mission == 7)
+            if (Mission == 2 || Mission == 4 || Mission == 7 || Mission == 17)
             {
-                const FLinearColor Hue = Mission == 4 ? Coral : Mission == 7 ? Mint : Amber;
+                const FLinearColor Hue = Mission == 4 ? Coral : Mission == 7 || Mission == 17 ? Mint : Amber;
                 const FVector2D P = Plot(M->JumpPointLocation);
                 D.Arc(P,7,0,360,Hue,2);
                 D.Arc(P,10+FMath::Sin(Time*4),0,360,Alpha(Hue,.45f));

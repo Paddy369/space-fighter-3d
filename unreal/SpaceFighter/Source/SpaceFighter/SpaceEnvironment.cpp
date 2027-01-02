@@ -51,6 +51,7 @@ namespace
         {TEXT("Sky_SaturnGold"), TEXT("Sky_SiriusNebula"), {.38f,.48f,.62f}, 118, 1.34f, {1.16f,.92f,.66f}, .31f},
         {TEXT("Sky_SiriusNebula"), TEXT("Sky_CrimsonRift"), {.58f,.52f,.60f}, 96, 1.73f, {1.06f,.66f,1.30f}, .30f},
         {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SaturnGold"), {.55f,.62f,.62f}, 148, 1.10f, {.50f,1.04f,1.10f}, .36f},
+        {TEXT("Sky_SiriusNebula"), TEXT("NebulaWisp"), {.40f,.58f,.60f}, -112, 1.60f, {.70f,1.02f,1.28f}, .32f},
         {TEXT("Sky_CrimsonRift"), TEXT("Sky_SolDeep"), {.42f,.34f,.58f}, 74, 1.50f, {1.28f,.70f,.52f}, .40f},
     };
 
@@ -261,7 +262,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         {{1,.72f,.58f},{.96f,.24f,.28f},FVector4(1.06,.95,.96,1),.80f},
         {{.86f,.96f,1},{.16f,.90f,.84f},FVector4(.95,1.02,1.06,1),.82f}
     };
-    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7,1,4,5,3,6};
+    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7,1,4,5,3,7,6};
     const auto& Grade = Grades[GradeIndex[Sector-1]];
     if (auto* MPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_SectorAtmosphere.MPC_SectorAtmosphere")))
         UKismetMaterialLibrary::SetVectorParameterValue(this,MPC,TEXT("RimTint"),Grade.Rim);
@@ -387,13 +388,19 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     }
     else if (Sector == 17)
     {
+        // Pale Gate: a bright ice world close under the gate.
+        Body = {TEXT("Moon"), TEXT("Moon"), {34000,46000,-50000}, 1.02f, {-.66,-.58,.47}, .44f,
+                {.30f,.62f,.95f}, .85f, 0, 0, .14f, {30000,-36000,3000}};
+    }
+    else if (Sector == 18)
+    {
         // The Crown: a scorched ringed world, the last Terran shipyard.
         Body = {TEXT("Mars"), TEXT("Mars"), {58000,22000,-46000}, 1.16f, {-.88,.38,.28}, .34f,
                 {.92f,.30f,.08f}, 1.15f, 0, 0, .22f, {-40000,34000,-3000}};
     }
 
     const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
-    const bool bHasRings = (Sector == 8 || Sector == 11 || Sector == 14 || Sector == 17);
+    const bool bHasRings = (Sector == 8 || Sector == 11 || Sector == 14 || Sector == 18);
     PlanetMesh->SetWorldLocation(Body.Centre);
     PlanetMesh->SetWorldScale3D(FVector(Scale));
     Texture(PlanetMID, TEXT("AlbedoTex"), FString(Body.Surface) + TEXT("_Color"));

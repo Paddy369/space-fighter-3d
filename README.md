@@ -1,6 +1,6 @@
 # Space Fighter 3D
 
-Fly the seventeen-mission campaign or inspect 28 ships in the offline hangar.
+Fly the eighteen-mission campaign or inspect 28 ships in the offline hangar.
 
 Hold **E** to climb or **Q** to dive up to 45 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
@@ -84,9 +84,9 @@ into the [mission chooser](docs/renders/mission-selection.png) in
 row to read the orders, tactical brief and fleet status. Click **Launch Mission** or
 press **Enter** to start its briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
-The [campaign guide](docs/game-plan.md) lists the seventeen operations.
+The [campaign guide](docs/game-plan.md) lists the eighteen operations.
 
-Missions 13–17 add a live objective list with bonus goals, timers and markers
+Missions 13–18 add a live objective list with bonus goals, timers and markers
 on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
@@ -103,7 +103,7 @@ and hurt every ship around them. Ion storms take the shields of everyone inside.
 After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to
 three times. Replaying a mission restores the refits you first took into it.
 
-A Terran ace, Lieutenant Rook, hunts you in missions 5, 8, 11, 14 and 17. He fires violet
+A Terran ace, Lieutenant Rook, hunts you in missions 5, 8, 11, 14 and 18. He fires violet
 bursts, rolls out of your aim and comes back stronger.
 
 Nearby wings take orders: **1** attack my target, **2** cover me, **3** form up, **4** fight
@@ -170,7 +170,7 @@ in a straight line after launch. Destroying hostiles drops shield boosts,
 Double Fire, and Beam/Bolt/Rocket ammunition pickups.
 
 Winning a mission saves the surviving fleet for the next mission across
-Missions 1–17 (`FleetForMission2` through `FleetForMission17`). In The
+Missions 1–18 (`FleetForMission2` through `FleetForMission18`). In The
 Gathering, only ships that reach the gate carry forward. Returning ships
 are repaired and join the new reinforcements. Restarting restores that
 mission's starting fleet. Replaying and winning replaces the next mission's

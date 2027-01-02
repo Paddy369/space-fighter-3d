@@ -149,7 +149,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
         }
     }
-    // M12 to M17 run through several phases. Allow the extra
+    // M12 to M18 run through several phases. Allow the extra
     // combat time only while the pilot and fleet are still making progress.
     if (Phase == EMissionPhase::IntroCutscene || Kills != LastReviewKills)
     {
@@ -758,9 +758,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Phase == EMissionPhase::CombatWave1 && CurrentMission == MissionMenu::Endless) return;
         if (Phase == EMissionPhase::CombatWave1)
         {
-            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 19};
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19};
             // M7 counts the first two supply ships separately from the defending wing.
-            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16, 8, 7, 8, 8, 12};
+            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16, 8, 7, 8, 8, 11, 12};
             static_assert(UE_ARRAY_COUNT(ExpectedOpeners) == MissionMenu::Count);
             static_assert(UE_ARRAY_COUNT(ExpectedNewAllies) == MissionMenu::Count);
             // Late missions add Terran ships to match the returning fleet.
@@ -885,6 +885,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             }
             else if (CurrentMission == 15) FindGoal("sovereign")->TimeLeft = Dt*.5f;
             else if (CurrentMission == 16) BossOutpost->ForceExplode();
+            else if (CurrentMission == SafePassage) Meridian->ForceExplode();
             else
             {
                 Reserve.Reset();
@@ -1112,6 +1113,15 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->LockedTarget.Reset();
         Player->EnsureValidTarget();
         Target = Player->GetLockedTarget();
+    }
+    // Visit Voss's ships once their attackers are gone or far off.
+    if (FVector Link; GetLinkPoint(Player->GetActorLocation(), Link) &&
+        (!Target || FVector::Dist2D(Target->GetActorLocation(), Link) > 20000.))
+    {
+        const FVector To = (Link - Player->GetActorLocation())*FVector(1,1,0);
+        Player->SetActorRotation(FMath::RInterpConstantTo(Player->GetActorRotation(), FRotator(0, To.Rotation().Yaw, 0), Dt, Player->YawRateDeg));
+        if (To.Size() > 8000.) Player->Velocity += To.GetSafeNormal() * (Player->ThrustAcceleration * Dt);
+        return;
     }
     if (!Target) return;
     // Sit inside the nearest open warp ring once nothing is left to shoot around it.

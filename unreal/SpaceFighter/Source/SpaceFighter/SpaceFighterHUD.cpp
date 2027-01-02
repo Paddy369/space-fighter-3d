@@ -348,7 +348,7 @@ namespace FlightDisplay
                 FLinearColor(1.f,.31f,.18f));
         if (StationActive)
         {
-            const FLinearColor Accent = M.CurrentMission == 6 || M.CurrentMission == 7 || M.CurrentMission == 13 || M.CurrentMission == 16 ? Mint : Amber;
+            const FLinearColor Accent = M.CurrentMission == 6 || M.CurrentMission == 7 || M.CurrentMission == 13 || M.CurrentMission == 16 || M.CurrentMission == 17 ? Mint : Amber;
             if (Total > 1) Station += FString::Printf(TEXT("   %d / %d"),Alive,Total);
             D.Label(Station.ToUpper(),45,148+Shift,15,Accent,EAlign::Left,155);
             D.Meter(213,145+Shift,176,7,16,Integrity,Accent);

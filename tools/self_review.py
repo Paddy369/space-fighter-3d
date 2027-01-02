@@ -38,7 +38,7 @@ SUITES = {
         "07_m10_apocalypse_now.png",
         "08_starbases_closeup.png", "09_m11_armada.png", "10_m12_fortresses.png",
         "11_m13_rescue.png", "12_m14_beacons.png", "13_m15_sovereign.png",
-        "14_m16_last_light.png", "15_m17_crown.png",
+        "14_m16_last_light.png", "15_m17_passage.png", "16_m18_crown.png",
     ),
     "fleet": tuple(
         f"fleet_{page}_lod{lod}_{view}.png"

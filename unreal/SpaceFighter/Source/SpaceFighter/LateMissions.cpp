@@ -1,4 +1,4 @@
-// Missions 13-17. Each one is a short script built from the same parts: goals shown on the
+// Missions 13-18. Each one is a short script built from the same parts: goals shown on the
 // HUD, timed events, warp-in groups for both sides, capture beacons and a veteran reserve.
 #include "MissionOneDirector.h"
 
@@ -46,6 +46,10 @@ namespace
             {TEXT("LANTERN STATION"), TEXT("Twelve thousand refugees are aboard. The relief fleet is two minutes away."), {-12000, 0, 0}, 50000},
             {TEXT("ATTACK FROM EVERY SIDE"), TEXT("Watch for breacher tugs. Each one that docks tears the station open."), {14000, 0, 0}, 96000},
             {TEXT("KEEP THE LIGHT ON"), TEXT("Hold until the relief fleet arrives, then strike back together."), {-20000, 0, 0}, 56000}}},
+        {{-52000, 0, 0}, TEXT("Pale Gate  ·  Captain Voss is asking for safe passage"), {
+            {TEXT("TFS MERIDIAN"), TEXT("Voss's carrier and four thousand people want to leave the war."), {-16000, 0, 0}, 46000},
+            {TEXT("SCATTERED SHIPS"), TEXT("Three of her escorts are cut off. Fly close to each one to hand over our codes."), {8000, 0, 0}, 98000},
+            {TEXT("THE PALE GATE"), TEXT("Then bring the Meridian to the gate. Kane's loyalists will try to hold it shut."), {56000, 0, 0}, 56000}}},
         {{-64000, 0, 0}, TEXT("The Crown  ·  Last shipyard of the Terran Empire"), {
             {TEXT("THE CROWN"), TEXT("Three pylons shield the last Terran fortress. Nothing gets through while they stand."), {46000, 0, 0}, 70000},
             {TEXT("BREAK THE PYLONS"), TEXT("Every pylon that falls weakens the shield and opens the way for our second fleet."), {10000, -40000, 0}, 50000},
@@ -392,7 +396,8 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
                  TEXT("Protect Lantern Station until the relief fleet arrives"));
     }
     else if (CurrentMission == MissionMenu::Endless) SetupEndless();
-    else // Mission 17
+    else if (CurrentMission == SafePassage) SetupSafePassage();
+    else // Mission 18
     {
         StationGroupLabel = TEXT("SHIELD PYLONS");
         WarpGroup(Ours, {TEXT("sickle"), TEXT("nautilus"), TEXT("nautilus"), TEXT("sickle"), TEXT("manta"), TEXT("talon"), TEXT("talon"), TEXT("manta"),
@@ -557,6 +562,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
     case 14: UpdateBeacons(Dt); break;
     case 15: UpdateHunt(Dt, Expired.Contains("sovereign")); break;
     case 16: UpdateLastStand(Dt, Expired.Contains("hold")); break;
+    case SafePassage: UpdateSafePassage(Dt); break;
     case MissionMenu::Endless: UpdateEndless(Dt); break;
     default: UpdateCrown(Dt); break;
     }
@@ -799,7 +805,7 @@ void AMissionOneDirector::UpdateLastStand(float Dt, bool bReliefDue)
     if (GetAliveHostilesCount() == 0) WinLateMission(TEXT("ALL CLEAR  —  THE LANTERN STILL BURNS"));
 }
 
-// Mission 17: pylons, fortress, then the last armada. Each breach changes both sides.
+// Mission 18: pylons, fortress, then the last armada. Each breach changes both sides.
 void AMissionOneDirector::UpdateCrown(float Dt)
 {
     AAIShip* Fort = BossOutpost.Get();

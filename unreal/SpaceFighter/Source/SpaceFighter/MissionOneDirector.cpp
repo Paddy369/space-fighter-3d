@@ -437,7 +437,7 @@ void AMissionOneDirector::RestoreFleet()
 	for (FName Key : Checkpoints.FindRef(CurrentMission))
 	{
 		const FShipSpec* Spec = FShipCatalog::Find(Key);
-		if (Spec && Spec->Faction == EShipFaction::Katuri && Spec->MaxSpeed > 0.f)
+		if (Spec && Spec->MaxSpeed > 0.f) // Ships that defected with Voss count too.
 		{
 			ReturningHulls.Add(Key);
 		}
@@ -450,7 +450,7 @@ void AMissionOneDirector::DeployVeterans()
 	const float SideStep = CurrentMission >= 11 ? 5600.f : 7300.f;
 	const float RankStep = CurrentMission >= 11 ? 4800.f : 7600.f;
 	const float Rear = CurrentMission >= 11 ? -10500.f : (CurrentMission >= 7 ? -15500.f : -7200.f);
-	// Missions 13-17 open with a small first line and call the others in as the battle turns.
+	// Missions 13-18 open with a small first line and call the others in as the battle turns.
 	const int32 Line = CurrentMission >= 13 ? FMath::Min(8, ReturningHulls.Num()) : ReturningHulls.Num();
 	for (int32 I = Line; I < ReturningHulls.Num(); ++I) Reserve.Add(ReturningHulls[I]);
 	for (int32 I = 0; I < Line; ++I)
@@ -707,8 +707,9 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 		{
 			EnvIt->SetJumpPoint(true, JumpPointLocation, FLinearColor(1.0f, 0.34f, 0.16f));
 		}
-		else if (CurrentMission == 7)
+		else if (CurrentMission == 7 || CurrentMission == SafePassage)
 		{
+			if (CurrentMission == SafePassage) JumpPointLocation = FVector(56000.f, 0.f, 0.f);
 			EnvIt->SetJumpPoint(true, JumpPointLocation, FLinearColor(0.30f, 0.94f, 0.88f));
 		}
 		else
@@ -3480,7 +3481,8 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
         TEXT("12_m14_beacons.png"),
         TEXT("13_m15_sovereign.png"),
         TEXT("14_m16_last_light.png"),
-        TEXT("15_m17_crown.png"),
+        TEXT("15_m17_passage.png"),
+        TEXT("16_m18_crown.png"),
 	};
 	static const TCHAR* ShotCameras[] = {
 		TEXT("Tactical25D"),
@@ -3493,6 +3495,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		TEXT("HeroCloseup"),
         TEXT("Tactical25D"), TEXT("Tactical25D"),
         TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"),
+        TEXT("Tactical25D"),
     };
     static_assert(UE_ARRAY_COUNT(ShotNames) == UE_ARRAY_COUNT(ShotCameras));
 
@@ -3807,7 +3810,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
                 Player->SetCameraStyle(ECameraStyle::Tactical25D);
                 Player->SetTacticalZoomScale(2.f);
                 // Show what each late mission is about: a stranded ship, a ring, the flagship, a pylon.
-                const TMap<int32, FVector> Spots = {{13, {2000,-38000,0}}, {14, {-22000,-38000,0}}, {15, {-4000,2000,0}}, {17, {-12000,-36000,0}}};
+                const TMap<int32, FVector> Spots = {{13, {2000,-38000,0}}, {14, {-22000,-38000,0}}, {15, {-4000,2000,0}}, {17, {-34000,-4000,0}}, {18, {-12000,-36000,0}}};
                 if (const FVector* Spot = Spots.Find(Mission)) Player->ResetFlightState(FTransform(FRotator::ZeroRotator, *Spot));
                 if (PC) PC->SetViewTargetWithBlend(Player,0.f);
             }

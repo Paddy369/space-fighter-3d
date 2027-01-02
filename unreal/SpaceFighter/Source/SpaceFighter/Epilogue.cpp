@@ -1,4 +1,4 @@
-// The ending after M17: the Crown breaks up, the surviving fleet flies home and the
+// The ending after M18: the Crown breaks up, the surviving fleet flies home and the
 // pilot's grades roll past. SPACE skips to the debrief.
 #include "MissionOneDirector.h"
 
@@ -172,5 +172,5 @@ void FlightDisplay::DrawEpilogue(FDisplay& D, AMissionOneDirector& M)
         D.Title(MissionMenu::Missions[I].Name,L+52,Row,18,Alpha(Ice,Show),EAlign::Left,320);
         D.Title(Grade ? *Grade : TEXT("-"),L+428,Row,22,Alpha(!Grade ? Muted : bTop ? Mint : Amber,Show),EAlign::Right);
     }
-    D.Title(FString::Printf(TEXT("SCORE   %06d"),M.Score),X+918,Y+24+8*45,20,Alpha(Cyan,FMath::Clamp((T-4.8f)*2.f,0.f,1.f)),EAlign::Right);
+    D.Title(FString::Printf(TEXT("SCORE   %06d"),M.Score),X+918,Y+24+9*45,20,Alpha(Cyan,FMath::Clamp((T-4.8f)*2.f,0.f,1.f)),EAlign::Right);
 }

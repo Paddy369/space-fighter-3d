@@ -16,7 +16,7 @@ namespace
         {8, 30.f, 520.f, 320.f, FVector(52000, -36000, 0), true},
         {11, 36.f, 640.f, 400.f, FVector(56000, 34000, 0), true},
         {14, 45.f, 760.f, 460.f, FVector(60000, -30000, 0), true},
-        {17, 50.f, 1000.f, 600.f, FVector(60000, 40000, 0), false},
+        {18, 50.f, 1000.f, 600.f, FVector(60000, 40000, 0), false},
     };
     const FLinearColor Violet(.62f, .10f, 1.f);
 }

@@ -41,6 +41,9 @@ public:
     TMap<int32, FString> Grades;
 
     UPROPERTY()
+    int32 Missions = 17; // Campaign length when this was written.
+
+    UPROPERTY()
     FName Hull = TEXT("vesper");
 };
 

@@ -330,7 +330,14 @@ private:
 	void UpdateM12Intro(float Dt);
 	void UpdateM10Finale(float Dt);
 
-	// Missions 13-17 (LateMissions.cpp)
+	// Mission 17 (SafePassage.cpp)
+	static constexpr int32 SafePassage = 17;
+	void SetupSafePassage();
+	void UpdateSafePassage(float Dt);
+	bool GetLinkPoint(const FVector& From, FVector& Out) const;
+	TWeakObjectPtr<AAIShip> Meridian;
+
+	// Missions 13-18 (LateMissions.cpp)
 	struct FTimedEvent { float At; TFunction<void()> Run; };
 	static FVector GetLateMissionBase(int32 Mission);
 	static const TCHAR* GetLateMissionArrival(int32 Mission);

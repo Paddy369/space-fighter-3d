@@ -1,6 +1,6 @@
 # Game plan
 
-The campaign has 17 missions, 28 ships and two maps (`MissionOne` and `FlightRange`).
+The campaign has 18 missions, 28 ships and two maps (`MissionOne` and `FlightRange`).
 You fly the Katuri Vesper. Controls are in the [README](../README.md) and the
 systems behind them in the [Unreal guide](unreal.md).
 
@@ -24,9 +24,10 @@ systems behind them in the [Unreal guide](unreal.md).
 | 14 Three Keys | Capture three warp beacons in any order by holding their rings. Open beacons call Terran patrols. Captured ones bring your reserves. Then beat the counterattack. Bonus: take all three within 110 s. |
 | 15 Hunt the Sovereign | Cut the shield tenders and chase a flagship that jumps away at two-thirds and one-third health. A wolfpack joins at the last stop, where you have 100 s. Bonus: destroy every tender. |
 | 16 Last Light | Hold Lantern Station for two minutes against attacks from every side. Militia and a relief fleet arrive, then you destroy the command carrier. Bonus: stop the breacher tugs. |
-| 17 Crown of Ashes | Break three pylons to open the Crown Fortress shield, then defeat the last armada. Both sides receive fresh fleets. Bonus: stop the reactor tugs. |
+| 17 Safe Passage | Captain Voss wants out of the war. Stay close to three cut-off Terran ships to hand over your codes, then escort her carrier, the Meridian, to the gate. The Retribution jams it until destroyed. Bonus: lose no crew. Her escorts join your fleet. |
+| 18 Crown of Ashes | Break three pylons to open the Crown Fortress shield, then defeat the last armada. Both sides receive fresh fleets. Bonus: stop the reactor tugs. |
 
-Returning mobile allies join the local force through Mission 17. From Mission 13 eight open the
+Returning mobile allies join the local force through Mission 18. From Mission 13 eight open the
 battle and the rest arrive from reserve. Ships still in reserve survive a victory.
 Missions with
 fleet survival objectives require at least one ally at the end. On victory,
@@ -35,7 +36,7 @@ advance with Space or Enter. **R** retries and **M** opens mission selection.
 ## Mission grades
 
 The debrief weights friendly survival at 45%, objective integrity at 35% and pace
-at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M17 bonus
+at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M18 bonus
 goals count toward the objective share. In M1–M12 the bonus goal adds 7 points. Victory earns S at 86%, A at 72%, B at 55%,
 otherwise C. A defeat receives C. The grade does not affect the saved fleet.
 
@@ -63,7 +64,7 @@ Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.in
 
 - Dodge the first Twinboom in System’s Edge in each camera. Check whether a safe gap
   is readable without the altitude gauge, then tune climb and return rates.
-- Play Missions 1–17 on macOS and Windows. Tune wave pacing, transport speed and
+- Play Missions 1–18 on macOS and Windows. Tune wave pacing, transport speed and
   health in M4 and M7, and the shields of the large stations.
 - Listen to the transitions of the adaptive score in long battles.
 
