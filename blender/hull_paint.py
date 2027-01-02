@@ -97,6 +97,79 @@ COLORS = {"solar": SOLAR, "amber": np.array((.50, .245, .030), dtype=np.float32)
           "white": np.array((.50, .50, .49), dtype=np.float32), "dark": np.array((.05, .052, .056), dtype=np.float32), **{name[5:]: np.array(FINISHES[name].rgb, dtype=np.float32) for name in FINISHES if name.startswith("hull_") and name[5:] not in ("amber", "solar", "green", "slate", "light", "shade", "red", "navy", "white", "dark")}}
 INKS = {"dark": (.035, .038, .042), "red": (.42, .035, .02), "solar": tuple(SOLAR), "white": (.62, .63, .63)}
 
+# -- Syrrith: grown lacquer. Blue stays below 1.2 times red in every coat, so no paint reads as lit ports.
+FINISHES.update({
+    "hull_emerald": Finish((.022, .112, .025), .12, .30, wear=.22, vary=.05),
+    "hull_jade": Finish((.060, .205, .066), .10, .31, wear=.22, vary=.05),
+    "hull_fern": Finish((.098, .165, .036), .08, .34, wear=.22, vary=.05),
+    "hull_myrtle": Finish((.013, .052, .015), .16, .30, wear=.22, vary=.05),
+    "hull_night": Finish((.0080, .0190, .0085), .25, .36, wear=.18, vary=.08),
+    "hull_ivory": Finish((.50, .445, .300), .04, .36, wear=.12, vary=.04),
+    "hull_bone": Finish((.335, .275, .170), .05, .42, wear=.12, vary=.05),
+    "rib": Finish((.088, .068, .044), .78, .38, wear=.4, vary=.12),
+    "rib_dark": Finish((.024, .022, .018), .65, .36, wear=.3, vary=.12),
+    "spring_glow": Finish((.20, 1., .15), 0., .35, 3., wear=0., vary=0.),
+    "heart_glow": Finish((.20, 1., .15), 0., .30, 3., wear=0., vary=0.),
+    "spring_eye": Finish((.34, .80, .26), 0., .08, 1.4, wear=0., vary=0.),
+})
+# Tone each coat grows into at the tip, and the one that darkens its drifts.
+GROWN = {"hull_emerald": ((.050, .175, .050), (.011, .056, .013)), "hull_jade": ((.120, .285, .105), (.030, .125, .034)), "hull_fern": ((.190, .250, .070), (.046, .098, .022)),
+         "hull_myrtle": ((.022, .092, .024), (.0070, .024, .0080)), "hull_night": ((.016, .046, .017), (.0050, .0100, .0050)), "hull_ivory": ((.58, .530, .385), (.36, .310, .185)), "hull_bone": ((.44, .380, .250), (.20, .155, .090))}
+COLORS.update({name[5:]: np.array(FINISHES[name].rgb, dtype=np.float32) for name in GROWN})
+SPRING = np.array((.20, 1., .15), dtype=np.float32)
+
+
+def grow_coat(mat, net, A, T, B, g, seed, cloud, broad):
+    """Lacquer of a blade: growth cells with a lighter front edge, fibres along the blade and a brighter tip."""
+    tip, deep = (np.array(c, dtype=np.float32) for c in GROWN[mat])
+    base = np.array(FINISHES[mat].rgb, dtype=np.float32)
+    lo, hi = net["span"] if net else (float(A.min()), float(A.max()))
+    f = np.clip((A - lo) / max(hi - lo, 1e-6), 0, 1)
+    tone, grown = np.full(A.shape, .5, dtype=np.float32), np.full(A.shape, .5, dtype=np.float32)
+    if net:
+        amp, k, phase = net["wave"]
+        t0, t1 = net["t"]
+        sway = amp * np.sin(k * A + phase)
+        edges = [t0] + net["lanes"] + [t1]
+        lane = np.searchsorted(np.array(net["lanes"], dtype=np.float32), T - sway) if net["lanes"] else np.zeros(A.shape, dtype=int)
+        for i, row in enumerate(net["joints"]):
+            m = np.flatnonzero(lane == i)
+            a, b = (edges[j] + (sway[m] if 0 < j < len(edges) - 1 else 0.) for j in (i, i + 1))
+            q = np.clip((T[m] - a) / np.maximum(b - a, 1e-6), 0, 1)
+            u = A[m] - net["arc"] * (1 - (2 * q - 1) ** 2)
+            cuts = np.array([lo - net["arc"]] + row + [hi], dtype=np.float32)
+            cell = np.clip(np.searchsorted(cuts, u) - 1, 0, len(cuts) - 2)
+            tone[m] = np.random.default_rng(seed * 97 + i).random(len(cuts))[cell]
+            grown[m] = np.clip((u - cuts[cell]) / (cuts[cell + 1] - cuts[cell]), 0, 1)
+    fibre = noise(np.stack((A * .9 / g, B * 21 / g, np.full_like(A, seed)), 1).astype(np.float32), 401) * .6 + noise(np.stack((A * 2.3 / g, B * 55 / g, np.full_like(A, seed)), 1).astype(np.float32), 402) * .4
+    k = np.clip(f * 1.2 - .25 + (cloud - .5) * .9 + (tone - .5) * .35, 0, 1)[:, None]
+    coat = base * (1 - k) + tip * k
+    k = (step(.46, .68, broad * .5 + cloud * .5) * .68)[:, None]
+    coat = coat * (1 - k) + deep * k
+    return coat * ((.70 + .50 * tone) * (.86 + .30 * grown ** 2) * (.80 + .40 * fibre))[:, None]
+
+
+def heart_fire(P, seed):
+    """Filaments of a burning heart."""
+    n = fbm(P, 1., 420, 2).astype(np.float32)
+    ridge = (1 - abs(2 * n - 1)) ** 3
+    return np.clip((.06 + .94 * ridge)[:, None] * np.array((.11, 1., .07), dtype=np.float32) + (ridge ** 4 * .45)[:, None] * np.array((.9, .3, .6), dtype=np.float32), 0, 1)
+
+
+def spill_light(livery, P, N, shade):
+    """Soft emissive light that hearts and drives throw on nearby surfaces: (point, reach, strength) per source."""
+    glow = np.zeros(P.shape, dtype=np.float32)
+    for (x, y, z), reach, power in livery.get("spill", ()):
+        for side in (y, -y)[:1 + (abs(y) > 1e-6)]:
+            ray = np.array((x, side, z), dtype=np.float32) - P
+            far = np.linalg.norm(ray, axis=1)
+            near = np.flatnonzero(far < reach)
+            facing = np.clip((ray[near] * N[near]).sum(1) / np.maximum(far[near], 1e-3), 0, 1)
+            glow[near] += (power * facing * (1 - far[near] / reach) ** 2 * shade[near])[:, None] * SPRING
+    return glow
+# -- End of the Syrrith block.
+
+
 # Stroke lettering on a 4 by 6 grid. Pairs of points make bars.
 GLYPHS = {
     "A": "0006 0626 2646 4640 0343", "B": "0006 0636 3645 4544 4433 3303 3342 4241 4130 3000", "C": "4606 0600 0040",
@@ -272,6 +345,7 @@ def paint(parts, maps, atlas, livery, log=print):
         """Concept-style skin: hairline seams, corner screws and small markings on one continuous surface."""
         style = part.style
         hull = part.mat.startswith("hull")
+        grown = part.mat in GROWN
         # Larger ships have fewer texels per metre, so engraved details grow with them.
         g = max(1., px / part.density / .0046)
         x0, y0, turned = spots[(i, 0)] if part.kind == "sheet" else (0, 0, False)
@@ -310,6 +384,8 @@ def paint(parts, maps, atlas, livery, log=print):
             height[s] -= k_ * depth
 
         def screw(q, r=.017):
+            if grown:
+                return
             r *= g
             ring = (1 - step(.0035, .0035 + aa * 1.2, abs(q - r))) * face
             slot = (1 - step(r * .32, r * .32 + aa, q)) * face
@@ -324,6 +400,8 @@ def paint(parts, maps, atlas, livery, log=print):
                 lit = np.array(style["tint"], dtype=np.float32) * ((1 - step(.0, .16, rim)) * .8 + .2 * cloud[s])[:, None]
                 rgb[s] += lit * .5
                 glow[s] = lit * face[:, None]
+        elif grown:
+            rgb[s] *= grow_coat(part.mat, style.get("flow"), A, T if part.kind == "sheet" else A * 0, B, g, i, cloud[s], broad[s]) / np.array(FINISHES[part.mat].rgb, dtype=np.float32)
         else:
             # Repainted patches with crisp worn outlines, in the concept's muted two-tone.
             patch = step(.535, .55, cloud[s] * .62 + broad[s] * .38)
@@ -374,6 +452,32 @@ def paint(parts, maps, atlas, livery, log=print):
                 k_ = solid_(q)
                 height[s] -= k_ * .005
                 np.maximum(line, k_, out=line)
+            elif kind == "pores":  # Row of small dark pits along a blade.
+                n, w, r = rest
+                cell = np.clip(np.floor((du / w + .5) * n), 0, n - 1)
+                q = np.hypot(du - ((cell + .5) / n - .5) * w, dv) - r * (1 - .09 * cell)
+                k_ = solid_(q)
+                height[s] -= k_ * .004
+                np.maximum(line, k_, out=line)
+            elif kind == "gills":  # Curved breathing slits, shorter towards the tip.
+                n, w, h = rest
+                bow = du - h * .9 * (1 - (2 * dv / h) ** 2)
+                cell = np.clip(np.floor((bow / w + .5) * n), 0, n - 1)
+                q = np.maximum(abs(bow - ((cell + .5) / n - .5) * w) - w / n * .20, abs(dv) - h / 2 * (1 - .55 * cell / n))
+                k_ = solid_(q)
+                height[s] -= k_ * .006
+                np.maximum(line, k_, out=line)
+            elif kind == "gland":  # Pale green light in a dark almond rim.
+                w, h = rest
+                q = (abs(du) / w * 2 + (abs(dv) / h * 2) ** 2 - 1) * h * .5
+                ink(solid_(q - .35 * h), (.006, .008, .006), .95)
+                glow[s] = np.maximum(glow[s], solid_(q)[:, None] * SPRING * .8)
+            elif kind == "speckle":  # Drift of ivory freckles with dark hearts, as in a foxglove throat.
+                w, h, r, n, *tone_ = rest
+                for a_, b_, c_ in np.random.default_rng(i * 7 + n).random((n, 3)):
+                    q = np.hypot((du - (a_ - .5) * w) * .62, dv - (b_ - .5) * h * (1 - .5 * a_)) - r * (.45 + .75 * c_)
+                    ink(solid_(q), COLORS[tone_[0] if tone_ else "ivory"], .85)
+                    ink(solid_(q + r * (.45 + .75 * c_) * .55), COLORS["night"], .85)
             elif kind == "mark":
                 w, h, color = rest
                 ink(solid_(box_distance(A, B, x, place(t), w, h)) * step(.28, .36, chips[s]), COLORS[color], .9)
@@ -453,6 +557,12 @@ def paint(parts, maps, atlas, livery, log=print):
             groove(rim - style["rimline"], .007, .002)
             screw(np.hypot(rim - style["rimline"] * .5, np.mod(A * .7 + B * .7, .34) - .17), .012)
         # Sparse stains, scratches and coloured ticks keep the calm areas believable.
+        if grown:
+            if lines:  # Pale growth ridge just beside each dark seam.
+                rgb[s] *= (1 + .30 * (step(.006 * g, .014 * g, dist) * (1 - step(.018 * g, .050 * g, dist)) * face) - .20 * (1 - step(0, .012 * g, dist)))[:, None]
+            rgb[s] *= (1 - line * .80)[:, None]
+            rough[s] += line * .2 + (cloud[s] - .5) * .10
+            return
         if hull:
             ga, gb = np.float32(.34 * g), np.float32(.26 * g)
             cell = np.stack((np.floor(A / ga), np.floor(B / gb), np.full_like(A, i)), 1)
@@ -487,7 +597,7 @@ def paint(parts, maps, atlas, livery, log=print):
         hull = part.mat.startswith("hull")
         painted[s] = 1. if hull or part.mat in ("gun", "dark") else 0.
         if fin.glow:
-            glow[s] = np.minimum(1, np.array(fin.rgb) * 1.0)
+            glow[s] = heart_fire(P[s] * np.float32(1.15 / part.style["heart"]), i) if "heart" in part.style else np.minimum(1, np.array(fin.rgb) * 1.0)
             rgb[s] = np.array(fin.rgb) * .25
         aa = px / part.density * .75
         if "heat" in part.style:
@@ -636,7 +746,7 @@ def paint(parts, maps, atlas, livery, log=print):
     bent = step(.10, .45, np.hypot(bend[:, 0], bend[:, 1]))
     convex = np.maximum(edge, bent * step(.55, .85, crevice))
     rub = convex * step(.56, .70, chips * .35 + nick * .65 + convex * .06) * wear
-    pits = step(.70, .76, chips * .5 + nick * .5) * painted * hull * .55
+    pits = step(.70, .76, chips * .5 + nick * .5) * painted * hull * .55 * ~np.isin(mats, list(GROWN))
     bare = np.clip(np.maximum(rub, pits), 0, 1) * painted
     halo = convex * .10 * painted * wear
     rgb *= (1 + halo)[:, None]
@@ -673,6 +783,8 @@ def paint(parts, maps, atlas, livery, log=print):
     temper = np.where(t < .5, straw * (1 - t * 2) + violet * t * 2, violet * (2 - t * 2) + blue * (t * 2 - 1))
     rgb[nozzle] = rgb[nozzle] * .45 + temper * .55
     rough += dirty * ((cloud - .5) * .22 + (fine - .5) * .12 + grime * .22 + runs * .16 + hot * .2)
+    if livery.get("spill"):
+        glow = np.minimum(1, glow + spill_light(livery, P, N, ao) * ~np.char.endswith(mats, "_glow")[:, None] * (.45 + 3. * rgb))
     smudge = (mats == "glass")
     rough[smudge] += step(.5, .8, cloud[smudge]) * .10
 

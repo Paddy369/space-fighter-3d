@@ -28,7 +28,8 @@ import hull_paint
 
 AUTHORED = {key: f"{key}_design" for key in (
     "twinboom", "kestrel", "hornet", "dart", "petrel", "corsair", "anvil", "bulwark", "atlas", "halberd", "lancer", "bastion", "haven", "outpost", "fortress",
-    "vesper", "mite", "nymph", "wasp", "scarab", "talon", "sickle", "manta", "nautilus", "calyx", "citadel", "chrysalis", "starbase")}
+    "vesper", "mite", "nymph", "wasp", "scarab", "talon", "sickle", "manta", "nautilus", "calyx", "citadel", "chrysalis", "starbase",
+    "thorn", "thistle", "foxglove", "briar", "samara", "willow", "yew", "hemlock", "lotus", "banyan")}
 PAD = 3
 
 

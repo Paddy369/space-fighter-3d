@@ -40,6 +40,13 @@ FINISHES = {
     "Gold": Finish("F9A043", .61, .26),
     "Ocellus": Finish("087E92", .53, .16, .105),
     "Pearl": Finish("4CFCE5", .06, .20, 1.),
+    # Syrrith
+    "Emerald": Finish("2A6C2E", .20, .32),
+    "Jade": Finish("468A4A", .18, .32),
+    "Night": Finish("16251A", .35, .36),
+    "Ivory": Finish("C6BC9C", .05, .38),
+    "Rib": Finish("4B443A", .70, .38),
+    "Spring": Finish("7CFF6C", .05, .25, 1.),
 }
 
 

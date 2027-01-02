@@ -4,8 +4,11 @@ import argparse
 import base64
 import json
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from fleet.catalog import DESIGNS
 
 
 def embed(file):
@@ -25,7 +28,8 @@ def build(source, dest):
         entries.append(ship)
     if not entries:
         raise SystemExit(f"No exports in {source}. Run python3 -m fleet first.")
-    entries.sort(key=lambda s: (s["faction"] != "Terran", s["size_cm"][0], s["name"]))
+    order = list(dict.fromkeys(d.faction for d in DESIGNS.values()))
+    entries.sort(key=lambda s: (order.index(s["faction"]), s["size_cm"][0], s["name"]))
     template = Path(__file__).with_name("hangar.html").read_text(encoding="utf-8")
     bundle = json.dumps(entries, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     dest.parent.mkdir(parents=True, exist_ok=True)

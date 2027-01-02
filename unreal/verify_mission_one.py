@@ -2,10 +2,14 @@
 
 import json
 from pathlib import Path
+import sys
 
 import unreal as ue
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from fleet.catalog import DESIGNS
+
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
 MESHES = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
@@ -88,8 +92,8 @@ def main():
     records = sorted((ROOT / "build/published").glob("*/ship.json"))
     if not records:
         records = sorted((ROOT / "build/ships").glob("*/ship.json"))
-    if len(records) != 28:
-        raise RuntimeError(f"Expected 28 vessels, found {len(records)}")
+    if len(records) != len(DESIGNS):
+        raise RuntimeError(f"Expected {len(DESIGNS)} vessels, found {len(records)}")
 
     for record in records:
         info = json.loads(record.read_text(encoding="utf-8"))
