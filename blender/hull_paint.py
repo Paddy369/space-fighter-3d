@@ -112,18 +112,18 @@ GLYPHS = {
 # Ozuun stones: polished minerals painted in solid noise, so veins run on through neighbouring facets.
 # Blue stays at most 1.22 times red in every tone, because the hull shader reads bluer paint as lit ports.
 FINISHES.update({
-    "stone_amethyst": Finish((.130, .050, .150), .05, .20, vary=.10),
-    "stone_smoke": Finish((.084, .048, .101), .06, .18, vary=.12),
-    "stone_lilac": Finish((.330, .225, .385), .02, .20, vary=.08),
-    "stone_agate": Finish((.185, .090, .212), .03, .20, vary=.06),
-    "stone_obsidian": Finish((.020, .014, .023), .05, .10, vary=.15),
-    "stone_galena": Finish((.235, .190, .272), .80, .27, vary=.16),
-    "stone_basalt": Finish((.062, .048, .070), .05, .46, vary=.14),
-    "stone_royal": Finish((.110, .030, .132), .05, .19, vary=.10),
-    "stone_onyx": Finish((.046, .030, .054), .05, .13, vary=.10),
-    "crystal_violet": Finish((.300, .105, .360), .0, .13, vary=.04),
-    "crystal_orchid": Finish((.470, .190, .540), .0, .13, vary=.04),
-    "crystal_smoke": Finish((.170, .095, .200), .0, .14, vary=.04),
+    "stone_amethyst": Finish((.118, .046, .146), .05, .27, vary=.10),
+    "stone_smoke": Finish((.084, .047, .104), .06, .18, vary=.12),
+    "stone_lilac": Finish((.285, .178, .348), .02, .24, vary=.08),
+    "stone_agate": Finish((.112, .043, .139), .03, .20, vary=.06),
+    "stone_obsidian": Finish((.020, .011, .025), .05, .16, vary=.15),
+    "stone_galena": Finish((.120, .072, .149), .70, .27, vary=.16),
+    "stone_basalt": Finish((.062, .035, .077), .05, .46, vary=.14),
+    "stone_royal": Finish((.088, .034, .109), .05, .19, vary=.10),
+    "stone_onyx": Finish((.046, .026, .057), .05, .13, vary=.10),
+    "crystal_violet": Finish((.300, .132, .372), .0, .13, vary=.04),
+    "crystal_orchid": Finish((.470, .207, .583), .0, .13, vary=.04),
+    "crystal_smoke": Finish((.170, .075, .211), .0, .14, vary=.04),
     "inlay_silver": Finish((.70, .67, .73), .45, .27, vary=.03),
     "inlay_gold": Finish((.74, .62, .52), .45, .27, vary=.03),
     "oz_glow": Finish((.58, .13, 1.), 0., .4, 3., wear=0., vary=0.),
@@ -131,12 +131,12 @@ FINISHES.update({
     "oz_lens": Finish((.120, .028, .140), 0., .05, wear=0., vary=0.),
 })
 # Dark tone, pale tone, vein strength, band strength and the colour of worn ridges.
-STONES = {"stone_amethyst": ((.060, .020, .070), (.230, .110, .265), .55, .0, (.50, .34, .56)), "stone_smoke": ((.032, .017, .038), (.160, .108, .188), .50, .0, (.46, .38, .52)),
-          "stone_lilac": ((.215, .125, .255), (.500, .400, .560), .30, .15, (.72, .64, .78)), "stone_agate": ((.052, .018, .060), (.460, .330, .515), .15, 1., (.60, .48, .66)),
-          "stone_obsidian": ((.009, .006, .010), (.048, .032, .056), .22, .12, (.36, .28, .41)), "stone_galena": ((.120, .092, .140), (.380, .330, .425), .0, .25, (.70, .66, .74)),
-          "stone_basalt": ((.028, .021, .032), (.110, .088, .124), .12, .0, (.34, .28, .38)), "stone_royal": ((.045, .010, .053), (.215, .080, .250), .60, .0, (.52, .32, .58)),
-          "stone_onyx": ((.014, .009, .016), (.300, .225, .335), .10, .55, (.50, .42, .56)), "crystal_violet": ((.120, .032, .143), (.520, .270, .600), .0, .0, (.66, .44, .74)),
-          "crystal_orchid": ((.230, .070, .270), (.680, .420, .760), .0, .0, (.78, .58, .84)), "crystal_smoke": ((.055, .026, .064), (.330, .225, .380), .0, .0, (.52, .40, .58)),
+STONES = {"stone_amethyst": ((.046, .018, .057), (.225, .115, .279), .55, .0, (.500, .380, .580)), "stone_smoke": ((.032, .018, .040), (.160, .109, .198), .50, .0, (.460, .350, .534)),
+          "stone_lilac": ((.165, .098, .204), (.420, .310, .505), .30, .15, (.720, .547, .835)), "stone_agate": ((.036, .013, .045), (.225, .108, .279), .12, .85, (.600, .456, .696)),
+          "stone_obsidian": ((.009, .005, .011), (.048, .033, .060), .22, .12, (.360, .274, .418)), "stone_galena": ((.045, .024, .056), (.240, .165, .297), .0, .25, (.700, .532, .812)),
+          "stone_basalt": ((.028, .016, .035), (.110, .075, .136), .12, .0, (.340, .258, .394)), "stone_royal": ((.030, .011, .037), (.205, .102, .254), .60, .0, (.520, .395, .603)),
+          "stone_onyx": ((.014, .008, .017), (.300, .204, .372), .10, .55, (.500, .380, .580)), "crystal_violet": ((.120, .055, .149), (.520, .239, .645), .0, .0, (.660, .370, .766)),
+          "crystal_orchid": ((.230, .106, .285), (.680, .313, .843), .0, .0, (.780, .437, .905)), "crystal_smoke": ((.055, .025, .068), (.330, .152, .409), .0, .0, (.520, .291, .603)),
           "oz_lens": ((.050, .010, .058), (.300, .110, .350), .0, .0, (.55, .35, .62))}
 VIOLET = np.array((.58, .13, 1.), dtype=np.float32)
 
@@ -503,7 +503,9 @@ def paint(parts, maps, atlas, livery, log=print):
                 glyph = (q < -.03) & (noise(cell, 23) > .60) & (abs(np.mod(dv, .035) - .0175) < .006)
                 ink((q < 0).astype(np.float32), (.012, .060, .064), .6)
                 glow[s] = np.maximum(glow[s], (np.maximum(frame_ * .8, glyph * .9))[:, None] * np.array((.03, .34, .33), dtype=np.float32))
-        if part.mat in STONES:  # Ridges stay thin and crisp.
+        if part.mat in STONES:  # Ridges stay thin and crisp, and the mirror plane is no ridge.
+            outer = [(p, q) for p, q in zip(loop, loop[1:] + loop[:1]) if max(abs(part.frame.at(*c)[1]) for c in (p, q)) > 1e-4]
+            rim, _ = segments_distance(A, B, outer)
             edge[s] = np.where(face, 1 - step(.0, max(.005 * g, 1.2 * aa), rim - part.chamfer), .55)
         if part.mat == "glass":
             return
@@ -548,11 +550,12 @@ def paint(parts, maps, atlas, livery, log=print):
         rgb[s] += (pale - rgb[s]) * k(step(.52, .78, warp) * .50 + step(.66, .74, drift) * .12)
         if bands:
             # Agate: uneven parallel layers, bent a little by the slow noise.
-            d = p @ np.array((.28, .22, .93), dtype=np.float32) * 2.6 + (warp - .5) * 3.2
+            broad_ = part.mat == "stone_agate"
+            d = p @ np.array((.03, .80, .60) if broad_ else (.28, .22, .93), dtype=np.float32) * (1.1 if broad_ else 2.6) + (warp - .5) * (.5 if broad_ else 3.2)
             line_ = np.stack((d * 2.2, np.full_like(d, 3.), np.full_like(d, 9.)), 1)
             n1, n2 = noise(line_, 751), noise(line_ * np.array((4.3, 1, 1), dtype=np.float32), 757)
             layer = n1 * .65 + n2 * .35
-            rgb[s] += (pale - rgb[s]) * k(step(.58, .66, layer) * bands * .72)
+            rgb[s] += (pale - rgb[s]) * k(step(.60 if part.mat == "stone_agate" else .58, .68 if part.mat == "stone_agate" else .66, layer) * bands * .72)
             rgb[s] += (dark_ - rgb[s]) * k((1 - step(.34, .42, layer)) * bands * .80)
         if veins:
             ridge = 1 - abs(2 * fbm(p + 77, .62, 769, 5) - 1)
@@ -577,7 +580,9 @@ def paint(parts, maps, atlas, livery, log=print):
             rim, _, _ = edge_distance(rel @ part.frame.u.astype(np.float32), rel @ part.frame.v.astype(np.float32), ccw_(part.outline))
             depth = step(0, 1, np.clip(rim, 0, None) / part.style["reach"])
             glow[s] = (VIOLET * k((.02 + .42 * depth ** 1.5) * (.45 + tone_ * .9))).astype(np.float32)
-        elif part.mat == "oz_lens":
+        elif part.kind == "gem" and part.mat.startswith("crystal"):  # Loose and sprouting prisms burn from inside.
+            glow[s] = VIOLET * k(.06 + .30 * tone_)
+        elif part.kind == "gem" and part.mat == "oz_lens":
             glow[s] = VIOLET * k(.05 + .55 * step(.50, .80, tone_) + .12 * cloud[s])
 
     def one(i):
@@ -596,6 +601,8 @@ def paint(parts, maps, atlas, livery, log=print):
         painted[s] = 1. if hull or part.mat in ("gun", "dark") else 0.
         if fin.glow:
             glow[s] = np.minimum(1, np.array(fin.rgb) * 1.0)
+            if part.mat == "oz_drive":  # Facets of the burning crystals stay readable.
+                glow[s] *= (.28 + .72 * step(.25, .75, noise(np.floor(N[s] * 7.5 + 40), 839)))[:, None]
             rgb[s] = np.array(fin.rgb) * .25 if not part.mat.startswith("oz_") else (.20, .07, .23)
         if part.mat in STONES:
             mineral(i, s, part, rng)

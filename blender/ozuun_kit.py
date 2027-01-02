@@ -230,7 +230,8 @@ class Facet:
         """Unit direction on this facet that points most along a ship direction."""
         t = vec(toward) - self.n * (vec(toward) @ self.n)
         u, v = t @ self.frame.u, t @ self.frame.v
-        return (u / hypot(u, v), v / hypot(u, v))
+        size = hypot(u, v)
+        return (u / size, v / size) if size > 1e-6 else (1., 0.)
 
     def at(self, p):
         """Facet coordinates of a ship point."""
@@ -253,11 +254,12 @@ class Facet:
         return [("inlay", 0., 0., tuple(out), w * self.g, metal or self.metal)] if out else []
 
     def chevrons(self, toward=(1, 0, 0), pitch=.5, n=99, angle=45., start=.1, w=.02, d=.12, centre=None, metal=None, gap=None):
-        """Nested V lines pointing `toward`. `centre` is a ship point on their axis, by default the middle."""
+        """Nested V lines pointing `toward`. `centre` is a ship point on their axis, by default the middle, or the mirror plane on facets that cross it."""
         a = self.way(toward)
         b = (-a[1], a[0])
         lo, hi = self.span(a)
-        side = self.at(centre) if centre is not None else (sum(p[0] for p in self.poly) / len(self.poly), sum(p[1] for p in self.poly) / len(self.poly))
+        seam = [(p, q) for p, q, f in zip(self.poly, self.poly[1:] + self.poly[:1], self.fixed) if f]
+        side = self.at(centre) if centre is not None else seam[0][0] if seam else (sum(p[0] for p in self.poly) / len(self.poly), sum(p[1] for p in self.poly) / len(self.poly))
         c, reach, t = side[0] * b[0] + side[1] * b[1], hi - lo, radians(angle)
         out = []
         for i in range(n):
@@ -309,6 +311,8 @@ class Facet:
         """Diamonds in a row between two ship points, each with an optional light."""
         (ax, ay), (bx, by) = self.at(p), self.at(q)
         L = hypot(bx - ax, by - ay)
+        if L < 1e-6:
+            return []
         u, v, s = (bx - ax) / L, (by - ay) / L, size * self.g
         out, lamps = [], []
         for i in range(n):
@@ -379,12 +383,13 @@ class OzuunKit(Kit):
         self.mat, self.crystal, self.metal = stone, crystal, metal
 
     # -- Stones --
-    def stone(self, stone, mat=None, name="Stone", c=.011, base=.10, relief=None, inlay=None, mats=None, raw=None, grit=.16, rough=.06, reach=.35, density=1., solo=False):
+    def stone(self, stone, mat=None, name="Stone", c=.011, base=.10, relief=None, inlay=None, mats=None, raw=None, grit=.16, rough=.06, reach=.35, density=1., solo=False, sprout=None):
         """Plate every facet of a stone. Pieces across Y=0 are cut there and mirrored.
 
         Facets are tagged top, belly, side, bow, stern, or cut for split faces. `mats`, `relief` and `inlay`
         take one value or a dict by tag ("" is the default). `inlay` is a function(Facet) -> decals.
         Cut faces get raw crystal with teeth `grit` apart and `rough` high; `raw=False` polishes them.
+        `sprout=(count, length)` grows that many small prisms per square metre (times g) out of each cut face.
         """
         stone, g, first = stone if solo else stone.half(), self.g, len(self.parts)
         pick = lambda v, tag: v.get(tag, v.get("")) if isinstance(v, dict) else v
@@ -398,6 +403,8 @@ class OzuunKit(Kit):
             coat = pick(mats, tag) or (self.crystal if tag == CUT else mat or self.mat)
             if tag == CUT and raw is not False:
                 self.druse(stone, i, coat, c * g, base * g, grit * g, rough * g, reach * g, name + "Raw", density * .8)
+                if sprout:
+                    self.sprouts(stone, i, coat, sprout[0] / g ** 2, sprout[1] * g, grit * g, name + "Sprout", solo)
                 continue
             f = self.facet_frame(stone, i)
             view = Facet(f, [f.local(p) for p, _ in loop], tag, g, self.metal, [stone.tags[j] == OPEN for _, j in loop])
@@ -461,7 +468,8 @@ class OzuunKit(Kit):
         """One closed plate: buried ring, ridge shared with its neighbours, bevel, relief steps and cap."""
         loop = stone.faces[i]
         fixed = [stone.tags[j] == OPEN for _, j in loop]
-        _, outline, low, ridge = self.rings(stone, i, c, base)
+        _, outline, low, ridge = self.rings(stone, i, c, max([base] + [.04 - 1.2 * h for _, h in relief]))
+        floor = .85 * max((p - f.o) @ f.n for p in low)  # Relief stays above the buried side of the plate.
         m, flat = len(loop), self.unfold(outline)
         top = None
         while top is None:
@@ -471,7 +479,7 @@ class OzuunKit(Kit):
         levels = [(top, 0.)]
         for w, h in relief:
             q = shrink(outline, [0. if x else w for x in fixed])
-            if w > c and q and abs(area2(q)) > .08 * area2(outline):
+            if w > c and q and abs(area2(q)) > .004 * area2(outline) and h > floor:
                 levels.append((q, h))
 
         def build(fine):
@@ -507,7 +515,7 @@ class OzuunKit(Kit):
         depth, floor = (ridge[0] - f.o) @ f.n, .7 * min((a - b) @ f.n for a, b in zip(ridge, low))
         flat = self.unfold(q)
         area = area2(q)
-        grit = max(grit, (area / 420) ** .5)
+        grit = max(grit, (area / 700) ** .5)
         rim, sides = [], []
         for k in range(m):
             a, b = q[k], q[(k + 1) % m]
@@ -558,6 +566,22 @@ class OzuunKit(Kit):
         close(thin, list(range(m)), list(range(m)))
         return self.add(name, mat, [s, thin], kind="druse", frame=f, outline=outline, density=density, style={"reach": reach})
 
+    def sprouts(self, stone, i, mat, count, length, grit, name="Sprout", solo=False):
+        """Small leaning prisms on a cut face, tallest away from its rim."""
+        f = self.facet_frame(stone, i)
+        q = [f.local(p) for p, _ in stone.faces[i]]
+        us, vs = [p[0] for p in q], [p[1] for p in q]
+        for _ in range(min(260, int(count * area2(q) * 1.6) + 1)):
+            u, v = self.rng.uniform(min(us), max(us)), self.rng.uniform(min(vs), max(vs))
+            far = min(((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) / hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(q, q[1:] + q[:1]))
+            p = f.at(u, v, -.3 * length)
+            if far < grit * .5 or abs(p[1]) < grit and not solo:
+                continue
+            tall = length * self.rng.uniform(.45, 1.) * min(1., .5 + far / (4 * grit))
+            lean = unit(f.n + f.u * self.rng.uniform(-.4, .4) + f.v * self.rng.uniform(-.4, .4))
+            r = tall * self.rng.uniform(.14, .26)
+            self.gem(Stone.column(p, p + lean * (tall + .3 * length), r, self.rng.choice((5, 6)), tip=r * self.rng.uniform(1., 2.2), phase=self.rng.random()), mat, name, far=False, density=.55, solo=solo)
+
     @staticmethod
     def _skirt(s, rim, sides, fixed, low):
         """Close a sheet below its rim. Edges on the mirror plane stay open."""
@@ -580,14 +604,14 @@ class OzuunKit(Kit):
     def gem(self, stone, mat=None, name="Gem", far=True, density=1., solo=False, **style):
         """Whole stone as one simple part without plates: shards, lenses and light sheets. `solo` draws it once, for parts placed around Y=0."""
         stone = stone if solo else stone.half()
-        s, seen = Shape(), {}
+        s = Shape()
 
-        def index(p):
-            key = tuple(np.round(p, 5))
-            if key not in seen:
-                seen[key] = len(s.verts)
-                s.verts.append(vec(p))
-            return seen[key]
+        def index(p):  # Corners within a tenth of a millimetre are one corner.
+            for j, q in enumerate(s.verts):
+                if np.abs(q - p).max() < 1e-4:
+                    return j
+            s.verts.append(vec(p))
+            return len(s.verts) - 1
         island = 0
         for i, loop in stone.faces.items():
             if stone.tags[i] == OPEN:
@@ -595,8 +619,11 @@ class OzuunKit(Kit):
             f = self.facet_frame(stone, i)
             q = [f.local(p) for p, _ in loop]
             flat = self.unfold(q)
-            s.face([index(p) for p, _ in loop], [flat(p) for p in q], island)
-            island += 1
+            ids = [index(p) for p, _ in loop]
+            keep = [j for j in range(len(ids)) if ids[j] != ids[j - 1]]
+            if len(keep) > 2:
+                s.face([ids[j] for j in keep], [flat(q[j]) for j in keep], island)
+                island += 1
         if solo:
             style["solo"] = True
         return self.add(name, mat or self.crystal, [s, s if far else None], kind="gem", density=density, style=style)
