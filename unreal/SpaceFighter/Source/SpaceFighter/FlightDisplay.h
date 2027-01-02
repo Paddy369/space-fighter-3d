@@ -19,9 +19,20 @@ namespace FlightDisplay
     const FLinearColor Panel(.003f,.011f,.027f);
     const FLinearColor Track(.027f,.062f,.100f);
     const FLinearColor Cyan(.045f,.80f,1.f);
-    const FLinearColor Mint(.055f,1.f,.56f);
-    const FLinearColor Amber(1.f,.56f,.085f);
-    const FLinearColor Coral(1.f,.104f,.064f);
+    // Set for each HUD frame by UseOptions, so do not copy these into static tables.
+    inline FLinearColor Mint(.055f,1.f,.56f);
+    inline FLinearColor Amber(1.f,.56f,.085f);
+    inline FLinearColor Coral(1.f,.104f,.064f);
+    inline float SmallTextScale = 1.f;
+
+    // The safe palette keeps friend and foe apart without relying on red against green.
+    inline void UseOptions(bool bSafeColors, bool bLargeText)
+    {
+        Mint = bSafeColors ? FLinearColor(.12f,.42f,1.f) : FLinearColor(.055f,1.f,.56f);
+        Amber = bSafeColors ? FLinearColor(1.f,.86f,.20f) : FLinearColor(1.f,.56f,.085f);
+        Coral = bSafeColors ? FLinearColor(1.f,.30f,.0f) : FLinearColor(1.f,.104f,.064f);
+        SmallTextScale = bLargeText ? 1.22f : 1.f;
+    }
     const FLinearColor Pink(1.f,.085f,.52f);
     const FLinearColor Ice(.88f,.955f,1.f);
     const FLinearColor Muted(.36f,.51f,.65f);
@@ -269,6 +280,7 @@ namespace FlightDisplay
 
         FSlateFontInfo Font(EFace Face, float Pixels) const
         {
+            if (Pixels < 20.f) Pixels = FMath::Min(Pixels*SmallTextScale,20.f);
             const float Points = FMath::Max(7.f,FMath::RoundToFloat(Pixels * Scale * .75f));
             return FSlateFontInfo(Face == EFace::Display ? TitleFace : Body,Points);
         }

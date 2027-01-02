@@ -541,6 +541,8 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         Player->CurrentHull = Player->MaxHull;
         Player->FirePrimary();
     }
+    if (Frame == 515)
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(true, true);
     static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])

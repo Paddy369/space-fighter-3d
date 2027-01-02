@@ -130,6 +130,7 @@ void USpaceMenuSubsystem::InitDefaults()
 	bMouseAimEnabled = true;
 	bInvertElevation = false;
 	bShowFps = false;
+	bBoostToggle = bLargeText = bSafeColors = false;
 }
 
 void USpaceMenuSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -336,6 +337,7 @@ void USpaceMenuSubsystem::ResetDefaultOptions()
 	bMouseAimEnabled = true;
 	bInvertElevation = false;
 	bShowFps = false;
+	bBoostToggle = bLargeText = bSafeColors = false;
 	FSpaceGameConfig::SelectDifficulty(EGameDifficulty::Easy);
 	if (GEngine)
 	{
@@ -433,6 +435,9 @@ void USpaceMenuSubsystem::SaveSettings()
 	Save->bMouseAimEnabled = bMouseAimEnabled;
 	Save->bInvertElevation = bInvertElevation;
 	Save->bShowFps = bShowFps;
+	Save->bBoostToggle = bBoostToggle;
+	Save->bLargeText = bLargeText;
+	Save->bSafeColors = bSafeColors;
 	Save->Difficulty = static_cast<int32>(FSpaceGameConfig::GetSelectedDifficulty());
 	Save->BindingSchemaVersion = CurrentBindingSchemaVersion;
 
@@ -506,6 +511,9 @@ void USpaceMenuSubsystem::LoadSettings()
 	bMouseAimEnabled = Save->bMouseAimEnabled;
 	bInvertElevation = Save->bInvertElevation;
 	bShowFps = Save->bShowFps;
+	bBoostToggle = Save->bBoostToggle;
+	bLargeText = Save->bLargeText;
+	bSafeColors = Save->bSafeColors;
 	FSpaceGameConfig::SelectDifficulty(static_cast<EGameDifficulty>(
 		FMath::Clamp(Save->Difficulty, 0, static_cast<int32>(EGameDifficulty::Count) - 1)));
 	if (Save->BindingSchemaVersion < CurrentBindingSchemaVersion)
@@ -533,6 +541,9 @@ const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)
 		TEXT("FLASH INTENSITY"),
 		TEXT("VSYNC"),
 		TEXT("FPS COUNTER"),
+		TEXT("BOOST KEY"),
+		TEXT("HUD TEXT"),
+		TEXT("HUD COLORS"),
 	};
 	static_assert(UE_ARRAY_COUNT(Titles) == PauseMenuLayout::OptionCount);
 	return Titles[FMath::Clamp(OptionIndex, 0, PauseMenuLayout::OptionCount - 1)];
@@ -557,6 +568,9 @@ const TCHAR* USpaceMenuSubsystem::GetOptionDescription(int32 OptionIndex)
 		TEXT("Lower this to soften explosion and impact flashes."),
 		TEXT("Matches the display refresh rate to prevent tearing."),
 		TEXT("Shows the frame rate in the top-right corner."),
+		TEXT("Hold the key to boost, or press it once to start and again to stop."),
+		TEXT("Large makes the small labels easier to read."),
+		TEXT("Color-blind safe marks enemies orange and allies blue."),
 	};
 	static_assert(UE_ARRAY_COUNT(Descriptions) == PauseMenuLayout::OptionCount);
 	return Descriptions[FMath::Clamp(OptionIndex, 0, PauseMenuLayout::OptionCount - 1)];
@@ -635,6 +649,12 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 		return TEXT("ON");
 	case EMenuOption::ShowFps:
 		return bShowFps ? TEXT("ON") : TEXT("OFF");
+	case EMenuOption::BoostToggle:
+		return bBoostToggle ? TEXT("TOGGLE") : TEXT("HOLD");
+	case EMenuOption::LargeText:
+		return bLargeText ? TEXT("LARGE") : TEXT("STANDARD");
+	case EMenuOption::SafeColors:
+		return bSafeColors ? TEXT("COLOR-BLIND SAFE") : TEXT("STANDARD");
 	default:
 		return TEXT("—");
 	}
@@ -728,6 +748,15 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 		break;
 	case EMenuOption::ShowFps:
 		bShowFps = !bShowFps;
+		break;
+	case EMenuOption::BoostToggle:
+		bBoostToggle = !bBoostToggle;
+		break;
+	case EMenuOption::LargeText:
+		bLargeText = !bLargeText;
+		break;
+	case EMenuOption::SafeColors:
+		bSafeColors = !bSafeColors;
 		break;
 	default:
 		return;

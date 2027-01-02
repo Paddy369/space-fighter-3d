@@ -269,6 +269,8 @@ private:
     float SalvoPrep = 0.f, CameraRollDeg = 0.f, HullFlash = 0.f;
     int32 LastLift = 0;
     bool bBoostEmpty = false;
+    bool bBoostKeyWasDown = false;
+    bool bBoostLatched = false; // With the boost key set to toggle.
     TWeakObjectPtr<AAIShip> LastLock;
 	TArray<TWeakObjectPtr<AAIShip>> RecentLocks;
 	float LockCycleTimer = 0.f;

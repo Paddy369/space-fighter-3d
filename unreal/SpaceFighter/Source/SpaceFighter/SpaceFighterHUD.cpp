@@ -629,7 +629,7 @@ namespace FlightDisplay
                 D.Title(TEXT(">"), X + Plus.GetCenter().X, Y + Plus.GetCenter().Y, 19, PHot ? Ice : Cyan, EAlign::Center);
             }
 
-            D.Box(X - 600, Y + 252, 1200, 1, Alpha(Muted, .30f));
+            D.Box(X - 600, Y + 262, 1200, 1, Alpha(Muted, .30f));
             const bool ResetHot = FooterReset.IsInside(Mouse);
             D.Box(X + FooterReset.Min.X, Y + FooterReset.Min.Y, FooterReset.GetSize().X, FooterReset.GetSize().Y,
                   Alpha(Amber, ResetHot ? .28f : .14f));
@@ -668,6 +668,8 @@ void ASpaceFighterHUD::DrawHUD()
     if (!BodyFont) BodyFont = FlightDisplay::LoadFace(this,TEXT("BarlowSemiCondensed-SemiBold.ttf"));
     if (!TitleFont) TitleFont = FlightDisplay::LoadFace(this,TEXT("ChakraPetch-Bold.ttf"));
     if (!TitleFont || !BodyFont) return;
+    if (const USpaceMenuSubsystem* Settings = USpaceMenuSubsystem::Get(GetWorld()))
+        FlightDisplay::UseOptions(Settings->UsesSafeColors(), Settings->UsesLargeText());
     FlightDisplay::FDisplay Display(*Canvas,BodyFont,TitleFont);
     AMissionOneDirector* Mission = nullptr;
     if (TActorIterator<AMissionOneDirector> It(GetWorld()); It) Mission = *It;

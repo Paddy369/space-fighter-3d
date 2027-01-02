@@ -316,8 +316,8 @@ namespace FlightDisplay
         const FString CamKey = Menu ? Menu->GetKeyLabel(EFlightAction::ToggleCamera) : TEXT("C");
         const bool Tactical = Pawn.GetCameraStyle() == ECameraStyle::Tactical25D;
         D.Label(FString::Printf(TEXT("%s  /  %s"), *CamKey, Tactical ? TEXT("TACTICAL") : TEXT("CHASE")),
-                CX+88,Y-31,15,Muted);
-        D.Label(TEXT("ESC   MENU"),CX+282,Y-31,15,Muted,EAlign::Right);
+                CX+88,Y-31,15,Muted,EAlign::Left,104);
+        D.Label(TEXT("ESC   MENU"),CX+282,Y-31,15,Muted,EAlign::Right,78);
 
         struct FGauge { const TCHAR* Name; float Amount; float Ratio; FLinearColor Hue; };
         const FGauge Gauges[] = {
@@ -331,7 +331,7 @@ namespace FlightDisplay
             const FGauge& Gauge = Gauges[I];
             const float X = CX + (I<2 ? -281 : 77);
             const float Row = Y+1+(I%2)*28;
-            D.Label(Gauge.Name,X,Row,15,Gauge.Hue);
+            D.Label(Gauge.Name,X,Row,15,Gauge.Hue,EAlign::Left,48);
             D.Meter(X+54,Row-4,106,8,10,Gauge.Ratio,Gauge.Hue,
                     I == 0 ? D.ShieldTrail : I == 1 ? D.HullTrail : 0.f, I == 1 ? Amber : Ice);
             const FString Units = I == 3 && Salvo >= .99f ? TEXT("RDY") :

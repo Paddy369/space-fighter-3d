@@ -38,7 +38,7 @@ enum class EPauseMenuTab : uint8
 	Options
 };
 
-// Options page rows, in display order: eight per column.
+// Options page rows, in display order: ten per column.
 enum class EMenuOption : uint8
 {
 	Difficulty,
@@ -57,6 +57,9 @@ enum class EMenuOption : uint8
 	FlashIntensity,
 	VSync,
 	ShowFps,
+	BoostToggle,
+	LargeText,
+	SafeColors,
 	Count
 };
 
@@ -106,6 +109,15 @@ public:
 	bool bShowFps = false;
 
 	UPROPERTY()
+	bool bBoostToggle = false;
+
+	UPROPERTY()
+	bool bLargeText = false;
+
+	UPROPERTY()
+	bool bSafeColors = false;
+
+	UPROPERTY()
 	int32 Difficulty = 0;
 
 	UPROPERTY()
@@ -136,13 +148,15 @@ namespace PauseMenuLayout
 
 	inline FBox2D OptionRow(int32 Index)
 	{
-		return BindingRow(Index);
+		const float Left = Index < 10 ? -596.f : 16.f;
+		const float Top = -215.f + (Index % 10) * 47.f;
+		return FBox2D({Left, Top}, {Left + 580.f, Top + 42.f});
 	}
 
 	inline FBox2D OptionPart(int32 Index, float Left, float Right)
 	{
 		const FBox2D Row = OptionRow(Index);
-		return FBox2D({Row.Min.X + Left, Row.Min.Y + 7.f}, {Row.Min.X + Right, Row.Max.Y - 7.f});
+		return FBox2D({Row.Min.X + Left, Row.Min.Y + 5.f}, {Row.Min.X + Right, Row.Max.Y - 5.f});
 	}
 
 	inline FBox2D OptionMinus(int32 Index) { return OptionPart(Index, 302.f, 342.f); }
@@ -203,6 +217,10 @@ public:
 	bool IsMouseAimEnabled() const { return bMouseAimEnabled; }
 	bool IsElevationInverted() const { return bInvertElevation; }
 	bool IsFpsCounterEnabled() const { return bShowFps; }
+	bool IsBoostToggled() const { return bBoostToggle; }
+	bool UsesLargeText() const { return bLargeText; }
+	bool UsesSafeColors() const { return bSafeColors; }
+	void SetReadability(bool bLarge, bool bSafe) { bLargeText = bLarge; bSafeColors = bSafe; } // For captures.
 	ECameraStyle GetPreferredCameraStyle() const;
 
 	EPauseMenuTab GetActiveTab() const { return ActiveTab; }
@@ -241,6 +259,9 @@ private:
 	bool bMouseAimEnabled = true;
 	bool bInvertElevation = false;
 	bool bShowFps = false;
+	bool bBoostToggle = false;
+	bool bLargeText = false;
+	bool bSafeColors = false;
 
 	bool bSelfReviewMode = false;
 	EPauseMenuTab ActiveTab = EPauseMenuTab::Main;

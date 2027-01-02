@@ -30,7 +30,6 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 
 - **Reuse projectiles and effects.** Each round and explosion spawns a new actor. Pooling
   would reduce hitches in large battles. Measure first. 50 min.
-- **Accessibility.** Text size, reduced flashes, hold or toggle for boost. 35 min.
 
 ## Decisions
 

@@ -380,7 +380,7 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	Velocity = FVector::ZeroVector;
     VerticalVelocity = LastStrafe = StrafeTapTimer = BoostKick = SalvoPrep = CameraRollDeg = HullFlash = 0.f;
     LastLift = 0;
-    bBoostEmpty = false;
+    bBoostEmpty = bBoostLatched = false;
 	VisualBankDeg = 0.f;
 	VisualPitchDeg = 0.f;
 	CameraBoom->TargetOffset = FVector::ZeroVector;
@@ -1537,7 +1537,13 @@ void AFighterPawn::Tick(float DeltaTime)
 	VisualBankDeg = FMath::FInterpTo(VisualBankDeg, TargetBank, Dt, 8.f);
 	if (!IsFlipping()) HullMesh->SetRelativeRotation(FRotator(VisualPitchDeg, 0.f, VisualBankDeg));
 
-	const bool bWantsBoost = ActionDown(EFlightAction::Boost, EKeys::LeftShift, EKeys::RightShift);
+	const bool bBoostKey = ActionDown(EFlightAction::Boost, EKeys::LeftShift, EKeys::RightShift);
+	if (bBoostKey && !bBoostKeyWasDown) bBoostLatched = !bBoostLatched;
+	bBoostKeyWasDown = bBoostKey;
+	const USpaceMenuSubsystem* Settings = USpaceMenuSubsystem::Get(GetWorld());
+	const bool bToggle = Settings && Settings->IsBoostToggled();
+	if (!bToggle || CurrentBoost <= 2.f) bBoostLatched = false; // An empty tank ends a toggled boost.
+	const bool bWantsBoost = bToggle ? bBoostLatched : bBoostKey;
 	if (!bWantsBoost || CurrentBoost >= MaxBoost*.2f) bBoostEmpty = false;
     if (bWantsBoost && !bBoostEmpty && CurrentBoost <= 2.f)
     {

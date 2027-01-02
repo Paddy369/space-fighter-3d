@@ -153,6 +153,7 @@ AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
 - **M** open or close mission selection, including from pause and results
 - **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Left / Right** to change difficulty, **Enter** to launch
 - **Esc / P** pause and open the in-game menu (Resume, Restart/Reset, Select Mission, Key Bindings, Options, Quit)
+- The Options page also has a toggled boost key, larger HUD text, color-blind safe markers, flash strength and camera shake
 - **Space / Enter** skip intro cutscene or advance on victory, **R** retry on results screen
 
 A gamepad works at any time and the labels switch with it. The left stick thrusts and slides, the
