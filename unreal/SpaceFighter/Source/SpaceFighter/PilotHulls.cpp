@@ -1,5 +1,6 @@
 #include "PilotHulls.h"
 
+#include "SafeSave.h"
 #include "FleetCheckpoint.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionMenu.h"
@@ -16,7 +17,7 @@ UCampaignRecord* AMissionOneDirector::LoadRecord()
     if (CampaignRecord) return CampaignRecord;
     const FString Slot = FleetSlotPrefix + TEXT("Record");
     const bool bUseSave = !bSelfReviewMode || ReviewSuite == TEXT("flight");
-    if (bUseSave && UGameplayStatics::DoesSaveGameExist(Slot, 0)) CampaignRecord = Cast<UCampaignRecord>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+    if (bUseSave && SafeSave::Exists(Slot)) CampaignRecord = Cast<UCampaignRecord>(SafeSave::Read(Slot));
     if (!CampaignRecord) CampaignRecord = NewObject<UCampaignRecord>(this);
     return CampaignRecord;
 }
@@ -24,7 +25,7 @@ UCampaignRecord* AMissionOneDirector::LoadRecord()
 void AMissionOneDirector::SaveRecord()
 {
     if (bSelfReviewMode && ReviewSuite != TEXT("flight")) return;
-    if (!UGameplayStatics::SaveGameToSlot(LoadRecord(), FleetSlotPrefix + TEXT("Record"), 0))
+    if (!SafeSave::Write(LoadRecord(), FleetSlotPrefix + TEXT("Record")))
         UE_LOG(LogTemp, Warning, TEXT("Could not save the mission grades."));
 }
 

@@ -16,6 +16,8 @@
 #include "PilotRefits.h"
 #include "Gamepad.h"
 #include "Hazards.h"
+#include "SafeSave.h"
+#include "FleetCheckpoint.h"
 #include "Camera/CameraComponent.h"
 #include "GameConfig.h"
 #include "SpacePowerup.h"
@@ -49,6 +51,25 @@ const TCHAR* AMissionOneDirector::CheckParts()
     }
     if (Haven->WeaponSockets.Num() || Haven->BaySockets.Num() || Haven->bDestroyed) return TEXT("broken parts still work");
     Haven->Destroy();
+
+    // A damaged save falls back to its copy, and two damaged files read as no save.
+    {
+        const FString Slot = FleetSlotPrefix + TEXT("Damage");
+        UCampaignRecord* Saved = NewObject<UCampaignRecord>();
+        Saved->Hull = TEXT("mite");
+        TArray<uint8> Broken;
+        if (!SafeSave::Write(Saved, Slot) || !UGameplayStatics::LoadDataFromSlot(Broken, Slot, 0)) return TEXT("a save could not be written");
+        Broken.Last() ^= 0xFF;
+        UGameplayStatics::SaveDataToSlot(Broken, Slot, 0);
+        const UCampaignRecord* Back = SafeSave::Read<UCampaignRecord>(Slot);
+        if (!Back || Back->Hull != TEXT("mite")) return TEXT("a damaged save did not fall back to its copy");
+        Broken.SetNum(6);
+        UGameplayStatics::SaveDataToSlot(Broken, Slot + TEXT("_Copy"), 0);
+        if (SafeSave::Read(Slot)) return TEXT("a damaged save was accepted");
+        // A save from before the checksum.
+        UGameplayStatics::SaveGameToSlot(Saved, Slot, 0);
+        if (!SafeSave::Read<UCampaignRecord>(Slot)) return TEXT("an older save was not read");
+    }
 
     // A shot mine hurts the Terrans beside it, and a storm empties the shields of both sides.
     const FVector Site(0, -360000, 0);

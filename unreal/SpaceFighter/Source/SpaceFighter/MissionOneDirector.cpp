@@ -1,4 +1,5 @@
 #include "MissionOneDirector.h"
+#include "SafeSave.h"
 #include "GameConfig.h"
 #include "GameMenu.h"
 #include "Gamepad.h"
@@ -410,7 +411,7 @@ void AMissionOneDirector::WriteCheckpoint(int32 Mission)
 	Save->Hulls = Checkpoints.FindRef(Mission);
 	Save->Refits = Refits.FindRef(Mission);
 	const FString Slot = FleetSlotPrefix + FString::FromInt(Mission);
-	if (!UGameplayStatics::SaveGameToSlot(Save, Slot, 0))
+	if (!SafeSave::Write(Save, Slot))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Could not write %s. Fleet retained for this session."), *Slot);
 	}
@@ -424,9 +425,9 @@ void AMissionOneDirector::RestoreFleet()
 	if ((!bSelfReviewMode || ReviewSuite == TEXT("flight")) && !Checkpoints.Contains(CurrentMission))
 	{
 		const FString Slot = FleetSlotPrefix + FString::FromInt(CurrentMission);
-		if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+		if (SafeSave::Exists(Slot))
 		{
-			if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0)))
+			if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(SafeSave::Read(Slot)))
 			{
 				Checkpoints.Add(CurrentMission, Save->Hulls);
 				Refits.Add(CurrentMission, Save->Refits);

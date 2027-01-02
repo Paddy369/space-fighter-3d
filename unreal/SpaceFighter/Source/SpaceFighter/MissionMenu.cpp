@@ -1,5 +1,6 @@
 #include "MissionMenu.h"
 
+#include "SafeSave.h"
 #include "FighterPawn.h"
 #include "FleetCheckpoint.h"
 #include "GameFramework/PlayerController.h"
@@ -42,9 +43,9 @@ void AMissionOneDirector::OpenMissionMenu()
         if (!Found)
         {
             const FString Slot = FleetSlotPrefix + FString::FromInt(I);
-            if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+            if (SafeSave::Exists(Slot))
             {
-                if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0)))
+                if (UFleetCheckpoint* Save = Cast<UFleetCheckpoint>(SafeSave::Read(Slot)))
                 {
                     Loaded = Save->Hulls;
                     Found = &Loaded;

@@ -1,6 +1,7 @@
 // The Long Night: an endless simulation. Each wave has a larger budget to buy Terran ships with.
 #include "MissionOneDirector.h"
 
+#include "SafeSave.h"
 #include "AIShip.h"
 #include "BattleAudio.h"
 #include "FighterPawn.h"
@@ -143,7 +144,7 @@ const UEndlessRecord* AMissionOneDirector::GetEndlessRecord()
 {
     if (EndlessRecord) return EndlessRecord;
     const FString Slot = FleetSlotPrefix + TEXT("Endless");
-    if (UGameplayStatics::DoesSaveGameExist(Slot, 0)) EndlessRecord = Cast<UEndlessRecord>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+    if (SafeSave::Exists(Slot)) EndlessRecord = Cast<UEndlessRecord>(SafeSave::Read(Slot));
     if (!EndlessRecord) EndlessRecord = NewObject<UEndlessRecord>(this);
     return EndlessRecord;
 }
@@ -163,7 +164,7 @@ void AMissionOneDirector::EndEndless()
     if (Runs.Num() > UEndlessRecord::Kept) Runs.SetNum(UEndlessRecord::Kept);
     EndlessPlace = Place < UEndlessRecord::Kept ? Place : INDEX_NONE;
     if ((!bSelfReviewMode || ReviewSuite == TEXT("flight")) &&
-        !UGameplayStatics::SaveGameToSlot(EndlessRecord, FleetSlotPrefix + TEXT("Endless"), 0))
+        !SafeSave::Write(EndlessRecord, FleetSlotPrefix + TEXT("Endless")))
         UE_LOG(LogTemp, Warning, TEXT("Could not save the endless score table."));
     EnterEndPhase(EMissionPhase::Defeat, FString::Printf(TEXT("THE LONG NIGHT  —  WAVE %d"), EndlessWave),
         EndlessPlace == 0 ? FString(TEXT("A new best run.")) : EndlessPlace > 0 ?

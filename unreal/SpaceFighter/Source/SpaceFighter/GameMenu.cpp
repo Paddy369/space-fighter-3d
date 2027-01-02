@@ -1,4 +1,5 @@
 #include "GameMenu.h"
+#include "SafeSave.h"
 #include "Gamepad.h"
 #include "BattleAudio.h"
 
@@ -435,16 +436,16 @@ void USpaceMenuSubsystem::SaveSettings()
 	Save->Difficulty = static_cast<int32>(FSpaceGameConfig::GetSelectedDifficulty());
 	Save->BindingSchemaVersion = CurrentBindingSchemaVersion;
 
-	UGameplayStatics::SaveGameToSlot(Save, SettingsSlotName, 0);
+	SafeSave::Write(Save, SettingsSlotName);
 }
 
 void USpaceMenuSubsystem::LoadSettings()
 {
 	GConfig->GetFloat(TEXT("Audio"), TEXT("MusicVolume"), MusicVolume, AudioSettingsPath());
 	MusicVolume = FMath::Clamp(MusicVolume, 0.f, 1.f);
-	if (!UGameplayStatics::DoesSaveGameExist(SettingsSlotName, 0)) return;
+	if (!SafeSave::Exists(SettingsSlotName)) return;
 	const USpaceSettingsSave* Save = Cast<USpaceSettingsSave>(
-		UGameplayStatics::LoadGameFromSlot(SettingsSlotName, 0));
+		SafeSave::Read(SettingsSlotName));
 	if (!Save) return;
 
 	for (int32 I = 0; I < PrimaryKeys.Num(); ++I)
