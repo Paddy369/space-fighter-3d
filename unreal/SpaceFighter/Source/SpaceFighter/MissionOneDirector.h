@@ -361,7 +361,9 @@ private:
 	// Mission 17 (SafePassage.cpp)
 	static constexpr int32 SafePassage = 17;
 	void SetupSafePassage();
-	static constexpr int32 Garden = 19, Hollow = 20; // FirstContact.cpp, up to the last mission.
+	// FirstContact.cpp, up to the last mission. Visual C++ wants each constant on its own in an exported class.
+	static constexpr int32 Garden = 19;
+	static constexpr int32 Hollow = 20;
 	void SetupFirstContact();
 	void LoadFleetHulls(bool bEveryone);
 	void UpdateFirstContact(float Dt);
