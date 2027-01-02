@@ -4,6 +4,7 @@
 #include "GameMenu.h"
 #include "Gamepad.h"
 #include "Hazards.h"
+#include "SolidRocks.h"
 #include "MissionMenu.h"
 #include "PilotHulls.h"
 #include "PilotRefits.h"
@@ -16,6 +17,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
@@ -337,6 +339,13 @@ void AMissionOneDirector::UpdateTrickleSpawner(float Dt)
 void AMissionOneDirector::BeginPlay()
 {
 	Super::BeginPlay();
+	// A hull costs up to 30 ms when its class first appears, so load them all before the battle.
+	for (const FShipSpec& Ship : FShipCatalog::GetAll())
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Ship.MeshPath))
+		{
+			Mesh->GetBoundingBox(); // Wait until it is ready.
+			FleetHulls.Add(Mesh);
+		}
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	CutsceneCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FVector(0, 0, 26000), FRotator(-80.f, 0.f, 0.f), Params);
@@ -515,6 +524,12 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	Ship->HomeLocation = BaseLocation;
 	Ship->JumpPointLocation = JumpPointLocation;
 	Ship->ConfigureShip(Key, Faction, Callsign);
+	if (!bCutscene && !bFromBay)
+	{
+		const FVector Spot = SolidRocks::FindClear(GetWorld(), Ship->GetActorLocation(), Ship->GetHullHalfExtents().X + 1500.);
+		if (!Spot.Equals(Ship->GetActorLocation(), 1.)) UE_LOG(LogTemp, Display, TEXT("%s moved %.0f cm off a rock at %s"), *Key.ToString(), FVector::Dist(Spot, Ship->GetActorLocation()), *Ship->GetActorLocation().ToCompactString());
+		Ship->SetActorLocation(Spot);
+	}
 	const bool bStoryboard = bSelfReviewMode && ReviewSuite != TEXT("flight");
 	if (!bCutscene && !bFromBay && !Ship->IsStationary())
     {
@@ -555,7 +570,7 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	}
 	else if (CurrentMission > 3 && !Ship->IsStationary() && Phase != EMissionPhase::IntroCutscene)
 	{
-		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Location, FShipCatalog::FactionAccent(Faction));
+		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Faction));
 	}
 	if (!bCutscene && Phase == EMissionPhase::IntroCutscene)
 	{
@@ -2521,6 +2536,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 	WaveTime += Dt;
 	MissionElapsedSec += Dt;
 	UpdateAce();
+	UpdateElites(Dt);
 	UpdateBonusGoal(Dt);
 	UpdateBossAttacks(Dt);
 
@@ -2953,6 +2969,7 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 			Score += FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 0.5f);
 		}
 		if (Ship->bIsTransport) TransportsDestroyed++;
+		if (bPlayerCredit && Ship->Elite != EElite::None) RewardElite(*Ship);
 		TryDropPowerup(Ship);
 	}
 	else

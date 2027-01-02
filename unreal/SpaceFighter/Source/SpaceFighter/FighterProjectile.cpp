@@ -133,6 +133,7 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
 	for (const EShipFaction Side : Factions::All)
 		if (Side != InFaction) Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Side), ECR_Block);
+	Collision->SetCollisionResponseToChannel(FlightCombat::RockChannel(), ECR_Block);
 	if (bPlayerOwned)
 	{
 		Collision->SetCollisionObjectType(FlightCombat::PlayerRoundChannel());
@@ -255,6 +256,7 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	FCollisionObjectQueryParams Objects;
 	for (const EShipFaction Side : Factions::All)
 		if (Side != SourceFaction) Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(Side));
+	Objects.AddObjectTypesToQuery(FlightCombat::RockChannel());
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(TwinBeam), false, Shooter);
 	GetWorld()->SweepSingleByObjectType(Hit, Tip, BeamEnd, FQuat::Identity, Objects,
 	                                    FCollisionShape::MakeSphere(75.f), Query);

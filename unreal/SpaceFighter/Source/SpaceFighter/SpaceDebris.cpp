@@ -1,5 +1,6 @@
 #include "SpaceEnvironment.h"
 
+#include "Async/ParallelFor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -7,49 +8,57 @@
 #include "Kismet/GameplayStatics.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "RockShape.h"
+
+FVector FRockShape::Surface(const FVector& P) const
+{
+    const FVector N = P.GetSafeNormal();
+    const double R = FVector::Dist(N, Pit) * 2.45;
+    const double Bowl = -.19 * FMath::Max(0., 1.-R*R) + .065 * FMath::Exp(-55.*FMath::Square(R-1.));
+    const double Fine = Grit > 0.f ? Grit*(.045*FMath::PerlinNoise3D(N*9.+Seed) + .012*FMath::PerlinNoise3D(N*17.+Seed)) : 0.;
+    const double Shape = .42 * FMath::PerlinNoise3D(N*1.35+Seed)
+                       + .18 * FMath::PerlinNoise3D(N*3.7+Seed)
+                       + .065 * FMath::PerlinNoise3D(N*8.3+Seed);
+    return N * (1. + Shape + Fine + Bowl);
+}
+
+// Appends to one shared mesh, so a cluster of rocks costs a single draw call.
+void FRockShape::Append(TArray<FVector>& Vertices, TArray<FVector>& Normals, TArray<int32>& Indices,
+                        int32 Steps, const FVector& Offset, const FVector& Scale) const
+{
+    const FVector InvScale(1. / FMath::Max(1., Scale.X), 1. / FMath::Max(1., Scale.Y), 1. / FMath::Max(1., Scale.Z));
+    for (const FVector& Face : {FVector::UpVector, FVector::DownVector, FVector::RightVector,
+                                FVector::LeftVector, FVector::ForwardVector, FVector::BackwardVector})
+    {
+        FVector U, V;
+        Face.FindBestAxisVectors(U,V);
+        V = FVector::CrossProduct(Face,U);
+        const int32 First = Vertices.AddUninitialized((Steps+1)*(Steps+1));
+        Normals.AddUninitialized((Steps+1)*(Steps+1));
+        const double Reach = FMath::Min(.04, 1./Steps);
+        ParallelFor(Steps+1, [&](int32 J)
+        {
+            for (int32 I=0; I<=Steps; ++I)
+            {
+                const FVector P = Face + U*(2.*I/Steps-1.) + V*(2.*J/Steps-1.);
+                const FVector DU = Surface(P+Reach*U) - Surface(P-Reach*U);
+                const FVector DV = Surface(P+Reach*V) - Surface(P-Reach*V);
+                const int32 A = First + J*(Steps+1) + I;
+                Normals[A] = (FVector::CrossProduct(DU,DV) * InvScale).GetSafeNormal();
+                Vertices[A] = Surface(P) * Scale + Offset;
+            }
+        }, Steps < 20);
+        for (int32 J=0; J<Steps; ++J)
+            for (int32 I=0; I<Steps; ++I)
+            {
+                const int32 A = First + J*(Steps+1) + I, B = A + Steps + 1;
+                Indices.Append({A,B,A+1, A+1,B,B+1});
+            }
+    }
+}
 
 namespace
 {
-    // Append one carved asteroid into a shared cluster mesh (reduces 100 draw calls to 20).
-    void AppendRock(TArray<FVector>& Vertices, TArray<FVector>& Normals, TArray<int32>& Indices,
-                    FRandomStream& Random, int32 Steps, const FVector& Offset, const FVector& Scale)
-    {
-        const FVector Seed = Random.VRand() * 157.;
-        const FVector Pit = Random.VRand();
-        auto Surface = [&](FVector P)
-        {
-            const FVector N = P.GetSafeNormal();
-            const double R = FVector::Dist(N, Pit) * 2.45;
-            const double Bowl = -.19 * FMath::Max(0., 1.-R*R) + .065 * FMath::Exp(-55.*FMath::Square(R-1.));
-            const double Shape = .42 * FMath::PerlinNoise3D(N*1.35+Seed)
-                               + .18 * FMath::PerlinNoise3D(N*3.7+Seed)
-                               + .065 * FMath::PerlinNoise3D(N*8.3+Seed);
-            return N * (1. + Shape + Bowl);
-        };
-        const FVector InvScale(1. / FMath::Max(1., Scale.X), 1. / FMath::Max(1., Scale.Y), 1. / FMath::Max(1., Scale.Z));
-        for (const FVector& Face : {FVector::UpVector, FVector::DownVector, FVector::RightVector,
-                                    FVector::LeftVector, FVector::ForwardVector, FVector::BackwardVector})
-        {
-            FVector U, V;
-            Face.FindBestAxisVectors(U,V);
-            V = FVector::CrossProduct(Face,U);
-            for (int32 J=0; J<=Steps; ++J)
-            {
-                for (int32 I=0; I<=Steps; ++I)
-                {
-                    const FVector P = Face + U*(2.*I/Steps-1.) + V*(2.*J/Steps-1.);
-                    const FVector DU = Surface(P+.04*U) - Surface(P-.04*U);
-                    const FVector DV = Surface(P+.04*V) - Surface(P-.04*V);
-                    Normals.Add((FVector::CrossProduct(DU,DV) * InvScale).GetSafeNormal());
-                    const int32 A = Vertices.Add(Surface(P) * Scale + Offset);
-                    if (I == Steps || J == Steps) continue;
-                    const int32 B = A + Steps + 1;
-                    Indices.Append({A,B,A+1, A+1,B,B+1});
-                }
-            }
-        }
-    }
-
     // Tile around the viewer without dragging the field along with the camera.
     double Wrap(double X, double Width)
     {
@@ -91,7 +100,7 @@ void ASpaceEnvironment::BuildDebris()
             const FVector Scale = FVector(1.,Random.FRandRange(.56,.92),Random.FRandRange(.55,.88)) * Radius;
             const FVector Offset = J == 0 ? FVector::ZeroVector :
                 FVector(Random.FRandRange(-2200,2200), (J%2 ? 1 : -1)*(Size+J*1050), Random.FRandRange(-1200,1200));
-            AppendRock(Vertices, Normals, Indices, Random, J == 0 ? 11 : 4, Offset, Scale);
+            FRockShape(Random).Append(Vertices, Normals, Indices, J == 0 ? 11 : 4, Offset, Scale);
         }
         Cluster->CreateMeshSection(0,Vertices,Indices,Normals,{},TArray<FColor>(),{},false);
         Cluster->RegisterComponent();

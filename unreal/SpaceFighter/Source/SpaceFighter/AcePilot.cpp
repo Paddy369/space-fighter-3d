@@ -66,8 +66,8 @@ void AAIShip::SteerAce(AActor* Target, float Dt, FVector& Heading, float& Speed,
     {
         FireAt(Target);
         AttackTime += 1.f; // Shots in this burst.
-        const bool bEnd = AttackTime >= (AceBurst % 3 == 2 ? 2.f : 4.f);
-        FireCooldown = bEnd ? 1.15f : .12f;
+        const bool bEnd = AttackTime >= (!bAce || AceBurst % 3 == 2 ? 2.f : 4.f);
+        FireCooldown = !bEnd ? .12f : bAce ? 1.15f : NextFireDelay(.8f, 1.1f);
         if (bEnd) { AttackTime = 0.f; ++AceBurst; }
     }
 }

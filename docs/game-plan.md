@@ -76,6 +76,5 @@ Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.in
 - Independent timers and turrets for each weapon mount, then a durability pass.
 - Station mounts and hangar bays that can be destroyed one by one.
 - Planets that can be damaged or defended.
-- Meteors that collide with ships and shots. The current rocks are scenery.
 - Scripted waypoints for Missions 7–10.
 - A saved high-score table and optional debug commands.

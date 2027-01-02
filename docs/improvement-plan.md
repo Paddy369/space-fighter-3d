@@ -8,12 +8,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 | --- | --- | --- |
 | F1. Two alien factions | The combat code handles four hostile sides, but only two have ships. | Add the Syrrith (green) and the Ozuun (violet) with ten ships each: catalogue numbers, parts, archive entries, custom battle fleets, voices and missions of their own. |
 
-## Gameplay
-
-| Item | Finding | Change |
-| --- | --- | --- |
-| G2. Solid asteroids | There is no cover against fire. | Rocks at flight height that stop ships and shots. AI ships steer around them. |
-
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M18 on the three harder levels. The loss was M18 on the third level. Almost all damage
 to it on the hardest level came from Twinboom lasers.
@@ -28,11 +22,6 @@ RTX 3090 has not been measured.
 
 **Change.** Record GPU and CPU frame times for M11, M12 and M18 at 1440p and 100% scale. Then run
 the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Windows package.
-
-### Supporting work
-
-- **Reuse projectiles and effects.** Each round and explosion spawns a new actor. Pooling
-  would reduce hitches in large battles. Measure first. 50 min.
 
 ## Decisions
 

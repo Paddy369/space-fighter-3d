@@ -382,7 +382,7 @@ void AAIShip::PushAttack(const FVector& To, float Dist, float Hold, float Dt, FV
 void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe)
 {
     using Role = EAITacticalRole;
-    if (bAce && Target) return SteerAce(Target, Dt, Heading, Speed, Strafe);
+    if ((bAce || Elite == EElite::Duelist) && Target) return SteerAce(Target, Dt, Heading, Speed, Strafe);
     if (Spec.Role == Role::LaserKiter) return SteerTwin(Target, Dt, Heading, Speed, Strafe);
     const FVector Here = GetActorLocation();
     if (Order == ECarrierOrder::EscortCarrier && ParentCarrier.IsValid())

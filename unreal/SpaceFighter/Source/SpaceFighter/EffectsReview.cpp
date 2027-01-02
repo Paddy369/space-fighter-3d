@@ -13,6 +13,7 @@
 #include "CustomBattle.h"
 #include "FleetCheckpoint.h"
 #include "Hazards.h"
+#include "SolidRocks.h"
 #include "BattleVFX.h"
 #include "MissionMenu.h"
 
@@ -325,8 +326,8 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
     static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png"),
         TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png"),
         TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png"),
-        TEXT("13_ares_circle.png"), TEXT("14_ares_shot.png")};
-    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510, 564, 603};
+        TEXT("13_ares_circle.png"), TEXT("14_ares_shot.png"), TEXT("15_rocks.png"), TEXT("16_rocks_chase.png"), TEXT("17_rock_break.png"), TEXT("18_elites.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510, 564, 603, 680, 730, 748, 830};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -391,6 +392,36 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
         ClearAllShips();
         BossOutpost = SpawnFleetShip(TEXT("bastion"), EShipFaction::Terran, FVector(-4500, 2500, 0), FRotator(0, 200, 0), false, false, TEXT("TFS Sovereign"));
     }
+    if (Frame == 616) // The real field of a mission, with a duel across it.
+    {
+        ClearAllShips();
+        BossMove = EBossMove::None;
+        SolidRocks::Spawn(*GetWorld(), 8);
+        Player->ResetFlightState(FTransform(FVector(-12000, 3000, 0)));
+        for (const bool bFriend : {true, false})
+            if (AAIShip* Ship = SpawnFleetShip(bFriend ? TEXT("sickle") : TEXT("halberd"), bFriend ? EShipFaction::Katuri : EShipFaction::Terran,
+                FVector(bFriend ? -14000 : 9500, bFriend ? 9500 : 10500, 0), FRotator(0, bFriend ? 0 : 180, 0), false)) Ship->SetActorTickEnabled(true);
+    }
+    if (Frame == 684) Player->ToggleCameraStyle();
+    if (Frame > 616 && Frame % 5 == 0) Player->FirePrimary();
+    if (Frame == 760)
+    {
+        ClearAllShips();
+        Player->ToggleCameraStyle();
+        Player->ResetFlightState(FTransform(FVector(-12000, 0, 0)));
+        const TCHAR* Keys[] = {TEXT("bulwark"), TEXT("corsair"), TEXT("anvil"), TEXT("anvil"), TEXT("dart")};
+        const FVector Places[] = {{1500, 0, 0}, {-4500, -6500, 0}, {-1500, 5000, 0}, {3500, -5500, 0}, {4500, 5500, 0}};
+        for (int32 I = 0; I < 5; ++I)
+        {
+            AAIShip* Ship = SpawnFleetShip(Keys[I], EShipFaction::Terran, Places[I], FRotator(0, 180, 0), false);
+            Ship->bEliteAsked = true;
+            if (I < 2) Ship->MakeElite(I ? EElite::Duelist : EElite::Warden);
+        }
+    }
+    if (Frame > 760) UpdateElites(Dt);
+    if (Frame == 734)
+        for (TActorIterator<ASolidRock> It(GetWorld()); It; ++It)
+            if (It->IsBreakable()) UGameplayStatics::ApplyDamage(*It, 1000.f, nullptr, this, nullptr);
     if (Frame > 402 && BossOutpost.IsValid())
     {
         BossOutpost->CurrentHull = BossOutpost->MaxHull * (Frame < 470 ? .6f : .2f);
@@ -413,7 +444,7 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
         CurrentMission = 9;
         BossMove = EBossMove::None;
     }
-    if (Frame > 512) UpdateAres(Dt);
+    if (Frame > 512 && Frame < 616) UpdateAres(Dt);
     if (Frame == 566) Player->ResetFlightState(FTransform(FVector(-16500, 1000, 0)));
     if (Frame == Frames[ReviewStep])
     {

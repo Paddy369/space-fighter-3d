@@ -121,6 +121,7 @@ void AFighterPawn::ApplyCameraStyle()
 
 	if (CameraStyle == ECameraStyle::Tactical25D)
 	{
+		CameraBoom->bDoCollisionTest = false;
 		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = false;
 		CameraBoom->bEnableCameraLag = false;
@@ -134,6 +135,8 @@ void AFighterPawn::ApplyCameraStyle()
 	}
 	else
 	{
+		CameraBoom->bDoCollisionTest = true; // Rocks push it in, ships do not.
+		CameraBoom->ProbeSize = 350.f;
 		CameraBoom->bInheritPitch = false;
 		CameraBoom->bInheritYaw = true;
 		CameraBoom->bEnableCameraLag = true;

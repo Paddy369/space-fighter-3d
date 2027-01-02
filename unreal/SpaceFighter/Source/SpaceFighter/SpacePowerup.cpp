@@ -13,6 +13,7 @@
 #include "Materials/MaterialInterface.h"
 #include "MissionOneDirector.h"
 #include "BattleAudio.h"
+#include "SolidRocks.h"
 #include "SpaceEffectActor.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -153,6 +154,7 @@ void ASpacePowerup::Tick(float DeltaTime)
 			Dist2DToPlayer = FVector::Dist2D(Loc, PlayerLoc);
 		}
 	}
+	Loc = SolidRocks::FindClear(GetWorld(), Loc, 700.); // Never out of reach inside a rock.
 	SetActorLocation(Loc);
 
 	const bool bVisible = (Age < MaxLifetime - 4.f) || (FMath::Fmod(Age, 0.24f) < 0.14f);

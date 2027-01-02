@@ -6,6 +6,7 @@
 #include "AIShip.generated.h"
 
 class UStaticMeshComponent;
+class ASolidRock;
 enum class ETwinboomState : uint8 { Positioning, Charging, Sweeping, PeelOffCool };
 enum class ECarrierOrder : uint8 { Free, EscortCarrier, StrikeWing };
 
@@ -33,6 +34,8 @@ struct FShipPart
     FVector Local;
     float Health = 1.f;
 };
+
+enum class EElite : uint8 { None, Warden, Duelist }; // See Elites.cpp.
 
 UCLASS()
 class SPACEFIGHTER_API AAIShip : public AActor
@@ -92,6 +95,12 @@ public:
 	bool bAceFlees = false;  // Breaks off when beaten instead of dying.
 	void DrainShield(float Amount) { CurrentShield = FMath::Max(0.f, CurrentShield - Amount); TimeSinceHit = FMath::Min(TimeSinceHit, 1.f); }
 	void MakeAce(float Hull, float Shield, bool bFlees);
+	EElite Elite = EElite::None;
+	bool bEliteAsked = false;
+	float ShelterTime = 0.f; // Covered by a Warden while positive.
+	TWeakObjectPtr<AAIShip> Shelter;
+	void MakeElite(EElite Kind);
+	const TCHAR* EliteName() const;
 	bool bClearToJump = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
@@ -143,6 +152,7 @@ public:
 	void MakeCarrierCraft();
 	// Scripted durability. Hostile ships still scale with the difficulty.
 	void SetDurability(float Hull, float Shield);
+	double BounceOff(const FVector& Out, double Depth); // Leaves a rock and returns the impact speed.
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
 	bool WasCreditedToPlayer(float WorldTime) const;
@@ -177,6 +187,11 @@ private:
     float HoldDistance(const AActor* Other) const;
     bool KeepsStandoff() const;
     void HoldStandoff(const AActor* Other, FVector& Course) const;
+    void AvoidRocks(FVector& Heading, float Speed, float Dt); // These four are in SolidRocks.cpp.
+    void HoldOffRocks();
+    double RockGirth() const;
+    bool ClearsRock(const ASolidRock& Rock) const;
+    float AvoidSide = 1.f, AvoidTime = 0.f;
     static float RingBearing(float Dist, float Ring);
     FVector LeadPursuit(const AActor* Target, float Seconds) const;
     float BreakTime = 0.f;

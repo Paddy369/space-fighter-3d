@@ -108,6 +108,8 @@ the fast, fragile **Mite**, six unlock the slow, heavy **Talon**. Press `H` ther
 
 Some sectors are dangerous by themselves. Mines go off when you come close or when they are shot,
 and hurt every ship around them. Ion storms take the shields of everyone inside. Use both against the Terrans.
+Large rocks give cover. They stop shots and beams from both sides and hurt ships that touch them, but
+you can fly over or under them. Medium rocks break under fire, and sometimes leave a pickup when you break them.
 
 **Service Record** in the pause menu keeps your kills, duels and flight time, and shows 15 medals. New
 medals appear on the debrief.
@@ -117,6 +119,10 @@ three times. Replaying a mission restores the refits you first took into it.
 
 A Terran ace, Lieutenant Rook, hunts you in missions 5, 8, 11, 14 and 18. He fires violet
 bursts, rolls out of your aim and comes back stronger.
+
+From mission 6 on, some Terran ships are elites, marked in gold. A **Warden** protects the ships tied to it
+by gold lines until you break its shield, so use the ion bolt on it first. A **Duelist** hunts you and rolls
+away when hit. Each elite you shoot down pays extra and drops a pickup.
 
 Nearby wings take orders: **1** attack my target, **2** cover me, **3** form up, **4** fight
 freely. The panel beside the weapons shows how many ships will answer.

@@ -65,6 +65,12 @@ namespace FlightCombat
         return ECC_GameTraceChannel4;
     }
 
+    // Solid asteroids are the only static objects that stop rounds.
+    inline ECollisionChannel RockChannel()
+    {
+        return ECC_WorldStatic;
+    }
+
     // Configure symmetric hull-vs-round collision responses matching RS2 C1/C2 exclusions.
     // Hull-vs-hull physical blocking is ignored so UCX bounding proxies never block flying
     // closely over or under a ship; true 3D hull contact is checked with HullsOverlap3D.
@@ -72,6 +78,7 @@ namespace FlightCombat
     {
         if (!Hull) return;
         Hull->SetCollisionObjectType(HullChannel(Faction));
+        Hull->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); // Only rocks push the chase camera in.
         for (const EShipFaction Side : Factions::All) Hull->SetCollisionResponseToChannel(HullChannel(Side), ECR_Ignore);
         Hull->SetCollisionResponseToChannel(PlayerRoundChannel(), Factions::IsFoe(Faction) ? ECR_Block : ECR_Ignore);
         Hull->SetCollisionResponseToChannel(HostileRoundChannel(), ECR_Block); // A round ignores the hulls of its own side.

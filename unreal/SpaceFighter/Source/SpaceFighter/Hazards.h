@@ -61,7 +61,7 @@ private:
 
 namespace Hazards
 {
-    // Mines and storms of a mission, kept clear of the pilot's starting point.
+    // Mines, storms and solid rocks of a mission, kept clear of the pilot's starting point.
     void Spawn(UWorld& World, int32 Mission, const FVector& Pilot);
     void Clear(UWorld& World);
     bool InStorm(const UWorld* World, const FVector& Point);

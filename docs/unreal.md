@@ -69,6 +69,14 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `SafeSave.h/.cpp` — every save has a checksum and a second copy, `<slot>_Copy`, read when the main file is damaged.
 - `Hazards.h/.cpp` — mines and ion storms. The `MineFields` and `Storms` tables place them per mission.
   Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.
+- `SolidRocks.h/.cpp` — large solid rocks at flight height, placed by the `Sites` table. They block rounds, beams
+  and lines of fire on `FlightCombat::RockChannel()`, and every AI ship steers round them in `AvoidRocks`. A ship
+  that would appear inside one is moved aside and logged (`moved ... off a rock`), so check that log after moving
+  a site or a fixed spawn. `RockShape.h` holds the carved form they share with the belt, and `RockCheck.cpp` the
+  `flight` fixtures for cover, contact and avoidance.
+- Frame cost: `AMissionOneDirector::FleetHulls` keeps all 28 hulls loaded, because a class that first appeared in
+  battle used to stall it for 8 to 27 ms. Rounds and effects are plain actors without a pool. In M12 and M18
+  they take about 0.1 ms of a rendered frame and 3.4 ms at worst.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
 - `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing
@@ -89,6 +97,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   with `-FlightOnly=20`).
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
+- `Elites.cpp` — Wardens and Duelists from M6 on (wave 3 in The Long Night). Each hostile ship is considered once
+  on arrival, with at most one Warden and one Duelist alive, or two Duelists from M11. `CheckElites` tests the shelter.
 - `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.
   He only hunts the pilot, rolls away when hit and warps out at 30% hull, except in M18.
 - `UCommsSubsystem` — voiced radio messages with a face cam. `Say` queues a story line,
@@ -337,7 +347,7 @@ The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
-The `parts` suite shoots a Bastion and a Haven apart. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
+The `parts` suite shoots a Bastion and a Haven apart, then shows the sector hazards, boss attacks, solid rocks and elites. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio, instrument and effects captures use a

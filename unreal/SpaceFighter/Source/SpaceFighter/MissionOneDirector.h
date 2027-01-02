@@ -295,6 +295,11 @@ private:
 	void RecordGrade();
 	UPROPERTY()
 	TObjectPtr<class UCampaignRecord> CampaignRecord;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMesh>> FleetHulls; // Keeps every hull loaded.
+	void UpdateElites(float Dt); // Elites.cpp
+	void RewardElite(const AAIShip& Ship);
+	float EliteClock = 0.f, EliteRest[3] = {}; // By kind.
 	void StartEndlessWave();
 	void UpdateEndless(float Dt);
 	void EndEndless();
@@ -474,7 +479,11 @@ private:
 	void UpdateProjectileReview(float Dt);
 	void UpdateCommsReview(float Dt);
 	void UpdatePartsReview(float Dt);
+	const TCHAR* CheckElites();
 	const TCHAR* CheckParts();
+	const TCHAR* CheckRockContact(); // These three are in RockCheck.cpp.
+	void BeginRockCheck();
+	bool CheckRocks(FString& Broken);
 	void UpdateInstrumentReview(float Dt);
 	void UpdateFleetReview(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);

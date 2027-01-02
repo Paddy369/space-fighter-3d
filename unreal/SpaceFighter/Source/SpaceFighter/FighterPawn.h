@@ -137,6 +137,7 @@ public:
 	float DoubleFireTimer = 0.f;
 
 	void ApplyPowerup(EPowerupType Type);
+	double BounceOff(const FVector& Out, double Depth); // Leaves a rock and returns the impact speed.
 	void ApplyContactKnockback(const FVector& AwayDir, float Speed);
 	void SelectWeaponMode(EPilotWeaponMode Mode);
 	void CycleWeaponMode(int32 Direction);
