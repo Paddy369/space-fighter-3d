@@ -61,7 +61,7 @@ class FleetTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[1] / "unreal/SpaceFighter/Source/SpaceFighter"
         keys = re.findall(r'^        \{TEXT\("(\w+)"\), TEXT\("[A-Z ]+"\),', (source / "ShipArchive.cpp").read_text(), re.M)
         self.assertCountEqual(keys, DESIGNS)
-        first = re.search(r"First\[\] = \{([\d, ]+)", (source / "ShipArchive.h").read_text()).group(1)
+        first = re.search(r"FirstShip\[\] = \{([\d, ]+)", (source / "ShipArchive.h").read_text()).group(1)
         first = [int(n) for n in first.strip(", ").split(",")] + [len(keys)]
         groups = [{DESIGNS[k].faction for k in keys[a:b]} for a, b in zip(first, first[1:])]
         self.assertEqual(groups, [{"Katuri"}, {"Terran"}, {"Syrrith"}, {"Ozuun"}])
