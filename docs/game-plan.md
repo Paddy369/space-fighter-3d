@@ -36,7 +36,7 @@ advance with Space or Enter. **R** retries and **M** opens mission selection.
 
 The debrief weights friendly survival at 45%, objective integrity at 35% and pace
 at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M17 bonus
-goals count toward the objective share. Victory earns S at 86%, A at 72%, B at 55%,
+goals count toward the objective share. In M1–M12 the bonus goal adds 7 points. Victory earns S at 86%, A at 72%, B at 55%,
 otherwise C. A defeat receives C. The grade does not affect the saved fleet.
 
 ## Score

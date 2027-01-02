@@ -61,6 +61,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `Gamepad.h/.cpp` — the gamepad layout, menu buttons, stick curve and rumble. `AFighterPawn::ReadPadAim`
   drives the normal cursor aim with the right stick and adds the aim assist. The `flight` check simulates the
   sticks. Nobody has tried it with a physical controller yet, so check the feel and the rumble first.
+- `BonusGoals.cpp` — the optional goal of M1–M12: losses, kills by the pilot, stations or time. `LateMissions.cpp` sets the later ones.
 - `SafeSave.h/.cpp` — every save has a checksum and a second copy, `<slot>_Copy`, read when the main file is damaged.
 - `Hazards.h/.cpp` — mines and ion storms. The `MineFields` and `Storms` tables place them per mission.
   Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.

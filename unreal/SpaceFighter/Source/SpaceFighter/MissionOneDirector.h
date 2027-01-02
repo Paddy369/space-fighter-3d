@@ -329,6 +329,11 @@ private:
 	static FVector GetLateMissionBase(int32 Mission);
 	static const TCHAR* GetLateMissionArrival(int32 Mission);
 	void ResetScript();
+	void AddBonusGoal();
+	void UpdateBonusGoal(float Dt);
+	void ScoreBonusKill(const AAIShip* Ship, bool bPilot);
+	bool CloseBonusGoal(bool bVictory);
+	int32 BonusLosses = 0;
 	FMissionGoal& AddGoal(FName Id, const FString& Text, bool bBonus, int32 Needed = 0, float Seconds = -1.f);
 	FMissionGoal* FindGoal(FName Id);
 	void ResolveGoal(FName Id, bool bDone);

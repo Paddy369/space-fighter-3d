@@ -767,6 +767,7 @@ void AMissionOneDirector::FinishIntroIntoCombat()
 {
 	Phase = EMissionPhase::CombatWave1;
 	PhaseTime = 0.f;
+	AddBonusGoal();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
 	{
 		if (!It->bCutsceneShip) It->SetActorTickEnabled(true);
@@ -2510,6 +2511,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 	WaveTime += Dt;
 	MissionElapsedSec += Dt;
 	UpdateAce();
+	UpdateBonusGoal(Dt);
 
 	if (CurrentMission == 1 || CurrentMission == 2 || CurrentMission == 4 || CurrentMission == 5 || CurrentMission == 6)
 	{
@@ -2851,7 +2853,8 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
     if (CurrentMission >= 13) Objective = GoalGrade();
     if (CurrentMission == 4) Objective = float(TransportsDestroyed)/FMath::Max(1,TransportsDestroyed+TransportsEscaped);
     const float Pace = FMath::Clamp(1.f-MissionElapsedSec/(CurrentMission >= 11 ? 300.f : 180.f),0.f,1.f);
-    const float Grade = .45f*Survival+.35f*Objective+.20f*Pace;
+    const float Bonus = CloseBonusGoal(EndPhase == EMissionPhase::Victory) ? .07f : 0.f;
+    const float Grade = .45f*Survival+.35f*Objective+.20f*Pace+Bonus;
     MissionGrade = EndPhase == EMissionPhase::Defeat ? TEXT("C") : Grade >= .86f ? TEXT("S") :
         Grade >= .72f ? TEXT("A") : Grade >= .55f ? TEXT("B") : TEXT("C");
     if (EndPhase == EMissionPhase::Victory) RecordGrade();
@@ -2894,6 +2897,7 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 			UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Capital"), TEXT("Any_CapitalB"), TEXT("Any_CapitalC")}, 40.f);
 		}
 		const bool bPlayerCredit = Ship->WasCreditedToPlayer(Now);
+		ScoreBonusKill(Ship, bPlayerCredit);
 		if (bPlayerCredit)
 		{
 			PlayerKills++;
@@ -2914,9 +2918,10 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 		if (Ship->bIsTransport) TransportsDestroyed++;
 		TryDropPowerup(Ship);
 	}
-	else if (Ship->bIsTransport)
+	else
 	{
-		SuppliesLost++;
+		ScoreBonusKill(Ship, false);
+		if (Ship->bIsTransport) SuppliesLost++;
 	}
 }
 

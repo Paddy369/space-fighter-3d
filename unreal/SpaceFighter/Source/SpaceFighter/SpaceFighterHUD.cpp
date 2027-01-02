@@ -256,6 +256,18 @@ namespace FlightDisplay
                 *M.MissionGrade,PilotKills,M.Kills-M.StartKills-PilotKills,Seconds/60,Seconds%60),
                 D.W*.5f,D.H-100,20,Hue,EAlign::Center,D.W-120);
             D.Label(M.DebriefFleet,D.W*.5f,D.H-69,17,Ice,EAlign::Center,D.W-120);
+            int32 Done = 0, Offered = 0;
+            FString BonusText;
+            for (const FMissionGoal& Goal : M.GetGoals())
+                if (Goal.bBonus)
+                {
+                    ++Offered;
+                    Done += Goal.State == EGoalState::Done;
+                    BonusText = Goal.Text.ToUpper();
+                }
+            if (Won && Offered)
+                D.Label(FString::Printf(TEXT("BONUS %s   /   %s"),Done == Offered ? TEXT("COMPLETE") : TEXT("MISSED"),*BonusText),
+                    D.W*.5f,D.H-128,16,Done == Offered ? Mint : Muted,EAlign::Center,D.W-120);
             D.Label(Won && M.CurrentMission < MissionMenu::Count ?
                     (Gamepad::IsActive() ? TEXT("A   NEXT MISSION          X   REPLAY          VIEW   MISSIONS") : TEXT("SPACE   NEXT MISSION          R   REPLAY          M   MISSIONS")) :
                     (Gamepad::IsActive() ? TEXT("X   RETRY          VIEW   MISSIONS") : TEXT("R   RETRY          M   MISSIONS")),D.W*.5f,D.H-27,17,Hue,EAlign::Center);
