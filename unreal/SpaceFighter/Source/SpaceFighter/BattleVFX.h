@@ -40,6 +40,8 @@ public:
     void Strike(FVector Origin, FVector Normal, FLinearColor Color, float Scale, bool bShield, FVector Drift);
     // Lights the cells of a struck shield on the hull mesh itself.
     void ShieldSkin(UStaticMeshComponent* Hull, FVector Contact, FLinearColor Color, bool bFails);
+    // Torn splinters that tumble away with a glowing edge and cool down.
+    void Wreckage(FVector Origin, FVector Drift, FLinearColor Paint, float HullLength);
     void Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion = false);
 
 private:

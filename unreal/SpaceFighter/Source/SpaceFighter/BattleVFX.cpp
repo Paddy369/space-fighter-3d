@@ -161,6 +161,20 @@ namespace
         float Roll = 0.f;
     };
 
+    struct FChunk
+    {
+        FVector Position;
+        FVector Velocity;
+        FQuat Turn;
+        FVector SpinAxis;
+        FVector Half;
+        FLinearColor Paint;
+        float Spin;
+        float Life;
+        float Taper;
+        float Age = 0.f;
+    };
+
     struct FShieldSkin
     {
         TWeakObjectPtr<UStaticMeshComponent> Hull;
@@ -203,6 +217,7 @@ struct FBattleVisuals
     TArray<FThrusterSet> Drives;
     TArray<FParticle> Particles;
     TArray<FShieldSkin> Skins;
+    TArray<FChunk> Chunks;
     FRandomStream Random{19461};
     FVector Eye, Right, Up;
     float Focal = 1300.f;
@@ -268,6 +283,36 @@ struct FBattleVisuals
                 Missiles.Panel(Shot.Head-Axis*175+Out*143,Shot.Head-Axis*184+Out*158,
                                Axis*39,Axis*35,Across,Shot.Color,1.4f);
             }
+        }
+    }
+
+    void DrawChunk(const FChunk& Chunk)
+    {
+        if (Chunk.Half.X*Focal < 1.5*FVector::Distance(Chunk.Position,Eye)) return; // Finer than a pixel or two.
+        const float Heat = FMath::Square(FMath::Max(0.f,1.f-Chunk.Age/2.6f));
+        // Burn up at the end instead of blinking out.
+        const FVector Half = Chunk.Half * FMath::Min(1.f,(Chunk.Life-Chunk.Age)*1.4f);
+        const FQuat Turn = FQuat(Chunk.SpinAxis,Chunk.Spin*Chunk.Age)*Chunk.Turn;
+        const FVector AxisX = Turn.GetAxisX(), AxisY = Turn.GetAxisY(), AxisZ = Turn.GetAxisZ();
+        const FVector X = AxisX*Half.X, Y = AxisY*Half.Y, Z = AxisZ*Half.Z, Tip = Y*Chunk.Taper;
+        const FLinearColor Inside(.10f,.10f,.11f);
+        const FLinearColor Ember(1,.30f,.045f);
+        const FVector Tail = Chunk.Position-X, Nose = Chunk.Position+X;
+        for (float Side : {-1.f,1.f})
+        {
+            Missiles.Panel(Tail+Z*Side,Nose+Z*Side,Y,Tip,AxisZ*Side,Side > 0 ? Chunk.Paint : Inside,0.f);
+            Missiles.Panel(Tail+Y*Side,Nose+Tip*Side,Z,Z,AxisY*Side,Inside,0.f);
+        }
+        const FLinearColor Edge = FMath::Lerp(Inside,Ember,FMath::Sqrt(Heat));
+        Missiles.Panel(Nose-Tip,Nose+Tip,Z,Z,AxisX,Edge,5.f*Heat);
+        Missiles.Panel(Tail-Y,Tail+Y,Z,Z,-AxisX,Edge,3.f*Heat);
+        if (Heat > .04f && Chunk.Taper > .35f)
+        {
+            // Half of the plates trail a thin flame.
+            const FVector Back = Chunk.Velocity.GetSafeNormal();
+            const float Width = Chunk.Half.Y*.55f;
+            Flares.Quad(Chunk.Position,Chunk.Position-Back*Chunk.Half.X*(2.f+5.f*Heat),Side(Chunk.Position,Back)*Width,Side(Chunk.Position,Back)*Width,
+                        Ember,float(EFlash::Spark),.75f*Heat);
         }
     }
 
@@ -694,6 +739,31 @@ void UBattleVFX::ShieldSkin(UStaticMeshComponent* Hull, FVector Contact, FLinear
     Hull->SetCustomPrimitiveDataVector4f(28, FVector4f(Color.R, Color.G, Color.B, bFails ? 1.f : 0.f));
 }
 
+void UBattleVFX::Wreckage(FVector Origin, FVector Drift, FLinearColor Paint, float HullLength)
+{
+    if (!State) return;
+    auto& Rng = State->Random;
+    constexpr int32 MaxChunks = 150;
+    const int32 Count = FMath::Clamp(FMath::RoundToInt(HullLength/260.f),8,22);
+    // The newest wreck matters most.
+    if (const int32 Extra = State->Chunks.Num()+Count-MaxChunks; Extra > 0) State->Chunks.RemoveAt(0,Extra,EAllowShrinking::No);
+    for (int32 I=0; I<Count; ++I)
+    {
+        auto& Chunk = State->Chunks.AddDefaulted_GetRef();
+        const FVector Out = (Rng.VRand()*FVector(1,1,.45)).GetSafeNormal();
+        const float Size = FMath::Min(HullLength,7000.f)*Rng.FRandRange(.010f,.032f);
+        Chunk.Position = Origin + Out*HullLength*Rng.FRandRange(.02f,.18f);
+        Chunk.Velocity = Out*Rng.FRandRange(500.f,2300.f)*FMath::Sqrt(FMath::Clamp(HullLength/1600.f,.8f,3.f)) + Drift*.6;
+        Chunk.Turn = FQuat(Rng.VRand(),Rng.FRandRange(0.f,PI));
+        Chunk.SpinAxis = Rng.VRand();
+        Chunk.Spin = Rng.FRandRange(.8f,4.2f);
+        Chunk.Half = FVector(Size*1.5f,Size*Rng.FRandRange(.35f,.9f),Size*Rng.FRandRange(.20f,.35f));
+        Chunk.Taper = Rng.FRandRange(.05f,.7f);
+        Chunk.Paint = Paint*Rng.FRandRange(.08f,.34f);
+        Chunk.Life = Rng.FRandRange(4.5f,9.f);
+    }
+}
+
 void UBattleVFX::Impact(FVector Origin, FLinearColor Color, float Scale, bool bExplosion)
 {
     if (!State) return;
@@ -766,6 +836,15 @@ void UBattleVFX::Render(UWorld* World, ELevelTick TickType, float Dt)
         FX.DrawParticle(Particle);
         Particle.Age += Dt;
         if (Particle.Age >= Particle.Lifetime) FX.Particles.RemoveAtSwap(I,1,EAllowShrinking::No);
+    }
+    for (int32 I = FX.Chunks.Num()-1; I >= 0; --I)
+    {
+        FChunk& Chunk = FX.Chunks[I];
+        Chunk.Age += Dt;
+        Chunk.Position += Chunk.Velocity*Dt;
+        Chunk.Velocity *= FMath::Exp(-.45f*Dt);
+        if (Chunk.Age >= Chunk.Life) FX.Chunks.RemoveAt(I,1,EAllowShrinking::No);
+        else FX.DrawChunk(Chunk);
     }
     for (int32 I = FX.Skins.Num()-1; I >= 0; --I)
     {

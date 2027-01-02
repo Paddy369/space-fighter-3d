@@ -194,8 +194,12 @@ void AAIShip::ForceExplode(bool bSplashEnemies)
     }
     else
     {
-        HullMesh->SetVisibility(false, true);
+        // Light craft snap at once. Their two halves tumble out of the fireball.
+        DyingDuration = 1.9f;
+        BreakHull();
+        if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->Throttle(HullMesh, 0.f, false);
         ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), Spec.ExplosionScale);
+        ASpaceEffectActor::SpawnWreckage(GetWorld(), GetActorLocation(), Velocity, Faction, ShipLengthCm);
     }
 
     if (bSplashEnemies)

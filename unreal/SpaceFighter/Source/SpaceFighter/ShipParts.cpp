@@ -73,6 +73,7 @@ void AAIShip::BreakPart(FShipPart& Part, bool bPilot)
     NextWeaponIndex = NextBayIndex = 0;
     const FVector Where = PartLocation(Part);
     ASpaceEffectActor::SpawnExplosion(GetWorld(), Where, FMath::Clamp(ShipLengthCm / 4200.f, 1.1f, 2.1f));
+    ASpaceEffectActor::SpawnWreckage(GetWorld(), Where, Velocity, Faction, ShipLengthCm * .22f);
     // The hull shader burns the latest four wounds into the paint.
     const float Size = HullMesh->GetStaticMesh() ? HullMesh->GetStaticMesh()->GetBoundingBox().GetExtent().X * .13f : 300.f;
     HullMesh->SetCustomPrimitiveDataVector4f(8 + 4 * (Scars++ % 4), FVector4f(FVector3f(Part.Local), Size));

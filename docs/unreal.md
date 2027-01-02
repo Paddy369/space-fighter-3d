@@ -46,7 +46,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   pilot pulse, and allied fire is drawn at 68%. `Strike` marks a hit: sparks along the surface normal and a cooling scorch on a hull.
   On a shield, `ShieldSkin` lays `M_ShieldSkin` over the ship's own mesh as an overlay, so the cells follow the hull. CPD 24–31 carry
   the contact point, age, colour and collapse, and the overlay is removed a second later. `Muzzle` gives every weapon its own flash: a star, a ring, side vents or a
-  backblast. The `ProceduralMeshComponent` plugin must be enabled.
+  backblast. `Wreckage` throws tumbling splinters in the paint of a lost ship, which cool for up to nine seconds (150 at most). The `ProceduralMeshComponent` plugin must be enabled.
 - `ASpaceEffectActor` — warp apertures with a hairline rim and broken inner rings, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
   secondary blasts depend on the scale: rockets pop in about half a second, heavy ships burn for
   two. `ASpacePowerup` draws five camera-facing acquisition symbols.
@@ -95,7 +95,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   plus coordinated escort and strike launches. See `FleetTactics.cpp` for
   formation steering, targeting support, hangar timing and capital wrecks.
   Fires walk along a dying capital, then `BreakHull` swaps in two `M_WreckHull` halves
-  that drift apart and burn away. Only the wreck itself moves in slow motion.
+  that drift apart and burn away. Light craft break at once and their halves tumble. Only the wreck itself moves in slow motion.
 - `AMissionOneDirector` — orchestrates the **18-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
   *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M18

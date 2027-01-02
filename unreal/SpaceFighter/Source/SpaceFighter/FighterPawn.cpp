@@ -647,6 +647,7 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 		HullMesh->SetVisibility(false, true);
 		HullMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		ASpaceEffectActor::SpawnExplosion(GetWorld(), GetActorLocation(), 2.8f);
+		ASpaceEffectActor::SpawnWreckage(GetWorld(), GetActorLocation(), Velocity, CurrentFaction, ShipLengthCm);
 		if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
 		{
 			It->NotifyPlayerDestroyed();

@@ -385,3 +385,9 @@ void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, f
 	const TCHAR* Cue = Scale < .94f ? TEXT("Pop") : Scale < 2.4f ? TEXT("Explosion") : Scale < 4.f ? TEXT("Detonation") : TEXT("CapitalBlast");
 	UBattleAudio::Play(World, Cue, Location, FMath::Clamp(Scale * 0.17f, 0.24f, 0.56f), 0.11f);
 }
+
+void ASpaceEffectActor::SpawnWreckage(UWorld* World, const FVector& Location, const FVector& Drift, EShipFaction Faction, float HullLength)
+{
+	if (auto* FX = World ? World->GetSubsystem<UBattleVFX>() : nullptr)
+		FX->Wreckage(Location, Drift, Faction == EShipFaction::Terran ? FLinearColor(.50f,.53f,.58f) : FLinearColor(.58f,.13f,.06f), HullLength);
+}

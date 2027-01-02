@@ -8,6 +8,7 @@ class AAIShip;
 class UPointLightComponent;
 class UStaticMeshComponent;
 enum class EShotStyle : uint8;
+enum class EShipFaction : uint8;
 
 UENUM()
 enum class ESpaceEffectType : uint8
@@ -39,6 +40,8 @@ public:
 	// A minor blast on a burning hull: no shake, and a muffled cue.
 	static void SpawnSecondary(UWorld* World, const FVector& Location, float Scale);
     static void SpawnExplosion(UWorld* World, const FVector& Location, float Scale = 1.f);
+	// Plates in the colours of the fleet that lost the ship.
+	static void SpawnWreckage(UWorld* World, const FVector& Location, const FVector& Drift, EShipFaction Faction, float HullLength);
 
 protected:
 	virtual void Tick(float DeltaTime) override;
