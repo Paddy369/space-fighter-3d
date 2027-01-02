@@ -361,6 +361,12 @@ private:
 	// Mission 17 (SafePassage.cpp)
 	static constexpr int32 SafePassage = 17;
 	void SetupSafePassage();
+	static constexpr int32 Garden = 19, Hollow = 20; // FirstContact.cpp, up to the last mission.
+	void SetupFirstContact();
+	void UpdateFirstContact(float Dt);
+	void UpdateGarden();
+	void UpdateHollow();
+	void SpawnSeeds(const FVector& From);
 	void UpdateSafePassage(float Dt);
 	bool GetLinkPoint(const FVector& From, FVector& Out) const;
 	TWeakObjectPtr<AAIShip> Meridian;

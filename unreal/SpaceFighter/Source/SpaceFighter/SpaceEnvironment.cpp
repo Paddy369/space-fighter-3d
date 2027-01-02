@@ -53,6 +53,9 @@ namespace
         {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SaturnGold"), {.55f,.62f,.62f}, 148, 1.10f, {.50f,1.04f,1.10f}, .36f},
         {TEXT("Sky_SiriusNebula"), TEXT("NebulaWisp"), {.40f,.58f,.60f}, -112, 1.60f, {.70f,1.02f,1.28f}, .32f},
         {TEXT("Sky_CrimsonRift"), TEXT("Sky_SolDeep"), {.42f,.34f,.58f}, 74, 1.50f, {.98f,.62f,.56f}, .30f},
+        {TEXT("Sky_SiriusNebula"), TEXT("Sky_EmeraldVeil"), {.55f,.24f,.62f}, 18, 1.73f, {.62f,1.05f,1.02f}, .30f},
+        {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SiriusNebula"), {.50f,.40f,.62f}, -148, 1.14f, {.62f,1.10f,.72f}, .34f},
+        {TEXT("Sky_SiriusNebula"), TEXT("Sky_CrimsonRift"), {.36f,.66f,.60f}, -58, 1.73f, {.98f,.62f,1.42f}, .32f},
     };
 
     struct FWorldAppearance
@@ -264,7 +267,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         {{1,.89f,.80f},{.34f,.58f,1},FVector4(1.02,.99,.99,1),.76f},
         {{.86f,.96f,1},{.16f,.90f,.84f},FVector4(.95,1.02,1.06,1),.82f}
     };
-    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7,1,4,5,3,7,6};
+    static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7,1,4,5,3,7,6,0,3,5};
     const auto& Grade = Grades[GradeIndex[Sector-1]];
     if (auto* MPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_SectorAtmosphere.MPC_SectorAtmosphere")))
         UKismetMaterialLibrary::SetVectorParameterValue(this,MPC,TEXT("RimTint"),Grade.Rim);
@@ -400,15 +403,27 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         Body = {TEXT("Mars"), TEXT("Mars"), {58000,22000,-46000}, 1.16f, {-.88,.38,.28}, .34f,
                 {.92f,.30f,.08f}, 1.15f, 0, 0, .22f, {-40000,34000,-3000}};
     }
+    else if (Sector == 20)
+    {
+        // The Hollow: a burnt-out world with a green glow under its clouds.
+        Body = {TEXT("Tarymar"), TEXT("Mars"), {42000,-52000,-54000}, 1.02f, {-.70,-.52,.49}, .74f,
+                {.10f,.72f,.12f}, .95f, .6f, .1f, .16f, {-36000,30000,2000}};
+    }
+    else if (Sector == 21)
+    {
+        // The Still Point: a violet giant with rings, where all four fleets meet.
+        Body = {TEXT("Saturn"), nullptr, {52000,10000,-60000}, 1.26f, {-.82,.44,.36}, .30f,
+                {.46f,.18f,.92f}, 0, 0, 0, .18f, {-42000,-34000,3000}};
+    }
 
     const float Scale = PlanetRadiusCm * Body.Scale / 50.f;
-    const bool bHasRings = (Sector == 8 || Sector == 11 || Sector == 14 || Sector == 18);
+    const bool bHasRings = (Sector == 8 || Sector == 11 || Sector == 14 || Sector == 18 || Sector == 21);
     PlanetMesh->SetWorldLocation(Body.Centre);
     PlanetMesh->SetWorldScale3D(FVector(Scale));
     Texture(PlanetMID, TEXT("AlbedoTex"), FString(Body.Surface) + TEXT("_Color"));
     if (Body.Relief) Texture(PlanetMID, TEXT("TerrainTex"), FString(Body.Relief) + TEXT("_Normal"));
     PlanetMID->SetScalarParameterValue(TEXT("HeightScale"), Body.HeightScale);
-    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : Sector <= 2 || Sector == 6 || Sector == 16 ? .85f : 0.f);
+    PlanetMID->SetScalarParameterValue(TEXT("NightStrength"), Sector == 10 ? 1.f : Sector <= 2 || Sector == 6 || Sector == 16 || Sector == 19 ? .85f : 0.f);
     PlanetMID->SetVectorParameterValue(TEXT("NightColor"), Sector == 10 ? FLinearColor(2.5f,1.31f,.46f) :
         Sector == 6 || Sector == 16 ? FLinearColor(.45f,2.15f,1.25f) : FLinearColor(.28f,1.85f,2.25f));
     PlanetMID->SetScalarParameterValue(TEXT("OceanGloss"), Body.Ocean);

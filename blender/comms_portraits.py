@@ -266,6 +266,166 @@ def terran(look, mouth, _blink):
     return parts, [body]
 
 
+ALIEN = {
+    "Ysil": dict(eye=(.16, 1., .10)),
+    "Choir": dict(eye=(.62, .16, 1.)),
+}
+
+
+def turned(p, at, pitch, yaw, roll):
+    """Points in the frame of a part placed at `at`. Angles in degrees."""
+    import mathutils
+    m = mathutils.Euler([math.radians(a) for a in (pitch, yaw, roll)]).to_matrix()
+    return (p - np.array(at)) @ np.array(m)
+
+
+def syrrith(look, mouth, blink):
+    """A bone mask under a hood of grown blades. Slanted eyes, and a seam of light that speaks."""
+    eye_at, eye_turn = (.140, -.285, .215), (0, -24, 0)
+
+    def mask(p):
+        q = mirror(p)
+        d = ball(p, (0, .02, .22), (.285, .36, .46))
+        d = join(d, ball(p, (0, -.10, -.24), (.120, .24, .34)), .15)
+        d = join(d, rod(q, (.03, -.38, .24), (.30, -.16, .50), .034, .012), .035)       # brow blades
+        d = join(d, rod(q, (.20, -.24, .02), (.05, -.30, -.42), .030, .012), .05)       # cheek blades
+        d = join(d, rod(p, (0, -.30, .62), (0, -.37, .24), .022, .030), .05)            # crest
+        d = cut(d, ball(turned(q, (.140, -.38, .215), *eye_turn), (0, 0, 0), (.125, .16, .048)), .018)
+        for i in range(3):                                                             # growth lines
+            d = cut(d, rod(q, (.05 + .06 * i, -.33 + .05 * i, .36 + .02 * i), (.03 + .07 * i, -.22 + .06 * i, .66 - .05 * i), .007, .004), .012)
+        slit = .012 + .030 * mouth / 3
+        return cut(d, ball(p, (0, -.36, -.17), (slit, .14, .20 + .01 * mouth)), .010)
+
+    def lids(p):
+        q = turned(mirror(p), eye_at, *eye_turn)
+        return cut(np.abs(ball(q, (0, 0, 0), (.118, .085, .062))) - .008, ball(q, (0, -.12, 0), (.14, .2, .004 if blink else .030)), .006)
+
+    def blades(near):
+        def field(p):
+            q = mirror(p)
+            d = np.full(p.shape[:-1], 9.)
+            for i in range(4):
+                if (i % 2 == 0) != near:
+                    continue
+                lean = 8 + 24 * i
+                part = turned(q, (.12 + .07 * i, .10 + .07 * i, .42 - .19 * i), -4, lean, 12 + 5 * i)
+                part = part - np.array((0, 0, .42))
+                part = np.stack((part[..., 0] - .25 * part[..., 2] ** 2, part[..., 1] + .30 * part[..., 2] ** 2, part[..., 2]), -1)
+                # Two arcs that meet in a point at the tip.
+                half = (.15 - .010 * i) * np.clip(1 - np.abs(part[..., 2] / (.60 - .04 * i)) ** 1.7, 0, 1)
+                leaf = np.maximum(np.maximum(np.abs(part[..., 0]) - half, (np.abs(part[..., 2]) - .60 + .04 * i)) * .8,
+                                  np.abs(part[..., 1] - .5 * part[..., 0] ** 2) - .020)
+                vein = np.abs(part[..., 0]) - .006
+                d = np.minimum(d, cut(leaf, np.maximum(vein, np.abs(part[..., 1]) - .2) * .5 + .004, .012))
+            return d
+        return field
+
+    def neck(p):
+        q = mirror(p)
+        d = chain(p, [(0, .10, -.20), (0, .16, -.62), (0, .14, -1.1)], (.085, .065, .10))
+        for i in range(3):
+            d = np.minimum(d, chain(q, [(.07 + .05 * i, .02 + .05 * i, -.24), (.12 + .05 * i, .10, -.60), (.20 + .16 * i, .12, -1.05)], (.022, .018, .03)))
+        return d
+
+    def collar(p):
+        q = mirror(p)
+        d = np.full(p.shape[:-1], 9.)
+        for i in range(3):
+            part = turned(q, (.34 + .17 * i, .10 + .05 * i, -.92 + .03 * i), 0, 30 + 16 * i, 10)
+            d = np.minimum(d, ball(part, (0, 0, .05), (.13, .05, .40 - .05 * i)))
+        return d
+
+    bone = paint("Bone", (.44, .39, .26), .32, skin=.15, coat=.5, bump=.16)
+    jade = paint("Jade", (.030, .20, .050), .20, second=(.012, .075, .024), scale=6, coat=1, bump=.05)
+    night = paint("Night", (.010, .045, .018), .24, .2, second=(.03, .13, .03), scale=8, coat=1)
+    rib = paint("Rib", (.035, .030, .022), .38, .7)
+    light = paint("Heart", (.01, .03, .01), .4, glow=look["eye"], strength=(.5, 3., 6., 9.)[mouth])
+    eye = paint("Eye", (.01, .05, .01), .05, glow=look["eye"], strength=1.5, coat=1)
+    parts = [surface("Mask", mask, (-.42, -.56, -.62), (.42, .44, .74), bone),
+             surface("Lids", lids, (-.30, -.42, .08), (.30, -.08, .36), night),
+             surface("Blades", blades(True), (-1.05, -.6, -.5), (1.05, 1.0, 1.45), jade, 190),
+             surface("Under", blades(False), (-1.05, -.6, -.5), (1.05, 1.0, 1.45), night, 190),
+             surface("Neck", neck, (-.62, -.2, -1.2), (.62, .4, -.1), rib, 130)]
+    ends = [(side * eye_at[0], eye_at[1], eye_at[2], side * math.radians(eye_turn[1]), (.104, .072, .050), eye) for side in (-1, 1)]
+    for x, y, z, turn, size, mat in ends + [(0, -.25, -.17, 0, (.045, .055, .19), light)]:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, location=(x, y, z), scale=size, rotation=(0, turn, 0))
+        bpy.ops.object.shade_smooth()
+        bpy.context.object.data.materials.append(mat)
+        parts.append(bpy.context.object)
+    body = surface("Collar", collar, (-1.2, -.5, -1.4), (1.2, .7, -.4), jade, 130)
+    return parts, [body]
+
+
+def ozuun(look, mouth, blink):
+    """Cut stones that hold the shape of a face without touching. They part along the cuts to speak."""
+    import bmesh
+    part = .012 + .030 * mouth
+    stone = paint("Stone", (.105, .040, .135), .16, second=(.035, .014, .050), scale=3.2, coat=1, bump=.02)
+    dark = paint("Dark", (.016, .010, .022), .07, coat=1)
+    raw = paint("Raw", (.36, .15, .46), .22, second=(.62, .34, .74), scale=14, coat=.6)
+    inlay = paint("Inlay", (.72, .68, .74), .22, 1.)
+    light = paint("Light", (.02, .004, .03), .4, glow=look["eye"], strength=(.5, 1.1, 1.9, 2.8)[mouth])
+    lens = paint("Lens", (.03, .005, .05), .03, glow=look["eye"], strength=.25 if blink else 3., coat=1)
+    parts = []
+
+    def gem(points, mat, shift=(0, 0, 0), mirrored=True, edge=True):
+        for side in (1, -1) if mirrored else (1,):
+            bm = bmesh.new()
+            for x, y, z in points:
+                bm.verts.new(((x + shift[0]) * side * .9, y + shift[1], (z + shift[2]) * .88 - .04))
+            bmesh.ops.convex_hull(bm, input=bm.verts)
+            bmesh.ops.dissolve_limit(bm, angle_limit=.01, verts=bm.verts, edges=bm.edges)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            mesh = bpy.data.meshes.new("Gem")
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.materials.append(mat)
+            obj = bpy.data.objects.new("Gem", mesh)
+            bpy.context.collection.objects.link(obj)
+            bevel = obj.modifiers.new("Edge", "BEVEL")
+            bevel.width, bevel.segments = .008, 1
+            parts.append(obj)
+            if edge:  # A thin line of metal just inside each large facet.
+                for face in mesh.polygons:
+                    if face.area < .022:
+                        continue
+                    rim, n = [mesh.vertices[i].co for i in face.vertices], face.normal
+                    for shrink, width in ((.80, .0045), (.62, .003)):
+                        loop = [face.center + (c - face.center) * shrink + n * .002 for c in rim]
+                        curve = bpy.data.curves.new("Inlay", "CURVE")
+                        curve.dimensions, curve.bevel_depth = "3D", width
+                        line = curve.splines.new("POLY")
+                        line.points.add(len(loop) - 1)
+                        line.use_cyclic_u = True
+                        for point, co in zip(line.points, loop):
+                            point.co = (*co, 1)
+                        curve.materials.append(inlay)
+                        rope = bpy.data.objects.new("Inlay", curve)
+                        bpy.context.collection.objects.link(rope)
+                        parts.append(rope)
+
+    # Brow, two cheeks, jaw and a stepped crown around one lens.
+    gem([(.00, -.50, .42), (.40, -.20, .40), (.34, .30, .52), (.00, .34, .56), (.00, -.20, .80), (.20, .05, .82), (.00, -.44, .33), (.36, -.16, .34)], stone, (part * .5, 0, part * .7))
+    gem([(.05, -.50, .24), (.38, -.20, .28), (.40, .20, .26), (.08, -.40, -.12), (.30, -.10, -.22), (.30, .25, -.10), (.13, -.46, .06), (.05, -.10, .2)], stone, (part, -.2 * part, 0))
+    gem([(.00, -.46, -.20), (.22, -.22, -.26), (.20, .12, -.24), (.00, -.34, -.56), (.07, -.12, -.58), (.00, .12, -.26)], dark, (0, 0, -part * 1.4))
+    gem([(.00, -.14, .88), (.17, .02, .88), (.00, .22, .88), (.00, .02, 1.26)], raw, (0, 0, part), edge=False)
+    for i, (x, z, size) in enumerate(((.52, .36, .17), (.56, .02, .13), (.48, -.28, .10))):
+        drift = .02 * i + part * .9
+        gem([(x, -.16, z + size), (x + size * .45, -.02, z), (x, .14, z), (x - size * .3, -.02, z), (x, -.16, z - size * 1.5), (x + .01, -.22, z)], (dark, raw, stone)[i], (drift, 0, 0), edge=False)
+    # Light deep in the gaps.
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, location=(0, .10, .10), scale=(.13, .16, .40))
+    bpy.context.object.data.materials.append(light)
+    parts.append(bpy.context.object)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, location=(0, -.40, .265), scale=(.088, .08, .022 if blink else .075))
+    bpy.context.object.data.materials.append(lens)
+    parts.append(bpy.context.object)
+
+    head = len(parts)
+    gem([(.10, -.14, -.80), (.10, .24, -.80), (.52, -.22, -.90), (.86, .10, -.94), (.50, .36, -.86), (.10, -.30, -1.4), (.90, -.10, -1.4), (.60, .40, -1.4)], stone, (.03, 0, 0))
+    gem([(.00, -.12, -.68), (.08, -.02, -.68), (.00, .10, -.68), (.00, -.14, -1.1), (.09, -.02, -1.1), (.0, .12, -1.1)], raw, edge=False)
+    return parts[:head], parts[head:]
+
+
 def lamp(name, at, energy, color, size):
     data = bpy.data.lights.new(name, "AREA")
     data.energy, data.color, data.size = energy, color, size
@@ -322,14 +482,15 @@ def stage(hostile, glow):
 
 def render(name):
     friendly = name in KATURI
-    look = (KATURI if friendly else TERRAN)[name]
+    look = {**KATURI, **TERRAN, **ALIEN}[name]
+    build = katuri if friendly else terran if name in TERRAN else syrrith if name == "Ysil" else ozuun
     poses = int(os.environ.get("SF_POSES", POSES))
     sheet = np.zeros((CELL * ROWS, CELL * poses, 4), np.float32)
     for row in range(ROWS):
         mouth, blink = (row, False) if row < 4 else (0, True)
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        stage(not friendly, look["eye"] if friendly else look["visor"])
-        parts, _ = (katuri if friendly else terran)(look, mouth, blink)
+        stage(name in TERRAN, look["visor"] if name in TERRAN else look["eye"])
+        parts, _ = build(look, mouth, blink)
         pivot = bpy.data.objects.new("Neck", None)
         pivot.location = (0, .12, -.45)
         bpy.context.collection.objects.link(pivot)
@@ -359,5 +520,5 @@ def render(name):
     print(f"Rendered T_Comms_{name}")
 
 
-for speaker in sys.argv[sys.argv.index("--") + 1:] or [*KATURI, *TERRAN]:
+for speaker in sys.argv[sys.argv.index("--") + 1:] or [*KATURI, *TERRAN, *ALIEN]:
     render(speaker)

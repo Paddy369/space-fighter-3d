@@ -48,7 +48,8 @@ const Career::FMedal Career::Medals[] = {
     {TEXT("night"), TEXT("NIGHT WATCH"), TEXT("Reach wave 12 in The Long Night."), 2, 6, [](R, B Now){ return Now.Mission == MissionMenu::Endless && Now.Wave >= 12; }},
     {TEXT("ten"), TEXT("TEN STARS"), TEXT("Hold grade S in ten missions."), 2, 10, [](R Record, B){ return CountGrade(Record, TEXT("S")) >= 10; }},
     {TEXT("nightmare"), TEXT("NIGHTMARE"), TEXT("Win Mission 11 or later on the hardest level."), 2, 9, [](R, B Now){ return Now.bVictory && InCampaign(Now, 11) && Now.Difficulty >= 3; }},
-    {TEXT("peace"), TEXT("PEACE"), TEXT("End the war."), 2, 12, [](R, B Now){ return Now.bVictory && Now.Mission == MissionMenu::Count; }},
+    {TEXT("peace"), TEXT("PEACE"), TEXT("End the war."), 2, 12, [](R, B Now){ return Now.bVictory && Now.Mission == MissionMenu::Finale; }},
+    {TEXT("fourth"), TEXT("FOUR FLEETS"), TEXT("Settle the older war."), 2, 12, [](R, B Now){ return Now.bVictory && Now.Mission == MissionMenu::Count; }},
 };
 const int32 Career::MedalCount = UE_ARRAY_COUNT(Medals);
 

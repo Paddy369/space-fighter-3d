@@ -22,7 +22,7 @@ namespace
 
 void AMissionOneDirector::StartEpilogue()
 {
-    if (CurrentMission != MissionMenu::Count) return;
+    if (CurrentMission != MissionMenu::Finale) return;
     // Remember the survivors, largest first, before the battlefield is cleared.
     TArray<AAIShip*> Alive;
     for (const auto& Ref : AlliedShips)
@@ -40,7 +40,7 @@ void AMissionOneDirector::EndEpilogue()
     if (!IsEpilogue()) return;
     EpilogueTime = -1.f;
     CaptionTitle = TEXT("THE CROWN HAS FALLEN  —  THE WAR IS OVER");
-    CaptionBody = TEXT("Sirius Prime is avenged and the survivors are going home.");
+    CaptionBody = TEXT("Sirius Prime is avenged and the survivors are going home. Press SPACE to see what waits there.");
 }
 
 void AMissionOneDirector::UpdateEpilogue(float Dt)

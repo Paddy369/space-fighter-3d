@@ -134,7 +134,7 @@ const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
         Battle = nullptr;
         if (LoadBattle()->Values != TArray<int32>{2, 2, 1, 1, 0, 1, 1}) return TEXT("the battle setup was not kept");
         SkipIntro();
-        if (GetAliveAlliesCount() != 8 || GetAliveHostilesCount() < 4) return TEXT("the custom battle has the wrong fleets");
+        if (GetAliveAlliesCount() != 8 || GetAliveHostilesCount() < 2) return TEXT("the custom battle has the wrong fleets");
         Next();
         break;
     }

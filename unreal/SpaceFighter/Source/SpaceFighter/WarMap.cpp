@@ -26,6 +26,8 @@ namespace
         {{654,304}, 24, {.08f,.30f,.62f}, 0},  // Earth
         {{396,84}, 21, {.07f,.30f,.34f}, 0},   // Tarymar Deep
         {{930,122}, 38, {.60f,.09f,.05f}, 58}, // The Crown
+        {{98,164}, 20, {.10f,.42f,.08f}, 0},   // The Hollow
+        {{202,96}, 24, {.34f,.12f,.56f}, 34},  // The Still Point
     };
     // One label for each sector, beside its first mission.
     struct FPlace { int32 Mission; FVector2f Offset; EAlign Align; };
@@ -34,6 +36,7 @@ namespace
         {7, {0,-34}, EAlign::Center}, {8, {0,38}, EAlign::Center}, {9, {0,-30}, EAlign::Center}, {10, {0,38}, EAlign::Center},
         {11, {24,10}, EAlign::Left}, {12, {24,4}, EAlign::Left}, {13, {22,8}, EAlign::Left}, {14, {0,28}, EAlign::Center},
         {15, {0,28}, EAlign::Center}, {16, {0,-32}, EAlign::Center}, {17, {0,-26}, EAlign::Center}, {18, {0,-58}, EAlign::Center},
+        {20, {-20,26}, EAlign::Left}, {21, {24,0}, EAlign::Left},
     };
 
     FLinearColor GradeHue(const FString& Grade)

@@ -22,7 +22,7 @@ namespace
 
 void AMissionOneDirector::UpdateBossAttacks(float Dt)
 {
-    AAIShip* Boss = CurrentMission == 12 || CurrentMission == 15 || CurrentMission == SafePassage || CurrentMission == MissionMenu::Count ? BossOutpost.Get() : nullptr;
+    AAIShip* Boss = CurrentMission == 12 || CurrentMission == 15 || CurrentMission == SafePassage || CurrentMission == MissionMenu::Finale ? BossOutpost.Get() : nullptr;
     if (!Boss || Boss->bDestroyed || Boss->bArriving)
     {
         BossMove = EBossMove::None;

@@ -1,4 +1,4 @@
-// Missions 13-18. Each one is a short script built from the same parts: goals shown on the
+// Missions 13-18, with the parts that SafePassage.cpp and FirstContact.cpp share. Each one is a short script built from the same parts: goals shown on the
 // HUD, timed events, warp-in groups for both sides, capture beacons and a veteran reserve.
 #include "MissionOneDirector.h"
 
@@ -9,6 +9,7 @@
 #include "FighterPawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionMenu.h"
+#include "ShipCatalog.h"
 #include "SpaceEffectActor.h"
 #include "SpaceEnvironment.h"
 
@@ -54,6 +55,18 @@ namespace
             {TEXT("THE CROWN"), TEXT("Three pylons shield the last Terran fortress. Nothing gets through while they stand."), {46000, 0, 0}, 70000},
             {TEXT("BREAK THE PYLONS"), TEXT("Every pylon that falls weakens the shield and opens the way for our second fleet."), {10000, -40000, 0}, 50000},
             {TEXT("ONE LAST BATTLE"), TEXT("Everyone who came back from the long war is here. Finish it."), {-56000, 0, 0}, 62000}}},
+        {{-46000, 0, 0}, TEXT("Sirius Prime  ·  Eleven weeks after the war"), {
+            {TEXT("HOME"), TEXT("The first transports were on their way back when the sky began to grow."), {-20000, 0, 0}, 62000},
+            {TEXT("THE SYRRITH CONCLAVE"), TEXT("They do not build ships, they grow them. Every seed that lands makes this world theirs."), {34000, 0, 0}, 88000},
+            {TEXT("THE GARDEN"), TEXT("Nine seed ships, three sowings. Do not let them come down."), {-36000, 0, 0}, 56000}}},
+        {{-56000, 0, 0}, TEXT("The Hollow  ·  Two fleets, neither of them ours"), {
+            {TEXT("THE OZUUN SYNOD"), TEXT("Stones that were here before our stars had names. The Syrrith have woken them."), {26000, 40000, 0}, 56000},
+            {TEXT("AN OLDER WAR"), TEXT("They have fought each other for longer than we have been able to write."), {24000, 0, 0}, 104000},
+            {TEXT("THE HOLLOW"), TEXT("Both flagships are here. So are we, and so is Captain Voss."), {-46000, 4000, 0}, 56000}}},
+        {{-62000, 0, 0}, TEXT("The Still Point  ·  Everyone is here"), {
+            {TEXT("THE FIRST TREE"), TEXT("Every Syrrith ship grew from it. While it lives they cannot leave."), {34000, -44000, 0}, 60000},
+            {TEXT("THE LAST STONE"), TEXT("The Ozuun made one promise, to outlast the Tree. They will not leave either."), {38000, 46000, 0}, 60000},
+            {TEXT("FOUR FLEETS"), TEXT("Break one, and the other has no reason to stay. Which one is up to you."), {-50000, 0, 0}, 62000}}},
         {{-20000, 0, 0}, TEXT("Battle simulation  ·  No end condition"), {
             {TEXT("THE LONG NIGHT"), TEXT("A simulation of the night Sirius Prime fell. Nobody has ever won it."), {-10000, 0, 0}, 62000},
             {TEXT("WAVE AFTER WAVE"), TEXT("Every wave is larger than the last. Your ship gains a refit every second wave."), {20000, 0, 0}, 92000},
@@ -143,14 +156,18 @@ TArray<AAIShip*> AMissionOneDirector::WarpGroup(EShipFaction Side, const TArray<
     TArray<AAIShip*> Group;
     const FRotator Facing(0.f, (Toward - Centre).Rotation().Yaw, 0.f);
     TArray<const TCHAR*> Roster(Keys);
-    if (Side == Theirs)
+    if (Factions::IsFoe(Side))
     {
-        // The Terrans answer a large veteran fleet with larger groups. Carriers stay single.
+        // The enemy answers a large veteran fleet with larger groups. Carriers stay single.
         const int32 Extra = FMath::RoundToInt(Roster.Num() * .9f * FMath::Min(1.f, ReturningHulls.Num()/32.f));
         for (int32 N = 0, From = 0; N < Extra; ++From)
         {
             const TCHAR* Key = Roster[From % Keys.Num()];
-            if (FName(Key) == "haven") continue;
+            if (const FShipSpec* Hull = FShipCatalog::Find(Key); Hull && (Hull->Role == EAITacticalRole::Carrier || (Side != Theirs && Hull->Role == EAITacticalRole::CapitalLine)))
+            {
+                if (From > 2*Keys.Num() && !N) break;
+                continue;
+            }
             Roster.Add(Key);
             ++N;
         }
@@ -403,6 +420,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
     else if (CurrentMission == MissionMenu::School) SetupSchool();
     else if (CurrentMission == MissionMenu::Custom) SetupBattle();
     else if (CurrentMission == SafePassage) SetupSafePassage();
+    else if (CurrentMission > MissionMenu::Finale) SetupFirstContact();
     else // Mission 18
     {
         StationGroupLabel = TEXT("SHIELD PYLONS");
@@ -576,7 +594,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
     case MissionMenu::Endless: UpdateEndless(Dt); break;
     case MissionMenu::School: UpdateSchool(Dt); break;
     case MissionMenu::Custom: UpdateBattle(Dt); break;
-    default: UpdateCrown(Dt); break;
+    default: CurrentMission > MissionMenu::Finale ? UpdateFirstContact(Dt) : UpdateCrown(Dt); break;
     }
     if (Expired.Contains("speed")) ResolveGoal("speed", false);
     if (Expired.Contains("hangar")) ResolveGoal("hangar", false);
@@ -920,7 +938,7 @@ void AMissionOneDirector::WinLateMission(const FString& Title)
 {
     EnterEndPhase(EMissionPhase::Victory, Title, CurrentMission < MissionMenu::Count ?
         FString::Printf(TEXT("Press SPACE for Mission %d: %s (or R to Replay)."), CurrentMission + 1, MissionMenu::Missions[CurrentMission].Name) :
-        FString(TEXT("Sirius Prime is avenged and the survivors are going home. Press R to Replay or M for Missions.")));
+        FString(TEXT("The sky over Sirius Prime is clear, and two peoples keep it that way. Press R to Replay or M for Missions.")));
     StartEpilogue();
 }
 

@@ -68,10 +68,19 @@ namespace MissionMenu
         {TEXT("CROWN OF ASHES"), TEXT("THE CROWN"), TEXT("FINALE"),
          TEXT("Break three shield pylons, destroy the Crown Fortress and defeat the last Terran armada."),
          TEXT("Each pylon brings fresh ships on both sides. Stop the reactor tugs or they will repair the fortress.")},
+        {TEXT("THE GARDEN"), TEXT("SIRIUS PRIME"), TEXT("DEFENSE"),
+         TEXT("Stop the Syrrith seed ships, then destroy the carrier that brought them."),
+         TEXT("Syrrith ships are quick and have strong shields, but thin hulls. Ion bolts strip them.")},
+        {TEXT("THE HOLLOW"), TEXT("THE HOLLOW"), TEXT("THREE-WAY BATTLE"),
+         TEXT("Destroy the Syrrith and the Ozuun flagship. Keep one ally alive."),
+         TEXT("The two fleets fight each other as well. Ozuun hulls are tough, so let the Syrrith wear them down.")},
+        {TEXT("FOUR FLEETS"), TEXT("THE STILL POINT"), TEXT("LAST BATTLE"),
+         TEXT("Destroy the First Tree or the Last Stone. The other side will leave."),
+         TEXT("The Tree has strong shields, the Stone a hull twice as tough. Both call a carrier and a battleship.")},
         // Not part of the campaign.
         {TEXT("THE LONG NIGHT"), TEXT("SIMULATION"), TEXT("ENDLESS"),
          TEXT("Survive as many waves as you can. The run ends when your ship is destroyed."),
-         TEXT("Every second wave brings a refit, every third a friendly wing and every fifth a Terran carrier.")},
+         TEXT("Every second wave brings a refit, every third a friendly wing and every fifth a carrier. From wave six on, others join the war.")},
         {TEXT("FLIGHT SCHOOL"), TEXT("SIMULATION"), TEXT("TRAINING"),
          TEXT("Learn every control, one at a time, then win a small mock fight."),
          TEXT("Each lesson waits for you and shows your own key bindings. It takes about four minutes.")},
@@ -82,6 +91,7 @@ namespace MissionMenu
     inline constexpr int32 Total = UE_ARRAY_COUNT(Missions);
     inline constexpr int32 Extras = 3;
     inline constexpr int32 Count = Total - Extras; // The campaign.
+    inline constexpr int32 Finale = 18; // Ends the war with the Terrans and plays the epilogue.
     inline constexpr int32 Endless = Count + 1;
     inline constexpr int32 School = Count + 2;
     inline constexpr int32 Custom = Count + 3;
@@ -111,6 +121,7 @@ namespace MissionMenu
     inline constexpr float Route[][2] = {
         {78,306}, {126,272}, {206,322}, {278,268}, {322,232}, {392,290}, {466,236}, {536,306}, {592,262},
         {654,304}, {716,238}, {782,186}, {706,138}, {610,104}, {500,128}, {396,84}, {760,48}, {930,122},
+        {196,218}, {98,164}, {202,96},
     };
     static_assert(UE_ARRAY_COUNT(Route) == Count);
     inline constexpr float NodeRadius = 15.f;

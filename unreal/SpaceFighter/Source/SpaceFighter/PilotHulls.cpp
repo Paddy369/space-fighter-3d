@@ -19,7 +19,7 @@ UCampaignRecord* AMissionOneDirector::LoadRecord()
     const bool bUseSave = !bSelfReviewMode || ReviewSuite == TEXT("flight");
     if (bUseSave && SafeSave::Exists(Slot)) CampaignRecord = Cast<UCampaignRecord>(SafeSave::Read(Slot));
     if (!CampaignRecord) CampaignRecord = NewObject<UCampaignRecord>(this);
-    else if (CampaignRecord->Missions < MissionMenu::Count)
+    else if (CampaignRecord->Missions < MissionMenu::Finale)
     {
         // Safe Passage was added before the finale, which moved from 17 to 18 with its grade and fleet.
         FString Finale;

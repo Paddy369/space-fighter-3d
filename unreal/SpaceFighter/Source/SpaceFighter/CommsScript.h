@@ -5,7 +5,7 @@
 // Every spoken line of the campaign. tools/build_comms.py reads this table, voices each
 // line and writes its length and mouth shapes to CommsTiming.inl. Run it after an edit.
 // Ids follow M<mission>_<moment>. A moment without a line stays silent.
-enum class ESpeaker : uint8 { Veyra, Oruun, Tiko, Kane, Voss, Rook, Count };
+enum class ESpeaker : uint8 { Veyra, Oruun, Tiko, Kane, Voss, Rook, Ysil, Choir, Count };
 
 struct FCommsCast
 {
@@ -22,6 +22,8 @@ inline constexpr FCommsCast CommsCast[] = {
     {TEXT("Kane"), TEXT("ADMIRAL KANE"), TEXT("TFS SOVEREIGN"), true},
     {TEXT("Voss"), TEXT("CAPTAIN VOSS"), TEXT("TERRAN CARRIER GROUP"), true},
     {TEXT("Rook"), TEXT("LIEUTENANT ROOK"), TEXT("TERRAN ACE"), true},
+    {TEXT("Ysil"), TEXT("YSIL THE GARDENER"), TEXT("SYRRITH CONCLAVE"), true},
+    {TEXT("Choir"), TEXT("THE CHOIR"), TEXT("OZUUN SYNOD"), true},
 };
 
 struct FCommsLine
@@ -138,6 +140,28 @@ inline constexpr FCommsLine CommsLines[] = {
     {TEXT("M06_Shuttles"), ESpeaker::Veyra, TEXT("The citadel is sending its children out. Four shuttles. Please, keep their sky clear.")},
     {TEXT("M06_Safe"), ESpeaker::Veyra, TEXT("The shuttles are away. Thank you, Vengeance.")},
     {TEXT("M09_Ares"), ESpeaker::Veyra, TEXT("The Ares guns are firing from the surface! If you see a red circle, get out of it!")},
+    {TEXT("M19_Home1"), ESpeaker::Oruun, TEXT("Sirius Prime. I did not think I would see her from orbit again.")},
+    {TEXT("M19_Home2"), ESpeaker::Tiko, TEXT("Admiral, is it supposed to be that green?")},
+    {TEXT("M19_Home3"), ESpeaker::Veyra, TEXT("No. Those are not our ships. They are growing.")},
+    {TEXT("M19_Intro"), ESpeaker::Ysil, TEXT("You left this garden. We found it empty, and we have begun to plant.")},
+    {TEXT("M19_Sowing"), ESpeaker::Veyra, TEXT("More seeds from the west! If they touch the ground, we will never get them out.")},
+    {TEXT("M19_Lotus"), ESpeaker::Ysil, TEXT("So much anger for a little green. Then I will open the flower myself.")},
+    {TEXT("M19_Win"), ESpeaker::Oruun, TEXT("We did not cross half the sky to lose her to a weed. Well flown, Vengeance.")},
+    {TEXT("M20_Intro"), ESpeaker::Voss, TEXT("Vengeance, this is Voss. My crews owe you one. Where do you need us?")},
+    {TEXT("M20_Wake"), ESpeaker::Choir, TEXT("Green. Red. Grey. All of you are loud. We were asleep.")},
+    {TEXT("M20_Hearts"), ESpeaker::Choir, TEXT("Three hearts have stopped. It is quieter. You will be quieter too.")},
+    {TEXT("M20_Cut"), ESpeaker::Ysil, TEXT("You broke a stone! In nine thousand years we never saw one break.")},
+    {TEXT("M20_Win"), ESpeaker::Veyra, TEXT("Both flagships are gone, and now we know where they come from. It ends there.")},
+    {TEXT("M21_Eve1"), ESpeaker::Ysil, TEXT("We did not want your world, pilot. We wanted to be far away from them.")},
+    {TEXT("M21_Eve2"), ESpeaker::Choir, TEXT("We promised to outlast the Tree. While it grows, we cannot rest.")},
+    {TEXT("M21_Eve3"), ESpeaker::Oruun, TEXT("Two old enemies, and neither can stop first. I know that story.")},
+    {TEXT("M21_Eve4"), ESpeaker::Voss, TEXT("Then somebody should end it for them. My fleet is with you, Admiral.")},
+    {TEXT("M21_Intro"), ESpeaker::Oruun, TEXT("One of the two has to fall. I will not choose for you, Vengeance. Lead, and we follow.")},
+    {TEXT("M21_Stone"), ESpeaker::Choir, TEXT("You stand between the Tree and the Stone. Nothing that stood there has lasted.")},
+    {TEXT("M21_Carriers"), ESpeaker::Tiko, TEXT("A flower and an egg, both full of fighters. Please tell me we brought enough rockets.")},
+    {TEXT("M21_TreeDown"), ESpeaker::Choir, TEXT("It is silent. The promise is kept. Now we can sleep. Do not wake us.")},
+    {TEXT("M21_StoneDown"), ESpeaker::Ysil, TEXT("The Stone is broken. We can stop running. Keep your garden, pilot. We will find another.")},
+    {TEXT("M21_Win"), ESpeaker::Oruun, TEXT("Four fleets came here, and two are going home together. Remember that, all of you.")},
     {TEXT("Any_Mines"), ESpeaker::Tiko, TEXT("Mines! Shoot them from a distance, or lure the Terrans in.")},
     {TEXT("Any_Storm"), ESpeaker::Veyra, TEXT("Ion storm ahead. Shields will not hold in there. Not yours, and not theirs.")},
     {TEXT("Any_LowHull"), ESpeaker::Tiko, TEXT("Vengeance, you are on fire! Get out of there!")},

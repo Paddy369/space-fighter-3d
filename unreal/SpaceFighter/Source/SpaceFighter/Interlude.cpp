@@ -27,7 +27,7 @@ namespace
         TArray<FLineShot> Shots;
     };
 
-    constexpr EShipFaction K = EShipFaction::Katuri, T = EShipFaction::Terran;
+    constexpr EShipFaction K = EShipFaction::Katuri, T = EShipFaction::Terran, S = EShipFaction::Syrrith, O = EShipFaction::Ozuun;
     constexpr float Cruise = 1500.f, Gap = 1.9f; // Seconds between two lines.
 
     const TArray<FInterlude>& Scenes()
@@ -64,6 +64,19 @@ namespace
                  {TEXT("M18_Eve2"), {{19500, -4800, 1500}, {18500, -5800, 1600}, {12300, -800, 600}, {12300, -800, 600}}},
                  {TEXT("M18_Eve3"), {{18800, 5400, 1500}, {18000, 6200, 1700}, {12300, 800, 600}, {12300, 800, 600}}},
                  {TEXT("M18_Eve4"), {{26000, 0, 3500}, {33000, 0, 9500}, {0, 0, 0}, {-3000, 0, 0}}}}},
+            {19, 2, TEXT("HOMECOMING"), TEXT("Eleven weeks after the Crown"), false,
+                {{TEXT("chrysalis"), K, {0, 0, 0}}, {TEXT("manta"), K, {8500, -9500, -300}}, {TEXT("nautilus"), K, {-6500, 10000, 500}},
+                 {TEXT("sickle"), K, {13500, 3500, 500}}, {TEXT("nymph"), K, {-11000, -5000, 300}}, {TEXT("nymph"), K, {-13500, 2500, 600}}},
+                {{TEXT("M19_Home1"), {{20000, -18000, 5200}, {15500, -19500, 4400}, {0, 0, 0}, {-1000, 0, 0}}},
+                 {TEXT("M19_Home2"), {{20500, 7500, 1600}, {18500, 9000, 1800}, {12500, 3500, 300}, {12500, 3500, 300}}},
+                 {TEXT("M19_Home3"), {{16000, 12500, 3400}, {22500, 9500, 4600}, {0, 0, 0}, {-2000, 0, 0}}}}},
+            {21, 20, TEXT("THE OLDER WAR"), TEXT("Two voices on an open channel"), false,
+                {{TEXT("lotus"), S, {0, -15000, 0}}, {TEXT("willow"), S, {12500, -19500, 600}}, {TEXT("thistle"), S, {13500, -10500, 300}}, {TEXT("thorn"), S, {16500, -13500, 700}},
+                 {TEXT("geode"), O, {0, 15000, 0}}, {TEXT("obsidian"), O, {12500, 19500, 600}}, {TEXT("beryl"), O, {13500, 10500, 300}}, {TEXT("flint"), O, {16500, 13500, 700}}},
+                {{TEXT("M21_Eve1"), {{23000, -24000, 5600}, {18500, -27000, 6400}, {1500, -15000, 0}, {1500, -15000, 0}}},
+                 {TEXT("M21_Eve2"), {{23000, 23500, 4600}, {18500, 26500, 5400}, {1500, 15000, 0}, {1500, 15000, 0}}},
+                 {TEXT("M21_Eve3"), {{38000, 3000, 9000}, {42000, -2000, 11000}, {0, 0, 0}, {0, 0, 0}}},
+                 {TEXT("M21_Eve4"), {{42000, -2000, 11000}, {48000, 0, 15000}, {0, 0, 0}, {0, 0, 0}}}}},
         };
         return All;
     }

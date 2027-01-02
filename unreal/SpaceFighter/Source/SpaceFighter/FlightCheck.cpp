@@ -675,7 +675,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (MissionSelection || CurrentMission != MissionMenu::Count - 1 || UGameplayStatics::IsGamePaused(this) ||
                 Phase != EMissionPhase::IntroCutscene)
                 return Fail(TEXT("mission launch failed"));
-            for (const int32 Mission : {3, 8, 13, 18})
+            for (const int32 Mission : {3, 8, 13, 18, 19, 21})
             {
                 StartMission(Mission);
                 StartInterlude();
@@ -807,9 +807,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Phase == EMissionPhase::CombatWave1 && CurrentMission > MissionMenu::Count) return;
         if (Phase == EMissionPhase::CombatWave1)
         {
-            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19};
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19, 9, 18, 16};
             // M7 counts the first two supply ships separately from the defending wing.
-            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16, 8, 7, 8, 8, 11, 12};
+            const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16, 8, 7, 8, 8, 11, 12, 8, 13, 16};
             static_assert(UE_ARRAY_COUNT(ExpectedOpeners) == MissionMenu::Count);
             static_assert(UE_ARRAY_COUNT(ExpectedNewAllies) == MissionMenu::Count);
             // Late missions add Terran ships to match the returning fleet.
@@ -935,6 +935,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             else if (CurrentMission == 15) FindGoal("sovereign")->TimeLeft = Dt*.5f;
             else if (CurrentMission == 16) BossOutpost->ForceExplode();
             else if (CurrentMission == SafePassage) Meridian->ForceExplode();
+            else if (CurrentMission == Garden) TransportsEscaped = 5;
             else
             {
                 Reserve.Reset();

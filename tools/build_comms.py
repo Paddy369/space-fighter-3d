@@ -29,6 +29,8 @@ CAST = {
     "Kane": ("bm_lewis", .93, 0),
     "Voss": ("af_kore", 1.0, 0),
     "Rook": ("am_fenrir", 1.06, 0),
+    "Ysil": ("bf_isabella", .84, 0),
+    "Choir": ("bm_daniel", .80, 12),
 }
 
 
