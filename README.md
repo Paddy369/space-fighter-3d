@@ -159,6 +159,7 @@ in the Options menu or restart the mission to apply changes.
 | Guide | Contents |
 | --- | --- |
 | [Game plan](docs/game-plan.md) | Missions, grading and open work |
+| [Improvement plan](docs/improvement-plan.md) | Prioritised visual, sound and gameplay work |
 | [Art direction](docs/art-direction.md) | Look of each faction and ship |
 | [Ship pipeline](docs/ship-pipeline.md) | Modelling, baking, publishing and QA |
 | [Unreal guide](docs/unreal.md) | C++ module, tactics, import, review and packaging |
