@@ -14,9 +14,9 @@ namespace ShipArchive
         const TCHAR* Weapon; // What AAIShip::FireAt fires from its mounts.
         const TCHAR* Story;
     };
-    inline constexpr int32 Count = 48;
-    inline constexpr int32 First[] = {0, 13, 28, 38, Count}; // Of each faction, in the order of EShipFaction.
-    inline int32 SideOf(int32 Index) { int32 Side = 0; while (Index >= First[Side+1]) ++Side; return Side; }
+    inline constexpr int32 ShipCount = 48;
+    inline constexpr int32 FirstShip[] = {0, 13, 28, 38, ShipCount}; // Of each faction, in the order of EShipFaction.
+    inline int32 SideOf(int32 Index) { int32 Side = 0; while (Index >= FirstShip[Side+1]) ++Side; return Side; }
     const FEntry& Get(int32 Index);
 
     // Relative to the centre of the HUD safe area, like the rest of the chooser.
@@ -28,7 +28,7 @@ namespace ShipArchive
     // Only the ships of the chosen faction are listed.
     inline FBox2D Row(int32 Index)
     {
-        const float Top = -228.f + (Index - First[SideOf(Index)])*39.f;
+        const float Top = -228.f + (Index - FirstShip[SideOf(Index)])*39.f;
         return FBox2D({-740,Top}, {-440,Top+35});
     }
     inline const FBox2D Window({-420,-338}, {390,380});

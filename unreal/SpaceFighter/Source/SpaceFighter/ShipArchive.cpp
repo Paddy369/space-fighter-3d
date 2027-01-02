@@ -74,7 +74,7 @@ namespace
         {TEXT("geode"), TEXT("FLEET CARRIER"), TEXT("Plasma turrets"), TEXT("Plain rock on the outside. The light inside is the only warm thing the Ozuun own.")},
         {TEXT("monolith"), TEXT("ORBITAL STARBASE"), TEXT("Plasma turrets"), TEXT("It was here before the stars around it had names. It has now decided to move.")},
     };
-    static_assert(UE_ARRAY_COUNT(Entries) == Count);
+    static_assert(UE_ARRAY_COUNT(Entries) == ShipCount);
 
     const TCHAR* const SideNames[] = {TEXT("KATURI EMPIRE"), TEXT("TERRAN UNITED FLEET"), TEXT("SYRRITH CONCLAVE"), TEXT("OZUUN SYNOD")};
     FString ShortName(const FShipSpec& Spec)
@@ -189,9 +189,9 @@ bool AMissionOneDirector::UpdateArchive(APlayerController& PC)
     const bool bClick = Pressed(EKeys::LeftMouseButton);
     const int32 Before = Archive.Index;
     const int32 Move = int32(Pressed(EKeys::Down) || Pressed(EKeys::MouseScrollDown)) - int32(Pressed(EKeys::Up) || Pressed(EKeys::MouseScrollUp));
-    Archive.Index = (Archive.Index + Move + Count) % Count;
-    for (int32 I = 0; bClick && I < Count; ++I) if (SideOf(I) == SideOf(Before) && Row(I).IsInside(MenuCursor)) Archive.Index = I;
-    for (int32 I = 0; bClick && I < Factions::Count; ++I) if (Side(I).IsInside(MenuCursor)) Archive.Index = First[I];
+    Archive.Index = (Archive.Index + Move + ShipCount) % ShipCount;
+    for (int32 I = 0; bClick && I < ShipCount; ++I) if (SideOf(I) == SideOf(Before) && Row(I).IsInside(MenuCursor)) Archive.Index = I;
+    for (int32 I = 0; bClick && I < Factions::Count; ++I) if (Side(I).IsInside(MenuCursor)) Archive.Index = FirstShip[I];
     if (Archive.Index != Before) UBattleAudio::PlayLocal(GetWorld(), TEXT("UIMove"), .30f);
 
     const float Dt = FMath::Min(FApp::GetDeltaTime(), .05);
@@ -229,7 +229,7 @@ void AMissionOneDirector::DrawArchive(FlightDisplay::FDisplay& D, FVector2D Cent
         D.Title(FString(Factions::Name(Factions::All[I])).ToUpper(), X+Box.GetCenter().X, Y+Box.GetCenter().Y, 16, I == Open || bHot ? Ice : Muted, EAlign::Center);
     }
     D.Label(SideNames[Open], X-740, Y-246, 14, FShipCatalog::FactionAccent(Factions::All[Open]));
-    for (int32 I = First[Open]; I < First[Open+1]; ++I)
+    for (int32 I = FirstShip[Open]; I < FirstShip[Open+1]; ++I)
     {
         const FShipSpec* Spec = FShipCatalog::Find(Entries[I].Key);
         if (!Spec) continue;
@@ -309,5 +309,5 @@ void AMissionOneDirector::DrawArchive(FlightDisplay::FDisplay& D, FVector2D Cent
     }
     D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse        R-STICK   Turn the ship        LB / RB   Page") :
             TEXT("UP / DOWN   Browse        LEFT / RIGHT or DRAG   Turn the ship        TAB   Page"), X-740, Y+406, 16, Muted);
-    D.Label(FString::Printf(TEXT("%d / %d"), Archive.Index+1, Count), X+740, Y+406, 16, Muted, EAlign::Right);
+    D.Label(FString::Printf(TEXT("%d / %d"), Archive.Index+1, ShipCount), X+740, Y+406, 16, Muted, EAlign::Right);
 }

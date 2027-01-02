@@ -151,18 +151,18 @@ const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
         }
         if (Beat == 1) Tap(EKeys::Tab);
         if (Beat == 4 && (MenuPage != MissionMenu::EPage::Ships || PC->GetViewTarget() != CutsceneCamera)) return TEXT("the ship archive did not open");
-        if (Beat >= 4 && Beat < 4 + ShipArchive::Count*4)
+        if (Beat >= 4 && Beat < 4 + ShipArchive::ShipCount*4)
         {
             if (Beat % 4 == 3 && (Archive.Shown != (Beat - 4)/4 || Archive.Length < 8.f)) return TEXT("the archive could not show a ship");
             if (Beat % 4 == 3) Tap(EKeys::Down);
         }
-        if (Beat == 8 + ShipArchive::Count*4) Tap(EKeys::Enter);
-        if (Beat == 12 + ShipArchive::Count*4)
+        if (Beat == 8 + ShipArchive::ShipCount*4) Tap(EKeys::Enter);
+        if (Beat == 12 + ShipArchive::ShipCount*4)
         {
             if (Archive.Index || !MissionSelection) return TEXT("the archive did not wrap or launched a mission");
             Tap(EKeys::M);
         }
-        if (Beat++ < 16 + ShipArchive::Count*4) break;
+        if (Beat++ < 16 + ShipArchive::ShipCount*4) break;
         if (MissionSelection || MenuPage != MissionMenu::EPage::Map || PC->GetViewTarget() != View || !CutsceneCamera->GetActorTransform().Equals(Camera) ||
             !ArchiveShip->IsHidden()) return TEXT("the archive did not give the view back");
         UE_LOG(LogTemp, Display, TEXT("FlightCheck ship archive passed"));
