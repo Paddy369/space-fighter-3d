@@ -65,10 +65,10 @@ def main():
     if not isinstance(collection, ue.MaterialParameterCollection):
         raise RuntimeError("Missing sector lighting collection")
     loops = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner", "SFX_Music_Calm",
-             "SFX_Music_Skirmish", "SFX_Music_Armada"}
+             "SFX_Music_Skirmish", "SFX_Music_Armada", "SFX_Music_Boss", "SFX_Heartbeat", "SFX_StormHum", "SFX_DistantBattle"}
     bank = ASSETS.list_assets("/Game/Audio", recursive=False)
-    if len(bank) != 78:
-        raise RuntimeError(f"Expected 78 combat and flight sounds, found {len(bank)}")
+    if len(bank) != 99:
+        raise RuntimeError(f"Expected 99 combat and flight sounds, found {len(bank)}")
     for path in bank:
         sound = ASSETS.load_asset(path)
         if not isinstance(sound, ue.SoundWave):
