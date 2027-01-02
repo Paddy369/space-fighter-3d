@@ -10,6 +10,7 @@
 #include "GameMenu.h"
 #include "Kismet/GameplayStatics.h"
 #include "MissionOneDirector.h"
+#include "GameConfig.h"
 #include "MissionMenu.h"
 #include "TargetShip.h"
 
@@ -60,6 +61,15 @@ namespace FlightDisplay
         D.Label(FString::Printf(TEXT("KATURI EMPIRE    /    KFS VENGEANCE    /    %d MISSIONS"), Count),X-505,Y-328,16,Cyan);
         D.Title(TEXT("SELECT MISSION"),X-507,Y-292,35,Ice);
         D.Box(X-600,Y-250,1200,1,Alpha(Muted,.38f));
+        const FBox2D& Level = MissionMenu::Difficulty;
+        const bool LevelHot = Level.IsInside(Mouse);
+        const float LevelY = Y+Level.GetCenter().Y+9;
+        D.Box(X+Level.Min.X,Y+Level.Min.Y,Level.GetSize().X,Level.GetSize().Y,Alpha(Amber,LevelHot ? .22f : .10f));
+        D.Label(TEXT("DIFFICULTY"),X+Level.GetCenter().X,Y+Level.Min.Y+13,13,Muted,EAlign::Center);
+        D.Title(TEXT("<"),X+Level.Min.X+20,LevelY,19,Amber,EAlign::Center);
+        D.Title(FSpaceGameConfig::DifficultyName(FSpaceGameConfig::GetSelectedDifficulty()),
+                X+Level.GetCenter().X,LevelY,19,LevelHot ? Ice : Amber,EAlign::Center);
+        D.Title(TEXT(">"),X+Level.Max.X-20,LevelY,19,Amber,EAlign::Center);
         if (M.IsOpeningMenu())
         {
             const bool OptHot = OpenOptions.IsInside(Mouse);
@@ -132,7 +142,7 @@ namespace FlightDisplay
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,4,Launch.GetSize().Y,Cyan);
         D.Title(TEXT("ENTER    /    LAUNCH MISSION"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
                 22,Hot ? Ice : Cyan,EAlign::Center);
-        D.Label(TEXT("UP / DOWN    Browse            DOUBLE-CLICK    Launch"),X-600,Y+335,17,Muted);
+        D.Label(TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty"),X-600,Y+335,17,Muted);
         D.Diamond({X-160,Y+335},4,Mint);
         D.Label(TEXT("Fleet save"),X-145,Y+335,17,Muted);
         const FString RosterInfo = M.GetMissionRosterSummary(Selected);
@@ -389,7 +399,8 @@ namespace FlightDisplay
         Emblem(D, {X - 565, Y - 301}, 30, Cyan);
 
         const FString Subtitle = M
-            ? FString::Printf(TEXT("MISSION %02d    /    %s"), M->CurrentMission, *M->MissionTitle)
+            ? FString::Printf(TEXT("MISSION %02d    /    %s    /    %s"), M->CurrentMission, *M->MissionTitle,
+                FSpaceGameConfig::DifficultyName(FSpaceGameConfig::Get().Difficulty))
             : TEXT("FLIGHT RANGE    /    FREE FLIGHT");
         const TCHAR* HeaderTitle = Tab == EPauseMenuTab::Bindings ? TEXT("KEY BINDINGS")
             : Tab == EPauseMenuTab::Options ? TEXT("OPTIONS")

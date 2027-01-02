@@ -7,8 +7,8 @@ class UStaticMeshComponent;
 
 namespace FlightCombat
 {
-    constexpr float PilotAltitude = 3600.f;
-    constexpr float FormationAltitude = 2400.f;
+    constexpr float PilotAltitude = 4500.f;
+    constexpr float FormationAltitude = 3000.f;
 
     float GetPilotAltitude();
     float GetPilotClimbRate();

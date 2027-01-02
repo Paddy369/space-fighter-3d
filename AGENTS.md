@@ -63,7 +63,7 @@ climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling, the held-altitude control hit and the head-on duel.
 `CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
-`FlightCombat.h` defines the altitude limits (`PilotAltitude` ±36 m, `FormationAltitude` ±24 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
+`FlightCombat.h` defines the altitude limits (`PilotAltitude` ±45 m, `FormationAltitude` ±30 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
 batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
 `MissionMenu.h` and `MissionOneDirector.cpp` drive all 17 campaign missions (including M11–M12 large-scale fleet battles).
@@ -71,6 +71,8 @@ batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` 
 mission with `-FlightOnly=N`, set its returning fleet with `-FlightVeterans=N` and check both 0 and a full roster.
 `GameConfig.h/.cpp` loads runtime balance overrides from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
 (staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start, arena reset, and Options reload.
+It also applies the selected difficulty (`[Difficulty.<level>]`, Easy is the base balance). Keep the code defaults, the INI and the table in
+`docs/game-plan.md` aligned, and set scripted ship health with `SetDurability`. `HoldStandoff` in `FleetTactics.cpp` keeps AI ships `StandoffDistance` from enemy hulls.
 
 ## Documentation
 

@@ -123,6 +123,8 @@ public:
 	const AActor* GetCombatTarget() const { return CachedTarget.Get(); }
 	FVector GetHullHalfExtents() const { return HullHalfExtents; }
 	void MakeCarrierCraft();
+	// Scripted durability. Hostile ships still scale with the difficulty.
+	void SetDurability(float Hull, float Shield);
 	float GetShipLengthCm() const { return ShipLengthCm; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
 	bool WasCreditedToPlayer(float WorldTime) const;
@@ -146,6 +148,10 @@ private:
     FVector BayLocation(int32 Index) const;
     void TickWreck(float Dt);
     void CheckStationPhase();
+    // Closest this ship lets its centre come to a hostile one.
+    float HoldDistance(const AActor* Other) const;
+    bool KeepsStandoff() const;
+    void HoldStandoff(const AActor* Other, FVector& Course) const;
     static float RingBearing(float Dist, float Ring);
     FVector LeadPursuit(const AActor* Target, float Seconds) const;
     float BreakTime = 0.f;
@@ -157,7 +163,7 @@ private:
     float FallBackTimer = 0.f, FallBackCooldown = 0.f;
     float PushTimer = 0.f, PushCooldown = 0.f;
     void SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
-    void PushAttack(const FVector& To, float Dist, float Dt, FVector& Heading, float& Speed);
+    void PushAttack(const FVector& To, float Dist, float Hold, float Dt, FVector& Heading, float& Speed);
     void SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     AAIShip* ScreenAnchor() const;
     FShipSpec Spec;

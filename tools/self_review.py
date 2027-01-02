@@ -372,7 +372,7 @@ def main():
         heights = {shot["file"]: shot.get("altitude_cm", 0) for shot in data.get("shots", [])}
         settled = heights.get("08_level.png", 9999)
         expected = 0.0 if data["auto_return_to_plane"] else heights.get("07_dive.png", 0)
-        if (heights.get("06_climb.png", 0) < 3400 or heights.get("07_dive.png", 0) > -3400
+        if (heights.get("06_climb.png", 0) < 4300 or heights.get("07_dive.png", 0) > -4300
                 or abs(settled - expected) > 0.1):
             print("FAIL: incorrect climb, dive or release behavior in altitude captures", file=sys.stderr)
             failed = True

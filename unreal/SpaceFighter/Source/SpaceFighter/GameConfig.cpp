@@ -10,6 +10,7 @@ namespace
 	FSpaceGameConfig ActiveConfig;
 	TArray<FString> LoadedPaths;
 	bool bConfigLoaded = false;
+	EGameDifficulty SelectedDifficulty = EGameDifficulty::Easy;
 
 	bool ParseFloatValue(const FString& Text, float& OutValue)
 	{
@@ -171,6 +172,9 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("EnemyFireRateMultiplier"), EnemyFireRateMultiplier, 0.1f, 10.f)) continue;
 			if (ReadFloat(TEXT("EnemyDamageMultiplier"), EnemyDamageMultiplier, 0.1f, 10.f)) continue;
 			if (ReadFloat(TEXT("EnemySpeedMultiplier"), EnemySpeedMultiplier, 0.1f, 5.f)) continue;
+			if (ReadFloat(TEXT("EnemyHealthMultiplier"), EnemyHealthMultiplier, 0.1f, 10.f)) continue;
+			if (ReadFloat(TEXT("PilotDamageMultiplier"), PilotDamageMultiplier, 0.1f, 10.f)) continue;
+			if (ReadFloat(TEXT("StandoffDistance"), StandoffDistance, 0.f, 15000.f)) continue;
 			if (ReadFloat(TEXT("AllyFireRateMultiplier"), AllyFireRateMultiplier, 0.1f, 10.f)) continue;
 			if (ReadFloat(TEXT("AllyDamageMultiplier"), AllyDamageMultiplier, 0.1f, 10.f)) continue;
 			if (ReadFloat(TEXT("AllySpeedMultiplier"), AllySpeedMultiplier, 0.1f, 5.f)) continue;
@@ -199,6 +203,23 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("StrafePlumeDeflection"), StrafePlumeDeflection, 0.f, 1.2f)) continue;
 			if (ReadFloat(TEXT("StrafeMainSideBoost"), StrafeMainSideBoost, 0.f, 2.0f)) continue;
 			if (ReadFloat(TEXT("StrafeBankDeg"), StrafeBankDeg, 0.f, 45.f)) continue;
+		}
+		else if (Section.StartsWith(TEXT("Difficulty."), ESearchCase::IgnoreCase))
+		{
+			const FString LevelName = Section.Mid(11).TrimStartAndEnd();
+			FDifficultyTuning* Level = nullptr;
+			for (int32 I = 1; I < static_cast<int32>(EGameDifficulty::Count); ++I)
+				if (LevelName.Equals(DifficultyName(static_cast<EGameDifficulty>(I)), ESearchCase::IgnoreCase)) Level = &Difficulties[I];
+			if (Level)
+			{
+				if (ReadFloat(TEXT("EnemyHealth"), Level->EnemyHealth, 0.1f, 10.f)) continue;
+				if (ReadFloat(TEXT("PilotDamage"), Level->PilotDamage, 0.1f, 10.f)) continue;
+				if (ReadFloat(TEXT("EnemyFireRate"), Level->EnemyFireRate, 0.1f, 10.f)) continue;
+				if (ReadFloat(TEXT("EnemySpeed"), Level->EnemySpeed, 0.1f, 5.f)) continue;
+				if (ReadFloat(TEXT("PilotAttackers"), Level->PilotAttackers, 0.1f, 20.f)) continue;
+				if (ReadFloat(TEXT("PlayerShieldRegen"), Level->PlayerShieldRegen, 0.f, 10.f)) continue;
+				if (ReadFloat(TEXT("PowerupDrops"), Level->PowerupDrops, 0.f, 10.f)) continue;
+			}
 		}
 		else if (Section.StartsWith(TEXT("Ship."), ESearchCase::IgnoreCase))
 		{
@@ -240,6 +261,29 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 	LoadedPaths.Add(Path);
 }
 
+const TCHAR* FSpaceGameConfig::DifficultyName(EGameDifficulty Level)
+{
+	static const TCHAR* Names[] = {TEXT("EASY"), TEXT("NORMAL"), TEXT("HARD"), TEXT("NIGHTMARE")};
+	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(EGameDifficulty::Count));
+	return Names[FMath::Clamp(static_cast<int32>(Level), 0, static_cast<int32>(EGameDifficulty::Count) - 1)];
+}
+
+EGameDifficulty FSpaceGameConfig::GetSelectedDifficulty() { return SelectedDifficulty; }
+void FSpaceGameConfig::SelectDifficulty(EGameDifficulty Level) { SelectedDifficulty = Level; }
+
+void FSpaceGameConfig::ApplyDifficulty(EGameDifficulty Level)
+{
+	Difficulty = Level;
+	const FDifficultyTuning& Tuning = Difficulties[static_cast<int32>(Level)];
+	EnemyHealthMultiplier *= Tuning.EnemyHealth;
+	PilotDamageMultiplier *= Tuning.PilotDamage;
+	EnemyFireRateMultiplier *= Tuning.EnemyFireRate;
+	EnemySpeedMultiplier *= Tuning.EnemySpeed;
+	PilotAttackerBudget = FMath::Max(1, FMath::RoundToInt(PilotAttackerBudget * Tuning.PilotAttackers));
+	PlayerShieldRegenPerSec *= Tuning.PlayerShieldRegen;
+	PowerupDropChanceMultiplier *= Tuning.PowerupDrops;
+}
+
 const FSpaceGameConfig& FSpaceGameConfig::Get()
 {
 	if (!bConfigLoaded)
@@ -279,9 +323,10 @@ void FSpaceGameConfig::Reload()
 		}
 	}
 
+	ActiveConfig.ApplyDifficulty(SelectedDifficulty);
 	FShipCatalog::RefreshFromConfig();
-	UE_LOG(LogTemp, Display, TEXT("SpaceFighterConfig loaded (%d file(s), %d ship override section(s))"),
-		LoadedPaths.Num(), ActiveConfig.ShipOverrides.Num());
+	UE_LOG(LogTemp, Display, TEXT("SpaceFighterConfig loaded (%d file(s), %d ship override section(s), difficulty %s)"),
+		LoadedPaths.Num(), ActiveConfig.ShipOverrides.Num(), DifficultyName(ActiveConfig.Difficulty));
 }
 
 void FSpaceGameConfig::ApplyShipOverrides(TArray<FShipSpec>& Specs)

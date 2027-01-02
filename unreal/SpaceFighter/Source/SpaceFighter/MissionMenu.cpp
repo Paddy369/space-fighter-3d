@@ -103,6 +103,13 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
     USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const bool bMissionKey = Menu ? Menu->WasActionPressed(PC, EFlightAction::MissionMenu) : Pressed(EKeys::M);
     const bool Click = Pressed(EKeys::LeftMouseButton);
+    if (Menu)
+    {
+        const bool bOnDifficulty = Click && Difficulty.IsInside(MenuCursor);
+        const bool bLowerHalf = MenuCursor.X < Difficulty.GetCenter().X;
+        if (Pressed(EKeys::Left) || (bOnDifficulty && bLowerHalf)) Menu->CycleDifficulty(-1);
+        if (Pressed(EKeys::Right) || (bOnDifficulty && !bLowerHalf)) Menu->CycleDifficulty(1);
+    }
     if (bOpeningMenu)
     {
         if (Click && OpenOptions.IsInside(MenuCursor))

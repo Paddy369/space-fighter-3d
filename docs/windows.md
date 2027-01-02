@@ -61,7 +61,7 @@ build\win64-package\SpaceFighter\Binaries\Win64\SpaceFighter-Win64-Shipping.exe
 
 Edit `SpaceFighterConfig.ini` next to `SpaceFighter.exe` (or in
 `SpaceFighter\Saved\Config\SpaceFighterConfig.ini`) and restart a mission to
-tune flight speed, elevation, weapon balance, thruster visuals, late-mission
+tune flight speed, elevation, difficulty levels, weapon balance, thruster visuals, late-mission
 spawn spacing, or any ship's `[Ship.<key>]` stats/scale without rebuilding.
 
 When you only changed C++ code later and already imported the 28 ships once,

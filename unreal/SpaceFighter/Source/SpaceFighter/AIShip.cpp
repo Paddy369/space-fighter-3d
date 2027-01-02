@@ -55,10 +55,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	}
 
 	DisplayName = Callsign.IsEmpty() ? Spec.DisplayName : Callsign;
-	MaxShield = Spec.MaxShield;
-	MaxHull = Spec.MaxHull;
-	CurrentShield = MaxShield;
-	CurrentHull = MaxHull;
+	SetDurability(Spec.MaxHull, Spec.MaxShield);
 	bDestroyed = false;
 	bEscaped = false;
 
@@ -134,6 +131,13 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	}
 
 	AttachExhaust();
+}
+
+void AAIShip::SetDurability(float Hull, float Shield)
+{
+	const float Scale = Faction == EShipFaction::Terran ? FSpaceGameConfig::Get().EnemyHealthMultiplier : 1.f;
+	MaxHull = CurrentHull = Hull * Scale;
+	MaxShield = CurrentShield = Shield * Scale;
 }
 
 void AAIShip::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -845,7 +849,7 @@ void AAIShip::Tick(float DeltaTime)
 			else
 			{
 				DesiredDir = ToThreat.GetSafeNormal();
-				DesiredSpeed = FMath::Min(Spec.MaxSpeed * 0.8f, FMath::Max(0.f, Dist - 10000.f) * 0.3f);
+				DesiredSpeed = FMath::Min(Spec.MaxSpeed * 0.8f, FMath::Max(0.f, Dist - FMath::Max(10000.f, HoldDistance(Threat))) * 0.3f);
 			}
 			if (FireCooldown <= 0.f && Dist < Spec.WeaponRange &&
 				FVector::DotProduct(GetActorForwardVector(), ToThreat.GetSafeNormal()) > FMath::Cos(FMath::DegreesToRadians(35.f)))
@@ -965,7 +969,8 @@ void AAIShip::Tick(float DeltaTime)
 		if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 		{
 			TArray<AAIShip*> Nearby;
-			Reg->QueryShipsNear(GetActorLocation(), ShipLengthCm + 6500.f, Nearby);
+			const bool bStandoff = KeepsStandoff();
+			Reg->QueryShipsNear(GetActorLocation(), ShipLengthCm + FMath::Max(6500.f, bStandoff ? Cfg.StandoffDistance + 11000.f : 0.f), Nearby);
 			const FVector MyLoc = GetActorLocation();
 			for (AAIShip* Other : Nearby)
 			{
@@ -980,6 +985,20 @@ void AAIShip::Tick(float DeltaTime)
 					const FVector Push = Delta.GetSafeNormal2D() * Depth * 1.6f;
 					if (Other->IsStationary()) StationPush += Push;
 					else Course += Push;
+				}
+			}
+			// Last, so neither steering nor a shove from a wingman carries it into the enemy.
+			if (bStandoff)
+			{
+				for (const AAIShip* Other : Nearby)
+				{
+					if (Other && Other->Faction != Faction && !Other->bDestroyed && !Other->bEscaped && !Other->bArriving && !Other->bCutsceneShip)
+						HoldStandoff(Other, Course);
+				}
+				if (Faction == EShipFaction::Terran)
+				{
+					const AFighterPawn* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+					if (Pilot && !Pilot->bDestroyed && !Pilot->IsInCutscene()) HoldStandoff(Pilot, Course);
 				}
 			}
 		}

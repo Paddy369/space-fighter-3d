@@ -25,7 +25,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   to `SpaceFighter.exe`), logs unrecognized INI keys, and reloads on mission
   start, arena reset, or the Options menu **RELOAD CONFIG** button without
   recompiling. Supports `[Player]`, `[Elevation]`, `[Weapons]`, `[Scale]`,
-  `[AI]`, `[Campaign]`, `[Thrusters]`, and per-ship `[Ship.<key>]` overrides
+  `[AI]`, `[Difficulty.<level>]`, `[Campaign]`, `[Thrusters]`, and per-ship `[Ship.<key>]` overrides
   for all 28 vessels.
 - `FShipCatalog` — all 28 imported vessel specs (including `outpost`,
   `citadel`, `starbase`, and `fortress`), exact Interchange mesh paths,
@@ -172,9 +172,9 @@ off so everyone reaches weapon range together, from bearings up to 55° apart.
 Survivors of broken wings join another. New carrier craft join after launch.
 
 At most `PilotAttackerBudget` (10) enemy points target the pilot at once. Light craft
-count 1, large ships and stations 3. Surplus attackers turn on the fleet instead. Raise
-it for a harder game. `-FlightOnly=12` on a `flight` run samples one mission with a typical
-returning fleet, and logs the lowest hull and mean pressure on the pilot.
+count 1, large ships and stations 3. Surplus attackers turn on the fleet instead. The
+difficulty level scales it. `-FlightOnly=12` on a `flight` run samples one mission with a typical
+returning fleet (add `-Difficulty=1` to `4` for the level), and logs the lowest hull and mean pressure on the pilot.
 
 **Capitals.** `RingBearing` closes to a broadside orbit at 60% of weapon range (50%
 for Halberd and Lancer) and never drifts away. Escorts leave their anchor once a target
@@ -184,15 +184,21 @@ Manta, Nautilus, Bastion, Halberd and Lancer also light a short afterburner push
 every 13 s while their shield holds above 30%. Tune or disable it with
 `CapitalPushSpeed`, `CapitalPushDuration` and `CapitalPushCooldown` under `[AI]`.
 
+**Stand-off.** `HoldStandoff` limits each ship's closing speed so it runs out
+`StandoffDistance` (90 m) from the hull of any enemy, not just its target, and backs the
+ship off inside that. Light craft turn the lost speed into a slide around the enemy.
+Attack patterns use the same `HoldDistance`. Wasps, convoys and retreating ships ignore it.
+
 **Ships.** Patrols and regrouping groups break off to fight once an enemy comes within 90% of
 weapon range or hits them. Light base defenders dogfight inside their perimeter.
 Interceptors veer off for about a second, then commit to another attack run.
-Bombers keep firing until 125 m and then pull out. Light craft dodge when hit, and about
+Bombers keep firing until about 30 m outside the stand-off and then pull out. Light craft dodge when hit, and about
 half peel back toward a friendly capital for 2–3 s when their shield breaks (30% of
 carrier craft), at most every 9 s. Wasps spiral into contact and transports jink.
 
 The `flight` check covers a head-on duel, a scattered wing that must attack together and
-a capital duel that must push in and stay in range.
+a capital duel that must push in and stay in range. The duels also fail if a ship
+crowds an enemy inside 85% of the hold distance.
 
 Each launch starts with a 0.70 s bay signal. Craft clear the hull for 0.75 s.
 One active escort stays near its carrier and engages threats within 300 m of it.
@@ -221,7 +227,7 @@ on its gauges. See [campaign grading](game-plan.md) for debrief scoring.
 ### Vertical evasion & 3D hull collision
 
 Hold **E** to climb or **Q** to dive (rebindable in the Key Bindings menu). The
-pilot moves at up to 66 m/s vertically, easing into a limit of ±36 m. By default
+pilot moves at up to 66 m/s vertically, easing into a limit of ±45 m. By default
 (`AutoReturnToPlane=0` in `SpaceFighterConfig.ini`), releasing **E** or **Q**
 briefly coasts before holding the resulting altitude
 (set `AutoReturnToPlane=1` to restore automatic return to `Z = 0`). Ship-to-ship
@@ -234,13 +240,20 @@ amber show height above and below the normal plane, locked targets show signed
 normal plane beneath your ship, locked target, and Twinbooms. Chase view
 sits at `-10°` and flattens to `-7.5°` away from the centre plane to show what is ahead.
 
-Mobile AI use faction-separated elevation bands and drift within ±24 m so
+Mobile AI use faction-separated elevation bands and drift within ±30 m so
 friendly and hostile formations naturally space out vertically. Bigger hulls
 stay closer to the centre band. Stations and pickups stay level. Mouse aim
 uses the height of a nearby hull or lead point under the cursor. Keyboard and
 unaimed chase fire can converge on a target within 12° of the heading. Straight
 weapons commit at launch. Seekers and guided rockets steer through changes of
 altitude. `FlightCombat.h` defines the limits and 3D intercept calculations.
+
+### Difficulty
+
+`FSpaceGameConfig::Reload` multiplies the loaded values by the selected
+`[Difficulty.<level>]` section, so a change waits for the next mission start, restart or
+**RELOAD CONFIG**. Easy has no section and keeps the base balance. The choice is saved with
+the other options. Use `AAIShip::SetDurability` for scripted health so it scales too.
 
 ## Self-review pipeline
 
@@ -360,6 +373,7 @@ folder is ignored by Git.
 | `[` / `]` | Cycle all 28 hulls in FlightRange |
 | `M` | Open the chooser or return to the previous screen |
 | Up / Down, Page Up / Page Down, wheel, row click | Browse missions while the world is paused |
+| Left / Right, selector click | Change the difficulty in the chooser |
 | Enter / Launch Mission | Start the selected mission with a fresh score |
 | Escape / right click | Back out of the chooser or pause sub-menus |
 | `Esc` / `P` | Pause and open the in-game menu (Resume, Restart/Reset, Bindings, Options, Quit) |

@@ -23,6 +23,21 @@ struct FShipConfigOverride
     TOptional<float> CarrierCooldown;
 };
 
+// Easy is the plain [Player]/[AI] balance. The harder levels scale it.
+enum class EGameDifficulty : uint8 { Easy, Normal, Hard, Nightmare, Count };
+
+// Multipliers from a [Difficulty.<level>] section.
+struct FDifficultyTuning
+{
+	float EnemyHealth = 1.f;
+	float PilotDamage = 1.f; // Hits on the pilot only, so the fleet battle stays winnable.
+	float EnemyFireRate = 1.f;
+	float EnemySpeed = 1.f;
+	float PilotAttackers = 1.f;
+	float PlayerShieldRegen = 1.f;
+	float PowerupDrops = 1.f;
+};
+
 struct SPACEFIGHTER_API FSpaceGameConfig
 {
 	// [Player] flight dynamics
@@ -60,10 +75,10 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	int32 TargetCycleMaxCount = 8;
 
 	// [Elevation] vertical evasion & formation Z-spacing
-	float PilotAltitude = 3600.f;
+	float PilotAltitude = 4500.f;
 	float PilotClimbRate = 6600.f;
 	bool bAutoReturnToPlane = false;
-	float FormationAltitude = 2400.f;
+	float FormationAltitude = 3000.f;
 	float FriendlyElevationBias = -0.30f;
 	float EnemyElevationBias = 0.30f;
 	float AIMinElevationSpanRatio = 0.50f;
@@ -91,6 +106,8 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float EnemyFireRateMultiplier = 1.15f;
 	float EnemyDamageMultiplier = 1.0f;
 	float EnemySpeedMultiplier = 1.0f;
+	float EnemyHealthMultiplier = 1.0f;
+	float PilotDamageMultiplier = 1.0f;
 	float AllyFireRateMultiplier = 1.15f;
 	float AllyDamageMultiplier = 1.0f;
 	float AllySpeedMultiplier = 1.0f;
@@ -98,6 +115,7 @@ struct SPACEFIGHTER_API FSpaceGameConfig
     float CarrierLaunchInterval = 0.f;
     int32 CarrierCraftCap = 24;
     int32 PilotAttackerBudget = 10;
+    float StandoffDistance = 9000.f;
     float CarrierCraftSpeed = 1.25f;
     float CarrierCraftFireRate = 1.2f;
     float CapitalPushSpeed = 2.2f;
@@ -122,6 +140,20 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	// [Ship.<key>] per-ship overrides
 	TMap<FName, FShipConfigOverride> ShipOverrides;
 
+	// [Difficulty.<level>] multipliers, and the level this config was loaded with
+	FDifficultyTuning Difficulties[static_cast<int32>(EGameDifficulty::Count)] = {
+		{},
+		{1.10f, 1.25f, 1.05f, 1.03f, 1.3f, .85f, .90f},
+		{1.20f, 1.50f, 1.10f, 1.06f, 1.6f, .70f, .75f},
+		{1.30f, 1.80f, 1.20f, 1.10f, 2.0f, .55f, .60f},
+	};
+	EGameDifficulty Difficulty = EGameDifficulty::Easy;
+
+	static const TCHAR* DifficultyName(EGameDifficulty Level);
+	static EGameDifficulty GetSelectedDifficulty();
+	// Takes effect on the next Reload, so a battle in progress keeps its level.
+	static void SelectDifficulty(EGameDifficulty Level);
+
 	static const FSpaceGameConfig& Get();
 	static void Reload();
 	static void ApplyShipOverrides(TArray<FShipSpec>& Specs);
@@ -129,4 +161,5 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 
 private:
 	void ApplyFile(const FString& Path);
+	void ApplyDifficulty(EGameDifficulty Level);
 };

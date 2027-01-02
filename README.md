@@ -2,7 +2,7 @@
 
 Fly the seventeen-mission campaign or inspect 28 ships in the offline hangar.
 
-Hold **E** to climb or **Q** to dive up to 36 m away from the flight plane.
+Hold **E** to climb or **Q** to dive up to 45 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
 `AutoReturnToPlane=1` in `SpaceFighterConfig.ini` for automatic return. True 3D hull collision lets you fly cleanly under or
 over capital ships without phantom snags. Combine height, boost and a loop
@@ -104,6 +104,14 @@ ahead as you fly. Chase view banks and pulls back under boost. In **Esc →
 Options**, **Music Volume** adjusts the adaptive score independently of
 effects and defaults to 65%.
 
+Pick **Easy**, **Normal**, **Hard** or **Nightmare** in the mission chooser (left / right
+arrows or a click) or under **Options → Difficulty**. Easy is the standard balance. Each
+step up gives the Terrans tougher hulls, faster fire, more speed and more ships hunting
+you. Hits on your ship hurt more, your shield recharges slower and pickups get rarer. A change
+applies when a mission starts or restarts.
+
+AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
+
 - **Mouse** turns the ship and aims the guns. In chase view, flying forward also climbs or dives toward the crosshair
 - **A / D** slide left or right without moving your aim (they steer instead when mouse aim is off)
 - **X** flies a half loop and leaves at full speed on the opposite heading (2.5 s cooldown, guns cold during the loop)
@@ -118,7 +126,7 @@ effects and defaults to 65%.
 - **Tab / T / Middle Click** lock the enemy you are looking at, favouring close ships ahead. Tap again for the next best
 - **[ / ]** cycle all 28 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
-- **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Enter** to launch
+- **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Left / Right** to change difficulty, **Enter** to launch
 - **Esc / P** pause and open the in-game menu (Resume, Restart/Reset, Select Mission, Key Bindings, Options, Quit)
 - **Space / Enter** skip intro cutscene or advance on victory, **R** retry on results screen
 
@@ -142,7 +150,7 @@ See the [Unreal guide](docs/unreal.md) to compile, import, verify
 `FleetReview` and rebuild `MissionOne`. Edit
 [SpaceFighterConfig.ini](unreal/SpaceFighter/Config/SpaceFighterConfig.ini)
 (or the copy placed next to `SpaceFighter.exe`) to tune player speed,
-weapons, elevation (`AutoReturnToPlane`), AI multipliers, mission spawn spacing,
+weapons, elevation (`AutoReturnToPlane`), AI multipliers and stand-off distance, difficulty levels, mission spawn spacing,
 thruster cues, and per-ship stats/scales without recompiling—use **RELOAD CONFIG**
 in the Options menu or restart the mission to apply changes.
 

@@ -39,6 +39,18 @@ at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M17 
 goals count toward the objective share. Victory earns S at 86%, A at 72%, B at 55%,
 otherwise C. A defeat receives C. The grade does not affect the saved fleet.
 
+## Difficulty
+
+| Level | Enemy health | Damage to you | Fire rate | Speed | Attackers on you | Your shield recharge | Pickups |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Easy | 1× | 1× | 1× | 1× | 1× | 1× | 1× |
+| Normal | 1.1× | 1.25× | 1.05× | 1.03× | 1.3× | 0.85× | 0.9× |
+| Hard | 1.2× | 1.5× | 1.1× | 1.06× | 1.6× | 0.7× | 0.75× |
+| Nightmare | 1.3× | 1.8× | 1.2× | 1.1× | 2× | 0.55× | 0.6× |
+
+Extra damage applies only to your ship, so your fleet can still hold the large battles.
+Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.ini`.
+
 ## Open work
 
 **Playtest and balance**
@@ -56,5 +68,5 @@ otherwise C. A defeat receives C. The grade does not affect the saved fleet.
 - Planets that can be damaged or defended.
 - Meteors that collide with ships and shots. The current rocks are scenery.
 - Scripted waypoints for Missions 7–10.
-- Four difficulty levels, a saved high-score table and optional debug commands.
+- A saved high-score table and optional debug commands.
 - Blinking radar contacts for new arrivals, and floating pickup text.

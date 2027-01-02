@@ -456,6 +456,7 @@ void AFighterPawn::NotifyHitConfirmed(bool bKilled, bool bShield, bool bBreak)
 float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
                                AController* EventInstigator, AActor* DamageCauser)
 {
+	DamageAmount *= FSpaceGameConfig::Get().PilotDamageMultiplier;
 	const float Applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	if (bDestroyed || bCutsceneControl || DamageAmount <= 0.f) return 0.f;
 

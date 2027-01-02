@@ -256,9 +256,43 @@ float AAIShip::RingBearing(float Dist, float Ring)
     return FMath::Clamp(90.f - 150.f*(Dist-Ring)/Ring, 8.f, 145.f);
 }
 
+float AAIShip::HoldDistance(const AActor* Other) const
+{
+    float Reach = HullHalfExtents.X;
+    if (const auto* Ship = Cast<AAIShip>(Other)) Reach += Ship->HullHalfExtents.X;
+    else if (const auto* Pilot = Cast<AFighterPawn>(Other)) Reach += Pilot->GetHullHalfExtents().X;
+    return FSpaceGameConfig::Get().StandoffDistance + Reach;
+}
+
+// Wasps ram on purpose. Convoys and retreating ships keep to their route.
+bool AAIShip::KeepsStandoff() const
+{
+    return FSpaceGameConfig::Get().StandoffDistance > 0 && !bCutsceneShip && Spec.Role != EAITacticalRole::Rammer &&
+        (Behavior == EAIBehavior::Combat || Behavior == EAIBehavior::HoldBase ||
+         Behavior == EAIBehavior::Patrol || Behavior == EAIBehavior::RegroupAtOutpost);
+}
+
+// Limit the closing speed so it runs out at the hold distance, and back off inside it.
+// Light craft turn part of the speed they lose into a slide around the enemy instead of stopping.
+void AAIShip::HoldStandoff(const AActor* Other, FVector& Course) const
+{
+    const FVector To = (Other->GetActorLocation() - GetActorLocation())*FVector(1,1,0);
+    const double Room = To.Size2D() - HoldDistance(Other);
+    const FVector Dir = To.GetSafeNormal2D();
+    if (Dir.IsNearlyZero()) return;
+    const double Closing = FVector::DotProduct(Course, Dir);
+    const double Excess = Closing - FMath::Max(Room*.8, -.7*Spec.MaxSpeed);
+    if (Excess <= 0) return;
+    Course -= Dir*Excess;
+    if (ShipLengthCm > 3000 || Closing <= 0) return;
+    const FVector Side(-Dir.Y, Dir.X, 0);
+    const double Drift = FVector::DotProduct(Course, Side);
+    Course += Side*(FMath::Min(Excess, Closing)*.25*(FMath::Abs(Drift) > 100 ? FMath::Sign(Drift) : OrbitDir));
+}
+
 // Large warships light their afterburners for the last stretch into weapon range, so a
 // line of capitals lands as one shove instead of a slow drift.
-void AAIShip::PushAttack(const FVector& To, float Dist, float Dt, FVector& Heading, float& Speed)
+void AAIShip::PushAttack(const FVector& To, float Dist, float Hold, float Dt, FVector& Heading, float& Speed)
 {
     const auto& Cfg = FSpaceGameConfig::Get();
     PushTimer -= Dt;
@@ -272,7 +306,7 @@ void AAIShip::PushAttack(const FVector& To, float Dist, float Dt, FVector& Headi
     }
     if (PushTimer <= 0) return;
     // Ease off inside the ring rather than ramming the target.
-    if (Dist < Spec.WeaponRange*.45f) { PushTimer = 0; return; }
+    if (Dist < FMath::Max(Spec.WeaponRange*.45f, Hold + 1500.f)) { PushTimer = 0; return; }
     Heading = To;
     Speed = Spec.MaxSpeed*Cfg.CapitalPushSpeed;
     bSprint = true;
@@ -296,6 +330,7 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
     if (!Target) { Speed = 0; return; }
     const FVector Goal = Target->GetActorLocation();
     const float Dist = FVector::Dist2D(Here, Goal);
+    const float Hold = HoldDistance(Target);
     const FVector To = (Goal - Here).GetSafeNormal2D();
     auto Angle = [&](float Deg){ return To.RotateAngleAxis(Deg*OrbitDir, FVector::UpVector); };
     Heading = To;
@@ -337,23 +372,23 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
                 ForceExplode(true);
         return;
     case Role::Interceptor:
-        // Break only to avoid a collision, then swing straight back in. Running out to
+        // Break off short of the hold distance, then swing straight back in. Running out to
         // 200 m let two fighters pass each other and never turn around. Each break is
         // followed by a committed run, or a pair would circle forever without firing.
         BreakTime -= Dt;
-        if (!bBreakaway && BreakTime < (bIsCarrierCraft ? -2.4f : -1.8f) && Dist < FMath::Clamp(Spec.MaxSpeed*(bIsCarrierCraft ? 1.1f : 1.7f), 4000.f, 7500.f))
+        if (!bBreakaway && BreakTime < -3.4f && Dist < Hold + FMath::Clamp(Spec.MaxSpeed*.8f, 2500.f, 4500.f))
         {
             bBreakaway = true;
             BreakTime = FMath::FRandRange(.8f,1.3f) * (bIsCarrierCraft ? .7f : 1.f);
         }
-        if (bBreakaway && (BreakTime <= 0 || Dist > 13000))
+        if (bBreakaway && (BreakTime <= 0 || Dist > Hold + 9000.f))
         {
             bBreakaway = false;
             BreakTime = FMath::Min(BreakTime, 0.f);
         }
         if (!bBreakaway) Heading = LeadPursuit(Target, .25f);
-        Speed *= bBreakaway ? 1.05f : FMath::GetMappedRangeValueClamped(FVector2f(3000,9500), FVector2f(.3f,1.05f), Dist);
-        TacticalHeight = Goal.Z + OrbitDir*600.f;
+        Speed *= bBreakaway ? 1.05f : FMath::GetMappedRangeValueClamped(FVector2f(Hold, Hold + 6500.f), FVector2f(.3f,1.05f), Dist);
+        TacticalHeight = Goal.Z + OrbitDir*250.f;
         if (bBreakaway) { Heading = Angle(110.f); AttackTime = 0; return; }
         if (bFire && FireCooldown <= 0 && FVector::DotProduct(To,GetActorForwardVector()) > .87f)
         {
@@ -364,18 +399,18 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         break;
     case Role::StrikeFighter:
         Heading = LeadPursuit(Target, .7f);
-        Speed *= FMath::Clamp((Dist-13500.f)/5000.f, -.45f, 1.f);
+        Speed *= FMath::Clamp((Dist-FMath::Max(13500.f, Hold + 2500.f))/5000.f, -.45f, 1.f);
         Strafe = OrbitDir*Spec.MaxSpeed*.68f;
         break;
     case Role::Bomber:
-        if (Dist > 20000) bBreakaway = false;
+        if (Dist > FMath::Max(20000.f, Hold + 8000.f)) bBreakaway = false;
         TacticalHeight = bBreakaway ? 2000.f : Dist > 25200 ? 1800.f : Goal.Z+300.f;
         if (bBreakaway) { Heading = Angle(144.f + 14.f*FMath::Sin(FormationTime*4)); return; }
         if (Dist <= 25200 && bFire && FireCooldown <= 0)
         {
             FireAt(Target);
             FireCooldown = bSecondShot ? 2.2f : .32f;
-            bBreakaway = bSecondShot && Dist < 12500; // Keep pressing in until close.
+            bBreakaway = bSecondShot && Dist < FMath::Max(12500.f, Hold + 3000.f); // Keep pressing in until close.
             bSecondShot = !bSecondShot;
             if (bBreakaway) ASpaceEffectActor::SpawnHitSpark(GetWorld(), Here, FLinearColor::White, .8f);
         }
@@ -389,16 +424,16 @@ void AAIShip::SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Spe
         }
         else
         {
-            Heading = Angle(RingBearing(Dist, Spec.WeaponRange*.5f));
+            Heading = Angle(RingBearing(Dist, FMath::Max(Spec.WeaponRange*.5f, Hold + 2000.f)));
             Speed *= bFire ? .8f : 1.f;
         }
-        PushAttack(To, Dist, Dt, Heading, Speed);
+        PushAttack(To, Dist, Hold, Dt, Heading, Speed);
         break;
     case Role::CapitalLine:
         TurnRate = FMath::Clamp(TurnRate,18.f,50.f);
-        Heading = Angle(RingBearing(Dist, Spec.WeaponRange*.6f));
+        Heading = Angle(RingBearing(Dist, FMath::Max(Spec.WeaponRange*.6f, Hold + 2000.f)));
         Speed *= bFire ? .65f : 1.f;
-        PushAttack(To, Dist, Dt, Heading, Speed);
+        PushAttack(To, Dist, Hold, Dt, Heading, Speed);
         break;
     case Role::Carrier:
         TurnRate = FMath::Clamp(TurnRate,18.f,24.f);

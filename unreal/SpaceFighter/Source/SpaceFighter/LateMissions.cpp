@@ -214,8 +214,7 @@ void AMissionOneDirector::SpawnTenders(const FVector& Where)
             Tender->PatrolRadius = 7500.f;
             Tender->HomeLocation = Where;
             Tender->PatrolAngle = Side > 0 ? 0.f : PI;
-            Tender->MaxHull = Tender->CurrentHull = 130.f;
-            Tender->MaxShield = Tender->CurrentShield = 90.f;
+            Tender->SetDurability(130.f, 90.f);
             Marks.Add(Tender);
         }
     if (FMissionGoal* Goal = FindGoal("tenders")) Goal->Needed += 2;
@@ -321,8 +320,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
         AAIShip* Flagship = SpawnFleetShip(TEXT("bastion"), Theirs, SovereignStops[0], FRotator(0, 195, 0), false, false, TEXT("TFS Sovereign"));
         if (Flagship)
         {
-            Flagship->MaxHull = Flagship->CurrentHull = 2400.f;
-            Flagship->MaxShield = Flagship->CurrentShield = 900.f;
+            Flagship->SetDurability(2400.f, 900.f);
             Flagship->bIsBossOutpost = true;
             BossOutpost = Flagship;
         }
@@ -400,8 +398,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
         {
             if (AAIShip* Pylon = SpawnFleetShip(TEXT("outpost"), Theirs, Where, FRotator(0, 180, 0), false, false, TEXT("Shield Pylon")))
             {
-                Pylon->MaxHull = Pylon->CurrentHull = 900.f;
-                Pylon->MaxShield = Pylon->CurrentShield = 600.f;
+                Pylon->SetDurability(900.f, 600.f);
                 ObjectiveStations.Add(Pylon);
                 Marks.Add(Pylon);
             }
@@ -841,8 +838,7 @@ void AMissionOneDirector::UpdateCrown(float Dt)
             {
                 AAIShip* Heir = Last[1];
                 Heir->DisplayName = TEXT("TFS Heir Apparent");
-                Heir->MaxHull = Heir->CurrentHull = 1300.f;
-                Heir->MaxShield = Heir->CurrentShield = 800.f;
+                Heir->SetDurability(1300.f, 800.f);
                 Heir->bIsBossOutpost = true;
                 BossOutpost = Heir;
                 Goal.Ship = Heir;

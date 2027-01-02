@@ -125,6 +125,20 @@ void USpaceMenuSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		LoadSettings();
 	}
+	// -Difficulty=1..4 picks a level for automated runs.
+	int32 Level = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("Difficulty="), Level))
+	{
+		FSpaceGameConfig::SelectDifficulty(static_cast<EGameDifficulty>(FMath::Clamp(Level, 1, static_cast<int32>(EGameDifficulty::Count)) - 1));
+	}
+}
+
+void USpaceMenuSubsystem::CycleDifficulty(int32 Step)
+{
+	constexpr int32 Count = static_cast<int32>(EGameDifficulty::Count);
+	const int32 Level = static_cast<int32>(FSpaceGameConfig::GetSelectedDifficulty());
+	FSpaceGameConfig::SelectDifficulty(static_cast<EGameDifficulty>((Level + Step + Count) % Count));
+	SaveSettings();
 }
 
 void USpaceMenuSubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -298,6 +312,7 @@ void USpaceMenuSubsystem::ResetDefaultOptions()
 	bMouseAimEnabled = true;
 	bInvertElevation = false;
 	bShowFps = false;
+	FSpaceGameConfig::SelectDifficulty(EGameDifficulty::Easy);
 	if (GEngine)
 	{
 		if (UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -359,6 +374,7 @@ void USpaceMenuSubsystem::SaveSettings()
 	Save->bMouseAimEnabled = bMouseAimEnabled;
 	Save->bInvertElevation = bInvertElevation;
 	Save->bShowFps = bShowFps;
+	Save->Difficulty = static_cast<int32>(FSpaceGameConfig::GetSelectedDifficulty());
 	Save->BindingSchemaVersion = CurrentBindingSchemaVersion;
 
 	UGameplayStatics::SaveGameToSlot(Save, SettingsSlotName, 0);
@@ -427,6 +443,8 @@ void USpaceMenuSubsystem::LoadSettings()
 	bMouseAimEnabled = Save->bMouseAimEnabled;
 	bInvertElevation = Save->bInvertElevation;
 	bShowFps = Save->bShowFps;
+	FSpaceGameConfig::SelectDifficulty(static_cast<EGameDifficulty>(
+		FMath::Clamp(Save->Difficulty, 0, static_cast<int32>(EGameDifficulty::Count) - 1)));
 	if (Save->BindingSchemaVersion < CurrentBindingSchemaVersion)
 	{
 		SaveSettings();
@@ -436,6 +454,7 @@ void USpaceMenuSubsystem::LoadSettings()
 const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)
 {
 	static const TCHAR* Titles[] = {
+		TEXT("DIFFICULTY"),
 		TEXT("MASTER AUDIO VOLUME"),
 		TEXT("MUSIC VOLUME"),
 		TEXT("CAMERA MODE"),
@@ -454,6 +473,7 @@ const TCHAR* USpaceMenuSubsystem::GetOptionTitle(int32 OptionIndex)
 const TCHAR* USpaceMenuSubsystem::GetOptionDescription(int32 OptionIndex)
 {
 	static const TCHAR* Descriptions[] = {
+		TEXT("Changes apply when a mission starts or restarts."),
 		TEXT("Scales music, combat effects and engine volume."),
 		TEXT("Adjust the adaptive score independently of combat sounds."),
 		TEXT("Switch between overhead Tactical 2.5D and over-the-shoulder Action Chase."),
@@ -474,10 +494,12 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 	switch (OptionIndex)
 	{
 	case 0:
-		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MasterVolume * 100.f));
+		return FSpaceGameConfig::DifficultyName(FSpaceGameConfig::GetSelectedDifficulty());
 	case 1:
-		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MusicVolume * 100.f));
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MasterVolume * 100.f));
 	case 2:
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MusicVolume * 100.f));
+	case 3:
 	{
 		ECameraStyle Style = GetPreferredCameraStyle();
 		if (const UWorld* World = GetWorld())
@@ -492,15 +514,15 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 		}
 		return Style == ECameraStyle::ActionChase ? TEXT("ACTION CHASE") : TEXT("TACTICAL 2.5D");
 	}
-	case 3:
-		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(TacticalZoomScale * 100.f));
 	case 4:
-		return CameraShakeScale <= 0.01f ? TEXT("OFF") : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(CameraShakeScale * 100.f));
+		return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(TacticalZoomScale * 100.f));
 	case 5:
-		return bMouseAimEnabled ? TEXT("ON") : TEXT("OFF");
+		return CameraShakeScale <= 0.01f ? TEXT("OFF") : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(CameraShakeScale * 100.f));
 	case 6:
-		return bInvertElevation ? TEXT("INVERTED") : TEXT("STANDARD");
+		return bMouseAimEnabled ? TEXT("ON") : TEXT("OFF");
 	case 7:
+		return bInvertElevation ? TEXT("INVERTED") : TEXT("STANDARD");
+	case 8:
 		if (GEngine)
 		{
 			if (const UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -514,7 +536,7 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 			}
 		}
 		return TEXT("BORDERLESS");
-	case 8:
+	case 9:
 		if (GEngine)
 		{
 			if (const UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -523,7 +545,7 @@ FString USpaceMenuSubsystem::GetOptionValueText(int32 OptionIndex) const
 			}
 		}
 		return TEXT("ON");
-	case 9:
+	case 10:
 		return bShowFps ? TEXT("ON") : TEXT("OFF");
 	default:
 		return TEXT("—");
@@ -536,12 +558,15 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 	switch (Index)
 	{
 	case 0:
+		CycleDifficulty(Step);
+		return;
+	case 1:
 		MasterVolume = FMath::Clamp(FMath::RoundToFloat((MasterVolume + Step * 0.10f) * 10.f) * 0.1f, 0.0f, 1.0f);
 		break;
-	case 1:
+	case 2:
 		MusicVolume = FMath::Clamp(MusicVolume + Step * .05f, 0.f, 1.f);
 		break;
-	case 2:
+	case 3:
 	{
 		ECameraStyle Current = GetPreferredCameraStyle();
 		AFighterPawn* LivePawn = nullptr;
@@ -560,20 +585,20 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 		}
 		break;
 	}
-	case 3:
+	case 4:
 		TacticalZoomScale = FMath::Clamp(FMath::RoundToFloat((TacticalZoomScale + Step * 0.10f) * 20.f) * 0.05f, 0.65f, 2.20f);
 		ApplyLiveSettingsToPawn();
 		break;
-	case 4:
+	case 5:
 		CameraShakeScale = FMath::Clamp(FMath::RoundToFloat((CameraShakeScale + Step * 0.25f) * 4.f) * 0.25f, 0.0f, 1.0f);
 		break;
-	case 5:
+	case 6:
 		bMouseAimEnabled = !bMouseAimEnabled;
 		break;
-	case 6:
+	case 7:
 		bInvertElevation = !bInvertElevation;
 		break;
-	case 7:
+	case 8:
 		if (GEngine)
 		{
 			if (UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -593,7 +618,7 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 			}
 		}
 		break;
-	case 8:
+	case 9:
 		if (GEngine)
 		{
 			if (UGameUserSettings* User = GEngine->GetGameUserSettings())
@@ -603,7 +628,7 @@ void USpaceMenuSubsystem::AdjustOption(int32 Index, int32 Delta)
 			}
 		}
 		break;
-	case 9:
+	case 10:
 		bShowFps = !bShowFps;
 		break;
 	default:

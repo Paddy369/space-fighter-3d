@@ -58,6 +58,23 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->ResetFlightState(FTransform::Identity);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
     };
+    auto BeginDuel = [this, &Fail]()
+    {
+            ReviewStage = 5;
+            ReviewFramesLeft = 0;
+            ReviewTimeSum = 0.f;
+            LastReviewKillTime = 0.f;
+            // Far from the pilot, head-on, and tough enough to outlast the check.
+            for (const bool bFriend : {true, false})
+            {
+                auto* Ship = SpawnFleetShip(bFriend ? TEXT("mite") : TEXT("kestrel"), bFriend ? EShipFaction::Katuri : EShipFaction::Terran,
+                    FVector(bFriend ? -14000 : 14000, 200000, 0), FRotator(0, bFriend ? 0 : 180, 0), false);
+                if (!Ship) return Fail(TEXT("could not spawn duel"));
+                Ship->CurrentHull = Ship->MaxHull = 1e6f;
+                Ship->CurrentShield = Ship->MaxShield = 0.f; // Count every hit.
+                Ship->SetActorTickEnabled(true);
+            }
+    };
     // -FlightOnly=12 flies one mission with a typical returning fleet, for balance sampling.
     static int32 OnlyMission = 0;
     if (!OnlyMission && FParse::Value(FCommandLine::Get(), TEXT("FlightOnly="), OnlyMission))
@@ -79,7 +96,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         if (Phase == EMissionPhase::IntroCutscene) return SkipIntro();
         ClearAllShips();
-        BeginControls();
+        BeginDuel();
         return;
     }
 
@@ -87,6 +104,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
     {
         APlayerController* PC = GetWorld()->GetFirstPlayerController();
         const float Height = Player->GetActorLocation().Z;
+        const float Ceiling = FlightCombat::GetPilotAltitude() - 200.f;
         auto CrossPlane = [&](float ZHeight = 0.f)
         {
             const FVector Start(-26000, 0, ZHeight);
@@ -133,7 +151,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (!NearestHostile || !SecondHostile || Player->GetLockedTarget() != SecondHostile)
                 return Fail(TEXT("Tab failed to cycle to next nearest enemy"));
             Key(EKeys::Tab, false);
-            if (Height < 3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("climb dodge failed"));
+            if (Height < Ceiling || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("climb dodge failed"));
             Key(EKeys::E, false);
             ++ReviewFramesLeft;
         }
@@ -141,11 +159,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
         {
             if (FlightCombat::GetAutoReturnToPlane())
             {
-                if (Height < 600 || Height > 2400) return Fail(TEXT("release did not ease toward centre"));
+                if (Height < 600 || Height > Ceiling*.7f) return Fail(TEXT("release did not ease toward centre"));
             }
             else
             {
-                if (Height < 3400) return Fail(TEXT("pilot failed to hold climb altitude on release"));
+                if (Height < Ceiling) return Fail(TEXT("pilot failed to hold climb altitude on release"));
             }
             Key(EKeys::Q, true);
             ++ReviewFramesLeft;
@@ -158,7 +176,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         }
         if (ReviewFramesLeft == 4 && ReviewTimeSum > 4.2f)
         {
-            if (Height > -3400 || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
+            if (Height > -Ceiling || Player->CurrentShield < Player->MaxShield) return Fail(TEXT("dive dodge failed"));
             Key(EKeys::Q, false);
             ++ReviewFramesLeft;
         }
@@ -166,7 +184,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         {
             if (!FlightCombat::GetAutoReturnToPlane())
             {
-                if (Height > -3400) return Fail(TEXT("pilot failed to hold dive altitude on release"));
+                if (Height > -Ceiling) return Fail(TEXT("pilot failed to hold dive altitude on release"));
             }
             CrossPlane(Height);
             ++ReviewFramesLeft;
@@ -234,19 +252,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Player->GetActorLocation().Z < 3000. || !Hits) return Fail(TEXT("Twinboom beams lost a climbing pilot"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck Twinboom tracking passed, %d of %d beams on a climbing pilot"), Hits, Beams);
         ClearAllShips();
-        ReviewStage = 5;
-        ReviewFramesLeft = 0;
-        ReviewTimeSum = 0.f;
-        LastReviewKillTime = 0.f;
-        // Far from the pilot, head-on, and tough enough to outlast the check.
-        for (const bool bFriend : {true, false})
-        {
-            auto* Ship = SpawnFleetShip(bFriend ? TEXT("mite") : TEXT("kestrel"), bFriend ? EShipFaction::Katuri : EShipFaction::Terran,
-                FVector(bFriend ? -14000 : 14000, 200000, 0), FRotator(0, bFriend ? 0 : 180, 0), false);
-            if (!Ship) return Fail(TEXT("could not spawn duel"));
-            Ship->CurrentHull = Ship->MaxHull = 1e6f;
-            Ship->SetActorTickEnabled(true);
-        }
+        BeginDuel();
         return;
     }
 
@@ -257,12 +263,19 @@ void AMissionOneDirector::CheckFlight(float Dt)
         const AAIShip* B = HostileShips.Num() ? HostileShips.Last().Get() : nullptr;
         if (!A || !B) return Fail(TEXT("duel lost a ship"));
         const double Gap = FVector::Dist2D(A->GetActorLocation(), B->GetActorLocation());
-        if (Gap < 9000.) ReviewFramesLeft = 1;
+        static double Closest = 0.;
+        if (ReviewTimeSum <= Dt*1.5f) Closest = Gap;
+        Closest = FMath::Min(Closest, Gap);
+        if (Gap < A->HoldDistance(B) + 4500.) ReviewFramesLeft = 1;
         if (ReviewFramesLeft) LastReviewKillTime = FMath::Max(LastReviewKillTime, float(Gap));
         if (ReviewTimeSum < 25.f) return;
-        if (!ReviewFramesLeft || LastReviewKillTime > 16000.f || A->CurrentHull >= A->MaxHull || B->CurrentHull >= B->MaxHull)
-            return Fail(*FString::Printf(TEXT("fighters drifted apart after the merge (%.0f cm)"), LastReviewKillTime));
-        UE_LOG(LogTemp, Display, TEXT("FlightCheck dogfight passed, widest gap %.0f cm"), LastReviewKillTime);
+        if (!ReviewFramesLeft || LastReviewKillTime > 18000.f || A->CurrentHull >= A->MaxHull || B->CurrentHull >= B->MaxHull)
+            return Fail(*FString::Printf(TEXT("fighters drifted apart or never landed a hit (gap %.0f to %.0f cm, damage %.0f and %.0f)"),
+                Closest, LastReviewKillTime, A->MaxHull - A->CurrentHull, B->MaxHull - B->CurrentHull));
+        if (Closest < A->HoldDistance(B)*.85)
+            return Fail(*FString::Printf(TEXT("fighters closed inside their standoff (%.0f cm)"), Closest));
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck dogfight passed, gap %.0f to %.0f cm, damage %.0f and %.0f"), Closest, LastReviewKillTime,
+            A->MaxHull - A->CurrentHull, B->MaxHull - B->CurrentHull);
         ClearAllShips();
         BeginControls();
         return;
@@ -336,8 +349,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (AlliedShips.Num() < 2 || HostileShips.Num() < 6) return Fail(TEXT("fleet tactics fixture lost ships"));
         static float Contact = 0.f;
         static int32 Most = 0, InRange = 0, Samples = 0;
-        static float TopSpeed = 0.f;
-        if (ReviewTimeSum <= Dt*1.5f) { Contact = TopSpeed = 0.f; Most = InRange = Samples = 0; }
+        static float TopSpeed = 0.f, Tightest = 1.f;
+        if (ReviewTimeSum <= Dt*1.5f) { Contact = TopSpeed = 0.f; Tightest = 1.f; Most = InRange = Samples = 0; }
+        for (const auto& Ours : AlliedShips)
+            for (const auto& Theirs : HostileShips)
+                Tightest = FMath::Min(Tightest, float(FVector::Dist2D(Ours->GetActorLocation(), Theirs->GetActorLocation())/Ours->HoldDistance(Theirs.Get())));
         TopSpeed = FMath::Max(TopSpeed, float(AlliedShips[1]->GetVelocityVector().Size2D()/AlliedShips[1]->Spec.MaxSpeed));
         int32 Close = 0;
         for (int32 I = 1; I < 6; ++I)
@@ -357,6 +373,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Most < 4) return Fail(*FString::Printf(TEXT("wing attacked piecemeal, %d of 5 together"), Most));
         if (InRange < Samples*.9f || HostileShips[0]->CurrentHull >= HostileShips[0]->MaxHull)
             return Fail(*FString::Printf(TEXT("capital drifted out of its fight, %d of %d samples in range"), InRange, Samples));
+        if (Tightest < .85f) return Fail(*FString::Printf(TEXT("ships crowded an enemy to %.0f%% of the standoff"), Tightest*100.f));
         if (TopSpeed < 1.6f) return Fail(*FString::Printf(TEXT("capital never pushed in (%.2f of its top speed)"), TopSpeed));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck fleet tactics passed, %d of 5 attacked together, capital in range %d of %d, push at %.1f times its speed"), Most, InRange, Samples, TopSpeed);
         ClearAllShips();

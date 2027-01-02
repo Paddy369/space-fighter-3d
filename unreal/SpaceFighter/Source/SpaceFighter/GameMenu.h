@@ -72,6 +72,9 @@ public:
 	bool bShowFps = false;
 
 	UPROPERTY()
+	int32 Difficulty = 0;
+
+	UPROPERTY()
 	int32 BindingSchemaVersion = 0;
 };
 
@@ -80,7 +83,7 @@ namespace PauseMenuLayout
 	// All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
 	inline constexpr int32 MainItemCount = 6;
 	inline constexpr int32 BindingCount = static_cast<int32>(EFlightAction::Count);
-	inline constexpr int32 OptionCount = 10;
+	inline constexpr int32 OptionCount = 11;
 
 	inline FBox2D MainButton(int32 Index)
 	{
@@ -99,26 +102,26 @@ namespace PauseMenuLayout
 
 	inline FBox2D OptionRow(int32 Index)
 	{
-		const float Top = -218.f + Index * 45.f;
-		return FBox2D({-560.f, Top}, {560.f, Top + 44.f});
+		const float Top = -222.f + Index * 42.5f;
+		return FBox2D({-560.f, Top}, {560.f, Top + 41.f});
 	}
 
 	inline FBox2D OptionMinus(int32 Index)
 	{
-		const float Top = -218.f + Index * 45.f;
-		return FBox2D({240.f, Top + 4.f}, {288.f, Top + 40.f});
+		const float Top = -222.f + Index * 42.5f;
+		return FBox2D({240.f, Top + 4.f}, {288.f, Top + 37.f});
 	}
 
 	inline FBox2D OptionPlus(int32 Index)
 	{
-		const float Top = -218.f + Index * 45.f;
-		return FBox2D({500.f, Top + 4.f}, {548.f, Top + 40.f});
+		const float Top = -222.f + Index * 42.5f;
+		return FBox2D({500.f, Top + 4.f}, {548.f, Top + 37.f});
 	}
 
 	inline FBox2D OptionValue(int32 Index)
 	{
-		const float Top = -218.f + Index * 45.f;
-		return FBox2D({294.f, Top + 4.f}, {494.f, Top + 40.f});
+		const float Top = -222.f + Index * 42.5f;
+		return FBox2D({294.f, Top + 4.f}, {494.f, Top + 37.f});
 	}
 
 	inline const FBox2D HeaderBack({415.f, -335.f}, {600.f, -279.f});
@@ -159,6 +162,7 @@ public:
 	void RebindAction(EFlightAction Action, const FKey& NewKey);
 	void ResetDefaultBindings();
 	void ResetDefaultOptions();
+	void CycleDifficulty(int32 Step);
 	void SaveSettings();
 	void LoadSettings();
 
