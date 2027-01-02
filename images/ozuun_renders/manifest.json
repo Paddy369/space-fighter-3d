@@ -1,0 +1,10 @@
+{
+  "notes": "Concept image of each Ozuun ship, by fleet/catalog.py key. See docs/ship-pipeline.md.",
+  "ships": {
+    "obsidian": "obsidian.jpeg",
+    "basalt": "basalt.jpeg",
+    "onyx": "onyx.jpeg",
+    "geode": "geode.jpeg",
+    "monolith": "monolith.jpeg"
+  }
+}
