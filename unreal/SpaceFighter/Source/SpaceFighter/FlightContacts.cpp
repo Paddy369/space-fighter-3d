@@ -17,6 +17,8 @@ namespace FlightDisplay
         return true;
     }
 
+    static const FLinearColor Violet(.72f,.24f,1.f);
+
     static void Chevron(FDisplay& D, FVector2D Tip, FVector2D Dir, float Size, FLinearColor Hue)
     {
         const FVector2D Wing(-Dir.Y,Dir.X);
@@ -331,7 +333,8 @@ namespace FlightDisplay
                         const FVector2D Mark = P-FVector2D(0,Radius+6.f);
                         const float Distance = FVector::Dist(Pilot, World);
                         const bool Far = Distance > 45000 && S->GetShipLengthCm() <= 4000;
-                        if (Enemy) Chevron(D,Mark,{0,1},Far ? 5.5f : 8.f,Alpha(Coral,Far ? .62f : 1.f));
+                        if (S->bAce) D.Title(TEXT("ROOK"),Mark.X,Mark.Y-16,14,Violet,EAlign::Center);
+                        if (Enemy) Chevron(D,Mark,{0,1},Far ? 5.5f : 8.f,Alpha(S->bAce ? Violet : Coral,Far ? .62f : 1.f));
                         else if (!bCrowded || S->bIsTransport || S->bIsCarrier || S->IsStationary() || S->CurrentHull < S->MaxHull*.6f)
                             D.Diamond(Mark,4.2f,Cyan,1.6f);
 
@@ -339,7 +342,7 @@ namespace FlightDisplay
                         const bool bDamaged = (S->CurrentShield + S->CurrentHull) < (S->MaxShield + S->MaxHull - 0.5f);
                         // The director also marks every returning veteran as an allied objective.
                         // Only mission escorts and high-value hulls bypass the fighter bar budget.
-                        const bool Key = S->bIsTransport || S->bIsCarrier || S->IsStationary() ||
+                        const bool Key = S->bAce || S->bIsTransport || S->bIsCarrier || S->IsStationary() ||
                             S->bIsBossOutpost || S->GetShipLengthCm() > 4000.f ||
                             (S->bIsAlliedObjective && S->Behavior == EAIBehavior::EscortToJump);
                         const FBar Item{S,P+FVector2D(0,Radius+4),Distance};

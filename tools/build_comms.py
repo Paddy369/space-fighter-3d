@@ -28,6 +28,7 @@ CAST = {
     "Tiko": ("am_puck", 1.12, 4),
     "Kane": ("bm_lewis", .93, 0),
     "Voss": ("af_kore", 1.0, 0),
+    "Rook": ("am_fenrir", 1.06, 0),
 }
 
 

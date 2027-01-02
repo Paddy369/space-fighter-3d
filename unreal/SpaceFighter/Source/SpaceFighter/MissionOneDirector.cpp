@@ -604,6 +604,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	MaxSuppliesLost = 6;
 	StationGroupLabel.Empty();
 	bFinaleActive = false;
+	bAceCame = false;
+	Ace.Reset();
 	StoryPhase = EMissionPhase::IntroCutscene;
 	Story(TEXT("Intro"), 1.2f);
 	bFlagA = bFlagB = bFlagC = bFlagD = bReinforcementsReady = false;
@@ -2484,6 +2486,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 {
 	WaveTime += Dt;
 	MissionElapsedSec += Dt;
+	UpdateAce();
 
 	if (CurrentMission == 1 || CurrentMission == 2 || CurrentMission == 4 || CurrentMission == 5 || CurrentMission == 6)
 	{
@@ -2858,6 +2861,7 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 	if (Ship->Faction == EShipFaction::Terran)
 	{
 		Kills++;
+		if (Ship->bAce) Story(TEXT("AceDown"), .3f);
 		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 		const bool bCapital = Ship->bIsCarrier || Ship->IsStationary() || Ship->GetShipLengthCm() > 6000.f;
 		if (bCapital)
@@ -2890,6 +2894,12 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 	{
 		SuppliesLost++;
 	}
+}
+
+FVector AMissionOneDirector::ObjectiveCentre() const
+{
+	const AActor* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+	return Pilot ? Pilot->GetActorLocation() * FVector(1, 1, 0) : FVector::ZeroVector;
 }
 
 void AMissionOneDirector::Story(const TCHAR* Moment, float Delay) const

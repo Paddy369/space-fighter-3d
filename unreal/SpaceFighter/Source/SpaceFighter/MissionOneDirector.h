@@ -135,6 +135,8 @@ public:
 	void OpenMissionMenu();
 
 	AAIShip* SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey, const FVector& Location, const FRotator& Rotation);
+	AAIShip* GetAce() const;
+	void NotifyAceBeaten(AAIShip* Rook);
 	void NotifyPartBroken(const AAIShip* Ship, const struct FShipPart& Part, bool bPilot);
 	void NotifyShipDestroyed(AAIShip* Ship);
 	void NotifyShipEscaped(AAIShip* Ship);
@@ -184,6 +186,11 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	AAIShip* SpawnAce(const FVector& Where, float Hull, float Shield, bool bFlees);
+	void UpdateAce();
+	FVector ObjectiveCentre() const; // Where the pilot is, in the plane.
+	TWeakObjectPtr<AAIShip> Ace;
+	bool bAceCame = false;
 	void Story(const TCHAR* Moment, float Delay = .5f) const; // Speaks M<mission>_<Moment> from CommsScript.h.
 	EMissionPhase StoryPhase = EMissionPhase::IntroCutscene;
 	void CloseMissionMenu(bool bLaunch);

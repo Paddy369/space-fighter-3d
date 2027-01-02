@@ -301,8 +301,8 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
 // A carrier and a battleship, whole and then with parts shot away.
 void AMissionOneDirector::UpdatePartsReview(float Dt)
 {
-    static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png")};
-    static const int32 Frames[] = {30, 46, 110, 150};
+    static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -336,6 +336,12 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
                 }
             }
     if (Frame == 112) Player->ToggleCameraStyle();
+    if (Frame == 152)
+    {
+        ClearAllShips();
+        Player->ToggleCameraStyle();
+        if (AAIShip* Rook = SpawnAce(Player->GetActorLocation() + FVector(9000, 15000, 0), 800.f, 500.f, true)) Rook->SetActorTickEnabled(true);
+    }
     if (Frame == Frames[ReviewStep])
     {
         RecordReviewShotTelemetry(Names[ReviewStep],TEXT("Parts"));

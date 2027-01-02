@@ -1,4 +1,4 @@
-"""Model and render the five speakers of the radio messages.
+"""Model and render the speakers of the radio messages.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/comms_portraits.py -- [speaker ...]
 
@@ -124,6 +124,7 @@ KATURI = {
 }
 TERRAN = {
     "Kane": dict(shell=(.035, .045, .062), trim=(.55, .05, .025), visor=(1., .13, .04), heavy=True),
+    "Rook": dict(shell=(.055, .028, .085), trim=(.42, .06, .62), visor=(.62, .16, 1.), heavy=False),
     "Voss": dict(shell=(.42, .46, .52), trim=(.03, .13, .36), visor=(.16, .55, 1.), heavy=False),
 }
 

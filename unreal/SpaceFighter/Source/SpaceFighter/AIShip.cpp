@@ -238,13 +238,21 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
     TimeSinceHit = FMath::Min(TimeSinceHit, Ion ? -2.5f : 0.f);
     if (ShipLengthCm < 3000 && EvasionTimer <= 0)
     {
+        if (bAce) AceRoll = .7f;
         EvasionTimer = 1.6f;
         const float Z = GetActorLocation().Z;
         const float Side = DamageCauser && DamageCauser->GetActorLocation().Z < Z ? 1.f : -1.f;
         EvadeZ = Z + Side*FMath::FRandRange(1400.f,2200.f);
         if (FMath::Abs(EvadeZ) > FlightCombat::GetFormationAltitude()) EvadeZ = Z - Side*1600.f;
     }
-	const float EffectiveDamage = DamageAmount * IncomingDamageMultiplier;
+	float EffectiveDamage = DamageAmount * IncomingDamageMultiplier;
+	if (bAce)
+	{
+		// The duel belongs to the pilot. A roll spoils most of the aim, and no single hit ends it.
+		if (!Shot || !Shot->IsPlayerOwned()) EffectiveDamage *= .2f;
+		if (AceRoll > 0.f && AceRoll < .68f) EffectiveDamage *= .3f;
+		EffectiveDamage = FMath::Min(EffectiveDamage, MaxHull * .12f);
+	}
 	if (DamageCauser && (Cast<AFighterPawn>(DamageCauser) || Cast<AFighterPawn>(DamageCauser->GetOwner())))
 	{
 		bLastHitByPlayer = true;
@@ -289,6 +297,15 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 		UBattleAudio::Play(GetWorld(), TEXT("HullHit"), GetActorLocation(), 0.22f, 0.12f);
 	}
 	CheckStationPhase();
+    if (bAceFlees && CurrentHull <= MaxHull * .3f)
+	{
+		bAceFlees = false;
+		CurrentHull = FMath::Max(CurrentHull, MaxHull * .1f);
+		IncomingDamageMultiplier = 0.f;
+		TriggerWarpOut();
+		if (TActorIterator<AMissionOneDirector> It(GetWorld()); It) It->NotifyAceBeaten(this);
+		return Applied;
+	}
     if (CurrentHull <= 0.f)
 	{
 		ForceExplode(Spec.bIsRammer);
@@ -312,6 +329,11 @@ AActor* AAIShip::AcquireTarget()
 		return false;
 	};
 
+	if (bAce)
+	{
+		AActor* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+		if (IsTargetValid(Pilot)) return (CachedTarget = Pilot).Get();
+	}
 	if (bWingOrdered && IsTargetValid(WingTarget.Get())) return (CachedTarget = WingTarget).Get();
 	AActor* Existing = CachedTarget.Get();
 	if ((TwinState == ETwinboomState::Charging || TwinState == ETwinboomState::Sweeping) && IsTargetValid(Existing)) return Existing;
@@ -445,7 +467,15 @@ void AAIShip::FireAt(AActor* Target)
 		OutSpeed = Cfg.CapitalTurretSpeed;
 		OutCue = TEXT("Cannon");
 
-		if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
+		if (bAce)
+		{
+			// Every third burst is a fan of seekers.
+			OutRound = AceBurst % 3 == 2 ? EFlightRound::Seeker : EFlightRound::Plasma;
+			OutColor = FLinearColor(.72f, .05f, 1.f);
+			OutSpeed = OutRound == EFlightRound::Seeker ? Cfg.TerranSeekerSpeed : Cfg.CapitalTurretSpeed;
+			OutCue = OutRound == EFlightRound::Seeker ? TEXT("Seeker") : TEXT("Cannon");
+		}
+		else if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
 		{
 			OutRound = EFlightRound::Pulse;
 			OutColor = FLinearColor(1.0f, 0.60f, 0.03f);
@@ -1052,6 +1082,7 @@ void AAIShip::Tick(float DeltaTime)
     const double MaxVertSpeed = Cfg.AIVerticalMaxSpeed/1100. *
         (Spec.Role == Role::CapitalLine || bIsCarrier ? 650 : Spec.Role == Role::Bomber || Spec.Role == Role::LaserKiter ? 1500 : 2200);
     Velocity.Z = FMath::Clamp((Height - GetActorLocation().Z) * 2.8, -MaxVertSpeed, MaxVertSpeed);
-    HullMesh->SetRelativeRotation(FRotator(Velocity.Z*.004, 0, VisualBankDeg));
+    AceRoll = FMath::Max(0.f, AceRoll - Dt);
+    HullMesh->SetRelativeRotation(FRotator(Velocity.Z*.004, 0, VisualBankDeg + 360.f*FMath::SmoothStep(0.f, .7f, AceRoll)*OrbitDir));
     AddActorWorldOffset(Velocity * Dt, false);
 }

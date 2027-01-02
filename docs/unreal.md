@@ -58,6 +58,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `Weapon_`, `Engine_` and `Bay_` sockets. Hull hits near a part wear it down. A lost battery slows
   the fire, a lost drive slows the ship, and a carrier without bays cannot launch. The target lock
   marks every part, and CPD 8–23 holds the latest four wounds for `HullState.ush`. Tune it with the `Part*` keys under `[AI]`.
+- `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.
+  He only hunts the pilot, rolls away when hit and warps out at 30% hull, except in M17.
 - `UCommsSubsystem` — voiced radio messages with a face cam. `Say` queues a story line,
   `Chatter` plays one only on a free channel. `CommsPanel.cpp` draws the speaker, whose mouth
   follows `CommsTiming.inl`. The lines are in `CommsScript.h`, and the director speaks

@@ -5,7 +5,7 @@
 // Every spoken line of the campaign. tools/build_comms.py reads this table, voices each
 // line and writes its length and mouth shapes to CommsTiming.inl. Run it after an edit.
 // Ids follow M<mission>_<moment>. A moment without a line stays silent.
-enum class ESpeaker : uint8 { Veyra, Oruun, Tiko, Kane, Voss, Count };
+enum class ESpeaker : uint8 { Veyra, Oruun, Tiko, Kane, Voss, Rook, Count };
 
 struct FCommsCast
 {
@@ -21,6 +21,7 @@ inline constexpr FCommsCast CommsCast[] = {
     {TEXT("Tiko"), TEXT("TIKO"), TEXT("SICKLE WING LEADER"), false},
     {TEXT("Kane"), TEXT("ADMIRAL KANE"), TEXT("TFS SOVEREIGN"), true},
     {TEXT("Voss"), TEXT("CAPTAIN VOSS"), TEXT("TERRAN CARRIER GROUP"), true},
+    {TEXT("Rook"), TEXT("LIEUTENANT ROOK"), TEXT("TERRAN ACE"), true},
 };
 
 struct FCommsLine
@@ -92,6 +93,16 @@ inline constexpr FCommsLine CommsLines[] = {
     {TEXT("M17_Exposed"), ESpeaker::Kane, TEXT("You think this ends with me? Everything I did, I did for Earth!")},
     {TEXT("M17_Armada"), ESpeaker::Voss, TEXT("Vengeance, this is Voss. Half the armada is with me, and we are leaving. Finish Kane, and finish this war.")},
     {TEXT("M17_Win"), ESpeaker::Oruun, TEXT("It is done. Let the guns cool. Let the fires go out. Come home, Vengeance.")},
+    {TEXT("M05_Ace"), ESpeaker::Rook, TEXT("So you are the famous Vengeance. I am Rook. Try to keep up.")},
+    {TEXT("M05_AceOut"), ESpeaker::Rook, TEXT("Not bad, little fighter. Next time, I will not go easy on you.")},
+    {TEXT("M08_Ace"), ESpeaker::Rook, TEXT("Remember me? I have been looking forward to this.")},
+    {TEXT("M08_AceOut"), ESpeaker::Rook, TEXT("Engine hit! You got lucky again.")},
+    {TEXT("M11_Ace"), ESpeaker::Rook, TEXT("Everyone else, stay back! Vengeance is mine.")},
+    {TEXT("M11_AceOut"), ESpeaker::Rook, TEXT("How do you keep doing that? This is not over!")},
+    {TEXT("M14_Ace"), ESpeaker::Rook, TEXT("Kane calls you a monster. I think you are just a very good pilot. Show me.")},
+    {TEXT("M14_AceOut"), ESpeaker::Rook, TEXT("Maybe Voss is right about you. I need to think.")},
+    {TEXT("M17_Ace"), ESpeaker::Rook, TEXT("One last dance, Vengeance. No running away this time.")},
+    {TEXT("M17_AceDown"), ESpeaker::Rook, TEXT("Good flying. Tell Voss, she was right.")},
     {TEXT("Any_LowHull"), ESpeaker::Tiko, TEXT("Vengeance, you are on fire! Get out of there!")},
     {TEXT("Any_LowHullB"), ESpeaker::Veyra, TEXT("Your hull is failing. Break off and let the shield recover.")},
     {TEXT("Any_Capital"), ESpeaker::Tiko, TEXT("Scratch one big one!")},

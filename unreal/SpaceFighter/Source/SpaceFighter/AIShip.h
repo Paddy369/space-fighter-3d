@@ -88,6 +88,9 @@ public:
 	bool bCutsceneShip = false;
 
 	bool bArriving = false;
+	bool bAce = false;       // Lieutenant Rook: hunts the pilot alone.
+	bool bAceFlees = false;  // Breaks off when beaten instead of dying.
+	void MakeAce(float Hull, float Shield, bool bFlees);
 	bool bClearToJump = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
@@ -187,6 +190,9 @@ private:
     float PushTimer = 0.f, PushCooldown = 0.f;
     void SteerCombat(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     void PushAttack(const FVector& To, float Dist, float Hold, float Dt, FVector& Heading, float& Speed);
+    void SteerAce(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
+    float AceClock = 0.f, AceRoll = 0.f;
+    int32 AceBurst = 0;
     void SteerTwin(AActor* Target, float Dt, FVector& Heading, float& Speed, float& Strafe);
     AAIShip* ScreenAnchor() const;
     FShipSpec Spec;

@@ -220,7 +220,7 @@ namespace FlightDisplay
         FString Station;
         M.GetObjectiveStationSummary(Alive,Total,Integrity,Station);
         const bool StationActive = Alive > 0 && Total > 0;
-        if (const auto* Boss = M.GetBossOutpost())
+        if (const auto* Boss = M.GetAce() ? M.GetAce() : M.GetBossOutpost())
         {
             const float X = D.W*.5f;
             const auto Hue = Boss->PhasePulse > 0 ? Amber : Ice;

@@ -42,6 +42,15 @@ const TCHAR* AMissionOneDirector::CheckParts()
     }
     if (Haven->WeaponSockets.Num() || Haven->BaySockets.Num() || Haven->bDestroyed) return TEXT("broken parts still work");
     Haven->Destroy();
+
+    AAIShip* Rook = SpawnAce(FVector(0, -300000, 0), 400.f, 0.f, true);
+    if (!Rook || Rook->AcquireTarget() != UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) return TEXT("the ace ignored the pilot");
+    UGameplayStatics::ApplyDamage(Rook, Rook->MaxHull*2.f, nullptr, this, nullptr);
+    if (Rook->CurrentHull < Rook->MaxHull*.85f) return TEXT("one hit ended the duel with the ace");
+    Rook->CurrentHull = Rook->MaxHull*.31f;
+    UGameplayStatics::ApplyDamage(Rook, Rook->MaxHull*2.f, nullptr, this, nullptr);
+    if (Rook->bDestroyed || !Rook->bWarpingOut) return TEXT("a beaten ace did not flee");
+    Rook->Destroy();
     return nullptr;
 }
 
