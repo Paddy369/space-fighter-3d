@@ -17,6 +17,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
@@ -338,6 +339,13 @@ void AMissionOneDirector::UpdateTrickleSpawner(float Dt)
 void AMissionOneDirector::BeginPlay()
 {
 	Super::BeginPlay();
+	// A hull costs up to 30 ms when its class first appears, so load them all before the battle.
+	for (const FShipSpec& Ship : FShipCatalog::GetAll())
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Ship.MeshPath))
+		{
+			Mesh->GetBoundingBox(); // Wait until it is ready.
+			FleetHulls.Add(Mesh);
+		}
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	CutsceneCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FVector(0, 0, 26000), FRotator(-80.f, 0.f, 0.f), Params);

@@ -66,12 +66,15 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `BonusGoals.cpp` — the optional goal of M1–M12: losses, kills by the pilot, stations or time. `LateMissions.cpp` sets the later ones.
 - `SafeSave.h/.cpp` — every save has a checksum and a second copy, `<slot>_Copy`, read when the main file is damaged.
 - `Hazards.h/.cpp` — mines and ion storms. The `MineFields` and `Storms` tables place them per mission.
+  Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.
 - `SolidRocks.h/.cpp` — large solid rocks at flight height, placed by the `Sites` table. They block rounds, beams
   and lines of fire on `FlightCombat::RockChannel()`, and every AI ship steers round them in `AvoidRocks`. A ship
   that would appear inside one is moved aside and logged (`moved ... off a rock`), so check that log after moving
   a site or a fixed spawn. `RockShape.h` holds the carved form they share with the belt, and `RockCheck.cpp` the
   `flight` fixtures for cover, contact and avoidance.
-  Only the pilot or a shot sets off a mine, its blast hurts everyone. Storms drain all moving ships.
+- Frame cost: `AMissionOneDirector::FleetHulls` keeps all 28 hulls loaded, because a class that first appeared in
+  battle used to stall it for 8 to 27 ms. Rounds and effects are plain actors without a pool. In M12 and M18
+  they take about 0.1 ms of a rendered frame and 3.4 ms at worst.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
 - `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing

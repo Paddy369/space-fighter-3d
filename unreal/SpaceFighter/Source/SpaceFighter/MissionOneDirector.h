@@ -280,6 +280,8 @@ private:
 	void RecordGrade();
 	UPROPERTY()
 	TObjectPtr<class UCampaignRecord> CampaignRecord;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMesh>> FleetHulls; // Keeps every hull loaded.
 	void StartEndlessWave();
 	void UpdateEndless(float Dt);
 	void EndEndless();
