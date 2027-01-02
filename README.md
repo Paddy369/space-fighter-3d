@@ -91,7 +91,10 @@ on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
 
-The Long Night, below the campaign in the mission list, is an endless battle. Waves keep
+Flight School, below the campaign in the mission list, teaches each control with your own key bindings
+and ends with a small mock fight. Skip a lesson with Enter or leave through the mission list.
+
+The Long Night, also below the campaign, is an endless battle. Waves keep
 growing until your ship is destroyed, and your five best runs are kept.
 
 The mission list keeps your best grade for each mission. Three missions with an A or S unlock

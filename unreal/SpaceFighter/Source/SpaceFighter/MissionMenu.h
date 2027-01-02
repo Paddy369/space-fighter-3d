@@ -71,11 +71,16 @@ namespace MissionMenu
         // Not part of the campaign.
         {TEXT("THE LONG NIGHT"), TEXT("SIMULATION"), TEXT("ENDLESS"),
          TEXT("Survive as many waves as you can. The run ends when your ship is destroyed."),
-         TEXT("Every second wave brings a refit, every third a friendly wing and every fifth a Terran carrier.")}
+         TEXT("Every second wave brings a refit, every third a friendly wing and every fifth a Terran carrier.")},
+        {TEXT("FLIGHT SCHOOL"), TEXT("SIMULATION"), TEXT("TRAINING"),
+         TEXT("Learn every control, one at a time, then win a small mock fight."),
+         TEXT("Each lesson waits for you and shows your own key bindings. It takes about four minutes.")}
     };
     inline constexpr int32 Total = UE_ARRAY_COUNT(Missions);
-    inline constexpr int32 Endless = Total;
-    inline constexpr int32 Count = Total - 1; // The campaign.
+    inline constexpr int32 Extras = 2;
+    inline constexpr int32 Count = Total - Extras; // The campaign.
+    inline constexpr int32 Endless = Count + 1;
+    inline constexpr int32 School = Count + 2;
 
     // All coordinates are relative to the centre of the 1600 x 900 HUD safe area.
     inline constexpr float RowHeight = 544.f / Total;

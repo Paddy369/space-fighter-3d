@@ -57,6 +57,7 @@ SUITES = {
         "04_defeat.png",
         "05_missions.png", "06_climb.png", "07_dive.png", "08_level.png",
         "09_loop.png", "10_options.png", "11_simulation.png", "12_endless.png",
+        "13_school.png", "14_school_wing.png",
     ),
     "effects": (
         "01_cannon.png",

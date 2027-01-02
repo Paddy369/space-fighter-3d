@@ -45,6 +45,9 @@ public:
 
     UPROPERTY()
     FName Hull = TEXT("vesper");
+
+    UPROPERTY()
+    bool bSchool = false; // Flight school passed.
 };
 
 // A snapshot of the ships carried into a mission, before its new reinforcements.

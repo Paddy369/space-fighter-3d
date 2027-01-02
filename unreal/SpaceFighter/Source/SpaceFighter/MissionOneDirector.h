@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "FlightSchool.h"
 #include "ShipCatalog.h"
 #include "SpacePowerup.h"
 #include "MissionOneDirector.generated.h"
@@ -187,6 +188,7 @@ public:
 	void CyclePilotHull();
 	const class UEndlessRecord* PeekEndlessRecord() const { return EndlessRecord; }
 	int32 GetEndlessPlace() const { return EndlessPlace; }
+	const FlightSchool::FState& GetSchool() const { return School; }
 	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
 	int32 GetAliveAlliesCount() const;
 	int32 GetAliveHostilesCount() const;
@@ -337,6 +339,14 @@ private:
 	bool GetLinkPoint(const FVector& From, FVector& Out) const;
 	TWeakObjectPtr<AAIShip> Meridian;
 
+	// Flight school (FlightSchool.cpp)
+	FlightSchool::FState School;
+	void SetupSchool();
+	void UpdateSchool(float Dt);
+	void StartLesson(FlightSchool::EStep Step);
+	void RetrySchool();
+	void KeepDrones(int32 Number);
+
 	// Missions 13-18 (LateMissions.cpp)
 	struct FTimedEvent { float At; TFunction<void()> Run; };
 	static FVector GetLateMissionBase(int32 Mission);
@@ -400,6 +410,7 @@ private:
 	void UpdateSelfReview(float Dt);
 #if WITH_EDITOR
 	void CheckFlight(float Dt);
+	const TCHAR* CheckModes(float Dt, bool& bDone);
 	bool bSawEnemyFire = false;
 	bool bSawTwinLaser = false;
     float LastReviewKillTime = 0.f;

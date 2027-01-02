@@ -58,6 +58,8 @@ namespace
             {TEXT("THE LONG NIGHT"), TEXT("A simulation of the night Sirius Prime fell. Nobody has ever won it."), {-10000, 0, 0}, 62000},
             {TEXT("WAVE AFTER WAVE"), TEXT("Every wave is larger than the last. Your ship gains a refit every second wave."), {20000, 0, 0}, 92000},
             {TEXT("HOW LONG CAN YOU HOLD?"), TEXT("Friendly wings join every third wave. Your five best runs are kept."), {-14000, 0, 0}, 50000}}},
+        {{-30000, 0, 0}, TEXT("Battle simulation  ·  Training range above Sirius Prime"), {
+            {TEXT("FLIGHT SCHOOL"), TEXT("One control at a time, then a small mock fight. Nothing here can hurt you for long."), {-16000, 0, 0}, 40000}}},
     };
 
     const FBriefing& BriefingFor(int32 Mission)
@@ -396,6 +398,7 @@ void AMissionOneDirector::SetupLateMission(bool bStartCombatPhase)
                  TEXT("Protect Lantern Station until the relief fleet arrives"));
     }
     else if (CurrentMission == MissionMenu::Endless) SetupEndless();
+    else if (CurrentMission == MissionMenu::School) SetupSchool();
     else if (CurrentMission == SafePassage) SetupSafePassage();
     else // Mission 18
     {
@@ -451,7 +454,7 @@ void AMissionOneDirector::UpdateLateIntro(float Dt)
     }
     const auto& Shots = BriefingFor(CurrentMission).Shots;
     const int32 Index = FMath::FloorToInt(PhaseTime/Hold);
-    if (Index >= UE_ARRAY_COUNT(Shots)) return FinishIntroIntoCombat();
+    if (Index >= UE_ARRAY_COUNT(Shots) || !Shots[Index].Body) return FinishIntroIntoCombat();
     const FShot& Shot = Shots[Index];
     const FShot& Last = Shots[FMath::Max(0, Index-1)];
     const float Pan = Index ? FMath::SmoothStep(0.f, 1.9f, PhaseTime - Index*Hold) : 1.f;
@@ -551,7 +554,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
         const int32 Sent = CallReserve(5, BaseLocation, FVector(20000, 0, 0));
         Announce(TEXT("VETERANS COMMITTED"), FString::Printf(TEXT("%d ships from the reserve are warping in to hold the line."), Sent));
     }
-    else if (Fleet <= 0 && CurrentMission != MissionMenu::Endless)
+    else if (Fleet <= 0 && CurrentMission <= MissionMenu::Count)
     {
         return EnterEndPhase(EMissionPhase::Defeat, TEXT("FLEET LOST"), TEXT("No warship is left to carry on. Press R to Retry."));
     }
@@ -564,6 +567,7 @@ void AMissionOneDirector::UpdateLateMission(float Dt)
     case 16: UpdateLastStand(Dt, Expired.Contains("hold")); break;
     case SafePassage: UpdateSafePassage(Dt); break;
     case MissionMenu::Endless: UpdateEndless(Dt); break;
+    case MissionMenu::School: UpdateSchool(Dt); break;
     default: UpdateCrown(Dt); break;
     }
     if (Expired.Contains("speed")) ResolveGoal("speed", false);

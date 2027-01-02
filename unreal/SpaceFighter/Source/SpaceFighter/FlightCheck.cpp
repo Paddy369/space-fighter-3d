@@ -169,6 +169,12 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->ResetFlightState(FTransform::Identity);
         Player->SetCameraStyle(ECameraStyle::ActionChase);
     };
+    auto BeginModes = [this]
+    {
+        ReviewStage = 20;
+        ReviewFramesLeft = 0;
+        ReviewTimeSum = 0.f;
+    };
     auto BeginDuel = [this, &Fail]()
     {
             ReviewStage = 5;
@@ -194,7 +200,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         static const FName Mix[] = {"mite", "scarab", "talon", "mite", "sickle", "manta", "scarab", "nautilus"};
         TArray<FName>& Roster = Checkpoints.FindOrAdd(OnlyMission);
         Roster.Reset();
-        int32 Veterans = OnlyMission == MissionMenu::Endless ? 0 : (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
+        int32 Veterans = OnlyMission > MissionMenu::Count ? 0 : (OnlyMission - 1)*4; // -FlightVeterans=0 samples a fresh start.
         FParse::Value(FCommandLine::Get(), TEXT("FlightVeterans="), Veterans);
         for (int32 I = 0; I < Veterans; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
         ExpectedVeterans = Roster.Num();
@@ -210,6 +216,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             for (int32 I = 1; I <= MissionMenu::Count; ++I) LoadRecord()->Grades.Add(I, TEXT("A"));
             LoadRecord()->Hull = *Hull;
         }
+        if (OnlyMission == MissionMenu::School) return BeginModes();
         StartMission(OnlyMission);
         return;
     }
@@ -599,12 +606,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Command->GetOrder() != EWingOrder::Free) return Fail(TEXT("the attack order outlived its target"));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck wing orders passed"));
         ClearAllShips();
-        if (bFixturesOnly)
-        {
-            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
-            FPlatformMisc::RequestExit(false);
-            return;
-        }
+        if (bFixturesOnly) return BeginModes();
         ReviewStage = 2;
         ReviewFramesLeft = 0;
         UGameplayStatics::SetGamePaused(this, true);
@@ -643,9 +645,17 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (MissionSelection || CurrentMission != MissionMenu::Count - 1 || UGameplayStatics::IsGamePaused(this) ||
                 Phase != EMissionPhase::IntroCutscene)
                 return Fail(TEXT("mission launch failed"));
-            UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
-            FPlatformMisc::RequestExit(false);
+            BeginModes();
         }
+        return;
+    }
+    if (ReviewStage == 20)
+    {
+        bool bDone = false;
+        if (const TCHAR* Broken = CheckModes(Dt, bDone)) return Fail(Broken);
+        if (!bDone) return;
+        UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
+        FPlatformMisc::RequestExit(false);
         return;
     }
 

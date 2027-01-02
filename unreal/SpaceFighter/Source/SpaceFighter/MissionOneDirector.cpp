@@ -698,7 +698,7 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 
 	if (TActorIterator<ASpaceEnvironment> EnvIt(GetWorld()); EnvIt)
 	{
-		EnvIt->SetSectorVisuals(CurrentMission != MissionMenu::Endless ? CurrentMission : bSelfReviewMode ? 8 : FMath::RandRange(1, MissionMenu::Count));
+		EnvIt->SetSectorVisuals(CurrentMission <= MissionMenu::Count ? CurrentMission : CurrentMission == MissionMenu::School ? 1 : bSelfReviewMode ? 8 : FMath::RandRange(1, MissionMenu::Count));
 		if (CurrentMission == 2)
 		{
 			EnvIt->SetJumpPoint(true, JumpPointLocation, FLinearColor(1.0f, 0.82f, 0.28f));
@@ -3015,6 +3015,7 @@ void AMissionOneDirector::NotifyPlayerDestroyed()
 {
 	if (Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat) return;
 	if (CurrentMission == MissionMenu::Endless) return EndEndless();
+	if (CurrentMission == MissionMenu::School) return RetrySchool();
 	EnterEndPhase(EMissionPhase::Defeat, TEXT("OBJECTIVES FAILED"),
 	              TEXT("Your ship, the KFS Vengeance, has been destroyed! Press R to Retry."));
 }
