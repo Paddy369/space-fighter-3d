@@ -24,14 +24,14 @@ def font(pattern, size):
 
 
 def main():
-    fleets = [(name, [(k, d) for k, d in DESIGNS.items() if d.faction == name]) for name in ("Terran", "Katuri")]
+    fleets = [(name, [(k, d) for k, d in DESIGNS.items() if d.faction == name]) for name in ("Terran", "Katuri", "Aurean")]
     rows = [-(-len(ships) // COLUMNS) for _, ships in fleets]
     sheet = Image.new("RGB", (WIDTH, 150 + sum(110 + n * (TALL + LABEL) for n in rows)), (1, 3, 9))
     draw = ImageDraw.Draw(sheet)
     title, label, small = font("Chakra*.ttf", 46), font("Chakra*.ttf", 34), font("Barlow*.ttf", 27)
     draw.text((MARGIN, 45), f"SPACE FIGHTER 3D  /  {len(DESIGNS)} VESSELS", font=title, fill=(235, 240, 245))
     y = 150
-    for (name, ships), count, colour in zip(fleets, rows, ((120, 200, 255), (255, 140, 90))):
+    for (name, ships), count, colour in zip(fleets, rows, ((120, 200, 255), (255, 140, 90), (240, 190, 80))):
         draw.text((MARGIN, y), f"{name.upper()}  /  {len(ships)}", font=title, fill=colour)
         y += 90
         for i, (key, design) in enumerate(ships):

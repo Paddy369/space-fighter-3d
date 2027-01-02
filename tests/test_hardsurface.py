@@ -40,6 +40,8 @@ class AuthoredHullTests(unittest.TestCase):
                 points = np.array([v for p in parts for v in p.lods[0].verts])
                 length = DESIGNS[key].length_m
                 self.assertLess(abs(np.ptp(points[:, 0]) / length - 1), .01)
+                # Ships turn around their origin, and unreal/verify_fleet.py allows one percent.
+                self.assertLess(abs(points[:, 0].max() + points[:, 0].min()) / 2, .01 * length)
                 near, far = (sum(len(f) - 2 for p in parts if p.lods[i] for f in p.lods[i].faces) for i in (0, 1))
                 self.assertLess(far / near, .45)
 
@@ -94,6 +96,14 @@ class AuthoredHullTests(unittest.TestCase):
         binding = (ROOT / "unreal/apply_capital_detail.py").read_text()
         self.assertIn("HasWindows > 2 ? 0", shader)
         self.assertIn("glow = (5. if authored", binding)
+
+    def test_paint_noise_takes_large_seeds(self):
+        """Each part seeds its own paint, and the largest ships have thousands of parts."""
+        paint = importlib.import_module("hull_paint")
+        points = np.linspace(-40, 40, 300, dtype=np.float32).reshape(-1, 3)
+        for values in (paint.noise(points, 9000), paint.polygons(points[:, 0], points[:, 1], .4, 9000)):
+            self.assertTrue(((values >= 0) & (values <= 1)).all())
+            self.assertGreater(np.ptp(values), .5)
 
     def test_atlas_islands_do_not_overlap(self):
         rng = np.random.default_rng(4)

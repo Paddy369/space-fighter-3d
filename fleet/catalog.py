@@ -2,7 +2,7 @@
 
 from typing import Callable, NamedTuple
 
-from . import katuri, terran
+from . import aurean, katuri, terran
 from .model import Ship
 
 
@@ -44,6 +44,18 @@ DESIGNS = {
     "citadel": Design("Katuri", "Orbital defender", 140, katuri.citadel),
     "chrysalis": Design("Katuri", "Carrier", 146, katuri.chrysalis),
     "starbase": Design("Katuri", "Orbital starbase", 195, katuri.starbase),
+    # Aurean Dominion (11 vessels)
+    "glint": Design("Aurean", "Scout interceptor", 12, aurean.glint),
+    "shard": Design("Aurean", "Light fighter", 15, aurean.shard),
+    "lumen": Design("Aurean", "Courier", 16, aurean.lumen),
+    "halo": Design("Aurean", "Strike fighter", 20, aurean.halo),
+    "scepter": Design("Aurean", "Lance bomber", 26, aurean.scepter),
+    "eclipse": Design("Aurean", "Heavy fighter", 27, aurean.eclipse),
+    "obelisk": Design("Aurean", "Frigate", 64, aurean.obelisk),
+    "corona": Design("Aurean", "Cruiser", 86, aurean.corona),
+    "zenith": Design("Aurean", "Battleship", 124, aurean.zenith),
+    "solstice": Design("Aurean", "Carrier", 148, aurean.solstice),
+    "helios": Design("Aurean", "Orbital starbase", 200, aurean.helios),
 }
 
 

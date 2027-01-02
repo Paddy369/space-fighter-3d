@@ -40,6 +40,13 @@ FINISHES = {
     "Gold": Finish("F9A043", .61, .26),
     "Ocellus": Finish("087E92", .53, .16, .105),
     "Pearl": Finish("4CFCE5", .06, .20, 1.),
+    # Aurean
+    "Aurum": Finish("CFA045", .62, .33),
+    "Brass": Finish("8C6836", .50, .38),
+    "Bone": Finish("C4BCA6", .12, .42),
+    "Obsidian": Finish("332F39", .45, .27),
+    "Amethyst": Finish("6B2FB8", .20, .12, .30),
+    "Violet": Finish("B98CFF", .06, .20, 1.),
 }
 
 

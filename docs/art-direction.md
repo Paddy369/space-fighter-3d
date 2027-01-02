@@ -3,10 +3,10 @@
 Ships should look like realistic, high-detail spacecraft that follow their concept art.
 A pilot must recognise the faction from above at a glance, and find drives,
 weapons and cockpit as the camera moves in. [The fleet sheet](fleet.jpg) shows all
-28 current hulls. The modelling rules are under "Design philosophy" in the
+39 current hulls. The modelling rules are under "Design philosophy" in the
 [ship pipeline](ship-pipeline.md#design-philosophy-smooth-skins-hairline-seams).
 
-## Both factions
+## All factions
 
 - Big, calm, thin skins with engraved hairline seams. Thick plates with wide gaps
   look like toy blocks.
@@ -26,9 +26,17 @@ Rounded limbs, pods, tanks and claws in saturated scarlet, crimson, orange, viol
 blue and green. Honeycomb seams, faceted colour patches and small amber and green
 lamps. Keep the openings between the arms clear at small sizes. Engines burn blue.
 
+## Aurean Dominion
+
+Satin gold armour over black obsidian frames, with bone-white tips and violet crystal. Shapes are
+straight and sharp: blades, rings, crescents and stepped pyramids that end in points. Thin raised
+inlays outline the larger plates, and panel joints lean. Seams between gold sections are dark bands
+with a lit conduit. Engines burn violet. Shots stay gold, because hostile fire is always warm.
+
 ## Ships
 
 Starbase 69 and the Fortress have no concept painting. They follow the Citadel and the Outpost.
+The Aurean ships have none either. They were designed straight in `blender/<ship>_design.py`, by the rules above.
 
 | Ship | Role | Length | Concept | Shape to preserve |
 | --- | --- | ---: | --- | --- |
@@ -60,6 +68,17 @@ Starbase 69 and the Fortress have no concept painting. They follow the Citadel a
 | Katuri Citadel | Orbital defender | 140 m | [image](../images/alien_renders/Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg) | Violet dome with lens eyes, two long lamp-lined claws |
 | Katuri Chrysalis | Carrier | 146 m | [image](../images/alien_renders/Gemini_Generated_Image_289a86730eceb344.jpeg) | Orange and crimson halves, four red clamped tanks |
 | Katuri Starbase 69 | Orbital starbase | 195 m | none | Ribbed violet and crimson shell, caged light dome, four claws |
+| Aurean Glint | Scout interceptor | 12 m | none | Kite hull whose nose splits into two tines around a beam rod |
+| Aurean Shard | Light fighter | 15 m | none | Dagger body between two detached, forward-swept wing blades |
+| Aurean Lumen | Courier | 16 m | none | Large violet crystal caged by four gold ribs |
+| Aurean Halo | Strike fighter | 20 m | none | Long dagger through a flat ring on four dark spokes |
+| Aurean Scepter | Lance bomber | 26 m | none | One long cannon with three claws around a crystal, two nacelles |
+| Aurean Eclipse | Heavy fighter | 27 m | none | Crescent with its horns forward around a dark, violet-rimmed disc |
+| Aurean Obelisk | Frigate | 64 m | none | Fallen four-sided monolith with a pyramid bow and tall stern fins |
+| Aurean Corona | Cruiser | 86 m | none | Crystal dome that throws a sunburst of gold and black blades |
+| Aurean Zenith | Battleship | 124 m | none | Stepped pyramid on an arrowhead hull with a split bow |
+| Aurean Solstice | Carrier | 148 m | none | Two nested crescents around a spine, four hangar houses |
+| Aurean Helios | Orbital starbase | 200 m | none | Stepped round palace under a crystal sun, eight-spoke ring |
 
 ## Review a design
 
