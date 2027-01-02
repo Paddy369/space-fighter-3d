@@ -1,4 +1,6 @@
 #include "BattleAudio.h"
+#include "Hazards.h"
+#include "EngineUtils.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -54,7 +56,7 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
     for (const TCHAR* Name : {TEXT("Pulse"), TEXT("PlasmaFire"), TEXT("Ion"), TEXT("SalvoFire"),
                              TEXT("Seeker"), TEXT("Rocket"), TEXT("ShieldHit"), TEXT("HullHit"),
                              TEXT("Explosion"), TEXT("CapitalTurret"), TEXT("StrafePuff"), TEXT("Detonation"), TEXT("Intercept"),
-                             TEXT("Pop"), TEXT("CapitalBlast")})
+                             TEXT("Pop"), TEXT("CapitalBlast"), TEXT("Thunder")})
     {
         Cache(Name, 2);
     }
@@ -66,7 +68,8 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
                              TEXT("HitTickHull"), TEXT("KillConfirm"), TEXT("LowHullWarn"),
                              TEXT("UIMove"), TEXT("UIConfirm"), TEXT("UIBack"), TEXT("UIDeny"), TEXT("UITick"),
                              TEXT("MissionStart"), TEXT("Chain"), TEXT("CommsOpen"), TEXT("CommsClose"), TEXT("CannonTail"),
-                             TEXT("SalvoCharge"), TEXT("StingCapital"), TEXT("StingWave"), TEXT("StingLast")})
+                             TEXT("SalvoCharge"), TEXT("StingCapital"), TEXT("StingWave"), TEXT("StingLast"),
+                             TEXT("MineBeep"), TEXT("MineBlast")})
     {
         Cache(Name);
     }
@@ -74,6 +77,11 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
     {
         Cache(Name);
         Music.Add(UGameplayStatics::SpawnSound2D(&World, Sounds.FindRef(Name), .0001f, 1.f, 0.f, nullptr, false, false));
+    }
+    for (const TCHAR* Name : {TEXT("DistantBattle"), TEXT("StormHum")})
+    {
+        Cache(Name);
+        Ambience.Add(UGameplayStatics::SpawnSound2D(&World, Sounds.FindRef(Name), .0001f, 1.f, 0.f, nullptr, false, false));
     }
 }
 
@@ -129,7 +137,7 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
     const FVector Focus = Ray.Z < -0.5 ? Eye - Ray * (Eye.Z / Ray.Z) : Eye;
     const float Distance = FVector::Dist2D(Focus, Position);
     const float Far = FMath::SmoothStep(3500.f, 47500.f, Distance);
-    const int32 Tier = Cue == "TwinLaserCharge" || Cue == "CapitalBlast" || Cue == "Detonation" || Cue == "Rift" || Cue == "ShieldBreak" ? 1 :
+    const int32 Tier = Cue == "TwinLaserCharge" || Cue == "CapitalBlast" || Cue == "MineBlast" || Cue == "Detonation" || Cue == "Rift" || Cue == "ShieldBreak" ? 1 :
         Cue == "Explosion" || Cue == "CapitalTurret" || Cue == "Rocket" || Cue == "CarrierLaunch" ||
         Cue == "Flyby" || Cue == "Intercept" ? 2 : 3;
     const float Level = CombatGain * Gain * (1.f - Far);
@@ -232,6 +240,14 @@ void UBattleAudio::Tick(float Dt)
         if (V.Source.IsValid() && V.Cue != "TwinLaser")
             V.Source->SetVolumeMultiplier(V.Level * Master * (V.Tier > 1 ? WorldDuckGain : 1.f));
 
+    float Beds[2];
+    MeasureAmbience(Beds[0], Beds[1]);
+    for (int32 I = 0; I < Ambience.Num(); ++I)
+    {
+        BedGain[I] = FMath::FInterpTo(BedGain[I], Beds[I], Dt, 1.2f);
+        if (Ambience[I]) Ambience[I]->SetVolumeMultiplier(FMath::Max(.0001f, BedGain[I] * Master * WorldDuckGain));
+    }
+
     const double Now = GetWorld()->GetTimeSeconds();
     for (int32 I = Late.Num(); I-- > 0;)
     {
@@ -269,6 +285,25 @@ void UBattleAudio::Tick(float Dt)
         StemGain[I] = FMath::FInterpTo(StemGain[I], Target, Dt, 1.6f);
         if (Music[I]) Music[I]->SetVolumeMultiplier(Level * StemGain[I] * MusicDuck);
     }
+}
+
+// The far battle grows with the ships that fight out of earshot. The storm fades in at its edge.
+void UBattleAudio::MeasureAmbience(float& Battle, float& Storm) const
+{
+    Battle = Storm = 0.f;
+    const auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+    const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());
+    if (!Pilot || !Registry || Pilot->IsInCutscene() || Pilot->bDestroyed) return;
+    const FVector Here = Pilot->GetActorLocation();
+    float Sides[2] = {};
+    for (const auto& Ref : Registry->GetAllShips())
+    {
+        if (!Ref.IsValid() || Ref->bDestroyed || Ref->bCutsceneShip || Ref->bArriving) continue;
+        Sides[Ref->Faction == Pilot->GetFaction()] += FMath::SmoothStep(12000.f, 32000.f, float(FVector::Dist2D(Ref->GetActorLocation(), Here)));
+    }
+    Battle = .30f * FMath::Min(1.f, FMath::Sqrt(FMath::Min(Sides[0], Sides[1]) / 14.f)); // Both sides must be there.
+    for (TActorIterator<AIonStorm> It(GetWorld()); It; ++It)
+        Storm = FMath::Max(Storm, .42f * (1.f - FMath::SmoothStep(It->GetRadius()*.7f, It->GetRadius()*1.5f, float(FVector::Dist2D(It->GetActorLocation(), Here)))));
 }
 
 float UBattleAudio::MeasureThreat() const

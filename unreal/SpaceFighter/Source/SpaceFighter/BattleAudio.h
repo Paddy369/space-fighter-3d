@@ -52,6 +52,8 @@ private:
     };
     TArray<FLateBlast> Late;
     float MeasureThreat() const;
+    void MeasureAmbience(float& Battle, float& Storm) const;
+    float BedGain[2] = {};
     double LastBar = -1., NextStingTime = 0.;
     FName NextSting;
     float StingDuck = 0.f, VoiceDuck = 0.f, MusicDuck = 1.f;
@@ -59,6 +61,9 @@ private:
     float StemGain[3] = {1.f, 0.f, 0.f};
     UPROPERTY()
     TArray<TObjectPtr<UAudioComponent>> Music;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UAudioComponent>> Ambience; // The distant battle and the ion storm.
 
     USoundBase* GetTake(FName Cue, bool bLocal);
     bool CanPlay(FName Cue, float Interval, bool bLocal);

@@ -104,10 +104,14 @@ void ASpaceMine::Tick(float Dt)
     if (Fuse <= 0.f && bFlying && FVector::Dist(Here, Pilot->GetActorLocation()) < TriggerRange)
     {
         Fuse = .85f;
-        UBattleAudio::PlayLocal(GetWorld(), TEXT("Incoming"), .34f, .5f, 1.35f);
+        Blink = 1.f; // Beep at once.
     }
     const bool bLit = Fuse > 0.f;
-    Blink = FMath::Frac(Blink + Dt*(bLit ? 9.f : .8f));
+    // The fuse beeps faster and higher until it blows.
+    const float Near = 1.f - FMath::Clamp(Fuse/.85f, 0.f, 1.f);
+    Blink += Dt*(bLit ? FMath::Lerp(5.f, 16.f, Near) : .8f);
+    if (Blink >= 1.f && bLit) UBattleAudio::PlayLocal(GetWorld(), TEXT("MineBeep"), .30f, .04f, 1.f + .35f*Near);
+    Blink = FMath::Frac(Blink);
     if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>(); FX && Blink < (bLit ? .5f : .22f))
         FX->BayFlare(Here + FVector(0, 0, 300), Alarm, bLit ? 2.2f : .7f);
     if (bLit && (Fuse -= Dt) <= 0.f) Explode();
@@ -140,6 +144,7 @@ void ASpaceMine::Explode()
         if (*It != this && FVector::Dist(Here, It->GetActorLocation()) < BlastRange)
             It->TakeDamage(1.f, FDamageEvent(), Shooter.Get(), this);
     ASpaceEffectActor::SpawnExplosion(World, Here, 2.1f);
+    UBattleAudio::Play(World, TEXT("MineBlast"), Here, .85f, .08f);
     ASpaceEffectActor::SpawnSecondary(World, Here, 1.4f);
 }
 
@@ -214,7 +219,7 @@ void AIonStorm::Tick(float Dt)
     else if (Inside.Num() && FMath::FRand() < .4f) To = Inside[FMath::RandRange(0, Inside.Num()-1)];
     if (FVector::Dist(From, To) > 11000.) return;
     if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>()) FX->Lightning(From, To, Ion);
-    if (Distance < Radius + 4000.) UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldBreak"), .10f, .12f, FMath::FRandRange(.55f, .8f));
+    if (Distance < Radius + 4000.) UBattleAudio::PlayLocal(GetWorld(), TEXT("Thunder"), Distance < Radius ? .32f : .16f, .35f, FMath::FRandRange(.8f, 1.1f));
 }
 
 void Hazards::Spawn(UWorld& World, int32 Mission, const FVector& Pilot)

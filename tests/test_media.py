@@ -20,18 +20,17 @@ from tools import fetch_media_assets
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "unreal/SpaceFighter/Content"
 WAVS = ROOT / "build/audio"
-LOOPS = {"Engine", "Afterburner", "AmbientSpace", "Music_Calm", "Music_Skirmish", "Music_Armada"}
+LOOPS = {"Engine", "Afterburner", "AmbientSpace", "Music_Calm", "Music_Skirmish", "Music_Armada", "StormHum", "DistantBattle"}
 VARIANTS = {
     "Cannon", "PlasmaFire", "Pulse", "Ion", "SalvoFire", "Seeker", "Rocket",
     "ShieldHit", "HullHit", "Explosion", "Detonation", "Intercept", "CapitalTurret", "StrafePuff",
-    "Pop", "CapitalBlast",
-}
+    "Pop", "CapitalBlast", "Thunder"}
 BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
     "TwinLaserCharge", "TwinLaserCool", "CarrierLaunch", "AltitudeShift", "BoostEmpty",
     "HitTickShield", "HitTickHull", "KillConfirm", "LowHullWarn", "TwinLaser", "Cannon_C", "Cannon_D", "Cannon_E", "Cannon_F", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
     "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory",
     "UIMove", "UIConfirm", "UIBack", "UIDeny", "UITick", "MissionStart", "Chain", "CommsOpen", "CommsClose",
-    "CannonTail", "SalvoCharge", "StingCapital", "StingWave", "StingLast",
+    "CannonTail", "SalvoCharge", "StingCapital", "StingWave", "StingLast", "MineBeep", "MineBlast",
 }
 
 
@@ -209,7 +208,7 @@ class AudioTests(unittest.TestCase):
                 self.assertEqual(wav.getsampwidth(), 2)
                 self.assertEqual(wav.getframerate(), 48000)
                 lengths = {"HitTickShield": .08, "HitTickHull": .09, "TwinLaser": 4,
-                           "TwinLaserCharge": .6, "TwinLaserCool": .75, "LowHullWarn": .9}
+                           "TwinLaserCharge": .6, "TwinLaserCool": .75, "LowHullWarn": .9, "MineBeep": .075}
                 if cue.startswith("Music_") or cue in lengths:
                     self.assertEqual(wav.getnframes(), round(48000 * lengths.get(cue, 32)))
                 else:

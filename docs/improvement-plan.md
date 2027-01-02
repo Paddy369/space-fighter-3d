@@ -16,13 +16,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 | G1. Flagship phases | The Sovereign and the Crown Fortress fight the same way at every health level. | New attacks at set health levels, each with a clear warning. |
 | G2. Solid asteroids | There is no cover against fire. | Rocks that stop shots. The AI needs to steer around them first. |
 
-## Sound
-
-| Item | Finding | Change |
-| --- | --- | --- |
-| S1. Hazard sounds | Mines and ion storms borrow the rocket warning and the shield break. | A mine beep that speeds up, a mine blast, thunder and a storm hum. |
-| S2. Distant battle | A large battle is silent away from the pilot. | A low rumble layer that follows the number of ships fighting nearby. |
-
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M17 on the three harder levels. The loss was M17 on the third level. Almost all damage
 to it on the hardest level came from Twinboom lasers.

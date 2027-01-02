@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "build" / "audio"
 VOICE_DIR = ROOT / "build" / "voice"
 DEST = "/Game/Audio"
-COUNT = 78
+COUNT = 84
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 LOOPS = {"SFX_AmbientSpace", "SFX_Engine", "SFX_Afterburner", "SFX_Music_Calm",
-             "SFX_Music_Skirmish", "SFX_Music_Armada"}
+             "SFX_Music_Skirmish", "SFX_Music_Armada", "SFX_StormHum", "SFX_DistantBattle"}
 
 
 def dynamics(name, kind, **values):
@@ -59,7 +59,7 @@ def build_buses():
 
 
 COCKPIT = ("UI", "Comms", "Mission", "Chain", "HitTick", "KillConfirm", "LowHull", "Recharge", "TargetLock", "Incoming",
-           "WeaponSwitch", "Pickup", "WaveAlert", "Victory", "BoostEmpty")
+           "WeaponSwitch", "Pickup", "MineBeep", "WaveAlert", "Victory", "BoostEmpty")
 
 
 def bus_of(stem):

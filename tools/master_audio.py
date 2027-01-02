@@ -514,6 +514,51 @@ def build_instruments():
            take("ship/forceField_002", 1.26, -9, .74, attack=.125))
 
 
+def crackle(length, rate, seed, low, high, decay):
+    """Randomly spaced noise bursts, each with a sharp start and its own level."""
+    dice = np.random.default_rng(seed)
+    out = np.zeros(samples(length))
+    at = 0.
+    while (at := at + dice.exponential(1 / rate)) < length - .05:
+        size = min(samples(4 / decay), len(out) - samples(at))
+        t = np.arange(size) / RATE
+        out[samples(at):samples(at) + size] += dice.uniform(.2, 1) ** 2 * np.exp(-decay * t) * dice.standard_normal(size)
+    band = signal.butter(2, (low, high), btype="bandpass", fs=RATE, output="sos")
+    return signal.sosfilt(band, out)
+
+
+def level(layer, db):
+    return layer * gain(db) / loudest_window(layer)
+
+
+def build_hazards():
+    effect("MineBeep", sweep(.075, 1560, 1540, 0), sweep(.075, 3120, 3080, -9), jet(.02, 2600, 7000, 51), peak=-5)
+    effect("MineBlast",
+           take("hit/impactMetal_heavy_003", .5, 0, .52),
+           take("ship/explosionCrunch_003", 1.3, 0, .72),
+           sweep(1.5, 96, 27, 1),
+           take("fx/slam_05", .7, -5, .6, delay=.05, low=150),
+           take("ship/impactMetal_004", .8, -9, .6, delay=.3, high=5200),
+           take("field/rumble", 2.4, -6, 1.2, start=5, attack=.2, release=1.7))
+    for i, suffix in enumerate(("", "_B")):
+        effect("Thunder" + suffix,
+               level(crackle(.5, 46, 60 + i, 900, 9000, 60), 0), sweep(.16, 2600, 160, -6),
+               level(crackle(2.3, 9, 70 + i, 45, 420, 5) * np.exp(-1.5 * np.arange(samples(2.3)) / RATE), -1),
+               take("field/rumble", 2.6, -4, .95, start=4 + i, attack=.08, release=2.1))
+    length = 13.
+    t = np.arange(samples(length)) / RATE
+    hum = sum(np.sin(2*np.pi*hz*t + i) / (i + 1) for i, hz in enumerate((55, 110.4, 165.2, 221)))
+    swell = .7 + .3*np.sin(2*np.pi*t/3.1)
+    wind = signal.sosfilt(signal.butter(2, (140, 900), btype="bandpass", fs=RATE, output="sos"),
+                          np.random.default_rng(81).standard_normal(len(t))) * (.6 + .4*np.sin(2*np.pi*t/4.7))
+    loop("StormHum", level(hum * swell, 0), level(wind, -5), level(crackle(length, 7, 82, 2200, 9000, 90), -7), rms=-22)
+    length = 21.
+    loop("DistantBattle",
+         level(crackle(length, 2.2, 91, 30, 190, 2.6), 0),
+         level(crackle(length, 1.1, 92, 60, 420, 4.5), -6),
+         level(crackle(length, 6, 93, 250, 900, 22), -17), rms=-21)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     copyfile(ROOT / "art/audio/SFX_TwinLaser.wav", OUT / "SFX_TwinLaser.wav")
@@ -524,4 +569,5 @@ if __name__ == "__main__":
     build_feedback()
     build_interface()
     build_stingers()
+    build_hazards()
     build_music()
