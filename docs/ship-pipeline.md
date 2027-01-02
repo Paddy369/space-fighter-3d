@@ -253,7 +253,8 @@ blender -b --factory-startup --python-exit-code 1 --python blender/qa_render.py 
 `checks_passed` needs length within 2% of the catalogue, LOD1 at most 45% of LOD0, no
 degenerate or non-manifold faces, at most 50 open edges, valid UVs, an occlusion
 texture, sockets and collision hulls. It also runs `blender/verify.py`, which checks
-the binary files and that every normal faces outward. `tests/test_ship_gates.py`
+the binary files and that every normal faces outward. Unreal hides back faces and Blender does not,
+so `test_plates_face_outward` checks every plate too. `tests/test_ship_gates.py`
 reads the report of each built ship.
 
 ## Refresh the fleet sheet

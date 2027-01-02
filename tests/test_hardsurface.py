@@ -65,6 +65,17 @@ class AuthoredHullTests(unittest.TestCase):
                             self.assertEqual(uses, 1, (key, part.name))
                             self.assertTrue(all(abs(shape.verts[i][1]) < 1e-5 for i in edge), (key, part.name))
 
+    def test_plates_face_outward(self):
+        """Unreal hides back faces, so an inverted plate leaves a hole that Blender does not show."""
+        for key, (_, parts) in self.hulls.items():
+            for part in parts:
+                for shape in part.lods if part.kind in ("plate", "ring") else ():
+                    if not shape:
+                        continue
+                    top = np.array([shape.verts[i] for i in shape.faces[0]])
+                    area = sum(np.cross(p - top[0], q - top[0]) for p, q in zip(top[1:], top[2:]))
+                    self.assertGreater(area @ part.frame.n, 0, f"{key} {part.name}")
+
     def test_faces_have_area(self):
         for key, (_, parts) in self.hulls.items():
             for part in parts:
