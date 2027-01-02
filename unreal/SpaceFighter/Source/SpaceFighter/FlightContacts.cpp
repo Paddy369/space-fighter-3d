@@ -5,6 +5,7 @@
 #include "FighterPawn.h"
 #include "SpacePowerup.h"
 #include "Hazards.h"
+#include "GameConfig.h"
 #include "EngineUtils.h"
 #include "FighterProjectile.h"
 #include "GameFramework/PlayerController.h"
@@ -220,6 +221,19 @@ namespace FlightDisplay
         }
         if (Pawn.BreakMarker > 0) D.Diamond(P,16+36*(1-Pawn.BreakMarker/.34f),Alpha(Cyan,Pawn.BreakMarker/.34f),2);
         D.Disc(P,2.2f,Ice,Cyan);
+        // Gun heat under the reticle. Releasing the trigger in the amber part vents it.
+        if (Pawn.UsesHeat() && (Pawn.Heat > .03f || Pawn.VentFlash > 0))
+        {
+            constexpr float Wide = 64.f;
+            const float L = P.X-Wide*.5f, T = P.Y+36, Vent = FSpaceGameConfig::Get().PlayerHeatVent;
+            const bool bReady = Pawn.Heat >= Vent && !Pawn.bOverheated;
+            D.Box(L-2,T-2,Wide+4,8,Alpha(Ink,.72f));
+            D.Box(L+Wide*Vent,T,Wide*(1-Vent),4,Alpha(Amber,.32f));
+            D.Box(L,T,Wide*Pawn.Heat,4,Pawn.bOverheated ? Coral : bReady ? Amber : Cyan);
+            if (Pawn.VentFlash > 0) D.Title(TEXT("VENTED"),P.X,T+18,14,Alpha(Mint,FMath::Min(1.f,Pawn.VentFlash*4)),EAlign::Center);
+            else if (Pawn.bOverheated) D.Title(TEXT("OVERHEAT"),P.X,T+18,14,Coral,EAlign::Center);
+            else if (bReady) D.Label(TEXT("RELEASE"),P.X,T+18,13,Amber,EAlign::Center);
+        }
         if (Pawn.GetKillMarkerTimer() > 0)
         {
             const float A = FMath::Clamp(Pawn.GetKillMarkerTimer()/.28f,0.f,1.f);

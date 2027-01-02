@@ -62,6 +62,13 @@ struct SPACEFIGHTER_API FSpaceGameConfig
 	float PlayerShieldRegenPerSec = 34.f;
 	float PlayerShieldRegenDelay = 3.6f;
 	float PlayerFireCooldown = 0.14f;
+	// Pulse gun heat, 0-1. Letting go above HeatVent vents it all and charges the next shots.
+	float PlayerHeatPerShot = 0.028f;
+	float PlayerHeatCooling = 0.6f;
+	float PlayerHeatVent = 0.68f;
+	float PlayerOverheatRate = 0.6f;
+	float PlayerVentDamage = 1.35f;
+	float PlayerVentShots = 14.f;
 	float PlayerSalvoCooldown = 1.15f;
 	float PlayerProjectileSpeed = 30000.0f;
 	float PlayerPrimaryDamage = 26.f;

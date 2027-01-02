@@ -288,6 +288,41 @@ void AFighterPawn::DrainShield(float Amount)
 	if (bHad && CurrentShield <= 0.f) UBattleAudio::PlayLocal(GetWorld(), TEXT("ShieldBreak"), .3f);
 }
 
+bool AFighterPawn::UsesHeat() const
+{
+	return ActiveWeaponMode == EPilotWeaponMode::Pulse && !HasTwinLaser();
+}
+
+float AFighterPawn::NextShotDelay() const
+{
+	if (HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse) return FlightCombat::GetTwinLaserCycle();
+	return bOverheated && UsesHeat() ? FireCooldown / FSpaceGameConfig::Get().PlayerOverheatRate : FireCooldown;
+}
+
+void AFighterPawn::UpdateHeat(float Dt)
+{
+	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
+	const float Was = ShotIdle;
+	ShotIdle += Dt;
+	VentFlash = FMath::Max(0.f, VentFlash - Dt);
+	// The trigger counts as released once a shot is overdue.
+	const float Released = NextShotDelay() + .07f;
+	if (ShotIdle < Released) return;
+	if (Was < Released && !bOverheated && Heat >= Cfg.PlayerHeatVent)
+	{
+		Heat = 0.f;
+		ChargedShots = FMath::RoundToInt(Cfg.PlayerVentShots);
+		VentFlash = .6f;
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("WeaponSwitch"), .34f, 0.f, 1.3f);
+		if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
+			for (const float Side : {-1.f, 1.f})
+				FX->EmitRcsJet(GetActorLocation() + GetActorRightVector()*Side*HullHalfExtents.Y*.6f, GetActorRightVector()*Side, 1.f);
+		return;
+	}
+	Heat = FMath::Max(0.f, Heat - Cfg.PlayerHeatCooling * Dt);
+	if (Heat <= 0.f) bOverheated = false;
+}
+
 float AFighterPawn::GunScale() const
 {
 	const float Refit = RefitScale(TEXT("damage"));
@@ -352,6 +387,10 @@ void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
 	CurrentThrottle = 0.3f;
 	CurrentStrafe = 0.f;
 	FireTimer = 0.f;
+	Heat = VentFlash = 0.f;
+	ChargedShots = 0;
+	bOverheated = false;
+	ShotIdle = 10.f;
 	SalvoTimer = 0.f;
 	CurrentShield = MaxShield;
 	CurrentHull = MaxHull;
@@ -961,6 +1000,23 @@ void AFighterPawn::FirePrimary()
 		FlightCombat::FireTwinLaser(*HullMesh, ConvPoint, DoubleFireTimer > 0.f ? LaserDmg * 2.f : LaserDmg, true);
 		return;
 	}
+	if (UsesHeat())
+	{
+		ShotIdle = 0.f;
+		Heat = FMath::Min(1.f, Heat + Cfg.PlayerHeatPerShot);
+		if (Heat >= 1.f && !bOverheated)
+		{
+			bOverheated = true;
+			UBattleAudio::PlayLocal(GetWorld(), TEXT("BoostEmpty"), .3f);
+		}
+		if (ChargedShots > 0)
+		{
+			--ChargedShots;
+			ShotDamage *= Cfg.PlayerVentDamage;
+			BoltScale *= 1.35f;
+			BoltColor = FLinearColor(.16f, 1.f, .78f);
+		}
+	}
 	ReticleBloom = FMath::Min(15.f,ReticleBloom+5.f);
     AddCameraKick(-AimDir, Style == EShotStyle::Cannon ? 16.f : Style == EShotStyle::Beam ? 60.f : Style == EShotStyle::Ion ? 120.f : 90.f);
     const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
@@ -1173,6 +1229,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
 
 	FireTimer = FMath::Max(0.f, FireTimer - Dt);
+	UpdateHeat(Dt);
 	SalvoTimer = FMath::Max(0.f, SalvoTimer - Dt);
 	HitMarkerTimer = FMath::Max(0.f, HitMarkerTimer - Dt);
 	KillMarkerTimer = FMath::Max(0.f, KillMarkerTimer - Dt);
@@ -1582,7 +1639,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (ActionDown(EFlightAction::FirePrimary, EKeys::LeftMouseButton, EKeys::SpaceBar) && FireTimer <= 0.f)
 	{
 		FirePrimary();
-		FireTimer = HasTwinLaser() && ActiveWeaponMode == EPilotWeaponMode::Pulse ? FlightCombat::GetTwinLaserCycle() : FireCooldown;
+		FireTimer = NextShotDelay();
 	}
 	if (ActionDown(EFlightAction::FireSalvo, EKeys::RightMouseButton) && SalvoTimer <= 0.f)
 	{

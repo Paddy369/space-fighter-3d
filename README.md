@@ -145,6 +145,7 @@ AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
 - **C** toggle camera (`Tactical 2.5D` vs `Action Chase`)
 - **Left Click / Space** primary weapons (aim the cursor at the gold lead ring)
 - **Right Click** overcharged twin salvo
+- The pulse gun heats up while you fire. Let go in the amber zone under the crosshair to vent it and charge your next shots. At full heat it fires slower until it has cooled
 - **F1–F4 / Z / F** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **1–4** order nearby wings: attack my target, cover me, form up, fight freely
 - **Tab / T / Middle Click** lock the enemy you are looking at, favouring close ships ahead. Tap again for the next best

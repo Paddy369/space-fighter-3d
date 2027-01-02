@@ -406,7 +406,7 @@ folder is ignored by Git.
 | `Shift` | Afterburner boost with FOV kick, chase pullback and speed dust |
 | `Scroll` / `N` | Zoom in / out in `Tactical 2.5D` (`0.65×–2.20×`) / cycle radar range (`Auto / 620 m / 1.2 km / 1.6 km`) |
 | `C` | Toggle camera (adjust `[Camera] TacticalLookAhead` for velocity lead in `Tactical 2.5D` `-66°` vs `Action Chase` `-10°`) |
-| `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip) |
+| `Left Click` / `Space` | Fire active primary weapon (converges onto lead pip). Releasing the pulse gun above `HeatVent` vents it and charges the next `VentShots`, full heat slows it to `OverheatRate` |
 | `Right Click` | Fire overcharged twin salvo |
 | `F1`–`F4` / `Z` / `F` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
 | `1`–`4` | Order nearby wings: attack my target, cover me, form up, fight freely |

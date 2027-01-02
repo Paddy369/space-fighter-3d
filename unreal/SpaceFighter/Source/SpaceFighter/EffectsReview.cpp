@@ -534,6 +534,13 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         StartEndlessWave();
         Player->SetCameraStyle(ECameraStyle::Tactical25D);
     }
+    if (Frame == 516)
+    {
+        Player->Heat = .8f;
+        Player->ChargedShots = 4;
+        Player->CurrentHull = Player->MaxHull;
+        Player->FirePrimary();
+    }
     static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])

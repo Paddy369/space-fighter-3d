@@ -56,6 +56,14 @@ public:
 	FString Callsign = TEXT("KFS Vengeance");
 	int32 PilotHull = INDEX_NONE; // Index into PilotHulls::All, or none outside missions.
 	float GunScale() const;
+	float Heat = 0.f;           // Of the pulse gun, 0-1.
+	bool bOverheated = false;
+	int32 ChargedShots = 0;     // Left from a well-timed vent.
+	float VentFlash = 0.f;
+	float ShotIdle = 10.f;      // Seconds since the last pulse shot.
+	bool UsesHeat() const;
+	float NextShotDelay() const;
+	void UpdateHeat(float Dt);
 	TArray<FName> Refits; // Applied in ApplyConfig, see PilotRefits.h.
 	float RefitScale(const TCHAR* Key) const;
 

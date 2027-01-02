@@ -114,6 +114,12 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("ShieldRegenPerSec"), PlayerShieldRegenPerSec, 0.f, 1000.f)) continue;
 			if (ReadFloat(TEXT("ShieldRegenDelay"), PlayerShieldRegenDelay, 0.f, 30.f)) continue;
 			if (ReadFloat(TEXT("FireCooldown"), PlayerFireCooldown, 0.03f, 5.f)) continue;
+			if (ReadFloat(TEXT("HeatPerShot"), PlayerHeatPerShot, 0.f, 1.f)) continue;
+			if (ReadFloat(TEXT("HeatCooling"), PlayerHeatCooling, 0.05f, 10.f)) continue;
+			if (ReadFloat(TEXT("HeatVent"), PlayerHeatVent, 0.1f, 0.99f)) continue;
+			if (ReadFloat(TEXT("OverheatRate"), PlayerOverheatRate, 0.1f, 1.f)) continue;
+			if (ReadFloat(TEXT("VentDamage"), PlayerVentDamage, 1.f, 5.f)) continue;
+			if (ReadFloat(TEXT("VentShots"), PlayerVentShots, 0.f, 100.f)) continue;
 			if (ReadFloat(TEXT("SalvoCooldown"), PlayerSalvoCooldown, 0.10f, 15.f)) continue;
 			if (ReadFloat(TEXT("ProjectileSpeed"), PlayerProjectileSpeed, 4000.f, 80000.f)) continue;
 			if (ReadFloat(TEXT("PrimaryDamage"), PlayerPrimaryDamage, 1.f, 1000.f)) continue;

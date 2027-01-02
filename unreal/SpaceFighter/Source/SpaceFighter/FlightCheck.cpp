@@ -918,6 +918,19 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->ApplyConfig();
         if (!FMath::IsNearlyEqual(Player->MaxHull, FSpaceGameConfig::Get().PlayerMaxHull * 1.3f)) return Fail(TEXT("refits do not stack"));
         Player->Refits.Reset(); // The fixtures expect the plain ship.
+        // Hold the trigger into the amber zone and let go, then hold it far too long.
+        Player->ResetWeaponLoadout();
+        Player->ResetFlightState(FTransform(FVector(0, 500000, 0)));
+        for (int32 I = 0; I < 30; ++I) Player->FirePrimary();
+        Player->UpdateHeat(.5f);
+        if (Player->Heat > 0.f || Player->ChargedShots <= 0) return Fail(TEXT("a timed release did not vent the gun"));
+        for (int32 I = 0; I < 60; ++I) Player->FirePrimary();
+        if (!Player->bOverheated || Player->NextShotDelay() <= Player->FireCooldown) return Fail(TEXT("the gun did not overheat"));
+        Player->UpdateHeat(.5f);
+        if (Player->ChargedShots) return Fail(TEXT("an overheated gun was charged"));
+        Player->UpdateHeat(5.f);
+        if (Player->bOverheated) return Fail(TEXT("the gun did not cool down"));
+        for (TActorIterator<AFighterProjectile> It(GetWorld()); It; ++It) It->Destroy();
         {
             TMap<int32, FString>& Grades = LoadRecord()->Grades;
             Grades.Reset();
@@ -1085,10 +1098,12 @@ void AMissionOneDirector::CheckFlight(float Dt)
     else if (Dist2D < 8500.f)
         Player->Velocity += (Player->GetActorRightVector() * 0.7f - Player->GetActorForwardVector() * 0.6f) * (Player->StrafeAcceleration * Dt);
     if (Dist2D > (bStandOff ? 42000.f : 20500.f)) return;
-    if (Player->FireTimer <= 0.f)
+    static bool bVenting = false;
+    bVenting = Player->UsesHeat() && (Player->Heat > .85f || (bVenting && Player->Heat > 0.f));
+    if (Player->FireTimer <= 0.f && !bVenting)
     {
         Player->FirePrimary();
-        Player->FireTimer = Player->FireCooldown;
+        Player->FireTimer = Player->NextShotDelay();
     }
     if (Player->SalvoTimer <= 0.f)
     {

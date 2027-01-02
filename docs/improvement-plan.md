@@ -9,8 +9,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 | Feature | Why | Time |
 | --- | --- | ---: |
 | G9. Solid asteroids | Cover against fire. The AI needs to steer around them first. | 2 h |
-| G11. Weapon heat | Cannon fire builds heat, and a well-timed vent refunds it. Adds rhythm to holding the trigger. | 40 min |
-
 
 
 **Balance still to settle.** With the final difficulty values, the automated pilot lost M17 in both
@@ -39,6 +37,7 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 
 - Shots are crisp and clean, and each weapon keeps its own look.
 - Only a dying vessel moves in slow motion, never the whole battle.
+- The pulse gun heats up. Releasing the trigger near the top vents it and charges the next 14 shots.
 - Mines in M4, M9 and M13 and ion storms in M5, M11, M14 and The Long Night. Both hurt the Terrans too.
 - The best grade of each mission is saved. Good grades unlock the fast Mite and the heavy Talon.
 - A gamepad flies the whole game, with aim assist and rumble. Still to be tried on a real controller.
