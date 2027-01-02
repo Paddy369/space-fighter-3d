@@ -608,6 +608,11 @@ float AFighterPawn::TakeDamage(float DamageAmount, const FDamageEvent& DamageEve
 		const FVector ToAttacker = DamageCauser->GetActorLocation() - GetActorLocation();
 		if (!ToAttacker.IsNearlyZero()) LastDamageDirection = ToAttacker.GetSafeNormal2D();
 	}
+#if WITH_EDITOR
+	static const bool bLogHits = FParse::Param(FCommandLine::Get(), TEXT("FlightHits"));
+	if (bLogHits) UE_LOG(LogTemp, Display, TEXT("Hit %.0f by %s of %s, shield %.0f hull %.0f"), DamageAmount, *GetNameSafe(DamageCauser),
+		DamageCauser && Cast<AAIShip>(DamageCauser->GetOwner()) ? *Cast<AAIShip>(DamageCauser->GetOwner())->ShipKey.ToString() : TEXT("-"), CurrentShield, CurrentHull);
+#endif
 	AddCameraShake(FMath::Clamp(DamageAmount * 6.5f, 90.f, 340.f));
 	float Remainder = DamageAmount;
 

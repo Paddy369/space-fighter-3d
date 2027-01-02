@@ -151,6 +151,11 @@ void AMissionOneDirector::CheckFlight(float Dt)
         FParse::Value(FCommandLine::Get(), TEXT("FlightVeterans="), Veterans);
         for (int32 I = 0; I < Veterans; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
         ExpectedVeterans = Roster.Num();
+        // A returning fleet comes with the refits chosen on the way.
+        TArray<FName>& Fitted = Refits.FindOrAdd(OnlyMission);
+        Fitted.Reset();
+        for (int32 I = 1; Veterans && I < OnlyMission; ++I)
+            if (const auto Choice = PilotRefits::Offer(I, Fitted); Choice.Num()) Fitted.Add(PilotRefits::All[Choice[0]].Key);
         ReviewTimeSum = 0.f;
         FString Hull; // -FlightHull=mite flies another ship.
         if (FParse::Value(FCommandLine::Get(), TEXT("FlightHull="), Hull))

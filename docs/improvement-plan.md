@@ -11,9 +11,9 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 | G9. Solid asteroids | Cover against fire. The AI needs to steer around them first. | 2 h |
 
 
-**Balance still to settle.** With the final difficulty values, the automated pilot lost M17 in both
-Hard runs and both Nightmare runs, and won M12 on Nightmare in one run of two. It is a weaker player
-than a person, so play M17 yourself before changing the numbers.
+**Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
+samples of M12 and M17 on the three harder levels. The loss was M17 on the third level. Almost all damage
+to it on the hardest level came from Twinboom lasers.
 
 ## Technical foundation
 
