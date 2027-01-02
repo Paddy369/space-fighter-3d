@@ -68,6 +68,7 @@ FString AMissionOneDirector::GetMissionRosterSummary(int32 Number) const
 
 void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
 {
+    bLaunched = bLaunch;
     const int32 Selection = MissionSelection;
     MissionSelection = 0;
     bOpeningMenu = false;

@@ -176,6 +176,7 @@ void ASpacePowerup::Tick(float DeltaTime)
 			if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
 			{
 				It->AddPickupScore(500);
+				It->AddFloat(Loc, LabelForType(PowerupType) + TEXT("  +500"), ColorForType(PowerupType));
 			}
 			ASpaceEffectActor::SpawnHitSpark(GetWorld(), Loc, ColorForType(PowerupType), 2.5f);
 			UBattleAudio::PlayLocal(GetWorld(), TEXT("Pickup"), 0.26f);

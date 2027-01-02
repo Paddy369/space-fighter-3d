@@ -207,6 +207,7 @@ void AMissionOneDirector::EnterTrickleStage(int32 StageIndex, bool bSetPhase)
 	if (bSetPhase && StageIndex > 0 && !bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -1728,6 +1729,7 @@ void AMissionOneDirector::StartM7Wave(int32 WaveNumber, bool bSetPhase)
 	if (bSetPhase && !bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -1783,6 +1785,7 @@ void AMissionOneDirector::StartM8Wave(int32 WaveNumber, bool bSetPhase)
 	if (bSetPhase && !bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -1803,6 +1806,7 @@ void AMissionOneDirector::StartM9Reinforcements()
 	if (!bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -1822,6 +1826,7 @@ void AMissionOneDirector::StartM10Reinforcements()
 	if (!bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -1882,6 +1887,7 @@ void AMissionOneDirector::StartM11Wave(int32 WaveNumber, bool bSetPhase)
 	if (bSetPhase && !bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -1929,6 +1935,7 @@ void AMissionOneDirector::StartM12Reinforcements(int32 WaveNumber)
 	if (!bSelfReviewMode)
 	{
 		UBattleAudio::PlayLocal(GetWorld(), TEXT("WaveAlert"), 0.19f, 0.65f);
+		UBattleAudio::Sting(GetWorld(), TEXT("StingWave"));
 	}
 }
 
@@ -2761,6 +2768,8 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 
 void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& Title, const FString& Body)
 {
+	Floats.Reset();
+	Chain = 0;
 	bTrickleActive = false;
 	PendingArrivals.Reset();
 	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) if (!It->bDestroyed) It->SetActorTickEnabled(false);
@@ -2841,11 +2850,21 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 	{
 		Kills++;
 		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		const bool bCapital = Ship->bIsCarrier || Ship->IsStationary() || Ship->GetShipLengthCm() > 6000.f;
+		if (bCapital) UBattleAudio::Sting(GetWorld(), TEXT("StingCapital"));
 		const bool bPlayerCredit = Ship->WasCreditedToPlayer(Now);
 		if (bPlayerCredit)
 		{
 			PlayerKills++;
-			Score += FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 2.5f);
+			// Kills within a few seconds of each other build a multiplier.
+			Chain = Now < ChainUntil ? Chain + 1 : 1;
+			ChainUntil = Now + ChainSeconds;
+			BestChain = FMath::Max(BestChain, Chain);
+			const int32 Points = FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 2.5f * GetChainMultiplier());
+			Score += Points;
+			AddFloat(Ship->GetActorLocation(), Chain > 1 ? FString::Printf(TEXT("+%d   x%.2g"), Points, GetChainMultiplier())
+			                                            : FString::Printf(TEXT("+%d"), Points), FLinearColor(1.f, .62f, .1f));
+			if (Chain > 1) UBattleAudio::PlayLocal(GetWorld(), TEXT("Chain"), .26f, .05f, FMath::Pow(2.f, FMath::Min(Chain - 2, 7) / 12.f));
 		}
 		else
 		{
@@ -2858,6 +2877,19 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 	{
 		SuppliesLost++;
 	}
+}
+
+void AMissionOneDirector::AddFloat(const FVector& Where, const FString& Text, FLinearColor Hue)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	Floats.RemoveAll([Now](const FFloatText& F) { return Now - F.Born > FFloatText::Life; });
+	if (Floats.Num() >= 12) Floats.RemoveAt(0);
+	Floats.Add({Where, Text, Hue, Now});
+}
+
+float AMissionOneDirector::GetChainFraction() const
+{
+	return Chain > 1 ? FMath::Clamp((ChainUntil - GetWorld()->GetTimeSeconds()) / ChainSeconds, 0.f, 1.f) : 0.f;
 }
 
 void AMissionOneDirector::NotifyShipEscaped(AAIShip* Ship)
@@ -3756,7 +3788,13 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
 		if (MissionSelection)
 		{
+			const int32 Before = MissionSelection;
+			const int32 Level = static_cast<int32>(FSpaceGameConfig::Get().Difficulty);
 			UpdateMissionMenu(*PC);
+			if (MissionSelection && MissionSelection != Before) UBattleAudio::PlayLocal(GetWorld(), TEXT("UIMove"), .30f);
+			else if (!MissionSelection) UBattleAudio::PlayLocal(GetWorld(), bLaunched ? TEXT("MissionStart") : TEXT("UIBack"), .34f);
+			else if (Level != static_cast<int32>(FSpaceGameConfig::Get().Difficulty)) UBattleAudio::PlayLocal(GetWorld(), TEXT("UITick"), .34f);
+			bLaunched = false;
 			if (Menu) Menu->SuppressToggleThisFrame();
 			return;
 		}

@@ -1,4 +1,5 @@
 #include "GameMenu.h"
+#include "BattleAudio.h"
 
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -91,6 +92,17 @@ float USpaceMenuSubsystem::GetMasterVolumeForWorld(const UWorld* World)
 		return Menu->GetMasterVolume();
 	}
 	return 1.0f;
+}
+
+float USpaceMenuSubsystem::GetEffectsVolumeForWorld(const UWorld* World)
+{
+	const USpaceMenuSubsystem* Menu = Get(World);
+	return Menu ? Menu->MasterVolume * Menu->EffectsVolume : 1.f;
+}
+
+void USpaceMenuSubsystem::PlayMenuCue(const TCHAR* Cue) const
+{
+	UBattleAudio::PlayLocal(GetWorld(), Cue, .30f);
 }
 
 TStatId USpaceMenuSubsystem::GetStatId() const
@@ -1004,9 +1016,18 @@ void USpaceMenuSubsystem::Tick(float DeltaTime)
 		    (!bCutscene && PC->WasInputKeyJustPressed(EKeys::P)))
 		{
 			OpenPauseMenu(EPauseMenuTab::Main);
+			PlayMenuCue(TEXT("UIConfirm"));
 		}
 		return;
 	}
 
+	// One place for menu sounds: compare the page before and after the input.
+	const EPauseMenuTab OldTab = ActiveTab;
+	const int32 OldRow = SelectedIndex, OldListening = ListeningAction;
+	const FString OldValue = ActiveTab == EPauseMenuTab::Options ? GetOptionValueText(SelectedIndex) : FString();
 	UpdatePauseMenu(*PC);
+	if (!UGameplayStatics::IsGamePaused(World) || (ActiveTab != OldTab && ActiveTab == EPauseMenuTab::Main)) PlayMenuCue(TEXT("UIBack"));
+	else if (ActiveTab != OldTab || ListeningAction != OldListening) PlayMenuCue(TEXT("UIConfirm"));
+	else if (SelectedIndex != OldRow) PlayMenuCue(TEXT("UIMove"));
+	else if (ActiveTab == EPauseMenuTab::Options && GetOptionValueText(SelectedIndex) != OldValue) PlayMenuCue(TEXT("UITick"));
 }

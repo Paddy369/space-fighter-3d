@@ -41,9 +41,9 @@ roughness onto the original ship geometry. Two packs also supply light masks.
 
 ## Flight and combat audio
 
-The adaptive score consists of three original 16-second stereo loops,
+The adaptive score consists of three original 32-second stereo loops,
 `Music_Calm`, `Music_Skirmish` and `Music_Armada`. The synthesis in
-`tools/master_audio.py` combines oscillators, seeded percussion and the
+`tools/master_audio.py` plays one 16-bar chord progression and combines oscillators, seeded percussion and the
 CC0 `space/loop_ambient_01` texture from the library below. The same script
 masters the cockpit feedback, launch, charge and cooldown effects.
 

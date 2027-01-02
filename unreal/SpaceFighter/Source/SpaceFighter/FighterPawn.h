@@ -153,6 +153,8 @@ public:
 
 	void TriggerReviewSalvo();
 	void LockNearestHostile();
+	// Push the camera along a world direction. A spring brings it back.
+	void AddCameraKick(const FVector& Direction, float Amount);
 	void AddCameraShake(float Amount);
 	float GetSalvoReadyFraction() const;
 
@@ -186,6 +188,7 @@ public:
 	FVector2D GetAimCursorScreen() const { return AimCursorScreen; }
 	bool HasMouseAim() const { return bHasMouseAim; }
 	float GetHitMarkerTimer() const { return HitMarkerTimer; }
+	float GetTimeSinceHit() const { return TimeSinceHit; }
 	float GetKillMarkerTimer() const { return KillMarkerTimer; }
 	float GetDamageFlashTimer() const { return DamageFlashTimer; }
 	AAIShip* GetLockedTarget() const { return LockedTarget.Get(); }
@@ -270,6 +273,9 @@ private:
 	FLinearColor PickupBannerColor = FLinearColor::White;
 	float TacticalZoomScale = 1.0f;
 	float CameraShakeStrength = 0.f;
+	FVector CameraKick = FVector::ZeroVector, CameraKickSpeed = FVector::ZeroVector;
+	int32 BurstShots = 0;
+	float BurstIdle = 0.f;
 	FVector BaseSocketOffset = FVector::ZeroVector;
 
 	bool bCutsceneControl = false;

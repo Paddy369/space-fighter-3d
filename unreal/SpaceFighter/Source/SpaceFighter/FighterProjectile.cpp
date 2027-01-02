@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "MissionOneDirector.h"
 #include "GameConfig.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -103,6 +104,12 @@ void AFighterProjectile::ResolveInterception(AFighterProjectile* Other, const FV
 
 	ASpaceEffectActor::SpawnHitSpark(GetWorld(), ImpactLoc, FLinearColor(1.0f, 0.92f, 0.42f), 1.9f);
 	UBattleAudio::Play(GetWorld(), TEXT("Intercept"), ImpactLoc, 0.28f, 0.08f);
+
+	if (TActorIterator<AMissionOneDirector> It(GetWorld()); It && !It->IsCutsceneActive())
+	{
+		It->AddPickupScore(50);
+		It->AddFloat(ImpactLoc, TEXT("INTERCEPT  +50"), FLinearColor(.25f, .9f, 1.f));
+	}
 
 	Other->Destroy();
 	Destroy();

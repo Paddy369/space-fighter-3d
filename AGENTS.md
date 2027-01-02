@@ -53,7 +53,7 @@ Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
 Review `core`, `fleet` and the fifteen `campaign` captures through M17. Run
-`python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 57 PCM sounds including
+`python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 78 PCM sounds including
 six loops. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
 The mouse alone owns yaw and aim. Keep `A`/`D` as pure slides, and chase climbs driven by `GetNosePitch`. Add

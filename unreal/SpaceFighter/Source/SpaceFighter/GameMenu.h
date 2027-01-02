@@ -163,6 +163,7 @@ class SPACEFIGHTER_API USpaceMenuSubsystem : public UTickableWorldSubsystem
 public:
 	static USpaceMenuSubsystem* Get(const UWorld* World);
 	static float GetMasterVolumeForWorld(const UWorld* World);
+	static float GetEffectsVolumeForWorld(const UWorld* World); // Includes the master volume.
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
@@ -219,6 +220,7 @@ private:
 	void ApplyLiveSettingsToPawn();
 	void ApplyDisplaySettings();
 	void CycleResolution(int32 Step);
+	void PlayMenuCue(const TCHAR* Cue) const;
 	void ExecuteMainButton(int32 Index, APlayerController& PC);
 	void AdjustOption(int32 Index, int32 Delta);
 	void UpdatePauseMenu(APlayerController& PC);

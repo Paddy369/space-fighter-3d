@@ -39,6 +39,12 @@ at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M17 
 goals count toward the objective share. Victory earns S at 86%, A at 72%, B at 55%,
 otherwise C. A defeat receives C. The grade does not affect the saved fleet.
 
+## Score
+
+Your own kills pay 2.5 points per hit point and other kills 0.5. Kills within four seconds of each
+other build a chain that raises the payout by 25% per step, up to 3×. Shooting down a round pays 50
+points and a pickup 500.
+
 ## Difficulty
 
 | Level | Enemy health | Damage to you | Fire rate | Speed | Attackers on you | Your shield recharge | Pickups |
@@ -69,4 +75,3 @@ Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.in
 - Meteors that collide with ships and shots. The current rocks are scenery.
 - Scripted waypoints for Missions 7–10.
 - A saved high-score table and optional debug commands.
-- Blinking radar contacts for new arrivals, and floating pickup text.

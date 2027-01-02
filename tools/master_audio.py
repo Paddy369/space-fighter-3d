@@ -174,47 +174,193 @@ def build_feedback():
            np.pad(sweep(.32, 130, 105, -4), (samples(.22), 0)))
 
 
+BPM, BARS = 120, 16
+MUSIC_LENGTH = BARS * 4 * 60 / BPM      # 32 s
+# Two eight-bar phrases in A minor: Am F C G, then Am F Dm E.
+CHORDS = ((57, 60, 64), (53, 57, 60), (60, 64, 67), (55, 59, 62),
+          (57, 60, 64), (53, 57, 60), (50, 53, 57), (52, 56, 59))
+
+
+def note(pitch):
+    return 440 * 2 ** ((pitch - 69) / 12)
+
+
+class Track:
+    """Mono or stereo notes on a looped timeline. Tails wrap around the seam."""
+    def __init__(self):
+        self.data = np.zeros((samples(MUSIC_LENGTH), 2))
+
+    def add(self, beat, sound, level=1., pan=0.):
+        where = (samples(beat * 60 / BPM) + np.arange(len(sound))) % len(self.data)
+        for side, weight in enumerate((np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4))):
+            np.add.at(self.data[:, side], where, sound * level * weight)
+
+    def space(self, delay, feedback, wet):
+        """Ping-pong echo that wraps, so the loop stays seamless."""
+        out, echo = self.data.copy(), self.data
+        for i in range(1, 6):
+            echo = np.roll(echo[:, ::-1], samples(delay), axis=0) * feedback
+            out += echo * wet
+        self.data = out
+        return self
+
+
+def saw(hz, length, voices=5, spread=.006, bright=14, seed=0):
+    t = np.arange(samples(length)) / RATE
+    rng = np.random.default_rng(seed)
+    out = np.zeros(len(t))
+    for v in np.linspace(-spread, spread, voices):
+        phase = rng.uniform(0, 2 * np.pi)
+        for n in range(1, bright + 1):
+            if hz * n < 9000:
+                out += np.sin(2 * np.pi * hz * (1 + v) * n * t + phase * n) / n
+    return out / voices
+
+
+def envelope(length, attack, release, decay=0.):
+    t = np.arange(samples(length)) / RATE
+    shape = np.minimum(1, t / attack) * np.minimum(1, (length - t) / release)
+    return np.maximum(shape, 0) * np.exp(-decay * t)
+
+
+def kick():
+    t = np.arange(samples(.42)) / RATE
+    return np.sin(2*np.pi*(46*t + 9.5*(1-np.exp(-28*t)))) * np.exp(-8.5*t) + .25*np.exp(-300*t)
+
+
+def drum(hz, seed, decay=7.):
+    t = np.arange(samples(.7)) / RATE
+    skin = np.random.default_rng(seed).standard_normal(len(t)) * np.exp(-26*t) * .22
+    return (np.sin(2*np.pi*(hz*t + 2.2*(1-np.exp(-24*t)))) + skin) * np.exp(-decay*t)
+
+
+def snare(seed):
+    t = np.arange(samples(.28)) / RATE
+    noise = np.random.default_rng(seed).standard_normal(len(t))
+    band = signal.butter(2, (900, 7800), btype="bandpass", fs=RATE, output="sos")
+    return .6*signal.sosfilt(band, noise)*np.exp(-17*t) + .5*np.sin(2*np.pi*188*t)*np.exp(-27*t)
+
+
+def hat(seed, decay=70.):
+    t = np.arange(samples(.14)) / RATE
+    noise = np.random.default_rng(seed).standard_normal(len(t))
+    return signal.sosfilt(signal.butter(3, 7200, btype="highpass", fs=RATE, output="sos"), noise) * np.exp(-decay*t)
+
+
 def build_music():
-    """Original, sample-aligned 16 s loops. Integer cycles keep the drone phase continuous."""
-    t = np.arange(samples(16)) / RATE
-    def tone(hz):
-        return np.sin(2 * np.pi * round(16 * hz) * t / 16)
-    air = bed("space/loop_ambient_01", 17, -16, .6, high=950)
-    air = np.resize(air, len(t)) * np.sin(np.pi*t/16)**2
-    pad = tone(55) + .42*tone(82.5) + .32*tone(164.8)*tone(.125) + .22*tone(246.94)
-    # Leave a short rest at the turnaround to preserve 112 BPM inside the phrase.
-    beat = t * 112 / 60
-    bass = np.sin(np.pi*(beat % 1))**2 * (tone(110) + .55*tone(55))
-    tick = np.random.default_rng(59).normal(size=len(t)) * np.exp(-42*(beat % .5))
-    tom = np.exp(-10*(beat % .5)) * (tone(73.4) + .5*tone(146.8))
-    brass = sum(tone(f*n)/n for f in (110, 130.81, 164.81, 220) for n in range(1, 7))
-    swell = .5 - .5*tone(.25)
-    gate = np.clip(np.minimum(t, 16-t)*6, 0, 1)
-    for name, db, rhythm, color in (
-        ("Calm", -22, 0, .3*tone(329.6)*swell),
-        ("Skirmish", -19, bass + .27*tick, .38*tone(220)*swell),
-        ("Armada", -17, bass + 1.5*tom + .36*tick, .55*brass*swell + .12*tone(987.75)*tone(2)),
-    ):
-        center = pad + rhythm*gate
-        sides = air + color
-        stereo = np.column_stack((center+sides, center+np.roll(sides, 1024)))
-        # Smooth the final few samples into the exact initial stereo frame.
-        blend = np.linspace(0, 1, 96)[:, None] ** 2
-        stereo[-96:] += blend * (stereo[0] - stereo[-1])
-        stereo *= gain(db)/stereo.std()
-        assert abs(stereo).max() < .96
-        write("Music_" + name, stereo)
+    """Original score in three synchronized 32 s layers on one harmony, so any blend fits."""
+    pad, arp, bass, drums, horns, lead = (Track() for _ in range(6))
+    for bar in range(BARS):
+        chord = CHORDS[bar // 2 % 8]
+        beat = bar * 4
+        if bar % 2 == 0:
+            for i, pitch in enumerate((chord[0]-12, *chord, chord[1]+12)):
+                body = saw(note(pitch), 4.9, bright=5, seed=10*bar+i) * envelope(4.9, 1.1, 1.3)
+                pad.add(beat, body, .30 if i else .42, (i-2)*.33)
+            for i, pitch in enumerate((chord[0]-12, chord[2]-12, chord[0], chord[1])):
+                # Horns swell into the second bar of each chord.
+                horns.add(beat, saw(note(pitch), 3.9, bright=9, seed=77+bar+i) * envelope(3.9, .5, .8), .30, (i-1.5)*.3)
+        pattern = (0, 1, 2, 3, 4, 3, 2, 1)
+        ladder = (*chord, chord[0]+12, chord[1]+12)
+        for step in range(8):
+            tone = saw(note(ladder[pattern[step]]+12), .42, voices=3, bright=6, seed=step) * envelope(.42, .004, .1, 7)
+            arp.add(beat + step/2, tone, .34 if step % 4 else .46, .55*np.sin(step*1.9))
+        root = chord[0] - 24 if chord[0] >= 57 else chord[0] - 12
+        for step, accent in enumerate((1, 0, .7, .7, 0, .8, 0, .7)):
+            if accent:
+                low = saw(note(root), .30, voices=2, bright=8, seed=3) * envelope(.30, .004, .07, 5)
+                bass.add(beat + step/2, low, .85*accent)
+        for step in (0, 1.5, 2, 3.5) if bar % 4 != 3 else (0, 1.5, 2, 3, 3.5):
+            drums.add(beat + step, kick(), 1.05 if step % 2 == 0 else .7)
+        for step in (1, 3):
+            drums.add(beat + step, snare(bar), .8)
+        for step in range(8):
+            drums.add(beat + step/2, hat(step, 70 if step % 2 else 110), .22 if step % 2 else .13, .25)
+        if bar % 4 == 3:
+            for i, hz in enumerate((132, 118, 98, 80)):
+                drums.add(beat + 2 + i*.5, drum(hz, i), .75, .5-.33*i)
+    # A short theme over the second phrase keeps the top layer from looping audibly.
+    theme = ((0, 69, 1.5), (1.5, 72, .5), (2, 76, 2), (4, 74, 1), (5, 72, 1), (6, 69, 2),
+             (8, 72, 1.5), (9.5, 76, .5), (10, 79, 2), (12, 77, 1), (13, 76, 1), (14, 72, 2),
+             (16, 69, 1.5), (17.5, 72, .5), (18, 76, 2), (20, 81, 2), (22, 77, 2),
+             (24, 76, 1), (25, 80, 1), (26, 83, 2), (28, 80, 2), (30, 76, 2))
+    for when, pitch, beats in theme:
+        length = beats * 60 / BPM + .16
+        for octave, level in ((-12, .5), (0, .36)):
+            lead.add(32 + when, saw(note(pitch+octave), length, bright=8, seed=pitch) * envelope(length, .03, .15, .5), level)
+    ostinato = Track()
+    for bar in range(BARS):
+        chord = CHORDS[bar // 2 % 8]
+        for step in range(16):
+            pitch = chord[(0, 0, 2, 0, 1, 0, 2, 1)[step % 8]]
+            ostinato.add(bar*4 + step/4, saw(note(pitch), .17, voices=3, bright=10, seed=step)
+                         * envelope(.17, .003, .05, 9), .34 if step % 4 else .5, .35 if step % 2 else -.35)
+        if bar % 2 == 0:
+            ostinato.add(bar*4, drum(58, bar, 3.6), 1.5)
+    pad.space(.375, .5, .5)
+    arp.space(.375, .55, .6)
+    lead.space(.25, .45, .45)
+    horns.space(.5, .35, .3)
+    air = np.resize(bed("space/loop_ambient_01", 17, -14, .6, high=950), len(pad.data))
+    air = air * np.sin(np.pi * np.arange(len(air)) / len(air)) ** 2
+    calm = pad.data + .42*arp.data + .7*np.column_stack((air, np.roll(air, 2048)))
+    skirmish = .62*pad.data + .8*arp.data + 1.05*bass.data + .8*drums.data
+    armada = .42*pad.data + 1.05*bass.data + 1.05*drums.data + .85*horns.data + .9*ostinato.data + .95*lead.data
+    for name, db, data in (("Calm", -22, calm), ("Skirmish", -18.5, skirmish), ("Armada", -16.5, armada)):
+        low = signal.butter(2, 28, btype="highpass", fs=RATE, output="sos")
+        # Filter two rounds and keep the second, so that the seam carries its own history.
+        data = signal.sosfilt(low, np.vstack((data, data)), axis=0)[len(data):]
+        data = np.tanh(data * (.30 / data.std()))
+        data *= min(gain(db) / data.std(), .93 / abs(data).max())
+        write("Music_" + name, data)
+
+
+def brass_hit(root, length, chord=(0, 7, 12, 15)):
+    return sum(saw(note(root+i), length, bright=12, seed=root+i) for i in chord) * envelope(length, .012, length*.6, 1.5)
+
+
+def build_stingers():
+    """One-shot accents in the key of the score."""
+    boom = np.pad(drum(44, 5, 2.4), (0, samples(1.2)))
+    effect("StingCapital", 1.3*brass_hit(45, 2.6), 2.2*boom, take("field/rumble", 1.8, -6, 1.2, start=4.3, release=1.3))
+    rise = np.concatenate([brass_hit(p, .24) for p in (45, 48, 52)] + [brass_hit(57, 1.3)])
+    effect("StingWave", rise, np.pad(drum(62, 8, 4), (samples(.72), 0)) * 2)
+    effect("StingLast", *(np.pad(brass_hit(p, l), (samples(d), 0)) for p, l, d in
+                          ((57, .3, 0), (60, .3, .25), (64, 1.5, .5))), np.pad(drum(73, 2, 4), (samples(.5), 0)) * 2)
+
+
+def build_interface():
+    effect("UIMove", sweep(.045, 1750, 1900, -4), take("fx/switch_01", .05, -9, 1.9, start=.024, low=900), peak=-9)
+    effect("UIConfirm", sweep(.09, 880, 890, 0), np.pad(sweep(.17, 1320, 1330, 0), (samples(.055), 0)),
+           take("fx/switch_01", .07, -4, 1.3, start=.024), peak=-6)
+    effect("UIBack", sweep(.08, 920, 900, 0), np.pad(sweep(.13, 610, 590, 0), (samples(.05), 0)), peak=-7)
+    effect("UIDeny", sweep(.10, 210, 190, 0), np.pad(sweep(.14, 180, 160, 0), (samples(.11), 0)), peak=-7)
+    effect("UITick", sweep(.035, 2300, 2350, 0), peak=-11)
+    effect("MissionStart", sweep(.9, 110, 440, -3, True), take("ship/forceField_000", 1.1, -4, .8, attack=.5),
+           np.pad(brass_hit(57, 1.1, (0, 7, 12)), (samples(.8), 0)) * .9)
+    effect("Chain", take("digital/phaseJump3", .2, -9), sweep(.14, 660, 670, 0),
+           np.pad(sweep(.2, 990, 1000, 0), (samples(.07), 0)), peak=-5)
+    # Two syllables for a radio link: key down and key up.
+    hiss = jet(.16, 1500, 4200, 91)
+    effect("CommsOpen", .8*hiss, sweep(.05, 1450, 1450, 0), np.pad(sweep(.07, 1940, 1940, 0), (samples(.055), 0)), peak=-8)
+    effect("CommsClose", hiss, sweep(.06, 1450, 980, 0), peak=-9)
+    effect("CannonTail", take("field/gear", .34, 0, 2.2, start=.4, low=700, high=6200), jet(.3, 900, 4200, 12), peak=-7)
+    effect("SalvoCharge", sweep(.16, 240, 1250, 0, True), jet(.15, 1800, 7000, 8), peak=-6)
 
 
 def build_weapons():
     # Three individual range reports. The first 100 ms give the coil a physical
     # attack. Keep the low-mid body clear before the next 140 ms trigger pull.
-    for i, suffix in enumerate(("", "_B", "_C")):
+    # Six combinations of click, body and thump share the same recordings.
+    for i, suffix in enumerate(("", "_B", "_C", "_D", "_E", "_F")):
+        k = i % 3
+        shift = 1 + .035*(i//3)
         effect("Cannon" + suffix,
-               take("field/blaster", .52, 0, 1.34, start=3*i, high=10500, release=.36),
-               take(f"ship/laserLarge_00{i}", .32, -5, 1.13, high=8300),
-               take("field/qubodup", .17, -4, .78, start=.998 + 2*i, low=130, high=5800),
-               take(f"hit/impactMetal_heavy_00{i}", .14, -4, .91, delay=.004, high=2200))
+               take("field/blaster", .52, 0, 1.34*shift, start=3*k, high=10500, release=.36),
+               take(f"ship/laserLarge_00{(k+i//3) % 3}", .32, -5, 1.13/shift, high=8300),
+               take("field/qubodup", .17, -4, .78*shift, start=.998 + 2*((k+2*(i//3)) % 3), low=130, high=5800),
+               take(f"hit/impactMetal_heavy_00{(i*2) % 5}", .14, -4, .91, delay=.004, high=2200),
+               sweep(.11, 128, 52, -5))
 
     for i, suffix in enumerate(("", "_B")):
         # Light fighter fire, sustained beams, heavy ion bolts and twin salvo
@@ -274,6 +420,20 @@ def build_hits():
                take("field/launch", 1.65, -7, .68, start=9.6 + i, attack=.05),
                take(f"fx/slam_0{5+i}", .62, -6, .55, delay=.12, low=180),
                take("fx/glass_04", .94, -12, .57, delay=.24, high=5600))
+        effect("Pop" + suffix,
+               take(f"ship/explosionCrunch_00{2*i}", .34, 0, 1.55 + .15*i),
+               take(f"bang/bang_0{6-i}", .26, -3, 1.35),
+               sweep(.14, 190, 60, -4))
+        # Capitals: a hit, a falling sub, tearing metal and a long tail.
+        effect("CapitalBlast" + suffix,
+               take("field/heavy", 1.7, -3, .42, start=.146),
+               take(f"ship/explosionCrunch_00{3-2*i}", 2.1, -1, .6),
+               sweep(2.6, 74, 24, 2), np.pad(sweep(1.6, 58, 27, -2), (samples(.42), 0)),
+               take("field/rumble", 4.6, -2, 1.05, start=3.2 + i, attack=.3, release=3.2),
+               take("space/explosion_01", 2.2, -4, .66, start=.065),
+               take(f"fx/slam_0{5+i}", 1., -6, .42, delay=.55, low=120),
+               take(f"ship/impactMetal_00{3+i}", 1.1, -8, .4, delay=.95, high=5200),
+               take("fx/glass_04", 1.4, -14, .45, delay=.6, high=5200))
         effect("ShieldHit" + suffix,
                take("field/impact", .46, 0, 1.58+.18*i, start=.15, high=9800),
                take(f"shield/{1+6*i}", .42, -5, 1.33, start=.05*i),
@@ -355,4 +515,6 @@ if __name__ == "__main__":
     build_flight()
     build_instruments()
     build_feedback()
+    build_interface()
+    build_stingers()
     build_music()

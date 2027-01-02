@@ -142,6 +142,22 @@ public:
 	void NotifyPlayerDestroyed();
 	void AddPickupScore(int32 Points) { Score += Points; }
 
+	// Short-lived score and pickup text in the world.
+	struct FFloatText
+	{
+		static constexpr float Life = 1.25f;
+		FVector Where;
+		FString Text;
+		FLinearColor Hue;
+		float Born;
+	};
+	void AddFloat(const FVector& Where, const FString& Text, FLinearColor Hue);
+	const TArray<FFloatText>& GetFloats() const { return Floats; }
+	int32 GetChain() const { return Chain; }
+	float GetChainFraction() const;
+	float GetChainMultiplier() const { return FMath::Min(3.f, 1.f + .25f * (Chain - 1)); }
+	int32 BestChain = 0;
+
 	bool IsCutsceneActive() const { return Phase == EMissionPhase::IntroCutscene || Phase == EMissionPhase::Victory || Phase == EMissionPhase::Defeat; }
 	bool IsOpeningMenu() const { return bOpeningMenu; }
 	int32 GetMissionSelection() const { return MissionSelection; }
@@ -168,6 +184,11 @@ protected:
 
 private:
 	void CloseMissionMenu(bool bLaunch);
+	TArray<FFloatText> Floats;
+	static constexpr float ChainSeconds = 4.f;
+	int32 Chain = 0;
+	float ChainUntil = 0.f;
+	bool bLaunched = false;
 	void UpdateMissionMenu(APlayerController& PC);
 	int32 MissionSelection = 0;
 	bool bReturnToPause = false;

@@ -10,9 +10,16 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundSubmix.h"
 
 // Leave space for the continuous drive, boost and ambience beds under combat.
 static constexpr float CombatGain = 1.65f;
+
+static FName TakeKey(FName Cue, int32 Index)
+{
+    static const TCHAR* Suffixes[] = {TEXT(""), TEXT("_B"), TEXT("_C"), TEXT("_D"), TEXT("_E"), TEXT("_F")};
+    return Index ? FName(*(Cue.ToString() + Suffixes[FMath::Min(Index, 5)])) : Cue;
+}
 
 void UBattleAudio::OnWorldBeginPlay(UWorld& World)
 {
@@ -31,7 +38,7 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
         TakeCounts.Add(Name, Count);
         for (int32 Index = 0; Index < Count; ++Index)
         {
-            const FString Key = FString(Name) + (Index == 0 ? TEXT("") : Index == 1 ? TEXT("_B") : TEXT("_C"));
+            const FString Key = TakeKey(Name, Index).ToString();
             const FString Path = FString::Printf(TEXT("/Game/Audio/SFX_%s.SFX_%s"), *Key, *Key);
             if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, *Path))
             {
@@ -43,10 +50,11 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
             }
         }
     };
-    Cache(TEXT("Cannon"), 3);
+    Cache(TEXT("Cannon"), 6);
     for (const TCHAR* Name : {TEXT("Pulse"), TEXT("PlasmaFire"), TEXT("Ion"), TEXT("SalvoFire"),
                              TEXT("Seeker"), TEXT("Rocket"), TEXT("ShieldHit"), TEXT("HullHit"),
-                             TEXT("Explosion"), TEXT("CapitalTurret"), TEXT("StrafePuff"), TEXT("Detonation"), TEXT("Intercept")})
+                             TEXT("Explosion"), TEXT("CapitalTurret"), TEXT("StrafePuff"), TEXT("Detonation"), TEXT("Intercept"),
+                             TEXT("Pop"), TEXT("CapitalBlast")})
     {
         Cache(Name, 2);
     }
@@ -55,7 +63,10 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
                              TEXT("Rift"), TEXT("WarpIn"), TEXT("WaveAlert"), TEXT("Victory"), TEXT("TwinLaser"),
                              TEXT("TwinLaserCharge"), TEXT("TwinLaserCool"), TEXT("CarrierLaunch"),
                              TEXT("AltitudeShift"), TEXT("BoostEmpty"), TEXT("HitTickShield"),
-                             TEXT("HitTickHull"), TEXT("KillConfirm"), TEXT("LowHullWarn")})
+                             TEXT("HitTickHull"), TEXT("KillConfirm"), TEXT("LowHullWarn"),
+                             TEXT("UIMove"), TEXT("UIConfirm"), TEXT("UIBack"), TEXT("UIDeny"), TEXT("UITick"),
+                             TEXT("MissionStart"), TEXT("Chain"), TEXT("CommsOpen"), TEXT("CommsClose"), TEXT("CannonTail"),
+                             TEXT("SalvoCharge"), TEXT("StingCapital"), TEXT("StingWave"), TEXT("StingLast")})
     {
         Cache(Name);
     }
@@ -70,15 +81,11 @@ USoundBase* UBattleAudio::GetTake(FName Cue, bool bLocal)
 {
     const int32 Count = TakeCounts.FindRef(Cue);
     if (Count < 2) return Sounds.FindRef(Cue);
-    int32& Next = NextTake[bLocal].FindOrAdd(Cue);
-    const int32 Index = Next;
-    Next = (Next + 1) % Count;
-    if (Index != 0)
-    {
-        const FName Key(*(Cue.ToString() + (Index == 1 ? TEXT("_B") : TEXT("_C"))));
-        if (USoundBase* Sound = Sounds.FindRef(Key)) return Sound;
-    }
-    return Sounds.FindRef(Cue);
+    // Any take except the last one.
+    int32& Last = NextTake[bLocal].FindOrAdd(Cue);
+    Last = (Last + Variation.RandRange(1, Count - 1)) % Count;
+    USoundBase* Sound = Sounds.FindRef(TakeKey(Cue, Last));
+    return Sound ? Sound : Sounds.FindRef(Cue).Get();
 }
 
 bool UBattleAudio::CanPlay(FName Cue, float Interval, bool bLocal)
@@ -98,12 +105,12 @@ void UBattleAudio::PlayLocal(UWorld* World, FName Cue, float Gain, float Interva
     if (!Mix || !Mix->CanPlay(Cue, Interval, true)) return;
     if (USoundBase* Sound = Mix->GetTake(Cue, true))
     {
-        const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(World);
+        const float Master = USpaceMenuSubsystem::GetEffectsVolumeForWorld(World);
         if (Master <= 0.001f) return;
-        const float Pitch = Mix->TakeCounts.FindRef(Cue) > 1 ? Mix->Variation.FRandRange(.97f, 1.03f) : 1.f;
+        const float Pitch = Mix->TakeCounts.FindRef(Cue) > 1 ? Mix->Variation.FRandRange(.95f, 1.05f) : 1.f;
         if (Cue == "SalvoFire" || Cue == "ShieldBreak" || Cue == "HullHit" || Cue == "WaveAlert" || Cue == "Victory")
             Mix->DuckTimer = .14f;
-        UGameplayStatics::PlaySound2D(World, Sound, Gain * CombatGain * Master, Pitch * PitchScale);
+        UGameplayStatics::PlaySound2D(World, Sound, Gain * CombatGain * Master * Mix->Variation.FRandRange(.92f, 1.f), Pitch * PitchScale);
     }
 }
 
@@ -122,22 +129,31 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
     const FVector Focus = Ray.Z < -0.5 ? Eye - Ray * (Eye.Z / Ray.Z) : Eye;
     const float Distance = FVector::Dist2D(Focus, Position);
     const float Far = FMath::SmoothStep(3500.f, 47500.f, Distance);
-    const int32 Tier = Cue == "TwinLaserCharge" || Cue == "Detonation" || Cue == "Rift" || Cue == "ShieldBreak" ? 1 :
+    const int32 Tier = Cue == "TwinLaserCharge" || Cue == "CapitalBlast" || Cue == "Detonation" || Cue == "Rift" || Cue == "ShieldBreak" ? 1 :
         Cue == "Explosion" || Cue == "CapitalTurret" || Cue == "Rocket" || Cue == "CarrierLaunch" ||
         Cue == "Flyby" || Cue == "Intercept" ? 2 : 3;
     const float Level = CombatGain * Gain * (1.f - Far);
-    const float Volume = Level * (Tier == 1 ? 1.f : Mix->WorldDuckGain) * USpaceMenuSubsystem::GetMasterVolumeForWorld(World);
+    const float Volume = Level * (Tier == 1 ? 1.f : Mix->WorldDuckGain) * USpaceMenuSubsystem::GetEffectsVolumeForWorld(World);
     if (Volume < 0.012f || !Mix->CanPlay(Cue, Interval, false)) return;
 
     if (USoundBase* Sound = Mix->GetTake(Cue, false))
     {
         if (!Mix->ReserveVoice(Cue, Tier, Far)) return;
-        const bool bRumble = Far >= .35f && (Cue == "Explosion" || Cue == "Detonation");
+        const bool bBlast = Cue == "Explosion" || Cue == "Detonation" || Cue == "CapitalBlast";
+        const bool bRumble = Far >= .35f && bBlast;
         const float Pitch = bRumble ? Mix->Variation.FRandRange(.84f, .92f) :
             Cue == "TwinLaserCharge" ? 1.f : Mix->Variation.FRandRange(.94f, 1.045f);
         UAudioComponent* Source = UGameplayStatics::SpawnSoundAtLocation(
             World, Sound, Position, FRotator::ZeroRotator, Volume, Pitch, 0.f, Mix->Directional);
         if (Source) Mix->Voices.Add(FActiveWorldVoice{Source, Cue, Level, Tier});
+        // Far blasts arrive a moment after their flash.
+        if (Source && bBlast && Far > .12f)
+        {
+            Source->Stop();
+            Source->bAutoDestroy = false;
+            Mix->Late.Add({Source, World->GetTimeSeconds() + Far * .55f});
+        }
+        if (Cue == "CapitalBlast") Mix->DuckTimer = .5f;
         if (Source && Far > .04f)
         {
             Source->SetLowPassFilterEnabled(true);
@@ -157,7 +173,7 @@ UAudioComponent* UBattleAudio::PlayTwinBeam(USceneComponent* Emitter, bool bPilo
     const APawn* Listener = UGameplayStatics::GetPlayerPawn(World, 0);
     const float Distance = Listener ? FVector::Dist(Listener->GetActorLocation(), Emitter->GetComponentLocation()) : 0.f;
     const float Level = bPilot ? .65f : .52f * (1.f - FMath::SmoothStep(3500.f, 47500.f, Distance));
-    const float Gain = FMath::Max(0.001f, Level * CombatGain * USpaceMenuSubsystem::GetMasterVolumeForWorld(World));
+    const float Gain = FMath::Max(0.001f, Level * CombatGain * USpaceMenuSubsystem::GetEffectsVolumeForWorld(World));
     // One fixed-pitch four-second discharge, attenuated continuously as the pilot moves.
     if (!bPilot && !Mix->ReserveVoice(TEXT("TwinLaser"), 1, 0.f)) return nullptr;
     UAudioComponent* Source = UGameplayStatics::SpawnSoundAttached(Cue, Emitter, NAME_None, FVector::ZeroVector,
@@ -174,13 +190,13 @@ void UBattleAudio::UpdateTwinBeamAudio(UAudioComponent* Comp, const FVector& Wor
     const APawn* Listener = UGameplayStatics::GetPlayerPawn(World, 0);
     const float Distance = Listener ? FVector::Dist(Listener->GetActorLocation(), WorldPos) : 0.f;
     const float Level = bPilot ? .65f : .52f * (1.f - FMath::SmoothStep(3500.f, 47500.f, Distance));
-    const float Gain = Level * CombatGain * USpaceMenuSubsystem::GetMasterVolumeForWorld(World);
+    const float Gain = Level * CombatGain * USpaceMenuSubsystem::GetEffectsVolumeForWorld(World);
     Comp->SetVolumeMultiplier(FMath::Max(0.001f, Gain));
 }
 
 bool UBattleAudio::ReserveVoice(FName Cue, int32 Tier, float Far)
 {
-    Voices.RemoveAllSwap([](const FActiveWorldVoice& V){ return !V.Source.IsValid() || !V.Source->IsPlaying(); });
+    Voices.RemoveAllSwap([](const FActiveWorldVoice& V){ return !V.Source.IsValid() || (!V.Source->IsPlaying() && V.Source->bAutoDestroy); });
     int32 Same = 0, Mid = 0, Prominent = 0, Victim = INDEX_NONE;
     for (int32 I = 0; I < Voices.Num(); ++I)
     {
@@ -208,7 +224,7 @@ TStatId UBattleAudio::GetStatId() const
 void UBattleAudio::Tick(float Dt)
 {
     if (!Directional) return;
-    const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(GetWorld());
+    const float Master = USpaceMenuSubsystem::GetEffectsVolumeForWorld(GetWorld());
     const bool bDuck = DuckTimer > 0;
     DuckTimer -= Dt;
     WorldDuckGain = FMath::Lerp(WorldDuckGain, bDuck ? .58f : 1.f, 1.f - FMath::Exp(-Dt / (bDuck ? .035f : .30f)));
@@ -216,30 +232,72 @@ void UBattleAudio::Tick(float Dt)
         if (V.Source.IsValid() && V.Cue != "TwinLaser")
             V.Source->SetVolumeMultiplier(V.Level * Master * (V.Tier > 1 ? WorldDuckGain : 1.f));
 
-    if ((ScanTimer -= Dt) <= 0.f)
+    const double Now = GetWorld()->GetTimeSeconds();
+    for (int32 I = Late.Num(); I-- > 0;)
     {
-        ScanTimer = .25f;
-        CombatIntensity = 0.f;
-        const auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
-        const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());
-        if (Pilot && Registry && !Pilot->IsInCutscene() && !Pilot->bDestroyed)
+        if (Late[I].Due > Now) continue;
+        if (UAudioComponent* Source = Late[I].Source.Get())
         {
-            int32 Count = 0;
-            bool bDanger = Pilot->CurrentShield < Pilot->MaxShield*.2f || Pilot->CurrentHull < Pilot->MaxHull*.3f;
-            for (const auto& Ref : Registry->GetAllShips())
-            {
-                if (!Ref.IsValid() || Ref->Faction == Pilot->GetFaction() || Ref->bDestroyed || Ref->bCutsceneShip) continue;
-                ++Count;
-                bDanger |= Ref->bIsCarrier || Ref->bIsBossOutpost || Ref->GetShipLengthCm() > 6000.f;
-            }
-            CombatIntensity = bDanger || Count >= 10 ? 1.f : Count ? .5f : 0.f;
+            Source->bAutoDestroy = true;
+            Source->Play();
         }
+        Late.RemoveAtSwap(I);
+    }
+
+    // Music follows the danger around the pilot and changes only on a bar line.
+    const double Bar = FMath::FloorToDouble(GetWorld()->GetRealTimeSeconds() / 2.);
+    if (Bar != LastBar)
+    {
+        LastBar = Bar;
+        const float Threat = MeasureThreat();
+        CombatIntensity = Threat > CombatIntensity ? Threat : FMath::Max(Threat, CombatIntensity - .12f);
     }
     const auto* Menu = USpaceMenuSubsystem::Get(GetWorld());
+    const float Level = (Menu ? Menu->GetMasterVolume() * Menu->GetMusicVolume() : .65f);
+    if (!NextSting.IsNone() && FMath::Fmod(GetWorld()->GetRealTimeSeconds(), .5) < Dt + .02)
+    {
+        if (USoundBase* Sound = Sounds.FindRef(NextSting)) UGameplayStatics::PlaySound2D(GetWorld(), Sound, Level * .85f);
+        NextSting = NAME_None;
+        StingDuck = 1.9f;
+    }
+    StingDuck -= Dt;
+    MusicDuck = FMath::FInterpTo(MusicDuck, StingDuck > 0 ? .45f : VoiceDuck > 0 ? .50f : 1.f, Dt, 5.f);
+    VoiceDuck -= Dt;
     for (int32 I = 0; I < Music.Num(); ++I)
     {
-        const float Target = FMath::Max(0.f, 1.f - FMath::Abs(CombatIntensity*2.f - I));
-        StemGain[I] = FMath::FInterpTo(StemGain[I], Target, Dt, 1.2f);
-        if (Music[I]) Music[I]->SetVolumeMultiplier(Master * (Menu ? Menu->GetMusicVolume() : .65f) * StemGain[I]);
+        const float Target = FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Abs(CombatIntensity*2.f - I)));
+        StemGain[I] = FMath::FInterpTo(StemGain[I], Target, Dt, 1.6f);
+        if (Music[I]) Music[I]->SetVolumeMultiplier(Level * StemGain[I] * MusicDuck);
     }
+}
+
+float UBattleAudio::MeasureThreat() const
+{
+    const auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+    const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());
+    if (!Pilot || !Registry || Pilot->IsInCutscene() || Pilot->bDestroyed) return 0.f;
+    float Threat = 0.f;
+    for (const auto& Ref : Registry->GetAllShips())
+    {
+        if (!Ref.IsValid() || Ref->Faction == Pilot->GetFaction() || Ref->bDestroyed || Ref->bCutsceneShip) continue;
+        const float Near = 1.f - FMath::SmoothStep(22000.f, 65000.f, float(FVector::Dist2D(Ref->GetActorLocation(), Pilot->GetActorLocation())));
+        const bool bLarge = Ref->bIsCarrier || Ref->bIsBossOutpost || Ref->GetShipLengthCm() > 6000.f;
+        Threat += .02f + Near * (bLarge ? .30f : .09f);
+    }
+    if (Pilot->GetTimeSinceHit() < 5.f) Threat += .15f;
+    if (Pilot->CurrentHull < Pilot->MaxHull * .3f) Threat += .35f;
+    return FMath::Min(1.f, Threat);
+}
+
+void UBattleAudio::LinkBus(USoundSubmix* Bus, USoundSubmix* Parent)
+{
+    if (Bus && Parent) Bus->SetParentSubmix(Parent);
+}
+
+void UBattleAudio::Sting(UWorld* World, FName Cue)
+{
+    UBattleAudio* Mix = World && World->AllowAudioPlayback() ? World->GetSubsystem<UBattleAudio>() : nullptr;
+    if (!Mix || World->GetTimeSeconds() < Mix->NextStingTime) return;
+    Mix->NextSting = Cue;
+    Mix->NextStingTime = World->GetTimeSeconds() + 7.;
 }

@@ -149,6 +149,13 @@ namespace FlightDisplay
                     D.Line(TickCenter + FVector2D( 2.2f, -DirY * 0.5f), TickCenter + FVector2D(0.f, DirY), TickHue, 1.2f);
                 }
                 if (Locked) D.Arc(P,9.5f,0,360,Amber,1.45f);
+                // New arrivals ping for a few seconds.
+                const float Age = S->GetGameTimeSinceCreation();
+                if (Enemy && M && Age < 7.f && M->MissionElapsedSec > 9.f)
+                {
+                    const float Ping = FMath::Frac(Age*1.1f);
+                    D.Arc(P,4+15*Ping,0,360,Alpha(Coral,1-Ping),1.8f);
+                }
             }
             for (const TWeakObjectPtr<ASpacePowerup>& WeakPickup : Reg->GetPowerups())
             {

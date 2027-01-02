@@ -185,7 +185,9 @@ namespace FlightDisplay
             D.Arc(P,12,Angle-23,Angle+23,Ice,1.5f);
             D.Line(P+Polar(Angle,15+Pawn.ReticleBloom),P+Polar(Angle,21+Pawn.ReticleBloom),Alpha(Ink,.7f),3.8f);
             D.Line(P+Polar(Angle,15+Pawn.ReticleBloom),P+Polar(Angle,21+Pawn.ReticleBloom),Cyan,1.8f);
-            if (Hit > 0) D.Line(P+Polar(Angle+45,10),P+Polar(Angle+45,24),Alpha(Pawn.bShieldMarker ? Cyan : Amber,Hit),3);
+            // Shields answer with arcs, hulls with a cross and kills with a double cross.
+            if (Hit > 0 && Pawn.bShieldMarker) D.Arc(P,19+4*(1-Hit),Angle+27,Angle+63,Alpha(Cyan,Hit),3);
+            else if (Hit > 0) D.Line(P+Polar(Angle+45,10),P+Polar(Angle+45,24),Alpha(Amber,Hit),3);
             if (Pawn.GetKillMarkerTimer() > 0)
                 for (float R : {13.f,26.f})
                     D.Line(P+Polar(Angle+45,R),P+Polar(Angle+45,R+9),Alpha(Amber,FMath::Min(1.f,Pawn.GetKillMarkerTimer()*5)),4);
@@ -229,6 +231,15 @@ namespace FlightDisplay
             D.Quad({0,0},{0,72},{W,72},{W,0},Alpha(Coral,Flash*.46f*TopW),Cold);
             D.Quad({0,H},{0,H-72},{W,H-72},{W,H},Alpha(Coral,Flash*.46f*BottomW),Cold);
         }
+        // A slow pulse along the edges while the hull is critical.
+        const float Danger = FMath::Clamp(1.f-Pawn.CurrentHull/FMath::Max(1.f,Pawn.MaxHull*.3f),0.f,1.f);
+        if (Danger > 0)
+        {
+            const float Beat = FMath::Pow(.5f+.5f*FMath::Sin(Pawn.GetWorld()->GetTimeSeconds()*7.f),3.f);
+            const FLinearColor Warm = Alpha(Coral,(.10f+.20f*Beat)*(.5f+.5f*Danger)), Cold = Alpha(Coral,0.f);
+            D.Fade(0,0,150,H,Warm,Cold);
+            D.Fade(W-150,0,150,H,Cold,Warm);
+        }
         // Mark the point directly below or above the pilot in tactical view.
         const bool bTactical = Pawn.GetCameraStyle() == ECameraStyle::Tactical25D;
         const FVector Pilot = Pawn.GetActorLocation();
@@ -267,6 +278,8 @@ namespace FlightDisplay
         };
         if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(Pawn.GetWorld()))
         {
+            // In a fleet battle, mark only the allies that matter.
+            const bool bCrowded = Reg->GetFactionShips(Pawn.GetFaction()).Num() > 20;
             for (const TWeakObjectPtr<AAIShip>& WeakShip : Reg->GetAllShips())
             {
                 const AAIShip* S = WeakShip.Get();
@@ -296,7 +309,8 @@ namespace FlightDisplay
                         const float Distance = FVector::Dist(Pilot, World);
                         const bool Far = Distance > 45000 && S->GetShipLengthCm() <= 4000;
                         if (Enemy) Chevron(D,Mark,{0,1},Far ? 5.5f : 8.f,Alpha(Coral,Far ? .62f : 1.f));
-                        else D.Diamond(Mark,4.2f,Cyan,1.6f);
+                        else if (!bCrowded || S->bIsTransport || S->bIsCarrier || S->IsStationary() || S->CurrentHull < S->MaxHull*.6f)
+                            D.Diamond(Mark,4.2f,Cyan,1.6f);
 
                         // Compact micro shield/hull bar on damaged or key/capital ships.
                         const bool bDamaged = (S->CurrentShield + S->CurrentHull) < (S->MaxShield + S->MaxHull - 0.5f);
@@ -353,6 +367,19 @@ namespace FlightDisplay
         }
         Incoming(D,Pawn,PC,View);
         Reticle(D,Pawn,PC);
+    }
+
+    void DrawFloats(FDisplay& D, APlayerController& PC, const AMissionOneDirector& Mission)
+    {
+        const float Now = PC.GetWorld()->GetTimeSeconds();
+        for (const auto& Item : Mission.GetFloats())
+        {
+            const float T = (Now-Item.Born)/AMissionOneDirector::FFloatText::Life;
+            FVector2D P;
+            if (T < 0 || T >= 1 || !Project(D,PC,Item.Where,P)) continue;
+            const float Pop = 1.f+.35f*FMath::Max(0.f,1.f-T*9.f);
+            D.Title(Item.Text,P.X,P.Y-22-34*FMath::Sqrt(T),18*Pop,Alpha(Item.Hue,FMath::Min(1.f,(1-T)*2.6f)),EAlign::Center);
+        }
     }
 
     // Point at each marked goal, on screen or along the edge of it.

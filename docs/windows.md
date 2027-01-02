@@ -1,7 +1,7 @@
 # Building & Testing on Windows 11
 
 All 28 vessels, all 17 campaign missions, 22 authored materials (plus 16 hull
-finish instances), 6 Webb sky fields, 7 textured worlds, 57 PCM sounds including three music stems,
+finish instances), 6 Webb sky fields, 7 textured worlds, 78 PCM sounds including three music stems,
 both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
 natively on Windows 11.
@@ -157,7 +157,7 @@ What `-Published -Package` runs automatically on the Windows host:
 3. Disables Nanite on all 28 ship meshes (`fix_ship_materials.py`).
 4. Applies `M_CapitalHull_Master` detail instances to all 28 painted ships
    (`SF_CAPITAL_SHIP=painted`).
-5. Verifies `MissionOne`, 22 parent materials, 57 PCM sounds, and all 28 vessels
+5. Verifies `MissionOne`, 23 parent materials, 78 PCM sounds, and all 28 vessels
    (`verify_mission_one.py`).
 6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
    `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.

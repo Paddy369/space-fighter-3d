@@ -336,6 +336,13 @@ namespace FlightDisplay
         D.Label(TEXT("SCORE"),Right-131,50,16,Muted,EAlign::Right);
         D.Title(FString::Printf(TEXT("%06d"),M.Score),Right-14,50,24,Cyan,EAlign::Right,108);
         D.Box(Right-3,24,3,55,Cyan);
+        if (const float Left = M.GetChainFraction(); Left > 0)
+        {
+            const float X = Right-RightStripW-112;
+            D.Fade(X,30,102,43,Alpha(Ink,.1f),Alpha(Panel,.9f));
+            D.Title(FString::Printf(TEXT("x%.2f"),M.GetChainMultiplier()),X+92,47,22,Amber,EAlign::Right);
+            D.Box(X+6+86*(1-Left),65,86*Left,3,Amber);
+        }
         if (bHasReturning)
         {
             D.Label(FString::Printf(TEXT("%02d RETURNING"),M.GetReturningCount()),Right-328,50,15,Mint,EAlign::Right);
@@ -650,7 +657,11 @@ void ASpaceFighterHUD::DrawHUD()
             }
             PreviousTarget = Pawn->GetLockedTarget();
             FlightDisplay::DrawContacts(Display,*Pawn,*PC);
-            if (Mission) FlightDisplay::DrawGoalMarkers(Display,*Pawn,*PC,*Mission);
+            if (Mission)
+            {
+                FlightDisplay::DrawGoalMarkers(Display,*Pawn,*PC,*Mission);
+                FlightDisplay::DrawFloats(Display,*PC,*Mission);
+            }
             Display.Flush();
         }
         if (Mission)

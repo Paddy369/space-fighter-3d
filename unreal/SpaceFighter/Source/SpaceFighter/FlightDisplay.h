@@ -265,5 +265,6 @@ namespace FlightDisplay
 
     void DrawContacts(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC);
     void DrawGoalMarkers(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const AMissionOneDirector& Mission);
+    void DrawFloats(FDisplay& D, APlayerController& PC, const AMissionOneDirector& Mission);
     void DrawInstruments(FDisplay& D, const AFighterPawn& Pawn, const AMissionOneDirector* Mission);
 }

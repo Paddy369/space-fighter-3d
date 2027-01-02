@@ -185,6 +185,14 @@ void AFighterPawn::AddCameraShake(float Amount)
 	CameraShakeStrength = FMath::Clamp(CameraShakeStrength + Amount * Scale, 0.f, 650.f);
 }
 
+void AFighterPawn::AddCameraKick(const FVector& Direction, float Amount)
+{
+	const USpaceMenuSubsystem* Menu = USpaceMenuSubsystem::Get(GetWorld());
+	// The spring peaks at about a thirtieth of its starting speed.
+	CameraKickSpeed += Direction.GetSafeNormal() * Amount * 30.f * (Menu ? Menu->GetCameraShakeScale() : 1.f);
+	CameraKickSpeed = CameraKickSpeed.GetClampedToMaxSize(42000.);
+}
+
 float AFighterPawn::GetSalvoReadyFraction() const
 {
 	return 1.f - FMath::Clamp(SalvoTimer / FMath::Max(SalvoCooldown, 0.01f), 0.f, 1.f);
@@ -383,7 +391,7 @@ void AFighterPawn::RebuildSocketAttachments()
 void AFighterPawn::UpdateDriveAudio(float Dt)
 {
 	if (!GetWorld()->AllowAudioPlayback()) return;
-	const float Master = USpaceMenuSubsystem::GetMasterVolumeForWorld(GetWorld());
+	const float Master = USpaceMenuSubsystem::GetEffectsVolumeForWorld(GetWorld());
 	const bool bActive = !bDestroyed && !bCutsceneControl;
 	const bool bBurn = bActive && bBoosting;
 	if (bBurn != bWasBoosting)
@@ -857,7 +865,7 @@ void AFighterPawn::FirePrimary()
 		return;
 	}
 	ReticleBloom = FMath::Min(15.f,ReticleBloom+5.f);
-    AddCameraShake(Style == EShotStyle::Cannon ? 14.f : Style == EShotStyle::Beam ? 26.f : Style == EShotStyle::Ion ? 42.f : 36.f);
+    AddCameraKick(-AimDir, Style == EShotStyle::Cannon ? 16.f : Style == EShotStyle::Beam ? 60.f : Style == EShotStyle::Ion ? 120.f : 90.f);
     const int32 TandemCount = DoubleFireTimer > 0.f ? 2 : 1;
 
 	auto SpawnAt = [this, World, ConvPoint, AimDir, BoltColor, ShotSpeed, ShotDamage, BoltScale, Style, TandemCount](const FVector& Origin, const FVector& FallbackDir)
@@ -910,7 +918,10 @@ void AFighterPawn::FirePrimary()
 		ActiveWeaponMode = EPilotWeaponMode::Pulse;
 	}
 
-	UBattleAudio::PlayLocal(World, WeaponCue, 0.38f);
+	// The first shots of a burst stand out. Sustained fire sits back in the mix.
+	BurstShots = WeaponCue == TEXT("Cannon") ? BurstShots + 1 : 0;
+	BurstIdle = 0.f;
+	UBattleAudio::PlayLocal(World, WeaponCue, BurstShots > 3 ? 0.30f : 0.38f);
 }
 
 void AFighterPawn::FireSalvo()
@@ -954,7 +965,7 @@ void AFighterPawn::FireSalvo()
 	{
 		SpawnHeavy(GetActorLocation() + GetActorForwardVector() * (ShipLengthCm * 0.62f), GetActorForwardVector());
 	}
-	AddCameraShake(195.f);
+	AddCameraKick(-AimDir, 420.f);
     ReticleBloom = 12.f;
 	UBattleAudio::PlayLocal(GetWorld(), TEXT("SalvoFire"), 0.46f);
 }
@@ -1093,6 +1104,11 @@ void AFighterPawn::Tick(float DeltaTime)
 	}
 
 	if (CurrentHull < MaxHull*.3f) UBattleAudio::PlayLocal(GetWorld(), TEXT("LowHullWarn"), .18f, .90f);
+    if (BurstShots && (BurstIdle += Dt) > .26f)
+    {
+        if (BurstShots > 5) UBattleAudio::PlayLocal(GetWorld(), TEXT("CannonTail"), .22f);
+        BurstShots = 0;
+    }
     if (SalvoPrep > 0 && (SalvoPrep -= Dt) <= 0) FireSalvo();
     // Damaged-hull smoke/fire sparks when below 65% hull (RS2 P1).
 	if (MaxHull > 0.f && CurrentHull < MaxHull * 0.65f)
@@ -1427,16 +1443,20 @@ void AFighterPawn::Tick(float DeltaTime)
 			const float Pitch = ChasePitch + FMath::Abs(Ratio) * 2.5f;
 			CameraBoom->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
 		}
+		// Critically damped enough to settle in about a third of a second.
+		CameraKickSpeed += (CameraKick * -240.f - CameraKickSpeed * 24.f) * Dt;
+		CameraKick += CameraKickSpeed * Dt;
+		const FVector Kick = CameraBoom->GetComponentQuat().UnrotateVector(CameraKick);
 		if (CameraShakeStrength > 1.f)
 		{
 			const FVector Jitter(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.5f, 0.5f));
-			CameraBoom->SocketOffset = BaseSocketOffset + Jitter * CameraShakeStrength * (CameraStyle == ECameraStyle::Tactical25D ? 0.2f : 1.f);
+			CameraBoom->SocketOffset = BaseSocketOffset + Kick + Jitter * CameraShakeStrength * (CameraStyle == ECameraStyle::Tactical25D ? 0.2f : 1.f);
 			CameraShakeStrength = FMath::FInterpTo(CameraShakeStrength, 0.f, Dt, 10.f);
 		}
 		else
 		{
 			CameraShakeStrength = 0.f;
-			CameraBoom->SocketOffset = BaseSocketOffset;
+			CameraBoom->SocketOffset = BaseSocketOffset + Kick;
 		}
 	}
 
@@ -1455,6 +1475,7 @@ void AFighterPawn::Tick(float DeltaTime)
 	if (ActionDown(EFlightAction::FireSalvo, EKeys::RightMouseButton) && SalvoTimer <= 0.f)
 	{
 		SalvoPrep = .09f;
+		UBattleAudio::PlayLocal(GetWorld(), TEXT("SalvoCharge"), .24f);
         for (int32 I=0; I<2; ++I)
         {
             const FVector Tip = WeaponSockets.IsValidIndex(I) ? HullMesh->GetSocketLocation(WeaponSockets[I]) :

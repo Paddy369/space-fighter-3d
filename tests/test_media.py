@@ -24,11 +24,14 @@ LOOPS = {"Engine", "Afterburner", "AmbientSpace", "Music_Calm", "Music_Skirmish"
 VARIANTS = {
     "Cannon", "PlasmaFire", "Pulse", "Ion", "SalvoFire", "Seeker", "Rocket",
     "ShieldHit", "HullHit", "Explosion", "Detonation", "Intercept", "CapitalTurret", "StrafePuff",
+    "Pop", "CapitalBlast",
 }
 BANK = LOOPS | VARIANTS | {name + "_B" for name in VARIANTS} | {
     "TwinLaserCharge", "TwinLaserCool", "CarrierLaunch", "AltitudeShift", "BoostEmpty",
-    "HitTickShield", "HitTickHull", "KillConfirm", "LowHullWarn", "TwinLaser", "Cannon_C", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
+    "HitTickShield", "HitTickHull", "KillConfirm", "LowHullWarn", "TwinLaser", "Cannon_C", "Cannon_D", "Cannon_E", "Cannon_F", "Boost", "Flyby", "TargetLock", "Incoming", "ShieldBreak",
     "Recharge", "WeaponSwitch", "Pickup", "Rift", "WarpIn", "WaveAlert", "Victory",
+    "UIMove", "UIConfirm", "UIBack", "UIDeny", "UITick", "MissionStart", "Chain", "CommsOpen", "CommsClose",
+    "CannonTail", "SalvoCharge", "StingCapital", "StingWave", "StingLast",
 }
 
 
@@ -154,7 +157,7 @@ class AudioTests(unittest.TestCase):
 
     @unittest.skipUnless(WAVS.exists(), "run tools/master_audio.py to check WAVs")
     def test_adaptive_mix(self):
-        for stem, target_db in (("Calm", -22), ("Skirmish", -19), ("Armada", -17)):
+        for stem, target_db in (("Calm", -22), ("Skirmish", -18.5), ("Armada", -16.5)):
             with self.subTest(stem=stem), wave.open(str(WAVS / f"SFX_Music_{stem}.wav")) as wav:
                 data = array("h", wav.readframes(wav.getnframes()))
                 if sys.byteorder == "big":
@@ -175,9 +178,9 @@ class AudioTests(unittest.TestCase):
                 lengths = {"HitTickShield": .08, "HitTickHull": .09, "TwinLaser": 4,
                            "TwinLaserCharge": .6, "TwinLaserCool": .75, "LowHullWarn": .9}
                 if cue.startswith("Music_") or cue in lengths:
-                    self.assertEqual(wav.getnframes(), round(48000 * lengths.get(cue, 16)))
+                    self.assertEqual(wav.getnframes(), round(48000 * lengths.get(cue, 32)))
                 else:
-                    self.assertGreater(wav.getnframes(), 4800)
+                    self.assertGreater(wav.getnframes(), 1200 if cue.startswith("UI") else 4800)
                 pcm = wav.readframes(wav.getnframes())
                 self.assertNotIn(pcm[:4096], takes, "duplicate attack")
                 takes.add(pcm[:4096])

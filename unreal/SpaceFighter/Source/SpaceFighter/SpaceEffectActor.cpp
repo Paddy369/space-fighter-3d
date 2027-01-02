@@ -440,9 +440,12 @@ void ASpaceEffectActor::SpawnExplosion(UWorld* World, const FVector& Location, f
 		const float Proximity = FMath::Clamp(1.f - Dist / 45000.f, 0.14f, 1.f);
 		if (Dist < 28000.f)
 		{
-			P->AddCameraShake(FMath::Clamp(Scale * Proximity * 280.f, 70.f, 560.f));
+			// Blasts push the view away. Only close, heavy ones also rattle it.
+			P->AddCameraKick(P->GetActorLocation() - Location, FMath::Clamp(Scale * Proximity * 190.f, 50.f, 700.f));
+			if (Scale * Proximity > 1.6f) P->AddCameraShake(Scale * Proximity * 70.f);
 		}
 	}
-	UBattleAudio::Play(World, Scale < 1.4f ? TEXT("Explosion") : TEXT("Detonation"), Location,
-	                   FMath::Clamp(Scale * 0.17f, 0.24f, 0.52f), 0.16f);
+	// Four sizes, matching the length of the fireball.
+	const TCHAR* Cue = Scale < .94f ? TEXT("Pop") : Scale < 2.4f ? TEXT("Explosion") : Scale < 4.f ? TEXT("Detonation") : TEXT("CapitalBlast");
+	UBattleAudio::Play(World, Cue, Location, FMath::Clamp(Scale * 0.17f, 0.24f, 0.56f), 0.11f);
 }

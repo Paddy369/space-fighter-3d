@@ -21,6 +21,12 @@ public:
     static UAudioComponent* PlayTwinBeam(USceneComponent* Emitter, bool bPilot);
     static void UpdateTwinBeamAudio(UAudioComponent* Comp, const FVector& WorldPos, bool bPilot);
     static void PlayLocal(UWorld* World, FName Cue, float Gain, float Interval = 0.f, float PitchScale = 1.f);
+    // For unreal/import_audio.py. The editor does not expose this link to Python.
+    UFUNCTION(BlueprintCallable, Category = "Audio")
+    static void LinkBus(class USoundSubmix* Bus, class USoundSubmix* Parent);
+    // A short musical accent on the next beat. At most one every seven seconds.
+    static void Sting(UWorld* World, FName Cue);
+    void DuckForVoice(float Seconds) { VoiceDuck = Seconds; }
     virtual bool IsTickableWhenPaused() const override { return true; }
     virtual void Tick(float Dt) override;
     virtual TStatId GetStatId() const override;
@@ -39,7 +45,16 @@ private:
     bool ReserveVoice(FName Cue, int32 Tier, float Far);
     float WorldDuckGain = 1.f;
     float DuckTimer = 0.f;
-    float ScanTimer = 0.f;
+    struct FLateBlast
+    {
+        TWeakObjectPtr<UAudioComponent> Source;
+        double Due;
+    };
+    TArray<FLateBlast> Late;
+    float MeasureThreat() const;
+    double LastBar = -1., NextStingTime = 0.;
+    FName NextSting;
+    float StingDuck = 0.f, VoiceDuck = 0.f, MusicDuck = 1.f;
     float CombatIntensity = 0.f;
     float StemGain[3] = {1.f, 0.f, 0.f};
     UPROPERTY()
