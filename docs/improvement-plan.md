@@ -6,7 +6,7 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| F1. Two alien factions | The combat code handles four hostile sides, but only two have ships. | Add the Syrrith (green) and the Ozuun (violet) with ten ships each: catalogue numbers, parts, archive entries, custom battle fleets, voices and missions of their own. |
+| F1. Aurean story | The Dominion fights in The Long Night and the custom battle, but has no voice and no mission. | A commander with a face and radio lines for the raids, then a place in the campaign. |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M18 on the three harder levels. The loss was M18 on the third level. Almost all damage
