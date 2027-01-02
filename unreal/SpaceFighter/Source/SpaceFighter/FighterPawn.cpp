@@ -263,9 +263,8 @@ bool AFighterPawn::ReadPadAim(const APlayerController& PC, float Dt)
 	WorldAimPoint = Here + PadHeading*FMath::Max(9000.f, ShipLengthCm*3.f);
 	// Pull the aim onto the lead point nearest to the stick's direction.
 	double Best = FMath::Cos(FMath::DegreesToRadians(9.));
-	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
-		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetEnemies(CurrentFaction))
 		{
 			const AAIShip* Ship = Ptr.Get();
 			if (!Ship || Ship->bDestroyed || Ship->bArriving || Ship->bEscaped || FVector::Dist2D(Here, Ship->GetActorLocation()) > 34000.) continue;
@@ -667,10 +666,9 @@ void AFighterPawn::EnsureValidTarget()
 	LockedTarget.Reset();
 
 	float BestScore = TNumericLimits<float>::Max();
-	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 	{
-		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetEnemies(CurrentFaction))
 		{
 			AAIShip* Ship = Ptr.Get();
 			if (!Ship || Ship->bDestroyed || Ship->bEscaped || Ship->bArriving || Ship->bCutsceneShip) continue;
@@ -698,10 +696,9 @@ void AFighterPawn::EnsureValidTarget()
 void AFighterPawn::CycleTargetLock()
 {
 	TArray<AAIShip*> Hostiles;
-	const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 	{
-		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetEnemies(CurrentFaction))
 		{
 			AAIShip* Ship = Ptr.Get();
 			if (Ship && !Ship->bDestroyed && !Ship->bEscaped && !Ship->bArriving && !Ship->bCutsceneShip)
@@ -1409,10 +1406,9 @@ void AFighterPawn::Tick(float DeltaTime)
 						WorldAimPoint = Hit;
 					}
 				};
-				const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 				if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 				{
-					for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+					for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetEnemies(CurrentFaction))
 					{
 						if (const AAIShip* Ship = Ptr.Get(); Ship && !Ship->bDestroyed && !Ship->bArriving && !Ship->bEscaped)
 						{
@@ -1456,9 +1452,8 @@ void AFighterPawn::Tick(float DeltaTime)
 						bPadOnTarget = bPad;
 					}
 				};
-				const EShipFaction HostileSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 				if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
-					for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+					for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetEnemies(CurrentFaction))
 						if (const AAIShip* Ship = Ptr.Get(); Ship && !Ship->bDestroyed && !Ship->bArriving && !Ship->bEscaped)
 							Snap(ComputeLeadPoint(Ship));
 				bHasMouseAim = true;

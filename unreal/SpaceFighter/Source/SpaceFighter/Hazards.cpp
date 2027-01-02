@@ -131,7 +131,7 @@ void ASpaceMine::Explode()
         if (!IsValid(Ship) || Ship->bDestroyed || Ship->bArriving || Ship->bCutsceneShip) continue;
         // Measure to the hull, not to the middle of a long ship.
         const FVector Near = Here + (Ship->GetActorLocation() - Here).GetSafeNormal()*FMath::Max(0., FVector::Dist(Here, Ship->GetActorLocation()) - Ship->GetShipLengthCm()*.4);
-        const float Damage = (Ship->Faction == EShipFaction::Terran ? 240.f : 70.f)*Force(Near);
+        const float Damage = (Factions::IsFoe(Ship->Faction) ? 240.f : 70.f)*Force(Near);
         if (Damage > 1.f) UGameplayStatics::ApplyDamage(Ship, Damage, Shooter.Get(), this, UDamageType::StaticClass());
     }
     if (auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(World, 0)))

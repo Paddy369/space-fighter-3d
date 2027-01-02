@@ -130,19 +130,18 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	bPlayerOwned = (Cast<AFighterPawn>(InOwner) != nullptr);
 	bConsumed = false;
 
-	const EShipFaction Enemy = InFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	for (const EShipFaction Side : Factions::All)
+		if (Side != InFaction) Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Side), ECR_Block);
 	if (bPlayerOwned)
 	{
 		Collision->SetCollisionObjectType(FlightCombat::PlayerRoundChannel());
-		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 		Collision->SetCollisionResponseToChannel(FlightCombat::HostileRoundChannel(), ECR_Block);
 		SetLifeSpan(2.15f);
 	}
-	else if (InFaction == EShipFaction::Terran)
+	else if (Factions::IsFoe(InFaction))
 	{
 		Collision->SetCollisionObjectType(FlightCombat::HostileRoundChannel());
-		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 		Collision->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
 		if (UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 		{
@@ -152,7 +151,6 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	else
 	{
 		Collision->SetCollisionObjectType(ECC_WorldDynamic);
-		Collision->SetCollisionResponseToChannel(FlightCombat::HullChannel(Enemy), ECR_Block);
 	}
 
 	Collision->SetSphereRadius(95.f * FMath::Clamp(BoltScale, 0.7f, 2.2f));
@@ -175,7 +173,7 @@ void AFighterProjectile::InitProjectile(AActor* InOwner,
 	{
 		FX->TraceRound(this, BoltColor, BoltScale);
 	}
-	if (bPlayerOwned || InFaction == EShipFaction::Terran)
+	if (bPlayerOwned || Factions::IsFoe(InFaction))
 	{
 		SetActorTickEnabled(true);
 	}
@@ -253,10 +251,10 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 	const float BeamRange = FlightCombat::GetTwinLaserRange();
 	const float BeamDuration = FlightCombat::GetTwinLaserDuration();
 	BeamEnd = Tip + Dir * BeamRange;
-	const EShipFaction TargetFaction = SourceFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 	FHitResult Hit;
 	FCollisionObjectQueryParams Objects;
-	Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(TargetFaction));
+	for (const EShipFaction Side : Factions::All)
+		if (Side != SourceFaction) Objects.AddObjectTypesToQuery(FlightCombat::HullChannel(Side));
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(TwinBeam), false, Shooter);
 	GetWorld()->SweepSingleByObjectType(Hit, Tip, BeamEnd, FQuat::Identity, Objects,
 	                                    FCollisionShape::MakeSphere(75.f), Query);

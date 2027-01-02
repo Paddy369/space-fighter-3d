@@ -514,13 +514,19 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Spawn(TEXT("bastion"), EShipFaction::Terran, FVector(72000, -400000, 0));
         for (int32 I = 0; I < 5; ++I)
             Spawn(TEXT("kestrel"), EShipFaction::Terran, FVector(62000 + I*6500, 400000 + (I % 2 ? 9000 : -9000), 0));
+        // A duel for each pair of hostile sides, and two ships of one side that must leave each other alone.
+        constexpr EShipFaction Sides[] = {EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun};
+        for (int32 I = 0; I < 3; ++I)
+            for (int32 Seat = 0; Seat < 2; ++Seat)
+                Spawn(TEXT("bastion"), Sides[(I + Seat) % 3], FVector(Seat*36000, 900000 + I*400000, 0));
+        for (const double X : {0., 24000.}) Spawn(TEXT("lancer"), EShipFaction::Syrrith, FVector(X, 2400000, 0));
         return;
     }
 
     // Light craft must arrive as a group, and capitals must close and stay in the fight.
     if (ReviewStage == 7)
     {
-        if (AlliedShips.Num() < 2 || HostileShips.Num() < 6) return Fail(TEXT("fleet tactics fixture lost ships"));
+        if (AlliedShips.Num() < 2 || HostileShips.Num() < 14) return Fail(TEXT("fleet tactics fixture lost ships"));
         static float Contact = 0.f;
         static int32 Most = 0, InRange = 0, Samples = 0;
         static float TopSpeed = 0.f, Tightest = 1.f;
@@ -547,6 +553,9 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Most < 4) return Fail(*FString::Printf(TEXT("wing attacked piecemeal, %d of 5 together"), Most));
         if (InRange < Samples*.9f || HostileShips[0]->CurrentHull >= HostileShips[0]->MaxHull)
             return Fail(*FString::Printf(TEXT("capital drifted out of its fight, %d of %d samples in range"), InRange, Samples));
+        for (int32 I = 6; I < 14; ++I)
+            if ((HostileShips[I]->CurrentHull < HostileShips[I]->MaxHull) != (I < 12))
+                return Fail(*FString::Printf(TEXT("side %d did not tell friend from foe"), int32(HostileShips[I]->Faction)));
         if (Tightest < .85f) return Fail(*FString::Printf(TEXT("ships crowded an enemy to %.0f%% of the standoff"), Tightest*100.f));
         if (TopSpeed < 1.6f) return Fail(*FString::Printf(TEXT("capital never pushed in (%.2f of its top speed)"), TopSpeed));
         UE_LOG(LogTemp, Display, TEXT("FlightCheck fleet tactics passed, %d of 5 attacked together, capital in range %d of %d, push at %.1f times its speed"), Most, InRange, Samples, TopSpeed);

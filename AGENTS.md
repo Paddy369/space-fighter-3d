@@ -62,7 +62,7 @@ may retry one lost mission. It logs `used the only retry`, and a second loss fai
 Keep horizontal navigation independent of E/Q evasion (E/Q holds altitude on release when `AutoReturnToPlane=0`). Review the tactical
 climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling, the held-altitude control hit and the head-on duel.
-`CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
+`CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids. Every faction fights all others: use `GetEnemies`, and `Factions::IsFoe` for whoever fights the pilot, never a comparison with `Terran`.
 `Comms.h/.cpp` plays the radio messages in `CommsScript.h` and `CommsPanel.cpp` draws the face cam. After editing a
 line, run `tools/build_comms.py` and import with `SF_AUDIO=voice` (`SF_VOICE=M03_Exile` imports only the matching lines). Check it with the `comms` suite.
 `WarMap.cpp` draws the mission chooser and `ShipArchive.cpp` its Ships page. Give a new ship an entry there.

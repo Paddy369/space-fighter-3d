@@ -40,7 +40,7 @@ int32 UFleetCommandSubsystem::CountCommandable() const
 {
     const AActor* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
     int32 Count = 0;
-    for (const auto& Wing : Katuri)
+    for (const auto& Wing : Own())
     {
         int32 Live = 0;
         FVector Sum = FVector::ZeroVector;
@@ -55,7 +55,7 @@ void UFleetCommandSubsystem::ClearOrder()
 {
     Order = EWingOrder::Free;
     OrderTarget.Reset();
-    for (auto& Wing : Katuri)
+    for (auto& Wing : Own())
     {
         Wing.bOrdered = false;
         Wing.TargetAge = 99.f; // Look for a target of their own at once.
@@ -73,7 +73,7 @@ int32 UFleetCommandSubsystem::GiveOrder(EWingOrder NewOrder)
     ClearOrder();
     PlanTimer = PlanStep;
     if (NewOrder == EWingOrder::Free) return Ready;
-    for (auto& Wing : Katuri)
+    for (auto& Wing : Own())
     {
         Wing.Ships.RemoveAll([](const auto& Ship){ return !Ship.IsValid(); });
         Wing.bOrdered = Wing.Ships.Num() && FVector::Dist2D(Centre(Wing), Pilot->GetActorLocation()) < CommandRange;
@@ -92,7 +92,7 @@ AActor* UFleetCommandSubsystem::OrderedTarget() const
     if (Order != EWingOrder::Cover || !Pilot || !Registry) return nullptr;
     AActor* Best = nullptr;
     double Score = 30000.;
-    for (const auto& Ref : Registry->GetFactionShips(EShipFaction::Terran))
+    for (const auto& Ref : Registry->GetEnemies(EShipFaction::Katuri))
     {
         if (!Ref.IsValid() || !IsAlive(Ref.Get())) continue;
         const double Gap = FVector::Dist2D(Ref->GetActorLocation(), Pilot->GetActorLocation()) * (Ref->GetCombatTarget() == Pilot ? .5 : 1.);
@@ -108,7 +108,7 @@ void UFleetCommandSubsystem::Tick(float DeltaTime)
     PilotBudget = FSpaceGameConfig::Get().PilotAttackerBudget;
     PilotPressure = 0;
     if (const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld()))
-        for (const auto& Ship : Registry->GetFactionShips(EShipFaction::Terran))
+        for (const auto& Ship : Registry->GetEnemies(EShipFaction::Katuri))
             if (Ship.IsValid() && IsAlive(Ship.Get()) && Cast<AFighterPawn>(Ship->GetCombatTarget()))
                 PilotPressure += Ship->GetShipLengthCm() > 3000 || Ship->IsStationary() ? 3 : 1;
     if (Order == EWingOrder::Attack && !IsAlive(OrderTarget.Get()))
@@ -116,14 +116,15 @@ void UFleetCommandSubsystem::Tick(float DeltaTime)
         ClearOrder();
         UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_OrderDone")}, 0.f);
     }
-    Plan(EShipFaction::Katuri, Katuri, PlanTimer);
-    if (Order != EWingOrder::Free && !Katuri.ContainsByPredicate([](const auto& Wing){ return Wing.bOrdered; })) ClearOrder();
-    Plan(EShipFaction::Terran, Terran, PlanTimer);
+    Plan(EShipFaction::Katuri, Own(), PlanTimer);
+    if (Order != EWingOrder::Free && !Own().ContainsByPredicate([](const auto& Wing){ return Wing.bOrdered; })) ClearOrder();
+    for (const EShipFaction Side : Factions::All)
+        if (Factions::IsFoe(Side)) Plan(Side, Wings[int32(Side)], PlanTimer);
     PlanTimer = 0.f;
 }
 
 // Lower is better. Prefer near, weakened and isolated ships, and anyone hurting our capitals.
-AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttackWing& Wing, const TArray<FAttackWing>& Wings) const
+AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttackWing& Wing, const TArray<FAttackWing>& Group) const
 {
     const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());
     if (!Registry) return nullptr;
@@ -132,7 +133,7 @@ AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttack
     auto Crowd = [&](const AActor* Target)
     {
         int32 Count = 0;
-        for (const auto& Other : Wings) Count += &Other != &Wing && Other.Target.Get() == Target;
+        for (const auto& Other : Group) Count += &Other != &Wing && Other.Target.Get() == Target;
         return Count;
     };
     AActor* Best = nullptr;
@@ -142,7 +143,7 @@ AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttack
         if (Target == Wing.Target.Get()) Score *= .75f;
         if (Score < BestScore) { BestScore = Score; Best = Target; }
     };
-    const auto& Enemies = Registry->GetFactionShips(Faction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri);
+    const auto& Enemies = Registry->GetEnemies(Faction);
     for (const auto& Ref : Enemies)
     {
         AAIShip* Ship = Ref.Get();
@@ -164,20 +165,20 @@ AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttack
         Score *= 1.f + (bLarge ? .15f : .7f)*Crowd(Ship);
         Offer(Ship, Score);
     }
-    if (Faction == EShipFaction::Terran)
+    if (Factions::IsFoe(Faction))
         if (auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)); Pilot && IsAlive(Pilot))
             Offer(Pilot, (FVector::Dist2D(Here, Pilot->GetActorLocation()) + 6000.f) * .85f * (1.f + .6f*Crowd(Pilot)) *
                 ((Wing.Target.Get() == Pilot ? IsPilotSwarmed() : IsPilotCrowded()) ? 4.f : 1.f));
     return Best;
 }
 
-void UFleetCommandSubsystem::Plan(EShipFaction Faction, TArray<FAttackWing>& Wings, float Step)
+void UFleetCommandSubsystem::Plan(EShipFaction Faction, TArray<FAttackWing>& Group, float Step)
 {
     const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());
     if (!Registry) return;
 
     TSet<const AAIShip*> Placed;
-    for (auto& Wing : Wings)
+    for (auto& Wing : Group)
     {
         Wing.Ships.RemoveAll([](const auto& Ship)
         {
@@ -187,7 +188,7 @@ void UFleetCommandSubsystem::Plan(EShipFaction Faction, TArray<FAttackWing>& Win
         });
         for (const auto& Ship : Wing.Ships) Placed.Add(Ship.Get());
     }
-    Wings.RemoveAll([](const FAttackWing& Wing){ return Wing.Ships.IsEmpty(); });
+    Group.RemoveAll([](const FAttackWing& Wing){ return Wing.Ships.IsEmpty(); });
 
     // New arrivals join a wing nearby. Attack wings only take on ships that can keep up.
     for (const auto& Ref : Registry->GetFactionShips(Faction))
@@ -195,39 +196,39 @@ void UFleetCommandSubsystem::Plan(EShipFaction Faction, TArray<FAttackWing>& Win
         if (!CanJoin(Ref.Get()) || Placed.Contains(Ref.Get())) continue;
         FAttackWing* Best = nullptr;
         double Range = TNumericLimits<double>::Max();
-        for (auto& Wing : Wings)
+        for (auto& Wing : Group)
         {
             const double D = FVector::Dist2D(Centre(Wing), Ref->GetActorLocation());
             if (Wing.Ships.Num() < WingSize && D < (Wing.bForming ? 35000. : 15000.) && D < Range) { Best = &Wing; Range = D; }
         }
-        if (!Best) Best = &Wings.AddDefaulted_GetRef();
+        if (!Best) Best = &Group.AddDefaulted_GetRef();
         Best->Ships.Add(Ref);
     }
 
     // Survivors of a broken wing join another instead of fighting on alone.
-    for (int32 I = Wings.Num() - 1; I >= 0; --I)
+    for (int32 I = Group.Num() - 1; I >= 0; --I)
     {
-        if (Wings[I].Ships.Num() > 2) continue;
-        for (int32 J = 0; J < Wings.Num(); ++J)
+        if (Group[I].Ships.Num() > 2) continue;
+        for (int32 J = 0; J < Group.Num(); ++J)
         {
-            if (I == J || Wings[I].bOrdered != Wings[J].bOrdered || Wings[I].Ships.Num() + Wings[J].Ships.Num() > WingSize ||
-                FVector::Dist2D(Centre(Wings[I]), Centre(Wings[J])) > 30000) continue;
-            Wings[J].Ships.Append(Wings[I].Ships);
-            Wings.RemoveAt(I);
+            if (I == J || Group[I].bOrdered != Group[J].bOrdered || Group[I].Ships.Num() + Group[J].Ships.Num() > WingSize ||
+                FVector::Dist2D(Centre(Group[I]), Centre(Group[J])) > 30000) continue;
+            Group[J].Ships.Append(Group[I].Ships);
+            Group.RemoveAt(I);
             break;
         }
     }
 
     static constexpr float Flank[WingSize] = {0.f, -32.f, 32.f, -55.f, 55.f};
     static constexpr float Across[WingSize] = {0.f, -2400.f, 2400.f, -4800.f, 4800.f};
-    for (auto& Wing : Wings)
+    for (auto& Wing : Group)
     {
         Wing.StateAge += Step;
         Wing.TargetAge += Step;
         if (Wing.bOrdered) Wing.Target = OrderedTarget();
         else if (!IsAlive(Wing.Target.Get()) || Wing.TargetAge > 4.f)
         {
-            Wing.Target = ChooseTarget(Faction, Wing, Wings);
+            Wing.Target = ChooseTarget(Faction, Wing, Group);
             Wing.TargetAge = 0.f;
         }
         const FVector Middle = Centre(Wing);
@@ -261,7 +262,7 @@ void UFleetCommandSubsystem::Plan(EShipFaction Faction, TArray<FAttackWing>& Win
                 if (const AActor* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0))
                 {
                     // Rows of five in an arrowhead behind the pilot.
-                    const int32 Row = int32(&Wing - Wings.GetData());
+                    const int32 Row = int32(&Wing - Group.GetData());
                     Ship.WingPoint = FVector(-3600.*(Row + 1) - 900.*((I + 1)/2), (I % 2 ? -1. : 1.)*2600.*((I + 1)/2), 0);
                 }
             // The front eases off on the way in, so everyone reaches firing range together.

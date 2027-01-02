@@ -62,8 +62,7 @@ void ATargetShip::SetTargetFaction(EShipFaction OpposingFaction)
 	TargetFaction = OpposingFaction;
 	if (!HullMesh) return;
 	HullMesh->SetCollisionObjectType(FlightCombat::HullChannel(TargetFaction));
-	HullMesh->SetCollisionResponseToChannel(FlightCombat::HullChannel(EShipFaction::Katuri), ECR_Ignore);
-	HullMesh->SetCollisionResponseToChannel(FlightCombat::HullChannel(EShipFaction::Terran), ECR_Ignore);
+	for (const EShipFaction Side : Factions::All) HullMesh->SetCollisionResponseToChannel(FlightCombat::HullChannel(Side), ECR_Ignore);
 	HullMesh->SetCollisionResponseToChannel(FlightCombat::PlayerRoundChannel(), ECR_Block);
 }
 

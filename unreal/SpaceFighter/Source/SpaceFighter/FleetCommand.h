@@ -34,7 +34,7 @@ public:
     static constexpr int32 WingSize = 5;
 
     virtual void Tick(float DeltaTime) override;
-    // True once enough Terran firepower is on the pilot. Others then favour the fleet.
+    // True once enough hostile firepower is on the pilot. Others then favour the fleet.
     bool IsPilotCrowded() const { return PilotPressure >= PilotBudget; }
     bool IsPilotSwarmed() const { return PilotPressure > PilotBudget + 2; }
     int32 GetPilotPressure() const { return PilotPressure; }
@@ -46,14 +46,16 @@ public:
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UFleetCommandSubsystem, STATGROUP_Tickables); }
 
 private:
-    void Plan(EShipFaction Faction, TArray<FAttackWing>& Wings, float Step);
-    AActor* ChooseTarget(EShipFaction Faction, const FAttackWing& Wing, const TArray<FAttackWing>& Wings) const;
+    void Plan(EShipFaction Faction, TArray<FAttackWing>& Group, float Step);
+    AActor* ChooseTarget(EShipFaction Faction, const FAttackWing& Wing, const TArray<FAttackWing>& Group) const;
     static bool CanJoin(const AAIShip* Ship);
     AActor* OrderedTarget() const;
     static FVector Centre(const FAttackWing& Wing);
 
     static constexpr double CommandRange = 50000.;
-    TArray<FAttackWing> Katuri, Terran;
+    TArray<FAttackWing> Wings[Factions::Count];
+    TArray<FAttackWing>& Own() { return Wings[int32(EShipFaction::Katuri)]; }
+    const TArray<FAttackWing>& Own() const { return Wings[int32(EShipFaction::Katuri)]; }
     EWingOrder Order = EWingOrder::Free;
     TWeakObjectPtr<AActor> OrderTarget;
     float PlanTimer = 0.f;

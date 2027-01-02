@@ -15,10 +15,12 @@ void UCombatRegistrySubsystem::RegisterShip(AAIShip* Ship)
 	if (!Ship) return;
 	const TWeakObjectPtr<AAIShip> Weak(Ship);
 	AllShips.AddUnique(Weak);
-	KaturiShips.RemoveSingleSwap(Weak);
-	TerranShips.RemoveSingleSwap(Weak);
-	if (Ship->Faction == EShipFaction::Katuri) KaturiShips.AddUnique(Weak);
-	else TerranShips.AddUnique(Weak);
+	for (const EShipFaction Side : Factions::All)
+	{
+		Sides[int32(Side)].RemoveSingleSwap(Weak);
+		Enemies[int32(Side)].RemoveSingleSwap(Weak);
+		(Side == Ship->Faction ? Sides : Enemies)[int32(Side)].Add(Weak);
+	}
 	ShipGridFrame = 0;
 }
 
@@ -27,8 +29,8 @@ void UCombatRegistrySubsystem::UnregisterShip(AAIShip* Ship)
 	if (!Ship) return;
 	const TWeakObjectPtr<AAIShip> Weak(Ship);
 	AllShips.RemoveSingleSwap(Weak);
-	KaturiShips.RemoveSingleSwap(Weak);
-	TerranShips.RemoveSingleSwap(Weak);
+	for (auto& Side : Sides) Side.RemoveSingleSwap(Weak);
+	for (auto& Side : Enemies) Side.RemoveSingleSwap(Weak);
 	ShipGridFrame = 0;
 }
 

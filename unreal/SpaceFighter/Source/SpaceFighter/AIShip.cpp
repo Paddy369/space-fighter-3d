@@ -46,7 +46,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	}
 
 	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
-	const bool bHostileSide = (Faction == EShipFaction::Terran);
+	const bool bHostileSide = (Factions::IsFoe(Faction));
 	Spec.MaxSpeed *= bHostileSide ? Cfg.EnemySpeedMultiplier : Cfg.AllySpeedMultiplier;
 	Spec.WeaponDamage *= bHostileSide ? Cfg.EnemyDamageMultiplier : Cfg.AllyDamageMultiplier;
 	const float RateMult = FMath::Max(0.1f, bHostileSide ? Cfg.EnemyFireRateMultiplier : Cfg.AllyFireRateMultiplier);
@@ -137,7 +137,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 
 void AAIShip::SetDurability(float Hull, float Shield)
 {
-	const float Scale = Faction == EShipFaction::Terran ? FSpaceGameConfig::Get().EnemyHealthMultiplier : 1.f;
+	const float Scale = Factions::IsFoe(Faction) ? FSpaceGameConfig::Get().EnemyHealthMultiplier : 1.f;
 	MaxHull = CurrentHull = Hull * Scale;
 	MaxShield = CurrentShield = Shield * Scale;
 }
@@ -324,7 +324,7 @@ AActor* AAIShip::AcquireTarget()
 		}
 		if (const AFighterPawn* P = Cast<AFighterPawn>(Cand))
 		{
-			return Faction == EShipFaction::Terran && !bCutsceneShip && !P->bDestroyed && !P->IsInCutscene();
+			return Factions::IsFoe(Faction) && !bCutsceneShip && !P->bDestroyed && !P->IsInCutscene();
 		}
 		return false;
 	};
@@ -359,7 +359,6 @@ AActor* AAIShip::AcquireTarget()
     if (!IsTargetValid(Focus)) Focus = SquadFocusTarget.Get();
     if (!IsTargetValid(Focus) && SquadLeader.IsValid() && !SquadLeader->bDestroyed && SquadLeader.Get() != this)
         Focus = SquadLeader->CachedTarget.Get();
-    const EShipFaction HostileSide = Faction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 
 	auto ScoreShip = [&](AAIShip* Cand)
 	{
@@ -409,7 +408,7 @@ AActor* AAIShip::AcquireTarget()
 
 	if (const UCombatRegistrySubsystem* Reg = UCombatRegistrySubsystem::Get(GetWorld()))
 	{
-		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetFactionShips(HostileSide))
+		for (const TWeakObjectPtr<AAIShip>& Ptr : Reg->GetEnemies(Faction))
 		{
 			ScoreShip(Ptr.Get());
 		}
@@ -419,7 +418,7 @@ AActor* AAIShip::AcquireTarget()
 		for (TActorIterator<AAIShip> It(GetWorld()); It; ++It) ScoreShip(*It);
 	}
 
-	if (Faction == EShipFaction::Terran && !bCutsceneShip)
+	if (Factions::IsFoe(Faction) && !bCutsceneShip)
 	{
 		if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 		{
@@ -529,9 +528,8 @@ void AAIShip::FireAt(AActor* Target)
 		else if (ShipLengthCm > 3500.f || ShipKey == TEXT("outpost") || ShipKey == TEXT("citadel"))
 		{
 			OutRound = EFlightRound::Plasma;
-			OutColor = Faction == EShipFaction::Katuri
-				? FLinearColor(0.06f, 0.28f, 1.0f)
-				: FLinearColor(1.0f, 0.08f, 0.02f);
+			static const FLinearColor Plasma[Factions::Count] = {{.06f, .28f, 1.f}, {1.f, .08f, .02f}, {.10f, 1.f, .04f}, {.42f, .06f, 1.f}};
+			OutColor = Plasma[int32(Faction)];
 			OutSpeed = Cfg.CapitalTurretSpeed;
 			OutCue = TEXT("CapitalTurret");
 		}
@@ -682,7 +680,7 @@ void AAIShip::Tick(float DeltaTime)
 	{
 		const FVector MyLoc = GetActorLocation();
 		const float MyYaw = static_cast<float>(GetActorRotation().Yaw);
-		if (Faction == EShipFaction::Terran)
+		if (Factions::IsFoe(Faction))
 		{
 			if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 			{
@@ -832,14 +830,14 @@ void AAIShip::Tick(float DeltaTime)
 		if (ToJump.Size2D() < DockDist)
 		{
 			bEscaped = true;
-			const FLinearColor FlashCol = (Faction == EShipFaction::Terran)
+			const FLinearColor FlashCol = (Factions::IsFoe(Faction))
 				? FLinearColor(1.0f, 0.42f, 0.18f)
 				: FLinearColor(0.32f, 0.96f, 0.86f);
 			ASpaceEffectActor::SpawnWarpFlash(GetWorld(), GetActorLocation(), FlashCol,
 			                                  FMath::Clamp(ShipLengthCm / 1800.f, 1.2f, 3.8f));
 			if (TActorIterator<AMissionOneDirector> It(GetWorld()); It)
 			{
-				if (Faction == EShipFaction::Terran)
+				if (Factions::IsFoe(Faction))
 				{
 					It->NotifyEnemyTransportEscaped(this);
 				}
@@ -852,7 +850,7 @@ void AAIShip::Tick(float DeltaTime)
 			return;
 		}
 		DesiredDir = ToJump.GetSafeNormal();
-		DesiredSpeed = Spec.MaxSpeed * (Faction == EShipFaction::Terran ? 0.54f : 0.62f);
+		DesiredSpeed = Spec.MaxSpeed * (Factions::IsFoe(Faction) ? 0.54f : 0.62f);
 
 		if (AActor* Threat = AcquireTarget())
 		{
@@ -1033,7 +1031,7 @@ void AAIShip::Tick(float DeltaTime)
 					if (Other && Other->Faction != Faction && !Other->bDestroyed && !Other->bEscaped && !Other->bArriving && !Other->bCutsceneShip)
 						HoldStandoff(Other, Course);
 				}
-				if (Faction == EShipFaction::Terran)
+				if (Factions::IsFoe(Faction))
 				{
 					const AFighterPawn* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
 					if (Pilot && !Pilot->bDestroyed && !Pilot->IsInCutscene()) HoldStandoff(Pilot, Course);

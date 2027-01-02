@@ -51,7 +51,8 @@ namespace FlightCombat
     // Object channels registered in DefaultEngine.ini. Filter before projectile movement stops.
     inline ECollisionChannel HullChannel(EShipFaction Faction)
     {
-        return Faction == EShipFaction::Katuri ? ECC_GameTraceChannel1 : ECC_GameTraceChannel2;
+        constexpr ECollisionChannel Channels[Factions::Count] = {ECC_GameTraceChannel1, ECC_GameTraceChannel2, ECC_GameTraceChannel5, ECC_GameTraceChannel6};
+        return Channels[int32(Faction)];
     }
 
     inline ECollisionChannel PlayerRoundChannel()
@@ -71,11 +72,9 @@ namespace FlightCombat
     {
         if (!Hull) return;
         Hull->SetCollisionObjectType(HullChannel(Faction));
-        const bool bKaturi = (Faction == EShipFaction::Katuri);
-        Hull->SetCollisionResponseToChannel(HullChannel(EShipFaction::Katuri), ECR_Ignore);
-        Hull->SetCollisionResponseToChannel(HullChannel(EShipFaction::Terran), ECR_Ignore);
-        Hull->SetCollisionResponseToChannel(PlayerRoundChannel(), bKaturi ? ECR_Ignore : ECR_Block);
-        Hull->SetCollisionResponseToChannel(HostileRoundChannel(), bKaturi ? ECR_Block : ECR_Ignore);
+        for (const EShipFaction Side : Factions::All) Hull->SetCollisionResponseToChannel(HullChannel(Side), ECR_Ignore);
+        Hull->SetCollisionResponseToChannel(PlayerRoundChannel(), Factions::IsFoe(Faction) ? ECR_Block : ECR_Ignore);
+        Hull->SetCollisionResponseToChannel(HostileRoundChannel(), ECR_Block); // A round ignores the hulls of its own side.
     }
 
     // Tight 3D oriented ellipsoid hull-contact check so pilots can fly cleanly

@@ -7,8 +7,18 @@ UENUM(BlueprintType)
 enum class EShipFaction : uint8
 {
 	Katuri UMETA(DisplayName = "Katuri Empire"),
-	Terran UMETA(DisplayName = "United Fleet")
+	Terran UMETA(DisplayName = "United Fleet"),
+	Syrrith UMETA(DisplayName = "Syrrith Conclave"),
+	Ozuun UMETA(DisplayName = "Ozuun Synod")
 };
+
+// Every faction fights all others. The pilot always flies for the Katuri.
+namespace Factions
+{
+    constexpr EShipFaction All[] = {EShipFaction::Katuri, EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun};
+    constexpr int32 Count = UE_ARRAY_COUNT(All);
+    constexpr bool IsFoe(EShipFaction Faction) { return Faction != EShipFaction::Katuri; }
+}
 
 enum class EAITacticalRole : uint8
 {

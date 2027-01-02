@@ -36,8 +36,9 @@ public:
 	const TArray<TWeakObjectPtr<AAIShip>>& GetAllShips() const { return AllShips; }
 	const TArray<TWeakObjectPtr<AAIShip>>& GetFactionShips(EShipFaction Faction) const
 	{
-		return Faction == EShipFaction::Katuri ? KaturiShips : TerranShips;
+		return Sides[int32(Faction)];
 	}
+	const TArray<TWeakObjectPtr<AAIShip>>& GetEnemies(EShipFaction Faction) const { return Enemies[int32(Faction)]; }
 	const TArray<TWeakObjectPtr<AFighterProjectile>>& GetHostileRounds() const { return HostileRounds; }
 	const TArray<TWeakObjectPtr<ASpacePowerup>>& GetPowerups() const { return Powerups; }
 
@@ -60,8 +61,7 @@ private:
 	static constexpr float RoundCellSize = 2500.f;
 
 	TArray<TWeakObjectPtr<AAIShip>> AllShips;
-	TArray<TWeakObjectPtr<AAIShip>> KaturiShips;
-	TArray<TWeakObjectPtr<AAIShip>> TerranShips;
+	TArray<TWeakObjectPtr<AAIShip>> Sides[Factions::Count], Enemies[Factions::Count];
 	TArray<TWeakObjectPtr<AFighterProjectile>> HostileRounds;
     TArray<TWeakObjectPtr<AFighterProjectile>> Beams;
 	TArray<TWeakObjectPtr<ASpacePowerup>> Powerups;

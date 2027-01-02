@@ -162,16 +162,14 @@ int32 FShipCatalog::IndexOf(FName Key)
 
 FLinearColor FShipCatalog::FactionAccent(EShipFaction Faction)
 {
-	return Faction == EShipFaction::Katuri
-		? FLinearColor(0.24f, 0.96f, 0.88f)
-		: FLinearColor(1.0f, 0.58f, 0.24f);
+	static const FLinearColor Hues[Factions::Count] = {{.24f, .96f, .88f}, {1.f, .58f, .24f}, {.22f, 1.f, .16f}, {.62f, .20f, 1.f}};
+	return Hues[int32(Faction)];
 }
 
 FLinearColor FShipCatalog::FactionBolt(EShipFaction Faction)
 {
-	return Faction == EShipFaction::Katuri
-		? FLinearColor(0.28f, 0.98f, 0.88f)
-		: FLinearColor(1.0f, 0.52f, 0.20f);
+	static const FLinearColor Hues[Factions::Count] = {{.28f, .98f, .88f}, {1.f, .52f, .20f}, {.26f, 1.f, .12f}, {.66f, .22f, 1.f}};
+	return Hues[int32(Faction)];
 }
 
 // The portable recipes name simple finishes M_<Finish>. Override just these

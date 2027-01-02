@@ -58,7 +58,7 @@ void AMissionOneDirector::ScoreBonusKill(const AAIShip* Ship, bool bPilot)
     const FBonus* Bonus = BonusFor(CurrentMission);
     FMissionGoal* Goal = Bonus ? FindGoal(Id) : nullptr;
     if (!Goal || Goal->State != EGoalState::Active) return;
-    if (Ship->Faction == EShipFaction::Terran)
+    if (Factions::IsFoe(Ship->Faction))
     {
         if (Bonus->Kind != EBonus::Kills || !bPilot || (Bonus->Ship && Ship->ShipKey != Bonus->Ship)) return;
         if (++Goal->Count >= Goal->Needed) ResolveGoal(Id, true);

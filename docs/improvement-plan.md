@@ -6,17 +6,13 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
+| F1. Two alien factions | The combat code handles four hostile sides, but only two have ships. | Add the Syrrith (green) and the Ozuun (violet) with ten ships each: catalogue numbers, parts, archive entries, custom battle fleets, voices and missions of their own. |
 
 ## Gameplay
 
 | Item | Finding | Change |
 | --- | --- | --- |
 | G2. Solid asteroids | There is no cover against fire. | Rocks at flight height that stop ships and shots. AI ships steer around them. |
-
-## Long-term goals
-
-| Item | Finding | Change |
-| --- | --- | --- |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M18 on the three harder levels. The loss was M18 on the third level. Almost all damage

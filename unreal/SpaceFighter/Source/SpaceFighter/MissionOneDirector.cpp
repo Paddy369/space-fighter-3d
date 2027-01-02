@@ -2568,7 +2568,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 			if (Reg)
 			{
 				const FVector ALoc = Ally->GetActorLocation();
-				for (const TWeakObjectPtr<AAIShip>& HPtr : Reg->GetFactionShips(EShipFaction::Terran))
+				for (const TWeakObjectPtr<AAIShip>& HPtr : Reg->GetEnemies(EShipFaction::Katuri))
 				{
 					const AAIShip* H = HPtr.Get();
 					if (H && !H->bDestroyed && !H->bEscaped && !H->bCutsceneShip &&
@@ -2923,7 +2923,7 @@ void AMissionOneDirector::UpdateEndOrbit(float Dt)
 void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 {
 	if (!Ship || Ship->bCutsceneShip) return;
-	if (Ship->Faction == EShipFaction::Terran)
+	if (Factions::IsFoe(Ship->Faction))
 	{
 		Kills++;
 		if (Ship->bAce) Story(TEXT("AceDown"), .3f);
@@ -2978,7 +2978,7 @@ void AMissionOneDirector::Story(const TCHAR* Moment, float Delay) const
 
 void AMissionOneDirector::NotifyPartBroken(const AAIShip* Ship, const FShipPart& Part, bool bPilot)
 {
-	if (Ship->Faction != EShipFaction::Terran || !bPilot) return;
+	if (!Factions::IsFoe(Ship->Faction) || !bPilot) return;
 	constexpr int32 Points = 150;
 	++LoadRecord()->PartsBroken;
 	Score += Points;
