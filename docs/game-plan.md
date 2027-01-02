@@ -1,6 +1,6 @@
 # Game plan
 
-The campaign has 18 missions, 28 ships and two maps (`MissionOne` and `FlightRange`).
+The campaign has 18 missions and two maps (`MissionOne` and `FlightRange`).
 You fly the Katuri Vesper. Controls are in the [README](../README.md) and the
 systems behind them in the [Unreal guide](unreal.md).
 

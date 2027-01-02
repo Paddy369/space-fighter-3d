@@ -1,6 +1,6 @@
 # Ship pipeline
 
-All 28 ships are authored in Python from their concept art, baked in Blender 5.2 to
+All ships are authored in Python from their concept art, baked in Blender 5.2 to
 one 4K PBR atlas each, and published as glTF for Unreal. See [art direction](art-direction.md)
 for the look of each faction and [the fleet sheet](fleet.jpg) for the current hulls.
 
@@ -62,6 +62,16 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Chrysalis | 220,212 | 71,748 | 22 px/m |
 | Citadel | 126,396 | 47,436 | 20 px/m |
 | Starbase 69 | 192,296 | 72,626 | 12 px/m |
+| Thorn | 103,844 | 24,886 | 470 px/m |
+| Thistle | 125,796 | 39,288 | 300 px/m |
+| Foxglove | 114,220 | 32,976 | 197 px/m |
+| Briar | 108,264 | 31,850 | 155 px/m |
+| Samara | 159,720 | 45,488 | 136 px/m |
+| Willow | 137,088 | 39,744 | 85 px/m |
+| Yew | 165,342 | 51,830 | 70 px/m |
+| Hemlock | 229,318 | 78,670 | 34 px/m |
+| Lotus | 244,548 | 85,988 | 23 px/m |
+| Banyan | 326,912 | 119,864 | 18 px/m |
 
 QA skips the 500-island limit for these hulls, since each panel owns one clean
 chart. The Fortress has no concept painting; its design follows the Outpost and
@@ -138,6 +148,29 @@ below the deepest flat cell of its skins. Starbase 69 has no concept painting; i
 design follows the Citadel. All shots are named `concept`, `bow`, `tail` and `deck`,
 except on the Vesper.
 
+### Syrrith hulls (`blender/syrrith_kit.py`)
+
+The Syrrith keep the thin skins and hairline seams but use one shape, the blade: a
+long bowed leaf with two sharp edges and a hollow ribbed underside. `SyrrithKit` extends the Katuri kit.
+
+| Call | Use |
+| --- | --- |
+| `Blade(path, width, thick, bow=, roll=, skew=)` | Body along a path. `t` is 0 on the crown, ±.5 at the edges, 1 underneath. `near(x, t)` finds a point for a strut |
+| `blade(...)` | Finished blade with skins, edge strips, coloured `tip`, `ridge` and `ribs`. `bend` of 9 to 13 saves triangles on small ones |
+| `scale(body, a, b, t0, t1)` | Pointed overlay skin that overlaps the blade like a scale |
+| `heart`, `eye`, `seed`, `seeds` | Glowing heart in a cage of ribs; command eye; small light buds |
+| `stem`, `strut`, `thorn` | Fluted stalks and arched struts; gun thorn with a crystal point |
+| `slit(exit, w, h, sheath=)` | Flat glowing drive. `sheath` lays blades over its mantle |
+
+Seams come from `flow()`, which runs lanes from root to tip and joins them with shallow arcs. Pass
+`solo=True` for parts that cross the centreline. Struts must end inside a blade at both ends. `LIVERY["spill"]`
+lights the inner skins around each heart.
+
+Hulls from 60 m use `LargeKit` in `blender/syrrith_large.py`. `leaf` draws a blade from loose keys, with `chevron`
+for the pitch of its swept veins and `lit` for rows of lights. `keel`, `vertebrae`, `barbs` and `comb` add the midrib,
+spine plates, raised veins and thorn rows. `ribs_between` joins two layers, `reach` runs ribs to a `core_heart` and
+`pads` writes mirrored collision boxes. It splits skins longer than 11 g to keep their atlas use high.
+
 ### Workflow for the next ship
 
 1. **Read the brief.** Open the concept at full size, the current QA contact
@@ -193,7 +226,7 @@ with an ORM map, preserving emissive maps where present. The instance name
 is `MI_<Ship>_CapitalHull`. Detail tiling scales as `max(8.0, length_m / 6.0)`
 with reduced normal strength below 50 m and on every authored hull. The master shares `HullState.ush`
 with `M_FleetHull` so small craft can display hit flashes and charge effects.
-After a material rebuild, reapply all 28 instances with
+After a material rebuild, reapply all instances with
 `python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/painted.log`.
 The Windows published build runs the same pass.
 

@@ -3,10 +3,10 @@
 Ships should look like realistic, high-detail spacecraft that follow their concept art.
 A pilot must recognise the faction from above at a glance, and find drives,
 weapons and cockpit as the camera moves in. [The fleet sheet](fleet.jpg) shows all
-28 current hulls. The modelling rules are under "Design philosophy" in the
+current hulls. The modelling rules are under "Design philosophy" in the
 [ship pipeline](ship-pipeline.md#design-philosophy-smooth-skins-hairline-seams).
 
-## Both factions
+## All factions
 
 - Big, calm, thin skins with engraved hairline seams. Thick plates with wide gaps
   look like toy blocks.
@@ -31,6 +31,15 @@ lamps. Keep the openings between the arms clear at small sizes. Engines burn blu
 The sky carries the mood of a sector. The key light stays near white and the rim cool, so
 both factions keep their own paint colours. Foreground stars of the telescope plates are dimmed in
 `DeepSpace.ush`, because their spikes look like hits.
+
+## Syrrith Conclave
+
+Grown, not built: long pointed blades of lacquered green shell that lean on each other
+around a glowing heart. Emerald, jade, moss and near-black skins carry seams that flow from
+root to tip. Ivory only marks the sharp edges, and every blade is hollow and ribbed
+underneath. Openings and overlaps are part of the silhouette, so keep the voids clear.
+Hearts, eyes and drives burn spring green. Paint keeps its blue below 1.3 times its red, or the
+hull shader reads it as lit ports.
 
 ## Ships
 
@@ -66,6 +75,16 @@ Starbase 69 and the Fortress have no concept painting. They follow the Citadel a
 | Katuri Citadel | Orbital defender | 140 m | [image](../images/alien_renders/Gemini_Generated_Image_89bd88b8ff5c1abe.jpeg) | Violet dome with lens eyes, two long lamp-lined claws |
 | Katuri Chrysalis | Carrier | 146 m | [image](../images/alien_renders/Gemini_Generated_Image_289a86730eceb344.jpeg) | Orange and crimson halves, four red clamped tanks |
 | Katuri Starbase 69 | Orbital starbase | 195 m | none | Ribbed violet and crimson shell, caged light dome, four claws |
+| Syrrith Thorn | Scout interceptor | 11 m | [image](../images/syrrith_renders/thorn.jpeg) | Needle of two blades through an open hoop of two scythes, heart behind the hoop |
+| Syrrith Thistle | Light fighter | 16 m | [image](../images/syrrith_renders/thistle.jpeg) | Two upright pincers that nearly meet, heart at their root, burst of swept barbs |
+| Syrrith Foxglove | Torpedo bomber | 21 m | [image](../images/syrrith_renders/foxglove.jpeg) | Three stacked petal pairs opening like a bell around five torpedo spines, freckled moss petals |
+| Syrrith Briar | Heavy lancer | 25 m | [image](../images/syrrith_renders/briar.jpeg) | Two split canes crossing in an X around the heart, ivory prickles, beam thorn on both front tips |
+| Syrrith Samara | Transport | 30 m | [image](../images/syrrith_renders/samara.jpeg) | Winged seed: slim ivory body, two broad veined keys, ridged cargo seeds on a stalk in the gaps |
+| Syrrith Willow | Frigate | 62 m | [image](../images/syrrith_renders/willow.jpeg) | Slim leaf split down the middle, the heart afloat in the gap, long thin fronds trailing aft |
+| Syrrith Yew | Destroyer | 84 m | [image](../images/syrrith_renders/yew.jpeg) | Long spear, two sabre blades closing around a spinal beam needle in the void, shaft fletched with needles |
+| Syrrith Hemlock | Battleship | 118 m | [image](../images/syrrith_renders/hemlock.jpeg) | Three pairs of scythes stepping forward along twin ivory rails, three hearts in a row between them |
+| Syrrith Lotus | Carrier | 150 m | [image](../images/syrrith_renders/lotus.jpeg) | Open flower, two petal rings around one big void and heart, lit launch slots between the outer petals |
+| Syrrith Banyan | Orbital starbase | 190 m | [image](../images/syrrith_renders/banyan.jpeg) | Crown of eight flared trunks around one great heart, split arms with open docking voids, hanging roots |
 
 ## Review a design
 

@@ -1,6 +1,6 @@
 # Space Fighter 3D
 
-Fly the eighteen-mission campaign or inspect 28 ships in the offline hangar.
+Fly the eighteen-mission campaign or inspect every ship in the offline hangar.
 
 Hold **E** to climb or **Q** to dive up to 45 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
@@ -21,9 +21,9 @@ with **[ / ]** and press **Left Click** or **Space**.
 
 [![Terran Twinboom firing its paired lasers in Unreal](docs/renders/twinboom.png)](art/ships/twinboom.blend)
 
-[![All 28 ships](docs/fleet.jpg)](docs/fleet.jpg)
+[![All ships](docs/fleet.jpg)](docs/fleet.jpg)
 
-The fleet has 15 Terran and 13 Katuri vessels, all modelled from concept art with 4K PBR
+The fleet has 15 Terran, 13 Katuri and 10 Syrrith vessels, all modelled from concept art with 4K PBR
 textures. Open the [Blender masters](art/ships/), or read how they are made in the
 [ship pipeline](docs/ship-pipeline.md).
 
@@ -63,6 +63,14 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Haven](art/ships/haven.blend) · fleet carrier | 136 | [Starbase](art/ships/starbase.blend) · Starbase 69 | 195 |
 | [Outpost](art/ships/outpost.blend) · orbital outpost | 155 | | |
 | [Fortress](art/ships/fortress.blend) · Earth Starbase | 210 | | |
+
+| Syrrith Conclave (10) | Length | | Length |
+| --- | ---: | --- | ---: |
+| [Thorn](art/ships/thorn.blend) · scout interceptor | 11 | [Willow](art/ships/willow.blend) · frigate | 62 |
+| [Thistle](art/ships/thistle.blend) · light fighter | 16 | [Yew](art/ships/yew.blend) · destroyer | 84 |
+| [Foxglove](art/ships/foxglove.blend) · torpedo bomber | 21 | [Hemlock](art/ships/hemlock.blend) · battleship | 118 |
+| [Briar](art/ships/briar.blend) · heavy lancer | 25 | [Lotus](art/ships/lotus.blend) · carrier | 150 |
+| [Samara](art/ships/samara.blend) · transport | 30 | [Banyan](art/ships/banyan.blend) · orbital starbase | 190 |
 
 ## Change a ship
 
@@ -167,7 +175,7 @@ AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
 - **F1–F4 / Z / F** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **1–4** order nearby wings: attack my target, cover me, form up, fight freely
 - **Tab / T / Middle Click** lock the enemy you are looking at, favouring close ships ahead. Tap again for the next best
-- **[ / ]** cycle all 28 hulls in FlightRange
+- **[ / ]** cycle all hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
 - **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Left / Right** to change difficulty, **Enter** to launch
 - **Esc / P** pause and open the in-game menu (Resume, Restart/Reset, Select Mission, Key Bindings, Options, Quit)

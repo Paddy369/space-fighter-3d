@@ -2,11 +2,11 @@
 
 ## Project structure
 
-`fleet/catalog.py` registers each ship, faction, role and length. All 28 ships are
+`fleet/catalog.py` registers each ship, faction, role and length. All ships are
 authored in `blender/<ship>_design.py` and built by `blender/terran_hull.py` with the
-`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`.
+`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`, Syrrith designs `syrrith_kit.py` and `syrrith_large.py`.
 Follow `docs/ship-pipeline.md`: smooth thin skins, engraved hairline seams, low
-fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`,
+fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`, `fleet/syrrith.py`,
 `geometry.py` and `model.py` build only the portable stand-ins for tests. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses

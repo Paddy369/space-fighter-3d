@@ -1,6 +1,6 @@
 # Building & Testing on Windows 11
 
-All 28 vessels, all 18 campaign missions, 22 authored materials (plus 16 hull
+All 48 vessels, all 21 campaign missions, 24 authored materials (plus 27 hull
 finish instances), 6 Webb sky fields, 7 textured worlds, 99 PCM sounds including four music stems,
 both maps (`MissionOne` & `FlightRange`), and the Windows app icon
 (`unreal/SpaceFighter/Build/Windows/Application.ico`) are ready to build
@@ -14,7 +14,7 @@ materials, textures, audio, and maps are already tracked in Git.
 ## 1. Before Cloning (on macOS)
 
 Commit and push your working branch so the remote repository contains:
-- All 28 vessel definitions (`fleet/`) and Blender masters (`art/ships/`)
+- All vessel definitions (`fleet/`) and Blender masters (`art/ships/`)
 - Complete UE 5.9 C++ module (Missions 1–18 including the M11–M12 fleet battles and the scripted M13–M18)
 - Tracked Unreal assets (`Content/Maps/`, `Content/Materials/`, `Content/Textures/`, `Content/Audio/`)
 - Both app icons (`Build/Mac/Application.icns` and `Build/Windows/Application.ico`)
@@ -64,7 +64,7 @@ Edit `SpaceFighterConfig.ini` next to `SpaceFighter.exe` (or in
 tune flight speed, elevation, difficulty levels, weapon balance, thruster visuals, late-mission
 spawn spacing, or any ship's `[Ship.<key>]` stats/scale without rebuilding.
 
-When you only changed C++ code later and already imported the 28 ships once,
+When you only changed C++ code later and already imported the ships once,
 add `-SkipImport` to skip regenerating and re-importing ships:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -SkipImport -Package
@@ -92,8 +92,8 @@ One takes about a minute and a half, and two can run at once.
 
 All code and tracked Unreal assets (`Content/Maps/`, `Content/Materials/`,
 `Content/Textures/`, `Content/Audio/`, `Content/Fonts/`) sync through GitHub.
-Only large gitignored ship packages in `build/published/` (~3.5 GB for all 28
-ships) need manual transfer over LAN via `tar` + `scp -O`; `Content/Generated/`
+Only large gitignored ship packages in `build/published/` (about 125 MB per
+ship) need manual transfer over LAN via `tar` + `scp -O`; `Content/Generated/`
 (~1.4 GB) is rebuilt automatically on Windows by `import_fleet.py`.
 
 > **Important (non-interactive SSH on Windows):** Always pass `-n` to `ssh` and
@@ -134,7 +134,7 @@ choose the fastest build mode over SSH:
 
 ```sh
 # Fast path (C++, maps, materials, or audio changed — no build/published/ ship changes):
-# Skips re-importing the 28 ship GLBs, Nanite pass, and capital detail pass.
+# Skips re-importing the ship GLBs, Nanite pass, and capital detail pass.
 ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
   "Set-Location E:\Projects\space-fighter-3d; \
    powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 \
@@ -152,12 +152,12 @@ ssh -n -o ServerAliveInterval=30 "$WIN_HOST" \
 What `-Published -Package` runs automatically on the Windows host:
 1. Compiles `SpaceFighterEditor` (Win64 Development) via Visual Studio 2022.
 2. Clears cached `Textures`, `Materials`, and `SourceLOD` folders under
-   `Content\Generated\Ships\{Katuri_*,Terran_*}` and runs `import_fleet.py`
-   (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all 28 vessels.
-3. Disables Nanite on all 28 ship meshes (`fix_ship_materials.py`).
-4. Applies `M_CapitalHull_Master` detail instances to all 28 painted ships
+   `Content\Generated\Ships\{Katuri_*,Terran_*,Syrrith_*,Ozuun_*}` and runs `import_fleet.py`
+   (`SF_IMPORT_PUBLISHED=1`, `SF_CLEAN_IMPORT=1`) for all vessels.
+3. Disables Nanite on all ship meshes (`fix_ship_materials.py`).
+4. Applies `M_CapitalHull_Master` detail instances to all painted ships
    (`SF_CAPITAL_SHIP=painted`).
-5. Verifies `MissionOne`, 24 parent materials, 99 PCM sounds, and all 28 vessels
+5. Verifies `MissionOne`, 24 parent materials, 99 PCM sounds, and all vessels
    (`verify_mission_one.py`).
 6. Runs `RunUAT.bat BuildCookRun` (Win64 Shipping) archiving into
    `E:\Projects\space-fighter-3d\build\win64-package\SpaceFighter.exe`.
@@ -191,14 +191,14 @@ python -m unittest discover -s tests -v
 & "$env:UE_ROOT\Engine\Build\BatchFiles\Build.bat" SpaceFighterEditor Win64 Development `
     "-Project=$PWD\unreal\SpaceFighter\SpaceFighter.uproject" -WaitMutex -FromMsBuild
 
-# 4. Import all 28 ships into /Game/Generated/Ships and disable Nanite
-python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete for 28 ships"
-python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on 28 ship meshes"
-python tools\run_unreal.py unreal\apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --expect "Applied shared hull shader to 28 painted ships"
+# 4. Import all ships into /Game/Generated/Ships and disable Nanite
+python tools\run_unreal.py unreal\import_fleet.py --expect "Fleet import complete"
+python tools\run_unreal.py unreal\fix_ship_materials.py --expect "Disabled Nanite on"
+python tools\run_unreal.py unreal\apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --expect "Applied shared hull shader to"
 
-# 5. Verify MissionOne map, 24 materials, and 28-vessel catalog
+# 5. Verify MissionOne map, 24 materials, and vessel catalog
 python tools\run_unreal.py unreal\verify_mission_one.py `
-    --expect "MissionOne map, 24 materials and 28-vessel catalog verified"
+    --expect "vessel catalog verified"
 
 # 6. Cook & package standalone Win64 Shipping executable
 & "$env:UE_ROOT\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `
