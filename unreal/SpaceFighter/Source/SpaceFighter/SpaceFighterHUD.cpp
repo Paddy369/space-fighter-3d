@@ -240,8 +240,8 @@ namespace FlightDisplay
 
         TArray<FString> Lines;
         M.CaptionBody.ParseIntoArrayLines(Lines,false);
-        const float Step = FMath::Min(30.f,(Bar-9.f)/FMath::Max(1,Lines.Num()));
-        float Y = Lower + Bar*.5f - (Lines.Num()-1)*Step*.5f;
+        const float Step = FMath::Min(30.f,(Bar-(Intro ? 9.f : 38.f))/FMath::Max(1,Lines.Num()));
+        float Y = Lower + Bar*.5f - (Intro ? 0.f : 9.f) - (Lines.Num()-1)*Step*.5f;
         for (const FString& Line : Lines)
         {
             D.Label(Line,D.W*.5f,Y,FMath::Min(24.f,Step*.85f),Ice,EAlign::Center,D.W-180);

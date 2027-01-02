@@ -2884,7 +2884,31 @@ void AMissionOneDirector::UpdateEndOrbit(float Dt)
 	const FVector Focus = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)
 		? UGameplayStatics::GetPlayerPawn(GetWorld(), 0)->GetActorLocation()
 		: BaseLocation;
-	SetOverheadCamera(Focus, 24000.f);
+	if (Phase != EMissionPhase::Victory || !CutsceneCamera) return SetOverheadCamera(Focus, 24000.f);
+
+	// A slow pass around the pilot's ship. Each mission uses the next of three moves.
+	const float A = 1.f - FMath::Exp(-PhaseTime / 9.f);
+	const float Heading = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)->GetActorRotation().Yaw;
+	float Turn, Out, Up;
+	switch (CurrentMission % 3)
+	{
+	case 0:  Turn = FMath::Lerp(150.f, 35.f, A);  Out = FMath::Lerp(7200.f, 5200.f, A); Up = FMath::Lerp(3600.f, 1500.f, A); break; // Round to the bow.
+	case 1:  Turn = FMath::Lerp(-30.f, -62.f, A); Out = FMath::Lerp(4200.f, 9800.f, A); Up = FMath::Lerp(900.f, 4200.f, A);  break; // Pull back to show the fleet.
+	default: Turn = FMath::Lerp(-160.f, -75.f, A); Out = FMath::Lerp(9000.f, 5600.f, A); Up = FMath::Lerp(1200.f, 2300.f, A); break; // Along the port side.
+	}
+	FVector Eye = Focus + FRotator(0.f, Heading + Turn, 0.f).Vector() * Out + FVector(0.f, 0.f, Up);
+	// Rise over any hull in the way.
+	for (TActorIterator<AAIShip> It(GetWorld()); It; ++It)
+	{
+		const FVector Half = It->GetHullHalfExtents();
+		const float Room = Half.Size2D() + 900.f;
+		const float Gap = FVector::Dist2D(Eye, It->GetActorLocation());
+		const float Lift = It->GetActorLocation().Z + Half.Z + 900.f;
+		if (!It->bDestroyed && Gap < Room * 1.5f) Eye.Z = FMath::Max(Eye.Z, FMath::Lerp(Lift, Up, FMath::SmoothStep(Room, Room * 1.5f, Gap)));
+	}
+	// Look below the ship, so that the cards at the bottom do not cover it.
+	const FVector At = Focus - FVector(0.f, 0.f, Out * .13f);
+	CutsceneCamera->SetActorLocationAndRotation(Eye, (At - Eye).Rotation());
 }
 
 void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)

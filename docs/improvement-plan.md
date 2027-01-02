@@ -6,7 +6,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| M3. Victory shots | Each victory shows the same overhead orbit. | A short flight along the surviving fleet, picked from several camera moves. |
 | M4. Voss's choice | Captain Voss turns against Kane only over the radio. | A new mission between M15 and M16: cover her defecting ships on their way out. |
 
 ## Gameplay
