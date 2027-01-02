@@ -239,7 +239,7 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
     TimeSinceHit = FMath::Min(TimeSinceHit, Ion ? -2.5f : 0.f);
     if (ShipLengthCm < 3000 && EvasionTimer <= 0)
     {
-        if (bAce) AceRoll = .7f;
+        if (bAce || Elite == EElite::Duelist) AceRoll = .7f;
         EvasionTimer = 1.6f;
         const float Z = GetActorLocation().Z;
         const float Side = DamageCauser && DamageCauser->GetActorLocation().Z < Z ? 1.f : -1.f;
@@ -247,6 +247,8 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
         if (FMath::Abs(EvadeZ) > FlightCombat::GetFormationAltitude()) EvadeZ = Z - Side*1600.f;
     }
 	float EffectiveDamage = DamageAmount * IncomingDamageMultiplier;
+	if (ShelterTime > 0.f) EffectiveDamage *= .6f;
+	if (Elite == EElite::Duelist && AceRoll > 0.f && AceRoll < .68f) EffectiveDamage *= .5f;
 	if (bAce)
 	{
 		// The duel belongs to the pilot. A roll spoils most of the aim, and no single hit ends it.
@@ -330,7 +332,7 @@ AActor* AAIShip::AcquireTarget()
 		return false;
 	};
 
-	if (bAce)
+	if (bAce || Elite == EElite::Duelist)
 	{
 		AActor* Pilot = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
 		if (IsTargetValid(Pilot)) return (CachedTarget = Pilot).Get();
@@ -660,6 +662,7 @@ void AAIShip::Tick(float DeltaTime)
 
 	const float Dt = FMath::Min(DeltaTime, 0.05f);
 	TimeSinceHit += Dt;
+	ShelterTime -= Dt;
 	FallBackTimer -= Dt;
 	FallBackCooldown -= Dt;
 	RetargetTimer = FMath::Max(0.f, RetargetTimer - Dt);

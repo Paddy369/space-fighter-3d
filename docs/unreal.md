@@ -81,6 +81,8 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
+- `Elites.cpp` — Wardens and Duelists from M6 on (wave 3 in The Long Night). Each hostile ship is considered once
+  on arrival, with at most one Warden and one Duelist alive, or two Duelists from M11. `CheckElites` tests the shelter.
 - `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.
   He only hunts the pilot, rolls away when hit and warps out at 30% hull, except in M18.
 - `UCommsSubsystem` — voiced radio messages with a face cam. `Say` queues a story line,
@@ -323,7 +325,7 @@ The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
-The `parts` suite shoots a Bastion and a Haven apart, then shows the sector hazards, boss attacks and solid rocks. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
+The `parts` suite shoots a Bastion and a Haven apart, then shows the sector hazards, boss attacks, solid rocks and elites. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio, instrument and effects captures use a

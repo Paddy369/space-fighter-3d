@@ -35,6 +35,8 @@ struct FShipPart
     float Health = 1.f;
 };
 
+enum class EElite : uint8 { None, Warden, Duelist }; // See Elites.cpp.
+
 UCLASS()
 class SPACEFIGHTER_API AAIShip : public AActor
 {
@@ -93,6 +95,12 @@ public:
 	bool bAceFlees = false;  // Breaks off when beaten instead of dying.
 	void DrainShield(float Amount) { CurrentShield = FMath::Max(0.f, CurrentShield - Amount); TimeSinceHit = FMath::Min(TimeSinceHit, 1.f); }
 	void MakeAce(float Hull, float Shield, bool bFlees);
+	EElite Elite = EElite::None;
+	bool bEliteAsked = false;
+	float ShelterTime = 0.f; // Covered by a Warden while positive.
+	TWeakObjectPtr<AAIShip> Shelter;
+	void MakeElite(EElite Kind);
+	const TCHAR* EliteName() const;
 	bool bClearToJump = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")

@@ -108,6 +108,10 @@ three times. Replaying a mission restores the refits you first took into it.
 A Terran ace, Lieutenant Rook, hunts you in missions 5, 8, 11, 14 and 18. He fires violet
 bursts, rolls out of your aim and comes back stronger.
 
+From mission 6 on, some Terran ships are elites, marked in gold. A **Warden** protects the ships tied to it
+by gold lines until you break its shield, so use the ion bolt on it first. A **Duelist** hunts you and rolls
+away when hit. Each elite you shoot down pays extra and drops a pickup.
+
 Nearby wings take orders: **1** attack my target, **2** cover me, **3** form up, **4** fight
 freely. The panel beside the weapons shows how many ships will answer.
 

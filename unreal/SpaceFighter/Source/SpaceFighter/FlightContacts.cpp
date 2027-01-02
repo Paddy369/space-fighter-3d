@@ -20,7 +20,7 @@ namespace FlightDisplay
         return true;
     }
 
-    static const FLinearColor Violet(.72f,.24f,1.f);
+    static const FLinearColor Violet(.72f,.24f,1.f), Gold(1.f,.80f,.25f);
 
     static void Chevron(FDisplay& D, FVector2D Tip, FVector2D Dir, float Size, FLinearColor Hue)
     {
@@ -334,6 +334,9 @@ namespace FlightDisplay
                     FVector2D Extent;
                     const float Radius = Project(D,PC,World+Right*(S->GetShipLengthCm()*.53),Extent)
                         ? FMath::Clamp(float(FVector2D::Distance(P,Extent))+6.f,16.f,98.f) : 25.f;
+                    FVector2D Source;
+                    if (S->ShelterTime > 0.f && S->Shelter.IsValid() && Project(D,PC,S->Shelter->GetActorLocation(),Source))
+                        D.Line(Source,P,Alpha(Gold,.38f),1.4f);
                     if (bTactical && (Locked || S->ShipKey == TEXT("twinboom")))
                     {
                         const FLinearColor StemHue = Locked ? Amber : Coral;
@@ -350,7 +353,9 @@ namespace FlightDisplay
                         const float Distance = FVector::Dist(Pilot, World);
                         const bool Far = Distance > 45000 && S->GetShipLengthCm() <= 4000;
                         if (S->bAce) D.Title(TEXT("ROOK"),Mark.X,Mark.Y-16,14,Violet,EAlign::Center);
-                        if (Enemy) Chevron(D,Mark,{0,1},Far ? 5.5f : 8.f,Alpha(S->bAce ? Violet : Coral,Far ? .62f : 1.f));
+                        const bool bElite = S->Elite != EElite::None;
+                        if (bElite) D.Title(FString(S->EliteName()).ToUpper(),Mark.X,Mark.Y-16,13,Gold,EAlign::Center);
+                        if (Enemy) Chevron(D,Mark,{0,1},Far ? 5.5f : 8.f,Alpha(S->bAce ? Violet : bElite ? Gold : Coral,Far ? .62f : 1.f));
                         else if (!bCrowded || S->bIsTransport || S->bIsCarrier || S->IsStationary() || S->CurrentHull < S->MaxHull*.6f)
                             D.Diamond(Mark,4.2f,Cyan,1.6f);
 
@@ -358,7 +363,7 @@ namespace FlightDisplay
                         const bool bDamaged = (S->CurrentShield + S->CurrentHull) < (S->MaxShield + S->MaxHull - 0.5f);
                         // The director also marks every returning veteran as an allied objective.
                         // Only mission escorts and high-value hulls bypass the fighter bar budget.
-                        const bool Key = S->bAce || S->bIsTransport || S->bIsCarrier || S->IsStationary() ||
+                        const bool Key = S->bAce || bElite || S->bIsTransport || S->bIsCarrier || S->IsStationary() ||
                             S->bIsBossOutpost || S->GetShipLengthCm() > 4000.f ||
                             (S->bIsAlliedObjective && S->Behavior == EAIBehavior::EscortToJump);
                         const FBar Item{S,P+FVector2D(0,Radius+4),Distance};

@@ -252,6 +252,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
 
             if (const TCHAR* Broken = CheckParts()) return Fail(Broken);
             if (const TCHAR* Broken = CheckRockContact()) return Fail(Broken);
+            if (const TCHAR* Broken = CheckElites()) return Fail(Broken);
 
             // A ship ahead must outrank a closer one behind the pilot.
             const FVector Here = Player->GetActorLocation();

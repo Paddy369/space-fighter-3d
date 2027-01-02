@@ -2531,6 +2531,7 @@ void AMissionOneDirector::UpdateCombat(float Dt)
 	WaveTime += Dt;
 	MissionElapsedSec += Dt;
 	UpdateAce();
+	UpdateElites(Dt);
 	UpdateBonusGoal(Dt);
 	UpdateBossAttacks(Dt);
 
@@ -2961,6 +2962,7 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 			Score += FMath::RoundToInt((Ship->MaxShield + Ship->MaxHull) * 0.5f);
 		}
 		if (Ship->bIsTransport) TransportsDestroyed++;
+		if (bPlayerCredit && Ship->Elite != EElite::None) RewardElite(*Ship);
 		TryDropPowerup(Ship);
 	}
 	else

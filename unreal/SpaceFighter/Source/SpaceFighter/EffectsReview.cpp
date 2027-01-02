@@ -310,8 +310,8 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
     static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png"), TEXT("05_rook.png"),
         TEXT("06_mines.png"), TEXT("07_mine_blast.png"), TEXT("08_storm.png"), TEXT("09_storm_chase.png"),
         TEXT("10_broadside.png"), TEXT("11_slugs.png"), TEXT("12_shockwave.png"),
-        TEXT("13_rocks.png"), TEXT("14_rocks_chase.png"), TEXT("15_rock_break.png")};
-    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510, 580, 630, 648};
+        TEXT("13_rocks.png"), TEXT("14_rocks_chase.png"), TEXT("15_rock_break.png"), TEXT("16_elites.png")};
+    static const int32 Frames[] = {30, 46, 110, 150, 262, 290, 303, 360, 400, 440, 464, 510, 580, 630, 648, 730};
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
     ReviewTimeSum += Dt;
@@ -388,6 +388,21 @@ void AMissionOneDirector::UpdatePartsReview(float Dt)
     }
     if (Frame == 584) Player->ToggleCameraStyle();
     if (Frame > 516 && Frame % 5 == 0) Player->FirePrimary();
+    if (Frame == 660)
+    {
+        ClearAllShips();
+        Player->ToggleCameraStyle();
+        Player->ResetFlightState(FTransform(FVector(-12000, 0, 0)));
+        const TCHAR* Keys[] = {TEXT("bulwark"), TEXT("corsair"), TEXT("anvil"), TEXT("anvil"), TEXT("dart")};
+        const FVector Places[] = {{1500, 0, 0}, {-4500, -6500, 0}, {-1500, 5000, 0}, {3500, -5500, 0}, {4500, 5500, 0}};
+        for (int32 I = 0; I < 5; ++I)
+        {
+            AAIShip* Ship = SpawnFleetShip(Keys[I], EShipFaction::Terran, Places[I], FRotator(0, 180, 0), false);
+            Ship->bEliteAsked = true;
+            if (I < 2) Ship->MakeElite(I ? EElite::Duelist : EElite::Warden);
+        }
+    }
+    if (Frame > 660) UpdateElites(Dt);
     if (Frame == 634)
         for (TActorIterator<ASolidRock> It(GetWorld()); It; ++It)
             if (It->IsBreakable()) UGameplayStatics::ApplyDamage(*It, 1000.f, nullptr, this, nullptr);

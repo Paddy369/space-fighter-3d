@@ -23,7 +23,7 @@ bool UFleetCommandSubsystem::CanJoin(const AAIShip* Ship)
 {
     using Role = EAITacticalRole;
     return Ship && IsAlive(Ship) && Ship->IsActorTickEnabled() && Ship->Behavior == EAIBehavior::Combat &&
-        Ship->Order != ECarrierOrder::EscortCarrier && Ship->LaunchClearTimer <= 0 && Ship->Spec.WeaponDamage > 0 &&
+        Ship->Order != ECarrierOrder::EscortCarrier && Ship->LaunchClearTimer <= 0 && Ship->Elite != EElite::Duelist && Ship->Spec.WeaponDamage > 0 &&
         (Ship->Spec.Role == Role::Interceptor || Ship->Spec.Role == Role::StrikeFighter || Ship->Spec.Role == Role::Bomber);
 }
 
@@ -153,6 +153,7 @@ AActor* UFleetCommandSubsystem::ChooseTarget(EShipFaction Faction, const FAttack
         if (Ship->CurrentShield <= 0) Score *= .8f;
         if (Ship->IncomingDamageMultiplier < .4f) Score *= 3.f;
         if (Ship->bIsTransport) Score *= .7f;
+        if (Ship->Elite == EElite::Warden && Ship->CurrentShield > 0) Score *= .7f; // Break the cover first.
         if (Ship->CurrentHull < Ship->MaxHull*.5f) Score *= .8f;
         if (const auto* Victim = Cast<AAIShip>(Ship->GetCombatTarget()))
             if (Victim->bIsCarrier || Victim->bIsAlliedObjective || Victim->bIsTransport || Victim->GetShipLengthCm() > 4000) Score *= .75f;
