@@ -45,14 +45,14 @@ namespace
         {TEXT("Sky_SaturnGold"), TEXT("Sky_EmeraldVeil"), {.75f,.63f,.59f}, 8, 1.07f, {.91f,.92f,1.31f}, .23f},
         {TEXT("Sky_CrimsonRift"), TEXT("Sky_SiriusNebula"), {.46f,.71f,.64f}, 152, 1.73f, {1.16f,.74f,.85f}, .34f},
         {TEXT("Sky_SolDeep"), TEXT("Sky_SaturnGold"), {.27f,.52f,.66f}, 16, 1.21f, {.70f,.94f,1.56f}, .46f},
-        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SaturnGold"), {.58f,.44f,.62f}, -18, 1.62f, {1.18f,.58f,.62f}, .36f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SaturnGold"), {.58f,.44f,.62f}, -18, 1.62f, {.86f,.50f,.74f}, .30f},
         {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SolDeep"), {.42f,.56f,.65f}, 64, 1.18f, {.38f,1.12f,1.26f}, .42f},
         {TEXT("Sky_SolDeep"), TEXT("NebulaWisp"), {.52f,.36f,.60f}, -72, 1.30f, {.62f,.80f,1.18f}, .34f},
         {TEXT("Sky_SaturnGold"), TEXT("Sky_SiriusNebula"), {.38f,.48f,.62f}, 118, 1.34f, {1.16f,.92f,.66f}, .31f},
         {TEXT("Sky_SiriusNebula"), TEXT("Sky_CrimsonRift"), {.58f,.52f,.60f}, 96, 1.73f, {1.06f,.66f,1.30f}, .30f},
         {TEXT("Sky_EmeraldVeil"), TEXT("Sky_SaturnGold"), {.55f,.62f,.62f}, 148, 1.10f, {.50f,1.04f,1.10f}, .36f},
         {TEXT("Sky_SiriusNebula"), TEXT("NebulaWisp"), {.40f,.58f,.60f}, -112, 1.60f, {.70f,1.02f,1.28f}, .32f},
-        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SolDeep"), {.42f,.34f,.58f}, 74, 1.50f, {1.28f,.70f,.52f}, .40f},
+        {TEXT("Sky_CrimsonRift"), TEXT("Sky_SolDeep"), {.42f,.34f,.58f}, 74, 1.50f, {.98f,.62f,.56f}, .30f},
     };
 
     struct FWorldAppearance
@@ -252,14 +252,16 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
     }
     const FSectorSky& Sky = Skies[Sector-1];
     struct FGrade { FLinearColor Key, Rim; FVector4 Gain; float Bloom; };
+    // The sky carries the mood of a sector. Keep the key near white and the rim cool, or
+    // grey Terran and scarlet Katuri hulls end up in the same colour.
     static const FGrade Grades[] = {
         {{1,.94f,.86f},{.26f,.62f,1},FVector4(.98,1,1.04,1),.68f},
         {{.90f,.95f,1},{.30f,.50f,1},FVector4(.97,.99,1.05,1),.72f},
-        {{1,.80f,.62f},{.78f,.34f,.42f},FVector4(1.04,.98,.95,1),.72f},
+        {{1,.90f,.79f},{.42f,.52f,1},FVector4(1.02,.99,.98,1),.72f},
         {{.90f,1,.96f},{.14f,.82f,.72f},FVector4(.95,1.03,1.01,1),.70f},
         {{1,.88f,.68f},{.62f,.58f,.92f},FVector4(1.03,1.01,.96,1),.75f},
         {{1,.96f,.90f},{.20f,.64f,1},FVector4(1,1,1.03,1),.74f},
-        {{1,.72f,.58f},{.96f,.24f,.28f},FVector4(1.06,.95,.96,1),.80f},
+        {{1,.89f,.80f},{.34f,.58f,1},FVector4(1.02,.99,.99,1),.76f},
         {{.86f,.96f,1},{.16f,.90f,.84f},FVector4(.95,1.02,1.06,1),.82f}
     };
     static constexpr int32 GradeIndex[] = {0,0,1,2,2,3,1,4,2,5,6,7,1,4,5,3,7,6};
