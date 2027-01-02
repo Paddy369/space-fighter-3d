@@ -405,7 +405,11 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
         {TEXT("07_debrief.png"), TEXT("M12_Win"), 12, 2.f, 3},
         {TEXT("07b_victory.png"), TEXT("M10_Win"), 10, 2.f, 3}, {TEXT("07c_victory.png"), TEXT("M11_Win"), 11, 2.f, 3},
         {TEXT("08_crown.png"), nullptr, 18, 6.6f, 4}, {TEXT("09_homeward.png"), nullptr, 18, 11.f, 4},
-        {TEXT("10_fleets.png"), nullptr, 18, 15.8f, 4}, {TEXT("11_jump.png"), nullptr, 18, 19.5f, 4}, {TEXT("12_record.png"), nullptr, 18, 32.f, 4}
+        {TEXT("10_fleets.png"), nullptr, 18, 15.8f, 4}, {TEXT("11_jump.png"), nullptr, 18, 19.5f, 4}, {TEXT("12_record.png"), nullptr, 18, 32.f, 4},
+        {TEXT("13_exile.png"), nullptr, 3, 3.f, 5}, {TEXT("14_exile_flagship.png"), nullptr, 3, 9.5f, 5},
+        {TEXT("15_signal.png"), nullptr, 8, 4.f, 5}, {TEXT("16_signal_meridian.png"), nullptr, 8, 11.f, 5},
+        {TEXT("17_doubt.png"), nullptr, 13, 3.5f, 5}, {TEXT("18_doubt_end.png"), nullptr, 13, 15.5f, 5},
+        {TEXT("19_evening.png"), nullptr, 18, 3.5f, 5}, {TEXT("20_evening_wing.png"), nullptr, 18, 9.5f, 5}, {TEXT("21_evening_end.png"), nullptr, 18, 20.f, 5}
     };
     UCommsSubsystem* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>();
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
@@ -425,6 +429,21 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
         }
         UpdateEpilogue(Dt);
         if (EpilogueTime < View.Time) return;
+        RecordReviewShotTelemetry(View.Name,TEXT("Comms"));
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / View.Name,true,false);
+        ReviewStage = ReviewFramesLeft = 0;
+        ++ReviewStep;
+        return;
+    }
+    if (View.Scene == 5) // A scene between two chapters.
+    {
+        if (!IsInterlude() || CurrentMission != View.Mission)
+        {
+            StartMission(View.Mission);
+            StartInterlude();
+        }
+        UpdateInterlude(Dt);
+        if (InterludeTime < View.Time) return;
         RecordReviewShotTelemetry(View.Name,TEXT("Comms"));
         FScreenshotRequest::RequestScreenshot(ReviewOutDir / View.Name,true,false);
         ReviewStage = ReviewFramesLeft = 0;
@@ -463,7 +482,7 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
         TEXT("01_incoming.png"), TEXT("02_flight_guide.png"),
         TEXT("03_victory.png"), TEXT("04_defeat.png"), TEXT("05_missions.png"),
         TEXT("06_climb.png"), TEXT("07_dive.png"), TEXT("08_level.png"),TEXT("09_loop.png"),TEXT("10_options.png"),
-        TEXT("11_simulation.png"), TEXT("12_endless.png")
+        TEXT("11_simulation.png"), TEXT("12_endless.png"), TEXT("13_medals.png"), TEXT("14_record.png")
     };
     if (ReviewStep == UE_ARRAY_COUNT(Captures))
     {
@@ -581,7 +600,20 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     }
     if (Frame == 515)
         if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(true, true);
-    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520};
+    if (Frame == 522)
+    {
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->SetReadability(false, false);
+        UCampaignRecord& Record = *LoadRecord();
+        Record.Destroyed = {{TEXT("dart"), 96}, {TEXT("hornet"), 71}, {TEXT("corsair"), 44}, {TEXT("haven"), 14}, {TEXT("bastion"), 8}};
+        Record.Battles = 31; Record.Victories = 24; Record.ShipsLost = 5; Record.BonusGoals = 10; Record.PartsBroken = 46;
+        Record.AceWins = 3; Record.BestChain = 9; Record.FlightSeconds = 9420.f;
+        Record.Medals = {TEXT("home"), TEXT("ace"), TEXT("breaker"), TEXT("chain"), TEXT("untouched"), TEXT("peace")};
+        EnterEndPhase(EMissionPhase::Victory,TEXT("ALL CLEAR  —  THE LANTERN STILL BURNS"),FString());
+        NewMedals = {4, 7, 12};
+    }
+    if (Frame == 534)
+        if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->OpenPauseMenu(EPauseMenuTab::Career);
+    static const int32 Frames[] = {27,36,71,87,97,131,187,276,294,310,322,520,532,544};
     static_assert(UE_ARRAY_COUNT(Frames) == UE_ARRAY_COUNT(Captures));
     if (Frame == Frames[ReviewStep])
     {

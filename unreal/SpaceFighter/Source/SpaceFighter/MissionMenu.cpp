@@ -90,6 +90,7 @@ void AMissionOneDirector::CloseMissionMenu(bool bLaunch)
             Player->ResetWeaponLoadout();
         }
         StartMission(Selection);
+        if (!bSelfReviewMode) StartInterlude();
     }
 }
 

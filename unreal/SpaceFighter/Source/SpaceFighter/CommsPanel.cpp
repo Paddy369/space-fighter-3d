@@ -15,7 +15,7 @@ namespace FlightDisplay
 
         constexpr float Face = 148.f, Width = 498.f, Height = 164.f;
         const float T = View.Time;
-        const bool bHostile = View.Cast->bHostile;
+        const bool bHostile = View.bHostile;
         const FLinearColor Hue = bHostile ? Coral : Cyan;
         // The frame snaps open from its middle line, then the picture fades in.
         const float Open = FMath::InterpEaseOut(0.f,1.f,FMath::Min(1.f,View.Presence*1.7f),3.f);

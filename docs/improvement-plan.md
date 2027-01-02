@@ -20,7 +20,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| L1. Pilot record | Kills, losses and flight time are forgotten after a mission. | A saved career page with medals. |
 | L2. Ship archive | The 28 ships can only be inspected outside the game. | An in-game archive that turns each model and lists its role and numbers. |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12

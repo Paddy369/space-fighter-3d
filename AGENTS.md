@@ -64,7 +64,7 @@ climb and chase dive in `instruments`. Check the 30 and 60 Hz `flight` runs
 for both dodges, the X loop reversal, altitude hold, 3D fly-under collision clearance, Tab target cycling, the held-altitude control hit and the head-on duel.
 `CombatRegistry.h/.cpp` provides `UCombatRegistrySubsystem` with per-faction ship/round/powerup lists and lazy 2D spatial hash grids.
 `Comms.h/.cpp` plays the radio messages in `CommsScript.h` and `CommsPanel.cpp` draws the face cam. After editing a
-line, run `tools/build_comms.py` and import with `SF_AUDIO=voice`. Check it with the `comms` suite.
+line, run `tools/build_comms.py` and import with `SF_AUDIO=voice` (`SF_VOICE=M03_Exile` imports only the matching lines). Check it with the `comms` suite.
 `GameMenu.h/.cpp` owns the ESC pause menu, key bindings, user options, and hot-reloadable `RELOAD CONFIG`.
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±45 m, `FormationAltitude` ±30 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
 batched non-colliding asteroids and dust for both maps. `FShipSpec::ModelScale` in

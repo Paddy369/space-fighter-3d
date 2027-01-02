@@ -33,6 +33,9 @@ Missions with
 fleet survival objectives require at least one ally at the end. On victory,
 advance with Space or Enter. **R** retries and **M** opens mission selection.
 
+Short scenes open M3, M8, M13 and M18: the exiled fleet, an intercepted quarrel between Kane and Voss,
+her doubts after the Apocalypse, and both fleets on the evening before the Crown. Space skips them.
+
 ## Mission grades
 
 The debrief weights friendly survival at 45%, objective integrity at 35% and pace

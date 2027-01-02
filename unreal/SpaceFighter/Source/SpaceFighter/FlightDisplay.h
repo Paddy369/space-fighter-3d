@@ -9,6 +9,7 @@
 
 class AFighterPawn;
 class AMissionOneDirector;
+class UCampaignRecord;
 class APlayerController;
 
 // The layout uses a 1600 x 900 safe area. Expand the long dimension on
@@ -288,6 +289,8 @@ namespace FlightDisplay
 
     void DrawComms(FDisplay& D, const UWorld& World, FVector2D At);
     void DrawEpilogue(FDisplay& D, AMissionOneDirector& M);
+    void DrawCareer(FDisplay& D, const UCampaignRecord& Record, int32 Selected, FVector2D Mouse);
+    void DrawNewMedals(FDisplay& D, const TArray<int32>& Won, float Top);
     void DrawRefits(FDisplay& D, const AMissionOneDirector& M, float Bottom);
     void DrawContacts(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC);
     void DrawGoalMarkers(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const AMissionOneDirector& Mission);

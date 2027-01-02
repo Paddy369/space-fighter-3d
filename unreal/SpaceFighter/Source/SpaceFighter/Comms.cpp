@@ -53,6 +53,12 @@ void UCommsSubsystem::Say(const UWorld* World, const FString& Id, float Delay)
     if (Radio && !Radio->bMuted && Line != INDEX_NONE) Radio->Queue.Add({Line, Delay});
 }
 
+float UCommsSubsystem::LengthOf(const FString& Id)
+{
+    const int32 Line = FindLine(Id);
+    return Line == INDEX_NONE ? 3.f : TimingOf(Line).Length;
+}
+
 void UCommsSubsystem::Chatter(const UWorld* World, std::initializer_list<const TCHAR*> Ids, float Cooldown)
 {
     UCommsSubsystem* Radio = World ? World->GetSubsystem<UCommsSubsystem>() : nullptr;
@@ -122,6 +128,8 @@ bool UCommsSubsystem::GetView(FView& Out) const
     const int32 Speaker = int32(CommsLines[Current].Speaker);
     Out.Line = &CommsLines[Current];
     Out.Cast = &CommsCast[Speaker];
+    const FString Id = CommsLines[Current].Id;
+    Out.bHostile = Out.Cast->bHostile && !(CommsLines[Current].Speaker == ESpeaker::Voss && (Id.StartsWith(TEXT("M17")) || Id.StartsWith(TEXT("M18"))));
     Out.Face = Faces.IsValidIndex(Speaker) ? Faces[Speaker].Get() : nullptr;
     Out.Mouth = Timing.Mouth;
     Out.Time = Time;

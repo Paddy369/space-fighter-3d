@@ -5,6 +5,7 @@
 #include "BattleVFX.h"
 #include "Comms.h"
 #include "Components/StaticMeshComponent.h"
+#include "FleetCheckpoint.h"
 #include "MissionOneDirector.h"
 #include "SpaceEffectActor.h"
 
@@ -106,6 +107,7 @@ void AMissionOneDirector::NotifyAceBeaten(AAIShip* Rook)
     {
         constexpr int32 Points = 1000;
         Score += Points;
+        ++LoadRecord()->AceWins;
         AddFloat(Rook->GetActorLocation(), FString::Printf(TEXT("ROOK DRIVEN OFF  +%d"), Points), FLinearColor(.78f, .35f, 1.f));
     }
     ASpaceEffectActor::SpawnSecondary(GetWorld(), Rook->GetActorLocation(), 1.2f);

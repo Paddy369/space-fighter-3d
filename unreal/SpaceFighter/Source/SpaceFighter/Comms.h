@@ -19,6 +19,7 @@ public:
     static constexpr float OpenSeconds = .32f, CloseSeconds = .30f;
     static constexpr int32 Poses = 8, Rows = 5;
 
+    static float LengthOf(const FString& Id); // Spoken seconds, three for an unknown line.
     static void Say(const UWorld* World, const FString& Id, float Delay = 0.f);
     static void Chatter(const UWorld* World, std::initializer_list<const TCHAR*> Ids, float Cooldown);
     void Clear();
@@ -28,6 +29,7 @@ public:
         const FCommsLine* Line = nullptr;
         const FCommsCast* Cast = nullptr;
         UTexture2D* Face = nullptr;
+        bool bHostile = false; // Captain Voss changes sides in M17.
         const TCHAR* Mouth = nullptr;
         float Time = 0.f;     // Since the channel opened.
         float Length = 0.f;   // Of the voice.

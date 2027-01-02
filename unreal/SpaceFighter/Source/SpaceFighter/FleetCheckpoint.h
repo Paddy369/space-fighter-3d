@@ -45,6 +45,28 @@ public:
 
     UPROPERTY()
     FName Hull = TEXT("vesper");
+
+    // The pilot's career, see Career.h.
+    UPROPERTY()
+    TMap<FName, int32> Destroyed; // By the pilot, per ship class.
+    UPROPERTY()
+    TArray<FName> Medals;
+    UPROPERTY()
+    int32 Battles = 0;
+    UPROPERTY()
+    int32 Victories = 0;
+    UPROPERTY()
+    int32 ShipsLost = 0;
+    UPROPERTY()
+    int32 BonusGoals = 0;
+    UPROPERTY()
+    int32 PartsBroken = 0;
+    UPROPERTY()
+    int32 AceWins = 0;
+    UPROPERTY()
+    int32 BestChain = 0;
+    UPROPERTY()
+    float FlightSeconds = 0.f;
 };
 
 // A snapshot of the ships carried into a mission, before its new reinforcements.

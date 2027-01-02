@@ -6,6 +6,7 @@
 #include "FighterPawn.h"
 #include "FighterProjectile.h"
 #include "FleetCommand.h"
+#include "Career.h"
 #include "FlightCombat.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
@@ -643,6 +644,15 @@ void AMissionOneDirector::CheckFlight(float Dt)
             if (MissionSelection || CurrentMission != MissionMenu::Count - 1 || UGameplayStatics::IsGamePaused(this) ||
                 Phase != EMissionPhase::IntroCutscene)
                 return Fail(TEXT("mission launch failed"));
+            for (const int32 Mission : {3, 8, 13, 18})
+            {
+                StartMission(Mission);
+                StartInterlude();
+                float Seconds = 0.f;
+                for (; IsInterlude() && Seconds < 60.f; Seconds += .1f) UpdateInterlude(.1f);
+                if (Seconds < 8.f || Seconds > 40.f || PhaseTime != 0.f || GetAliveAlliesCount() + GetAliveHostilesCount())
+                    return Fail(TEXT("a scene did not hand over to its briefing"));
+            }
             UE_LOG(LogTemp, Display, TEXT("FlightCheck PASS"));
             FPlatformMisc::RequestExit(false);
         }
@@ -992,8 +1002,20 @@ void AMissionOneDirector::CheckFlight(float Dt)
             for (int32 I = 1; I <= 3; ++I) Grades.Add(I, TEXT("A"));
             CyclePilotHull();
             if (PilotHulls::All[GetPilotHull()].Key != FString(TEXT("mite"))) return Fail(TEXT("three good grades did not unlock the Mite"));
+            UCampaignRecord* Fresh = NewObject<UCampaignRecord>(this);
+            Fresh->Grades = Grades;
+            Fresh->Hull = LoadRecord()->Hull;
+            Fresh->Missions = MissionMenu::Count;
+            CampaignRecord = Fresh;
+            LoadRecord()->Destroyed = {{TEXT("haven"), 24}, {TEXT("dart"), 3}};
+            Career::FBattle Battle;
+            if (!Career::Finish(*LoadRecord(), Battle).IsEmpty()) return Fail(TEXT("a medal came too early"));
+            ++LoadRecord()->Destroyed.FindOrAdd(TEXT("haven"));
+            if (Career::Finish(*LoadRecord(), Battle).Num() != 1 || Career::Finish(*LoadRecord(), Battle).Num())
+                return Fail(TEXT("25 capital kills did not earn exactly one medal"));
+            SaveRecord();
             CampaignRecord = nullptr;
-            LoadRecord();
+            if (LoadRecord()->Medals.Num() != 1 || Career::Kills(*LoadRecord()) != 28) return Fail(TEXT("the career was not saved"));
             if (GetPilotHull() != 1) return Fail(TEXT("the chosen ship was not saved"));
             LoadRecord()->Hull = TEXT("vesper");
             Player->PilotHull = 0;

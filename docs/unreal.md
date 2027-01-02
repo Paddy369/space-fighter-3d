@@ -108,6 +108,10 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   `WarpGroup` adds Terran ships in proportion to the returning fleet.
   `ASpaceEnvironment::SetBeacon` draws the capture rings. AI pilots avoid
   targets whose `IncomingDamageMultiplier` is below 0.4.
+- `Interlude.cpp` — the scenes before M3, M8, M13 and M18, one camera move per spoken line. They play when the
+  campaign advances or a mission is launched from the list, not on a retry. The `comms` suite captures them as `13`–`21`.
+- `Career.h/.cpp` — the service record: lifetime numbers and the `Medals` table, saved in `UCampaignRecord`.
+  The page is the `Career` tab of the pause menu. Add a medal by adding a row with its condition.
 - `SafePassage.cpp` — M17: linking up with the defecting ships, the escort and the jammed gate.
 - `ATargetShip` — destructible/respawnable target used in `FlightRange` with
   `M_EnginePlume` exhausts and shockwave explosions.

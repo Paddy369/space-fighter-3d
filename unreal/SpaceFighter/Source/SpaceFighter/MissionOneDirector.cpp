@@ -596,7 +596,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	ClearAllShips();
 	ResetScript();
-	EpilogueTime = -1.f;
+	EpilogueTime = InterludeTime = -1.f;
+	InterludeFleet.Reset();
 	BossMove = EBossMove::None;
 	BossClock = 0.f;
 	BossWave = false;
@@ -628,6 +629,8 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 	bFinaleActive = false;
 	bAceCame = false;
 	RefitOffer.Reset();
+	NewMedals.Reset();
+	BestChain = 0;
 	Ace.Reset();
 	StoryPhase = EMissionPhase::IntroCutscene;
 	Story(TEXT("Intro"), 1.2f);
@@ -2864,6 +2867,7 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
     MissionGrade = EndPhase == EMissionPhase::Defeat ? TEXT("C") : Grade >= .86f ? TEXT("S") :
         Grade >= .72f ? TEXT("A") : Grade >= .55f ? TEXT("B") : TEXT("C");
     if (EndPhase == EMissionPhase::Victory) RecordGrade();
+    CloseCareerBattle(EndPhase == EMissionPhase::Victory, Bonus > 0.f);
     ObjectiveText = EndPhase == EMissionPhase::Victory ? TEXT("Mission Complete") : TEXT("Mission Failed");
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
@@ -2931,6 +2935,8 @@ void AMissionOneDirector::NotifyShipDestroyed(AAIShip* Ship)
 		if (bPlayerCredit)
 		{
 			PlayerKills++;
+			++LoadRecord()->Destroyed.FindOrAdd(Ship->ShipKey);
+			if (Ship->bAce) ++LoadRecord()->AceWins;
 			// Kills within a few seconds of each other build a multiplier.
 			Chain = Now < ChainUntil ? Chain + 1 : 1;
 			ChainUntil = Now + ChainSeconds;
@@ -2970,6 +2976,7 @@ void AMissionOneDirector::NotifyPartBroken(const AAIShip* Ship, const FShipPart&
 {
 	if (Ship->Faction != EShipFaction::Terran || !bPilot) return;
 	constexpr int32 Points = 150;
+	++LoadRecord()->PartsBroken;
 	Score += Points;
 	const TCHAR* Name = Part.Kind == EShipPart::Gun ? TEXT("BATTERY") : Part.Kind == EShipPart::Drive ? TEXT("DRIVE") : TEXT("LAUNCH BAY");
 	AddFloat(Ship->PartLocation(Part), FString::Printf(TEXT("%s DESTROYED  +%d"), Name, Points), FLinearColor(1.f, .42f, .12f));
@@ -3924,6 +3931,11 @@ void AMissionOneDirector::Tick(float DeltaTime)
 			if (Menu) Menu->SuppressToggleThisFrame();
 			return;
 		}
+		if (IsInterlude() && (PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
+		{
+			EndInterlude();
+			return;
+		}
 		if (Phase == EMissionPhase::IntroCutscene &&
 			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
 		{
@@ -3940,7 +3952,11 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		if (Phase == EMissionPhase::Victory &&
 			(PC->WasInputKeyJustPressed(EKeys::SpaceBar) || Gamepad::Pressed(*PC, EKeys::Enter)))
 		{
-			if (CurrentMission < MissionMenu::Count) StartMission(CurrentMission + 1);
+			if (CurrentMission < MissionMenu::Count)
+			{
+				StartMission(CurrentMission + 1);
+				StartInterlude();
+			}
 			else OpenMissionMenu();
 			return;
 		}
@@ -3952,6 +3968,7 @@ void AMissionOneDirector::Tick(float DeltaTime)
 		}
 	}
 
+	if (IsInterlude()) return UpdateInterlude(Dt);
 	if (Phase != StoryPhase)
 	{
 		StoryPhase = Phase;

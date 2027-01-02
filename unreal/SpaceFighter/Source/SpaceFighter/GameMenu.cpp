@@ -1,4 +1,6 @@
 #include "GameMenu.h"
+
+#include "Career.h"
 #include "SafeSave.h"
 #include "Gamepad.h"
 #include "BattleAudio.h"
@@ -809,7 +811,11 @@ void USpaceMenuSubsystem::ExecuteMainButton(int32 Index, APlayerController& PC)
 		SelectedIndex = 0;
 		ListeningAction = -1;
 		break;
-	case 5: // Quit to Desktop
+	case 5: // Service record
+		if (Director) ActiveTab = EPauseMenuTab::Career;
+		SelectedIndex = Director ? 0 : Index;
+		break;
+	case 6: // Quit to Desktop
 		UKismetSystemLibrary::QuitGame(World, &PC, EQuitPreference::Quit, false);
 		break;
 	default:
@@ -946,6 +952,22 @@ void USpaceMenuSubsystem::UpdatePauseMenu(APlayerController& PC)
 		{
 			ListeningAction = SelectedIndex;
 		}
+		return;
+	}
+
+	if (ActiveTab == EPauseMenuTab::Career)
+	{
+		if (bEsc || bRightClick || (bClick && (HeaderBack.IsInside(MenuCursor) || FooterBack.IsInside(MenuCursor))))
+		{
+			ActiveTab = EPauseMenuTab::Main;
+			SelectedIndex = 5;
+			return;
+		}
+		const int32 Step = Pressed(EKeys::Right) ? 1 : Pressed(EKeys::Left) ? -1 :
+			Pressed(EKeys::Down) ? Career::Columns : Pressed(EKeys::Up) ? -Career::Columns : 0;
+		if (SelectedIndex + Step >= 0 && SelectedIndex + Step < Career::MedalCount) SelectedIndex += Step;
+		for (int32 I = 0; I < Career::MedalCount; ++I)
+			if (MedalCell(I).IsInside(MenuCursor)) SelectedIndex = I;
 		return;
 	}
 

@@ -1,6 +1,7 @@
 """Import the mastered samples from build/audio/ and the radio lines from build/voice/.
 
 SF_AUDIO limits the run to one cue, or to the radio lines with SF_AUDIO=voice.
+SF_VOICE=M03_Exile,M18_Eve limits those to ids with one of these starts.
 """
 
 import os
@@ -80,7 +81,8 @@ def main():
             raise ValueError(f"Unknown audio cue {cue}")
 
     voice = os.getenv("SF_AUDIO", "voice") == "voice"
-    lines = sorted(VOICE_DIR.glob("VO_*.wav")) if voice else []
+    starts = tuple(f"VO_{start}" for start in os.getenv("SF_VOICE", "").split(","))
+    lines = sorted(wav for wav in VOICE_DIR.glob("VO_*.wav") if wav.stem.startswith(starts)) if voice else []
     if voice and not lines and os.getenv("SF_AUDIO"):
         raise RuntimeError(f"No radio lines in {VOICE_DIR}. Run tools/build_comms.py first.")
 

@@ -248,6 +248,7 @@ namespace FlightDisplay
             Y += Step;
         }
         if (Won && !Intro) DrawRefits(D,M,Lower);
+        if (!Intro && !M.IsEpilogue()) DrawNewMedals(D,M.NewMedals,Bar+24);
         if (M.IsEpilogue()) DrawEpilogue(D,const_cast<AMissionOneDirector&>(M));
         if (!Intro)
         {
@@ -473,6 +474,7 @@ namespace FlightDisplay
             : TEXT("FLIGHT RANGE    /    FREE FLIGHT");
         const TCHAR* HeaderTitle = Tab == EPauseMenuTab::Bindings ? TEXT("KEY BINDINGS")
             : Tab == EPauseMenuTab::Options ? TEXT("OPTIONS")
+            : Tab == EPauseMenuTab::Career ? TEXT("SERVICE RECORD")
             : TEXT("FLIGHT PAUSED");
         D.Label(Subtitle, X - 505, Y - 328, 16, Cyan);
         D.Title(HeaderTitle, X - 507, Y - 292, 35, Ice);
@@ -493,6 +495,7 @@ namespace FlightDisplay
                 M ? TEXT("SELECT MISSION") : TEXT("CYCLE SHIP"),
                 TEXT("KEY BINDINGS"),
                 TEXT("OPTIONS"),
+                TEXT("SERVICE RECORD"),
                 TEXT("QUIT TO DESKTOP"),
             };
             const FString MissionHint = M ? FString::Printf(TEXT("%d MISSIONS"), MissionMenu::Count) : TEXT("[  ]");
@@ -502,6 +505,7 @@ namespace FlightDisplay
                 *MissionHint,
                 TEXT("REBIND"),
                 TEXT("AUDIO / CAM"),
+                TEXT("MEDALS"),
                 TEXT("EXIT"),
             };
             for (int32 I = 0; I < MainItemCount; ++I)
@@ -509,7 +513,7 @@ namespace FlightDisplay
                 const FBox2D B = MainButton(I);
                 const bool Hot = B.IsInside(Mouse);
                 const bool Active = Selected == I || Hot;
-                const FLinearColor Accent = I == 5 ? Coral : Cyan;
+                const FLinearColor Accent = I == MainItemCount - 1 ? Coral : Cyan;
                 D.Fade(X + B.Min.X, Y + B.Min.Y, B.GetSize().X, B.GetSize().Y,
                        Alpha(Active ? Accent : Track, Active ? .25f : .48f),
                        Alpha(Accent, Active ? .08f : .015f));
@@ -608,6 +612,10 @@ namespace FlightDisplay
             D.Box(X + FooterBack.Min.X, Y + FooterBack.Min.Y, 4, FooterBack.GetSize().Y, Cyan);
             D.Title(TEXT("BACK"), X + FooterBack.GetCenter().X, Y + FooterBack.GetCenter().Y,
                     18, BackHot ? Ice : Cyan, EAlign::Center);
+        }
+        else if (Tab == EPauseMenuTab::Career)
+        {
+            if (M) DrawCareer(D, *const_cast<AMissionOneDirector*>(M)->LoadRecord(), Selected, Mouse);
         }
         else // EPauseMenuTab::Options
         {

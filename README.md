@@ -100,6 +100,9 @@ the fast, fragile **Mite**, six unlock the slow, heavy **Talon**. Press `H` ther
 Some sectors are dangerous by themselves. Mines go off when you come close or when they are shot,
 and hurt every ship around them. Ion storms take the shields of everyone inside. Use both against the Terrans.
 
+**Service Record** in the pause menu keeps your kills, duels and flight time, and shows 15 medals. New
+medals appear on the debrief.
+
 After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to
 three times. Replaying a mission restores the refits you first took into it.
 

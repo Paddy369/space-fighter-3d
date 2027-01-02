@@ -84,8 +84,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mission")
 	int32 PlayerKills = 0;
 	const TMap<int32, FString>& GetGrades();
+	class UCampaignRecord* LoadRecord();
+	TArray<int32> NewMedals; // Won in the last battle, see Career.h.
 	FString GetBossWarning() const; // Empty unless a boss attack is on its way.
 	bool IsEpilogue() const { return EpilogueTime >= 0.f; }
+	bool IsInterlude() const { return InterludeTime >= 0.f; }
 	float GetEpilogueTime() const { return EpilogueTime; }
 
 	float MissionElapsedSec = 0.f;
@@ -275,8 +278,8 @@ private:
 
 	void SaveFleet();
 	void SetupEndless();
-	class UCampaignRecord* LoadRecord();
 	void SaveRecord();
+	void CloseCareerBattle(bool bVictory, bool bBonus);
 	void RecordGrade();
 	UPROPERTY()
 	TObjectPtr<class UCampaignRecord> CampaignRecord;
@@ -349,6 +352,11 @@ private:
 	FVector BossOrigin = FVector::ZeroVector, BossAim = FVector::ForwardVector;
 	bool BossWave = false, bBossHit = false;
 	void AddBonusGoal();
+	void StartInterlude();
+	void UpdateInterlude(float Dt);
+	void EndInterlude();
+	float InterludeTime = -1.f; // Negative when no scene is playing.
+	TArray<TWeakObjectPtr<AAIShip>> InterludeFleet;
 	void StartEpilogue();
 	void UpdateEpilogue(float Dt);
 	void EndEpilogue();

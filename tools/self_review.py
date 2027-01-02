@@ -56,7 +56,7 @@ SUITES = {
         "03_victory.png",
         "04_defeat.png",
         "05_missions.png", "06_climb.png", "07_dive.png", "08_level.png",
-        "09_loop.png", "10_options.png", "11_simulation.png", "12_endless.png",
+        "09_loop.png", "10_options.png", "11_simulation.png", "12_endless.png", "13_medals.png", "14_record.png",
     ),
     "effects": (
         "01_cannon.png",
@@ -86,6 +86,8 @@ SUITES = {
         "01_cutscene.png", "02_opening.png", "03_hostile.png", "04_admiral.png",
         "05_wingman.png", "06_voss.png", "07_debrief.png", "07b_victory.png", "07c_victory.png",
         "08_crown.png", "09_homeward.png", "10_fleets.png", "11_jump.png", "12_record.png",
+        "13_exile.png", "14_exile_flagship.png", "15_signal.png", "16_signal_meridian.png", "17_doubt.png",
+        "18_doubt_end.png", "19_evening.png", "20_evening_wing.png", "21_evening_end.png",
     ),
 }
 
