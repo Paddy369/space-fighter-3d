@@ -14,8 +14,9 @@ namespace
 
     EElite KindFor(FName Key)
     {
-        if (Key == TEXT("bulwark") || Key == TEXT("halberd") || Key == TEXT("lancer")) return EElite::Warden;
-        if (Key == TEXT("corsair") || Key == TEXT("hornet")) return EElite::Duelist;
+        if (Key == TEXT("bulwark") || Key == TEXT("halberd") || Key == TEXT("lancer") ||
+            Key == TEXT("willow") || Key == TEXT("yew") || Key == TEXT("obsidian") || Key == TEXT("basalt")) return EElite::Warden;
+        if (Key == TEXT("corsair") || Key == TEXT("hornet") || Key == TEXT("thistle") || Key == TEXT("beryl")) return EElite::Duelist;
         return EElite::None;
     }
 }

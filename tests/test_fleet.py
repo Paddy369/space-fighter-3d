@@ -57,6 +57,15 @@ class FleetTests(unittest.TestCase):
             self.assertEqual(folder, f"{DESIGNS[key].faction}_{key.title()}")
             self.assertEqual(asset, f"SM_{folder}")
 
+    def test_ship_archive_lists_every_ship_by_faction(self):
+        source = Path(__file__).resolve().parents[1] / "unreal/SpaceFighter/Source/SpaceFighter"
+        keys = re.findall(r'^        \{TEXT\("(\w+)"\), TEXT\("[A-Z ]+"\),', (source / "ShipArchive.cpp").read_text(), re.M)
+        self.assertCountEqual(keys, DESIGNS)
+        first = re.search(r"First\[\] = \{([\d, ]+)", (source / "ShipArchive.h").read_text()).group(1)
+        first = [int(n) for n in first.strip(", ").split(",")] + [len(keys)]
+        groups = [{DESIGNS[k].faction for k in keys[a:b]} for a, b in zip(first, first[1:])]
+        self.assertEqual(groups, [{"Katuri"}, {"Terran"}, {"Syrrith"}, {"Ozuun"}])
+
     def test_runtime_game_config_ini(self):
         cfg_path = Path(__file__).resolve().parents[1] / "unreal/SpaceFighter/Config/SpaceFighterConfig.ini"
         self.assertTrue(cfg_path.is_file(), f"Missing {cfg_path}")

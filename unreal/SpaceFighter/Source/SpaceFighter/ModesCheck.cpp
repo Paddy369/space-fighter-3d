@@ -120,7 +120,7 @@ const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
     }
     case 3:
     {
-        static const FKey Keys[] = {EKeys::Enter, EKeys::Right, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Left, EKeys::Down, EKeys::Right, EKeys::Enter};
+        static const FKey Keys[] = {EKeys::Enter, EKeys::Right, EKeys::Down, EKeys::Down, EKeys::Right, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Left, EKeys::Down, EKeys::Right, EKeys::Enter};
         if (!Beat)
         {
             OpenMissionMenu();
@@ -132,7 +132,7 @@ const TCHAR* AMissionOneDirector::CheckModes(float Dt, bool& bDone)
         if (Index <= UE_ARRAY_COUNT(Keys)) break;
         if (MissionSelection || CurrentMission != MissionMenu::Custom || UGameplayStatics::IsGamePaused(this)) return TEXT("the custom battle did not start");
         Battle = nullptr;
-        if (LoadBattle()->Values != TArray<int32>{2, 2, 1, 0, 1, 1}) return TEXT("the battle setup was not kept");
+        if (LoadBattle()->Values != TArray<int32>{2, 2, 1, 1, 0, 1, 1}) return TEXT("the battle setup was not kept");
         SkipIntro();
         if (GetAliveAlliesCount() != 8 || GetAliveHostilesCount() < 4) return TEXT("the custom battle has the wrong fleets");
         Next();

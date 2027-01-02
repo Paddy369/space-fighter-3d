@@ -366,8 +366,8 @@ private:
 	TWeakObjectPtr<AAIShip> Meridian;
 
 	// Custom battle (CustomBattle.cpp). It shares the waves of EndlessMode.cpp.
-	static void BuyTerrans(int32 Budget, int32 Wave, const TCHAR* Only, TArray<const TCHAR*>& Ships);
-	FVector SpawnWave(const TArray<const TCHAR*>& Ships, int32 MinGroups);
+	static void BuyShips(EShipFaction Side, int32 Budget, int32 Wave, int32 Kinds, TArray<const TCHAR*>& Ships);
+	FVector SpawnWave(EShipFaction Side, const TArray<const TCHAR*>& Ships, int32 MinGroups);
 	bool CountWave();
 	class UCustomBattleSetup* LoadBattle();
 	bool UpdateBattleSetup(APlayerController& PC);

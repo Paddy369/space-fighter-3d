@@ -13,14 +13,30 @@
 
 namespace
 {
-    struct FOffer { const TCHAR* Key; int32 Cost; int32 FromWave; int32 Weight; };
-    const FOffer Terrans[] = {
-        {TEXT("dart"), 1, 1, 10}, {TEXT("kestrel"), 2, 1, 10}, {TEXT("hornet"), 2, 2, 9}, {TEXT("corsair"), 3, 3, 8},
-        {TEXT("anvil"), 4, 4, 6}, {TEXT("twinboom"), 5, 5, 6}, {TEXT("bulwark"), 5, 6, 5},
-        {TEXT("halberd"), 8, 7, 5}, {TEXT("lancer"), 10, 9, 4}, {TEXT("bastion"), 15, 11, 3},
-    };
+    using namespace WaveShips;
+    struct FOffer { const TCHAR* Key; int32 Cost; int32 FromWave; int32 Weight; int32 Kind; };
+    TConstArrayView<FOffer> OffersOf(EShipFaction Side)
+    {
+        static const FOffer Terrans[] = {
+            {TEXT("dart"), 1, 1, 10, Fighter}, {TEXT("kestrel"), 2, 1, 10, Fighter | Screen}, {TEXT("hornet"), 2, 2, 9, Fighter | Bomber},
+            {TEXT("corsair"), 3, 3, 8, Fighter | Line}, {TEXT("anvil"), 4, 4, 6, Bomber}, {TEXT("twinboom"), 5, 5, 6, Bomber},
+            {TEXT("bulwark"), 5, 6, 5, Bomber}, {TEXT("halberd"), 8, 7, 5, Line | Screen}, {TEXT("lancer"), 10, 9, 4, Line},
+            {TEXT("bastion"), 15, 11, 3, Line},
+        };
+        static const FOffer Syrrith[] = {
+            {TEXT("thorn"), 1, 1, 10, Fighter | Screen}, {TEXT("thistle"), 3, 2, 9, Fighter | Bomber}, {TEXT("foxglove"), 4, 4, 6, Bomber},
+            {TEXT("briar"), 5, 5, 6, Bomber}, {TEXT("willow"), 8, 7, 5, Line | Screen}, {TEXT("yew"), 10, 9, 4, Line},
+            {TEXT("hemlock"), 15, 11, 3, Line},
+        };
+        static const FOffer Ozuun[] = {
+            {TEXT("flint"), 1, 1, 10, Fighter | Screen}, {TEXT("beryl"), 3, 2, 9, Fighter | Bomber}, {TEXT("jasper"), 5, 4, 6, Bomber},
+            {TEXT("garnet"), 5, 5, 6, Bomber}, {TEXT("obsidian"), 8, 7, 5, Line | Screen}, {TEXT("basalt"), 10, 9, 4, Line},
+            {TEXT("onyx"), 16, 11, 3, Line},
+        };
+        return Side == EShipFaction::Syrrith ? MakeArrayView(Syrrith) : Side == EShipFaction::Ozuun ? MakeArrayView(Ozuun) : MakeArrayView(Terrans);
+    }
     constexpr int32 GroupSize = 8;
-    constexpr int32 WaveShips = 30;   // The budget buys heavier ships once a wave is this crowded.
+    constexpr int32 MaxShips = 30;    // The budget buys heavier ships once a wave is this crowded.
     constexpr int32 FleetLimit = 14;
     constexpr float SpawnDistance = 46000.f;
 }
@@ -35,21 +51,27 @@ void AMissionOneDirector::SetupEndless()
     StartEndlessWave();
 }
 
-// Spends a budget on Terran ships. Only names the keys on offer, or is null for all of them.
-void AMissionOneDirector::BuyTerrans(int32 Budget, int32 Wave, const TCHAR* Only, TArray<const TCHAR*>& Ships)
+const TCHAR* WaveShips::Carrier(EShipFaction Side)
 {
-    while (Budget > 0 && Ships.Num() < WaveShips)
+    return Side == EShipFaction::Syrrith ? TEXT("lotus") : Side == EShipFaction::Ozuun ? TEXT("geode") : TEXT("haven");
+}
+
+// Spends a budget on ships of one faction. Kinds limits what is on offer.
+void AMissionOneDirector::BuyShips(EShipFaction Side, int32 Budget, int32 Wave, int32 Kinds, TArray<const TCHAR*>& Ships)
+{
+    const TConstArrayView<FOffer> Offers = OffersOf(Side);
+    while (Budget > 0 && Ships.Num() < MaxShips)
     {
         // Keep enough back to fill the wave, but spend the rest on the largest hulls it can afford.
-        const int32 Floor = Budget / FMath::Max(1, WaveShips - Ships.Num());
+        const int32 Floor = Budget / FMath::Max(1, MaxShips - Ships.Num());
         int32 Total = 0, Dearest = 0;
-        auto Offered = [&](const FOffer& Ship) { return Ship.FromWave <= Wave && Ship.Cost <= Budget && (!Only || FCString::Strstr(Only, Ship.Key)); };
-        for (const FOffer& Ship : Terrans) if (Offered(Ship)) Dearest = FMath::Max(Dearest, Ship.Cost);
+        auto Offered = [&](const FOffer& Ship) { return Ship.FromWave <= Wave && Ship.Cost <= Budget && (Ship.Kind & Kinds); };
+        for (const FOffer& Ship : Offers) if (Offered(Ship)) Dearest = FMath::Max(Dearest, Ship.Cost);
         auto Fits = [&](const FOffer& Ship) { return Offered(Ship) && Ship.Cost >= FMath::Min(Floor, Dearest); };
-        for (const FOffer& Ship : Terrans) if (Fits(Ship)) Total += Ship.Weight;
+        for (const FOffer& Ship : Offers) if (Fits(Ship)) Total += Ship.Weight;
         if (!Total) break;
         int32 Roll = FMath::RandRange(0, Total - 1);
-        for (const FOffer& Ship : Terrans)
+        for (const FOffer& Ship : Offers)
         {
             if (!Fits(Ship) || (Roll -= Ship.Weight) >= 0) continue;
             Ships.Add(Ship.Key);
@@ -60,7 +82,7 @@ void AMissionOneDirector::BuyTerrans(int32 Budget, int32 Wave, const TCHAR* Only
 }
 
 // Warps the ships in around the pilot, the first time always ahead. Returns the middle.
-FVector AMissionOneDirector::SpawnWave(const TArray<const TCHAR*>& Ships, int32 MinGroups)
+FVector AMissionOneDirector::SpawnWave(EShipFaction Side, const TArray<const TCHAR*>& Ships, int32 MinGroups)
 {
     const FVector Pilot = MissionElapsedSec > 0.f ? ObjectiveCentre() : BaseLocation;
     const FVector Centre = Pilot.GetClampedToMaxSize2D(60000.);
@@ -71,7 +93,7 @@ FVector AMissionOneDirector::SpawnWave(const TArray<const TCHAR*>& Ships, int32 
         TArray<const TCHAR*> Group;
         for (int32 I = G; I < Ships.Num(); I += Groups) Group.Add(Ships[I]);
         const FVector Way = FVector::ForwardVector.RotateAngleAxis(First + 360.f*G/Groups, FVector::UpVector);
-        if (Group.Num()) WarpGroup(EShipFaction::Terran, Group, Centre + Way*SpawnDistance, Centre);
+        if (Group.Num()) WarpGroup(Side, Group, Centre + Way*SpawnDistance, Centre);
     }
     return Centre;
 }
@@ -79,15 +101,17 @@ FVector AMissionOneDirector::SpawnWave(const TArray<const TCHAR*>& Ships, int32 
 void AMissionOneDirector::StartEndlessWave()
 {
     const int32 Wave = ++EndlessWave;
+    // From wave 6 on, every third one belongs to the Syrrith and the one after it to the Ozuun.
+    const EShipFaction Side = Wave < 6 || Wave % 3 == 2 ? EShipFaction::Terran : Wave % 3 == 0 ? EShipFaction::Syrrith : EShipFaction::Ozuun;
     TArray<const TCHAR*> Ships;
     // A carrier leads every fifth wave.
     if (Wave % 5 == 0)
     {
-        for (int32 I = 0; I < FMath::Min(3, Wave/5); ++I) Ships.Add(TEXT("haven"));
+        for (int32 I = 0; I < FMath::Min(3, Wave/5); ++I) Ships.Add(Carrier(Side));
         Story(TEXT("Carrier"), 1.f);
     }
-    BuyTerrans(6 + 5*Wave + Wave*Wave*2/3, Wave, nullptr, Ships);
-    const FVector Centre = SpawnWave(Ships, Wave < 3 ? 1 : Wave < 8 ? 2 : 3);
+    BuyShips(Side, 6 + 5*Wave + Wave*Wave*2/3, Wave, Any, Ships);
+    const FVector Centre = SpawnWave(Side, Ships, Wave < 3 ? 1 : Wave < 8 ? 2 : 3);
     // Rook is part of the simulation too.
     if (Wave % 5 == 4)
     {
@@ -100,7 +124,7 @@ void AMissionOneDirector::StartEndlessWave()
     Goal.Text = FString::Printf(TEXT("Destroy wave %d"), Wave);
     Goal.Count = 0;
     Goal.Needed = EndlessShips;
-    Announce(FString::Printf(TEXT("WAVE %d"), Wave), FString::Printf(TEXT("%d Terran ships are warping in."), EndlessShips),
+    Announce(FString::Printf(TEXT("WAVE %d"), Wave), FString::Printf(TEXT("%d %s ships are warping in."), EndlessShips, Factions::Name(Side)),
              FString::Printf(TEXT("The Long Night  /  Survive wave %d"), Wave));
     UE_LOG(LogTemp, Display, TEXT("Endless wave %d at %.0fs with %d ships, fleet %d"), Wave, MissionElapsedSec, EndlessShips, GetAliveAlliesCount());
 }

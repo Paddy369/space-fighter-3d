@@ -1,5 +1,6 @@
 #include "FlightCombat.h"
 
+#include "AIShip.h"
 #include "BattleAudio.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -19,7 +20,12 @@ void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float 
     UWorld* World = Hull.GetWorld();
     AActor* Owner = Hull.GetOwner();
     const FVector Forward = Owner->GetActorForwardVector().GetSafeNormal2D();
-    const FLinearColor Red(1.f, .038f, .012f);
+    FLinearColor Hue(1.f, .038f, .012f);
+    if (const AAIShip* Ship = Cast<AAIShip>(Owner))
+    {
+        if (Ship->Faction == EShipFaction::Syrrith) Hue = FLinearColor(.06f, 1.f, .02f);
+        if (Ship->Faction == EShipFaction::Ozuun) Hue = FLinearColor(.40f, .03f, 1.f);
+    }
     FActorSpawnParameters Params;
     Params.Owner = Owner;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -39,7 +45,7 @@ void FlightCombat::FireTwinLaser(UStaticMeshComponent& Hull, FVector Aim, float 
         Dir = (Dir * Distance - Lateral * .72).GetSafeNormal();
         if (auto* Beam = World->SpawnActor<AFighterProjectile>(Tip, Dir.Rotation(), Params))
         {
-            Beam->InitTwinBeam(Hull, Arm, Dir, Red, Damage);
+            Beam->InitTwinBeam(Hull, Arm, Dir, Hue, Damage);
             if (!bSoundStarted)
             {
                 Beam->SetBeamAudio(UBattleAudio::PlayTwinBeam(Beam->GetRootComponent(), bPilot));

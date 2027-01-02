@@ -51,7 +51,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	Spec.MaxSpeed *= bHostileSide ? Cfg.EnemySpeedMultiplier : Cfg.AllySpeedMultiplier;
 	Spec.WeaponDamage *= bHostileSide ? Cfg.EnemyDamageMultiplier : Cfg.AllyDamageMultiplier;
 	const float RateMult = FMath::Max(0.1f, bHostileSide ? Cfg.EnemyFireRateMultiplier : Cfg.AllyFireRateMultiplier);
-	if (ShipKey != TEXT("twinboom"))
+	if (Spec.Role != EAITacticalRole::LaserKiter)
 	{
 		Spec.FireInterval = FMath::Max(0.04f, Spec.FireInterval / RateMult);
 	}
@@ -64,7 +64,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	PatrolAngle = FMath::FRandRange(0.f, 2.f * PI);
 	OrbitDir = FMath::RandBool() ? 1.f : -1.f;
 	// RS2 adds +40 ticks (1.6s) initial mount warmup so newly warped-in ships do not insta-fire.
-	FireCooldown = 1.6f + FMath::FRandRange(0.2f, FMath::Max(0.4f, ShipKey == TEXT("twinboom") ? 1.9f : Spec.FireInterval));
+	FireCooldown = 1.6f + FMath::FRandRange(0.2f, FMath::Max(0.4f, Spec.Role == EAITacticalRole::LaserKiter ? 1.9f : Spec.FireInterval));
 	bLastHitByPlayer = false;
 	LastPlayerHitTime = -100.f;
 	PlayerDamageDealt = 0.f;
@@ -536,6 +536,24 @@ void AAIShip::FireAt(AActor* Target)
 			OutSpeed = Cfg.KaturiRocketSpeed;
 			OutCue = TEXT("Rocket");
 		}
+		else if (ShipKey == TEXT("thorn") || ShipKey == TEXT("flint"))
+		{
+			OutRound = EFlightRound::Pulse;
+			OutSpeed = Cfg.TerranPulseSpeed * (ShipKey == TEXT("thorn") ? 1.4f : 1.f);
+			OutCue = TEXT("Pulse");
+		}
+		else if (ShipKey == TEXT("thistle") || ShipKey == TEXT("beryl"))
+		{
+			OutRound = EFlightRound::Seeker;
+			OutSpeed = ShipKey == TEXT("thistle") ? Cfg.KaturiSeekerSpeed : Cfg.TerranSeekerSpeed;
+			OutCue = TEXT("Seeker");
+		}
+		else if (ShipKey == TEXT("foxglove") || ShipKey == TEXT("willow") || ShipKey == TEXT("jasper") || ShipKey == TEXT("obsidian"))
+		{
+			OutRound = EFlightRound::Rocket;
+			OutSpeed = Faction == EShipFaction::Syrrith ? Cfg.KaturiRocketSpeed : Cfg.TerranRocketSpeed;
+			OutCue = TEXT("Rocket");
+		}
 		else if (ShipLengthCm > 3500.f || ShipKey == TEXT("outpost") || ShipKey == TEXT("citadel"))
 		{
 			OutRound = EFlightRound::Plasma;
@@ -550,7 +568,7 @@ void AAIShip::FireAt(AActor* Target)
 	if (const AAIShip* Ship = Cast<AAIShip>(Target)) TargetVelocity = Ship->GetVelocityVector();
 	if (const AFighterPawn* Player = Cast<AFighterPawn>(Target)) TargetVelocity = Player->GetVelocityVector();
 
-	if (ShipKey == TEXT("twinboom"))
+	if (Spec.Role == EAITacticalRole::LaserKiter)
 	{
 		FlightCombat::FireTwinLaser(*HullMesh, TargetLoc, Spec.WeaponDamage, false);
 		return;
@@ -647,7 +665,7 @@ void AAIShip::FireAt(AActor* Target)
 
 float AAIShip::NextFireDelay(float Low, float High) const
 {
-	return ShipKey == TEXT("twinboom") ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High) / (StationPhase == 2 ? 1.15f : 1.f) / FMath::Max(.1f, PartsLeft(EShipPart::Gun));
+	return Spec.Role == EAITacticalRole::LaserKiter ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High) / (StationPhase == 2 ? 1.15f : 1.f) / FMath::Max(.1f, PartsLeft(EShipPart::Gun));
 }
 
 void AAIShip::Tick(float DeltaTime)

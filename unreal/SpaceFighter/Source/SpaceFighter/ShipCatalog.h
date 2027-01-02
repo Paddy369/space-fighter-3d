@@ -18,6 +18,18 @@ namespace Factions
     constexpr EShipFaction All[] = {EShipFaction::Katuri, EShipFaction::Terran, EShipFaction::Syrrith, EShipFaction::Ozuun};
     constexpr int32 Count = UE_ARRAY_COUNT(All);
     constexpr bool IsFoe(EShipFaction Faction) { return Faction != EShipFaction::Katuri; }
+    inline const TCHAR* Name(EShipFaction Faction)
+    {
+        static const TCHAR* const Names[Count] = {TEXT("Katuri"), TEXT("Terran"), TEXT("Syrrith"), TEXT("Ozuun")};
+        return Names[int32(Faction)];
+    }
+}
+
+// What a wave bought with a budget may contain. See EndlessMode.cpp.
+namespace WaveShips
+{
+    enum EKind : int32 { Fighter = 1, Bomber = 2, Line = 4, Screen = 8, Any = 15 };
+    const TCHAR* Carrier(EShipFaction Side);
 }
 
 enum class EAITacticalRole : uint8

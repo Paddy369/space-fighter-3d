@@ -51,8 +51,38 @@ namespace
         {TEXT("haven"), TEXT("FLEET CARRIER"), TEXT("Plasma turrets"), TEXT("The deck curves around its launch barrel. Break the bays and it is only a large target.")},
         {TEXT("outpost"), TEXT("ORBITAL OUTPOST"), TEXT("Plasma turrets and guided rockets"), TEXT("Built in six weeks to hold for six years. Four hundred people live in the ring.")},
         {TEXT("fortress"), TEXT("ORBITAL STARBASE"), TEXT("Guided rockets"), TEXT("The shield of Earth. No fleet had come within range of it before this war.")},
+
+        {TEXT("thorn"), TEXT("SCOUT INTERCEPTOR"), TEXT("Pulse guns"), TEXT("The first blade a garden grows. It is sent out to see who is near.")},
+        {TEXT("thistle"), TEXT("LIGHT FIGHTER"), TEXT("Boomerang seekers"), TEXT("Two blades that never touch. What is caught between them stays there.")},
+        {TEXT("foxglove"), TEXT("TORPEDO BOMBER"), TEXT("Guided rockets"), TEXT("Its torpedoes ripen in flight. Crews say they can smell the ripe ones.")},
+        {TEXT("briar"), TEXT("HEAVY LANCER"), TEXT("Twin lasers, four seconds"), TEXT("It holds still to burn. That is the only time a Briar can be caught.")},
+        {TEXT("samara"), TEXT("TRANSPORT"), TEXT("Unarmed"), TEXT("Carries seeds of new ships. The Conclave forgives the loss of a crew sooner than of a seed.")},
+        {TEXT("willow"), TEXT("FRIGATE"), TEXT("Guided rockets"), TEXT("Its long fronds taste the dust for drives. It knew you were coming.")},
+        {TEXT("yew"), TEXT("DESTROYER"), TEXT("Plasma turrets"), TEXT("Yews are grown for one war and rest for a century after it. This one is awake.")},
+        {TEXT("hemlock"), TEXT("BATTLESHIP"), TEXT("Plasma turrets"), TEXT("Three hearts burn in its spine. It fights on with one.")},
+        {TEXT("lotus"), TEXT("FLEET CARRIER"), TEXT("Plasma turrets"), TEXT("It opens only for battle. The Syrrith think of its launch as a blossom.")},
+        {TEXT("banyan"), TEXT("ORBITAL STARBASE"), TEXT("Plasma turrets"), TEXT("Older than the Katuri script. Its roots have held four different moons.")},
+
+        {TEXT("flint"), TEXT("SCOUT INTERCEPTOR"), TEXT("Pulse guns"), TEXT("Two halves of one chip. Nobody has found out what keeps them together.")},
+        {TEXT("beryl"), TEXT("LIGHT FIGHTER"), TEXT("Boomerang seekers"), TEXT("Cut so exactly that every Beryl weighs the same to the last grain.")},
+        {TEXT("jasper"), TEXT("TORPEDO BOMBER"), TEXT("Guided rockets"), TEXT("Every band in its stone is a year of waiting. The oldest has nine thousand.")},
+        {TEXT("garnet"), TEXT("HEAVY LANCER"), TEXT("Twin lasers, four seconds"), TEXT("Its prongs hum before they fire. Pilots who hear it should already be turning.")},
+        {TEXT("galena"), TEXT("TRANSPORT"), TEXT("Unarmed"), TEXT("Blocks that stack themselves. What they carry has never been seen.")},
+        {TEXT("obsidian"), TEXT("FRIGATE"), TEXT("Guided rockets"), TEXT("A blade struck from a larger stone. The stone is said to be looking for it.")},
+        {TEXT("basalt"), TEXT("DESTROYER"), TEXT("Plasma turrets"), TEXT("Its columns sound like an organ when it turns. Every ship nearby can feel the note.")},
+        {TEXT("onyx"), TEXT("BATTLESHIP"), TEXT("Plasma turrets"), TEXT("The four corners fly on their own. Break them off and the diamond keeps its course.")},
+        {TEXT("geode"), TEXT("FLEET CARRIER"), TEXT("Plasma turrets"), TEXT("Plain rock on the outside. The light inside is the only warm thing the Ozuun own.")},
+        {TEXT("monolith"), TEXT("ORBITAL STARBASE"), TEXT("Plasma turrets"), TEXT("It was here before the stars around it had names. It has now decided to move.")},
     };
     static_assert(UE_ARRAY_COUNT(Entries) == Count);
+
+    const TCHAR* const SideNames[] = {TEXT("KATURI EMPIRE"), TEXT("TERRAN UNITED FLEET"), TEXT("SYRRITH CONCLAVE"), TEXT("OZUUN SYNOD")};
+    FString ShortName(const FShipSpec& Spec)
+    {
+        FString Name = Spec.DisplayName;
+        Name.RemoveFromStart(FString(Factions::Name(Spec.Faction)) + TEXT(" "));
+        return Name;
+    }
 
     const FVector Stage(0, 0, 3.e6);
     constexpr float ViewAngle = 40.f;
@@ -160,7 +190,8 @@ bool AMissionOneDirector::UpdateArchive(APlayerController& PC)
     const int32 Before = Archive.Index;
     const int32 Move = int32(Pressed(EKeys::Down) || Pressed(EKeys::MouseScrollDown)) - int32(Pressed(EKeys::Up) || Pressed(EKeys::MouseScrollUp));
     Archive.Index = (Archive.Index + Move + Count) % Count;
-    for (int32 I = 0; bClick && I < Count; ++I) if (Row(I).IsInside(MenuCursor)) Archive.Index = I;
+    for (int32 I = 0; bClick && I < Count; ++I) if (SideOf(I) == SideOf(Before) && Row(I).IsInside(MenuCursor)) Archive.Index = I;
+    for (int32 I = 0; bClick && I < Factions::Count; ++I) if (Side(I).IsInside(MenuCursor)) Archive.Index = First[I];
     if (Archive.Index != Before) UBattleAudio::PlayLocal(GetWorld(), TEXT("UIMove"), .30f);
 
     const float Dt = FMath::Min(FApp::GetDeltaTime(), .05);
@@ -187,36 +218,40 @@ void AMissionOneDirector::DrawArchive(FlightDisplay::FDisplay& D, FVector2D Cent
     Plate(-764, 388, 764, 428);
     for (const float Side : {-428.f, 397.f}) D.Box(X+Side, Y-350, 1, 738, Alpha(Cyan,.35f));
 
-    D.Label(TEXT("KATURI EMPIRE"), X-740, Y-328, 14, Cyan);
-    D.Label(TEXT("TERRAN UNITED FLEET"), X-740, Y+Row(Katuri).Min.Y-12, 14, Coral);
-    for (int32 I = 0; I < Count; ++I)
+    const int32 Open = SideOf(Archive.Index);
+    for (int32 I = 0; I < Factions::Count; ++I)
+    {
+        const FBox2D Box = Side(I);
+        const FLinearColor Hue = FShipCatalog::FactionAccent(Factions::All[I]);
+        const bool bHot = Box.IsInside(Mouse);
+        D.Box(X+Box.Min.X, Y+Box.Min.Y, Box.GetSize().X, Box.GetSize().Y, Alpha(I == Open ? Hue : Track, I == Open ? .26f : bHot ? .9f : .45f));
+        D.Box(X+Box.Min.X, Y+Box.Max.Y-2, Box.GetSize().X, 2, Alpha(Hue, I == Open ? 1.f : .35f));
+        D.Title(FString(Factions::Name(Factions::All[I])).ToUpper(), X+Box.GetCenter().X, Y+Box.GetCenter().Y, 16, I == Open || bHot ? Ice : Muted, EAlign::Center);
+    }
+    D.Label(SideNames[Open], X-740, Y-246, 14, FShipCatalog::FactionAccent(Factions::All[Open]));
+    for (int32 I = First[Open]; I < First[Open+1]; ++I)
     {
         const FShipSpec* Spec = FShipCatalog::Find(Entries[I].Key);
         if (!Spec) continue;
         const FBox2D Box = Row(I);
         const float Left = X+Box.Min.X, Top = Y+Box.Min.Y, Mid = Y+Box.GetCenter().Y, Width = Box.GetSize().X;
         const bool bActive = I == Archive.Index, bHot = Box.IsInside(Mouse);
-        FString Name = Spec->DisplayName;
-        if (!Name.RemoveFromStart(TEXT("Katuri "))) Name.RemoveFromStart(TEXT("Terran "));
         D.Fade(Left, Top, Width, Box.GetSize().Y, Alpha(bActive ? Cyan : Track, bActive ? .24f : bHot ? .9f : .45f), Alpha(Cyan, bActive ? .08f : .012f));
         if (bActive) D.Box(Left, Top, 4, Box.GetSize().Y, Cyan);
-        D.Title(Name.ToUpper(), Left+16, Mid, 15, bActive || bHot ? Ice : Muted, EAlign::Left, 138);
+        D.Title(ShortName(*Spec).ToUpper(), Left+16, Mid, 16, bActive || bHot ? Ice : Muted, EAlign::Left, 138);
         D.Label(Entries[I].Class, Left+Width-10, Mid, 12, bActive ? Cyan : Muted, EAlign::Right, 126);
     }
 
     const FEntry& Entry = Entries[Archive.Index];
     const FShipSpec* Spec = FShipCatalog::Find(Entry.Key);
     if (!Spec) return;
-    const bool bKaturi = Spec->Faction == EShipFaction::Katuri;
     const float L = X+418, Wide = 322;
-    FString Name = Spec->DisplayName;
-    if (!Name.RemoveFromStart(TEXT("Katuri "))) Name.RemoveFromStart(TEXT("Terran "));
-    D.Label(bKaturi ? TEXT("KATURI EMPIRE") : TEXT("TERRAN UNITED FLEET"), L, Y-326, 16, bKaturi ? Cyan : Coral);
-    D.Title(Name.ToUpper(), L-2, Y-292, 32, Ice, EAlign::Left, Wide);
+    D.Label(SideNames[Open], L, Y-326, 16, FShipCatalog::FactionAccent(Spec->Faction));
+    D.Title(ShortName(*Spec).ToUpper(), L-2, Y-292, 32, Ice, EAlign::Left, Wide);
     D.Label(Entry.Class, L, Y-260, 18, Amber);
     D.Label(FString::Printf(TEXT("%.0f m"), Archive.Length), L+Wide, Y-260, 18, Ice, EAlign::Right);
 
-    // Each bar compares the ship with the best of both fleets. The root keeps small ships readable.
+    // Each bar compares the ship with the best of all fleets. The root keeps small ships readable.
     float Line = Y-214;
     auto Stat = [&](const TCHAR* Label, float FShipSpec::* Field, const TCHAR* Unit, float Factor, FLinearColor Hue)
     {
@@ -254,7 +289,7 @@ void AMissionOneDirector::DrawArchive(FlightDisplay::FDisplay& D, FVector2D Cent
     Section(TEXT("WEAPONS"), Weapon, Ice);
     if (Spec->Carrier.Reserve > 0)
     {
-        auto Called = [](FName Key) { return FShipCatalog::Find(Key)->DisplayName.RightChop(7); };
+        auto Called = [](FName Key) { return ShortName(*FShipCatalog::Find(Key)); };
         const FCarrierSpec& Bay = Spec->Carrier;
         FString Wing = Called(Bay.Light);
         if (Bay.Medium != Bay.Light) Wing += TEXT(", ") + Called(Bay.Medium);

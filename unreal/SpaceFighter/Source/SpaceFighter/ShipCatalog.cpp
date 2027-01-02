@@ -47,18 +47,20 @@ namespace
         const FName K = S.Key;
         if (MaxSpeed <= 1.f) S.Role = Role::Station;
         else if (bIsRammer) S.Role = Role::Rammer;
-        else if (K == "nymph" || K == "petrel" || K == "atlas") S.Role = Role::Transport;
-        else if (K == "corsair" || K == "sickle") S.Role = Role::StrikeFighter;
-        else if (K == "anvil" || K == "talon" || K == "bulwark") S.Role = Role::Bomber;
-        else if (K == "halberd" || K == "lancer") S.Role = Role::EscortScreen;
-        else if (K == "twinboom") S.Role = Role::LaserKiter;
-        else if (K == "bastion" || K == "nautilus" || K == "manta") S.Role = Role::CapitalLine;
-        else if (K == "calyx" || K == "chrysalis" || K == "haven") S.Role = Role::Carrier;
+        else if (K == "nymph" || K == "petrel" || K == "atlas" || K == "samara" || K == "galena") S.Role = Role::Transport;
+        else if (K == "corsair" || K == "sickle" || K == "thistle" || K == "beryl") S.Role = Role::StrikeFighter;
+        else if (K == "anvil" || K == "talon" || K == "bulwark" || K == "foxglove" || K == "jasper") S.Role = Role::Bomber;
+        else if (K == "halberd" || K == "lancer" || K == "willow" || K == "yew" || K == "obsidian" || K == "basalt") S.Role = Role::EscortScreen;
+        else if (K == "twinboom" || K == "briar" || K == "garnet") S.Role = Role::LaserKiter;
+        else if (K == "bastion" || K == "nautilus" || K == "manta" || K == "hemlock" || K == "onyx") S.Role = Role::CapitalLine;
+        else if (K == "calyx" || K == "chrysalis" || K == "haven" || K == "lotus" || K == "geode") S.Role = Role::Carrier;
 
         if (K == "calyx") S.Carrier = {12,2,6,.35f,9.5f,"mite","scarab","scarab",.65f,.35f};
         if (K == "chrysalis") S.Carrier = {24,4,8,.28f,10.5f,"mite","scarab","talon",.50f,.35f};
         if (K == "haven") S.Carrier = {18,3,7,.45f,10.f,"dart","kestrel","hornet",.45f,.35f};
         if (K == "fortress") S.Carrier = {24,4,8,.30f,12.f,"hornet","corsair","anvil",.50f,.35f};
+        if (K == "lotus") S.Carrier = {24,4,8,.25f,10.f,"thorn","thistle","foxglove",.55f,.30f};
+        if (K == "geode") S.Carrier = {15,3,6,.50f,11.f,"flint","beryl","jasper",.40f,.35f};
 		return S;
 	}
 }
@@ -104,6 +106,30 @@ namespace
 		MakeSpec(TEXT("haven"),     TEXT("Terran Haven"),       TEXT("Terran_Haven"),     TEXT("SM_Terran_Haven"),     EShipFaction::Terran, 560.f, 700.f, 1560.f, 41.f, 1.40f, 18.f, 31200.f, 5.2f,  70.f),
 		MakeSpec(TEXT("outpost"),   TEXT("Terran Outpost"),     TEXT("Terran_Outpost"),   TEXT("SM_Terran_Outpost"),   EShipFaction::Terran, 900.f,1400.f,    0.f,   0.f, 0.65f, 22.f, 40800.f, 6.5f, 100.f),
 		MakeSpec(TEXT("fortress"),  TEXT("Terran Earth Starbase"), TEXT("Terran_Fortress"), TEXT("SM_Terran_Fortress"), EShipFaction::Terran, 1800.f, 3000.f, 0.f, 0.f, 0.58f, 26.f, 45600.f, 8.5f, 100.f),
+
+		// Syrrith Conclave: quick, strong shields, thin hulls.
+		MakeSpec(TEXT("thorn"), TEXT("Syrrith Thorn"), TEXT("Syrrith_Thorn"), TEXT("SM_Syrrith_Thorn"), EShipFaction::Syrrith, 50.f, 34.f, 4740.f, 205.f, 1.9f, 11.f, 22800.f, 0.95f, 20.f),
+		MakeSpec(TEXT("thistle"), TEXT("Syrrith Thistle"), TEXT("Syrrith_Thistle"), TEXT("SM_Syrrith_Thistle"), EShipFaction::Syrrith, 85.f, 62.f, 3900.f, 172.f, 1.9f, 15.f, 25200.f, 1.1f, 30.f),
+		MakeSpec(TEXT("foxglove"), TEXT("Syrrith Foxglove"), TEXT("Syrrith_Foxglove"), TEXT("SM_Syrrith_Foxglove"), EShipFaction::Syrrith, 120.f, 92.f, 3120.f, 128.f, 1.35f, 18.f, 27600.f, 1.5f, 45.f),
+		MakeSpec(TEXT("briar"), TEXT("Syrrith Briar"), TEXT("Syrrith_Briar"), TEXT("SM_Syrrith_Briar"), EShipFaction::Syrrith, 135.f, 95.f, 3900.f, 135.f, FlightCombat::TwinLaserCycle, 15.f, FlightCombat::TwinLaserRange, 1.5f, 45.f),
+		MakeSpec(TEXT("samara"), TEXT("Syrrith Samara"), TEXT("Syrrith_Samara"), TEXT("SM_Syrrith_Samara"), EShipFaction::Syrrith, 110.f, 90.f, 2160.f, 82.f, 2.f, 0.f, 21600.f, 1.6f, 50.f),
+		MakeSpec(TEXT("willow"), TEXT("Syrrith Willow"), TEXT("Syrrith_Willow"), TEXT("SM_Syrrith_Willow"), EShipFaction::Syrrith, 300.f, 230.f, 2520.f, 88.f, 0.95f, 19.f, 31200.f, 2.9f, 60.f),
+		MakeSpec(TEXT("yew"), TEXT("Syrrith Yew"), TEXT("Syrrith_Yew"), TEXT("SM_Syrrith_Yew"), EShipFaction::Syrrith, 390.f, 300.f, 2220.f, 76.f, 0.7f, 23.f, 33600.f, 3.6f, 70.f),
+		MakeSpec(TEXT("hemlock"), TEXT("Syrrith Hemlock"), TEXT("Syrrith_Hemlock"), TEXT("SM_Syrrith_Hemlock"), EShipFaction::Syrrith, 600.f, 450.f, 1860.f, 52.f, 0.3f, 24.f, 36000.f, 4.9f, 80.f),
+		MakeSpec(TEXT("lotus"), TEXT("Syrrith Lotus"), TEXT("Syrrith_Lotus"), TEXT("SM_Syrrith_Lotus"), EShipFaction::Syrrith, 690.f, 560.f, 1620.f, 43.f, 1.4f, 17.f, 31200.f, 5.2f, 70.f),
+		MakeSpec(TEXT("banyan"), TEXT("Syrrith Banyan"), TEXT("Syrrith_Banyan"), TEXT("SM_Syrrith_Banyan"), EShipFaction::Syrrith, 1500.f, 1750.f, 0.f, 0.f, 0.6f, 23.f, 43200.f, 7.5f, 100.f),
+
+		// Ozuun Synod: slow, weak shields, hulls of solid stone, heavy rounds.
+		MakeSpec(TEXT("flint"), TEXT("Ozuun Flint"), TEXT("Ozuun_Flint"), TEXT("SM_Ozuun_Flint"), EShipFaction::Ozuun, 26.f, 56.f, 4260.f, 180.f, 2.1f, 13.f, 22800.f, 0.95f, 25.f),
+		MakeSpec(TEXT("beryl"), TEXT("Ozuun Beryl"), TEXT("Ozuun_Beryl"), TEXT("SM_Ozuun_Beryl"), EShipFaction::Ozuun, 45.f, 100.f, 3480.f, 150.f, 2.1f, 17.f, 25200.f, 1.1f, 35.f),
+		MakeSpec(TEXT("jasper"), TEXT("Ozuun Jasper"), TEXT("Ozuun_Jasper"), TEXT("SM_Ozuun_Jasper"), EShipFaction::Ozuun, 85.f, 160.f, 2700.f, 108.f, 1.55f, 21.f, 27600.f, 1.6f, 55.f),
+		MakeSpec(TEXT("garnet"), TEXT("Ozuun Garnet"), TEXT("Ozuun_Garnet"), TEXT("SM_Ozuun_Garnet"), EShipFaction::Ozuun, 90.f, 165.f, 3540.f, 118.f, FlightCombat::TwinLaserCycle, 17.f, FlightCombat::TwinLaserRange, 1.6f, 55.f),
+		MakeSpec(TEXT("galena"), TEXT("Ozuun Galena"), TEXT("Ozuun_Galena"), TEXT("SM_Ozuun_Galena"), EShipFaction::Ozuun, 60.f, 160.f, 1860.f, 70.f, 2.f, 0.f, 21600.f, 1.7f, 60.f),
+		MakeSpec(TEXT("obsidian"), TEXT("Ozuun Obsidian"), TEXT("Ozuun_Obsidian"), TEXT("SM_Ozuun_Obsidian"), EShipFaction::Ozuun, 190.f, 360.f, 2160.f, 74.f, 1.05f, 23.f, 31200.f, 3.0f, 70.f),
+		MakeSpec(TEXT("basalt"), TEXT("Ozuun Basalt"), TEXT("Ozuun_Basalt"), TEXT("SM_Ozuun_Basalt"), EShipFaction::Ozuun, 250.f, 470.f, 1920.f, 64.f, 0.8f, 28.f, 33600.f, 3.7f, 80.f),
+		MakeSpec(TEXT("onyx"), TEXT("Ozuun Onyx"), TEXT("Ozuun_Onyx"), TEXT("SM_Ozuun_Onyx"), EShipFaction::Ozuun, 380.f, 720.f, 1560.f, 44.f, 0.34f, 30.f, 36000.f, 5.1f, 90.f),
+		MakeSpec(TEXT("geode"), TEXT("Ozuun Geode"), TEXT("Ozuun_Geode"), TEXT("SM_Ozuun_Geode"), EShipFaction::Ozuun, 460.f, 860.f, 1440.f, 38.f, 1.5f, 20.f, 31200.f, 5.4f, 80.f),
+		MakeSpec(TEXT("monolith"), TEXT("Ozuun Monolith"), TEXT("Ozuun_Monolith"), TEXT("SM_Ozuun_Monolith"), EShipFaction::Ozuun, 1100.f, 2300.f, 0.f, 0.f, 0.66f, 27.f, 43200.f, 8.0f, 100.f),
 		};
 		return Specs;
 	}
@@ -114,7 +140,7 @@ void FShipCatalog::RefreshFromConfig()
 	ActiveCatalogSpecs = BaseCatalogSpecs();
 	for (FShipSpec& Spec : ActiveCatalogSpecs)
 	{
-		if (Spec.Key == TEXT("twinboom"))
+		if (Spec.Role == EAITacticalRole::LaserKiter)
 		{
 			Spec.FireInterval = FlightCombat::GetTwinLaserCycle();
 			Spec.WeaponRange = FlightCombat::GetTwinLaserRange();

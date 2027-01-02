@@ -337,7 +337,7 @@ namespace FlightDisplay
                     FVector2D Source;
                     if (S->ShelterTime > 0.f && S->Shelter.IsValid() && Project(D,PC,S->Shelter->GetActorLocation(),Source))
                         D.Line(Source,P,Alpha(Gold,.38f),1.4f);
-                    if (bTactical && (Locked || S->ShipKey == TEXT("twinboom")))
+                    if (bTactical && (Locked || S->HasTwinBeams()))
                     {
                         const FLinearColor StemHue = Locked ? Amber : Coral;
                         ElevationStem(D, PC, World, P, StemHue, Locked ? 0.65f : 0.45f);

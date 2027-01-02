@@ -218,7 +218,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             LoadRecord()->Hull = *Hull;
         }
         if (OnlyMission == MissionMenu::School) return BeginModes();
-        // -FlightBattle=7,4,3,5,2,1 sets the rows of a custom battle with -FlightOnly=21.
+        // -FlightBattle=7,4,3,3,5,2,1 sets the rows of a custom battle with -FlightOnly=21.
         if (FString Rows; FParse::Value(FCommandLine::Get(), TEXT("FlightBattle="), Rows, false))
         {
             TArray<FString> Values;

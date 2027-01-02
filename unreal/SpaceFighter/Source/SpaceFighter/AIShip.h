@@ -154,6 +154,7 @@ public:
 	void SetDurability(float Hull, float Shield);
 	double BounceOff(const FVector& Out, double Depth); // Leaves a rock and returns the impact speed.
 	float GetShipLengthCm() const { return ShipLengthCm; }
+	bool HasTwinBeams() const { return Spec.Role == EAITacticalRole::LaserKiter; }
 	bool IsStationary() const { return Behavior == EAIBehavior::StationaryOutpost; }
 	bool WasCreditedToPlayer(float WorldTime) const;
 
