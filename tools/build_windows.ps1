@@ -122,8 +122,8 @@ try {
     }
 
     if (-not $SkipImport -and -not $UsePublished) {
-        # 1. Build all 28 portable GLB ship packages (stdlib-only, no Blender required)
-        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @("-m", "fleet")) -Label "Build 28 portable ship packages"
+        # 1. Build all 39 portable GLB ship packages (stdlib-only, no Blender required)
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @("-m", "fleet")) -Label "Build 39 portable ship packages"
     }
 
     # 2. Compile SpaceFighterEditor Win64 Development
@@ -133,11 +133,11 @@ try {
     ) -Label "Compile SpaceFighterEditor (Win64 Development)"
 
     if (-not $SkipImport) {
-        # 3. Import all 28 ships into /Game/Generated/Ships and disable Nanite on ship meshes
+        # 3. Import all 39 ships into /Game/Generated/Ships and disable Nanite on ship meshes
         $ImportArgs = @("tools\run_unreal.py", "unreal\import_fleet.py")
         if ($UsePublished) {
             $ShipsRoot = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Generated\Ships"
-            foreach ($Pattern in @("Katuri_*", "Terran_*")) {
+            foreach ($Pattern in @("Katuri_*", "Terran_*", "Aurean_*")) {
                 Get-ChildItem -Path $ShipsRoot -Directory -Filter $Pattern -ErrorAction SilentlyContinue | ForEach-Object {
                     $ShipDir = $_.FullName
                     $MeshName = "SM_" + $_.Name
@@ -150,13 +150,13 @@ try {
             }
             $ImportArgs += @("--env", "SF_IMPORT_PUBLISHED=1", "--env", "SF_CLEAN_IMPORT=1")
         }
-        $ImportArgs += @("--expect", "Fleet import complete for 28 ships")
-        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $ImportArgs) -Label "Import 28 vessels into Unreal"
+        $ImportArgs += @("--expect", "Fleet import complete for 39 ships")
+        Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + $ImportArgs) -Label "Import 39 vessels into Unreal"
 
         Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
             "tools\run_unreal.py", "unreal\fix_ship_materials.py",
-            "--expect", "Disabled Nanite on 28 ship meshes"
-        )) -Label "Disable Nanite on 28 ship meshes"
+            "--expect", "Disabled Nanite on 39 ship meshes"
+        )) -Label "Disable Nanite on 39 ship meshes"
 
         if ($UsePublished) {
             $MasterMat = Join-Path $RepoRoot "unreal\SpaceFighter\Content\Materials\M_CapitalHull_Master.uasset"
@@ -175,16 +175,16 @@ try {
             Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
                 "tools\run_unreal.py", "unreal\apply_capital_detail.py",
                 "--env", "SF_CAPITAL_SHIP=painted",
-                "--expect", "Applied shared hull shader to 28 painted ships"
-            )) -Label "Apply shared hull shader to 28 painted ships"
+                "--expect", "Applied shared hull shader to 39 painted ships"
+            )) -Label "Apply shared hull shader to 39 painted ships"
         }
     }
 
-    # 4. Verify MissionOne map, 23 materials, and 28-vessel catalog
+    # 4. Verify MissionOne map, 23 materials, and 39-vessel catalog
     Invoke-Checked -Exe $PyExe -Arguments ($PyArgs + @(
         "tools\run_unreal.py", "unreal\verify_mission_one.py",
-        "--expect", "MissionOne map, 23 materials and 28-vessel catalog verified"
-    )) -Label "Verify MissionOne map, 23 materials, and 28-vessel catalog"
+        "--expect", "MissionOne map, 23 materials and 39-vessel catalog verified"
+    )) -Label "Verify MissionOne map, 23 materials, and 39-vessel catalog"
 
     # 5. Optional standalone Win64 Shipping package
     $PackagedExe = $null

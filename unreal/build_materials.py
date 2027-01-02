@@ -493,11 +493,11 @@ def build_fleet_finishes(parent):
     ASSETS.make_directory(dest)
     for name, finish in FINISHES.items():
         kind = 0
-        if name in ("Graphite", "Titanium"):
+        if name in ("Graphite", "Titanium", "Obsidian", "Brass"):
             kind = 1
         if name in ("Carapace", "Vermilion", "Wine", "Tendon", "Indigo", "Gold"):
             kind = 2
-        if name in ("Ice", "Flame", "Visor", "Ocellus", "Pearl"):
+        if name in ("Ice", "Flame", "Visor", "Ocellus", "Pearl", "Amethyst", "Violet"):
             kind = 3
 
         label = f"MI_{name}"

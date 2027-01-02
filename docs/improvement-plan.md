@@ -20,7 +20,7 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Item | Finding | Change |
 | --- | --- | --- |
-| L2. Ship archive | The 28 ships can only be inspected outside the game. | An in-game archive that turns each model and lists its role and numbers. |
+| L2. Ship archive | The 39 ships can only be inspected outside the game. | An in-game archive that turns each model and lists its role and numbers. |
 
 **Balance.** With a full returning fleet and the refits picked on the way, the automated pilot won 11 of 12
 samples of M12 and M18 on the three harder levels. The loss was M18 on the third level. Almost all damage

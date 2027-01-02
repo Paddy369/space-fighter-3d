@@ -72,7 +72,7 @@ void AAIShip::TickHangar(float Dt)
         GlowPulse = 1.f - BayPrepTimer/.7f;
         if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
             for (int32 I = 0; I < FMath::Min(BurstSize, BaySockets.IsEmpty() ? 4 : BaySockets.Num()); ++I)
-                FX->BayFlare(BayLocation(NextBayIndex+I), FShipCatalog::FactionAccent(Faction), GlowPulse);
+                FX->BayFlare(BayLocation(NextBayIndex+I), FShipCatalog::FactionAccent(GetLivery()), GlowPulse);
         return;
     }
     TActorIterator<AMissionOneDirector> Director(GetWorld());

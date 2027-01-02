@@ -47,18 +47,20 @@ namespace
         const FName K = S.Key;
         if (MaxSpeed <= 1.f) S.Role = Role::Station;
         else if (bIsRammer) S.Role = Role::Rammer;
-        else if (K == "nymph" || K == "petrel" || K == "atlas") S.Role = Role::Transport;
-        else if (K == "corsair" || K == "sickle") S.Role = Role::StrikeFighter;
-        else if (K == "anvil" || K == "talon" || K == "bulwark") S.Role = Role::Bomber;
-        else if (K == "halberd" || K == "lancer") S.Role = Role::EscortScreen;
+        else if (K == "nymph" || K == "petrel" || K == "atlas" || K == "lumen") S.Role = Role::Transport;
+        else if (K == "corsair" || K == "sickle" || K == "halo" || K == "eclipse") S.Role = Role::StrikeFighter;
+        else if (K == "anvil" || K == "talon" || K == "bulwark" || K == "scepter") S.Role = Role::Bomber;
+        else if (K == "halberd" || K == "lancer" || K == "obelisk") S.Role = Role::EscortScreen;
         else if (K == "twinboom") S.Role = Role::LaserKiter;
-        else if (K == "bastion" || K == "nautilus" || K == "manta") S.Role = Role::CapitalLine;
-        else if (K == "calyx" || K == "chrysalis" || K == "haven") S.Role = Role::Carrier;
+        else if (K == "bastion" || K == "nautilus" || K == "manta" || K == "corona" || K == "zenith") S.Role = Role::CapitalLine;
+        else if (K == "calyx" || K == "chrysalis" || K == "haven" || K == "solstice") S.Role = Role::Carrier;
 
         if (K == "calyx") S.Carrier = {12,2,6,.35f,9.5f,"mite","scarab","scarab",.65f,.35f};
         if (K == "chrysalis") S.Carrier = {24,4,8,.28f,10.5f,"mite","scarab","talon",.50f,.35f};
         if (K == "haven") S.Carrier = {18,3,7,.45f,10.f,"dart","kestrel","hornet",.45f,.35f};
         if (K == "fortress") S.Carrier = {24,4,8,.30f,12.f,"hornet","corsair","anvil",.50f,.35f};
+        if (K == "solstice") S.Carrier = {20,4,8,.35f,10.5f,"glint","shard","halo",.50f,.30f};
+        if (K == "helios") S.Carrier = {24,4,8,.30f,12.f,"shard","halo","scepter",.50f,.35f};
 		return S;
 	}
 }
@@ -71,7 +73,7 @@ namespace
 	const TArray<FShipSpec>& BaseCatalogSpecs()
 	{
 		// Fire intervals calibrated to RS2 per-mount cadences (25 Hz ticks -> seconds)
-		// and unarmed utility/transport craft (Nymph, Petrel, Atlas, Wasp) carry no guns.
+		// and unarmed utility/transport craft (Nymph, Petrel, Atlas, Lumen, Wasp) carry no guns.
 		static const TArray<FShipSpec> Specs = {
 		// Katuri Empire (13 vessels including Citadel & Starbase 69)
 		MakeSpec(TEXT("vesper"),    TEXT("Katuri Vesper"),      TEXT("Katuri_Vesper"),    TEXT("SM_Katuri_Vesper"),    EShipFaction::Katuri, 260.f, 200.f, 9000.f, 175.f, 0.14f, 26.f, 36000.f, 1.4f,  70.f),
@@ -104,6 +106,19 @@ namespace
 		MakeSpec(TEXT("haven"),     TEXT("Terran Haven"),       TEXT("Terran_Haven"),     TEXT("SM_Terran_Haven"),     EShipFaction::Terran, 560.f, 700.f, 1560.f, 41.f, 1.40f, 18.f, 31200.f, 5.2f,  70.f),
 		MakeSpec(TEXT("outpost"),   TEXT("Terran Outpost"),     TEXT("Terran_Outpost"),   TEXT("SM_Terran_Outpost"),   EShipFaction::Terran, 900.f,1400.f,    0.f,   0.f, 0.65f, 22.f, 40800.f, 6.5f, 100.f),
 		MakeSpec(TEXT("fortress"),  TEXT("Terran Earth Starbase"), TEXT("Terran_Fortress"), TEXT("SM_Terran_Fortress"), EShipFaction::Terran, 1800.f, 3000.f, 0.f, 0.f, 0.58f, 26.f, 45600.f, 8.5f, 100.f),
+
+		// Aurean Dominion (11 vessels): strong shields over light hulls
+		MakeSpec(TEXT("glint"), TEXT("Aurean Glint"), TEXT("Aurean_Glint"), TEXT("SM_Aurean_Glint"), EShipFaction::Aurean, 50.f, 35.f, 5000.f, 205.f, 1.6f, 11.f, 22800.f, 0.95f, 20.f),
+		MakeSpec(TEXT("shard"), TEXT("Aurean Shard"), TEXT("Aurean_Shard"), TEXT("SM_Aurean_Shard"), EShipFaction::Aurean, 70.f, 60.f, 4300.f, 184.f, 1.9f, 14.f, 24000.f, 1.05f, 25.f),
+		MakeSpec(TEXT("lumen"), TEXT("Aurean Lumen"), TEXT("Aurean_Lumen"), TEXT("SM_Aurean_Lumen"), EShipFaction::Aurean, 60.f, 50.f, 3200.f, 140.f, 2.f, 0.f, 19200.f, 0.95f, 30.f),
+		MakeSpec(TEXT("halo"), TEXT("Aurean Halo"), TEXT("Aurean_Halo"), TEXT("SM_Aurean_Halo"), EShipFaction::Aurean, 120.f, 90.f, 3900.f, 168.f, 1.7f, 17.f, 25200.f, 1.3f, 40.f),
+		MakeSpec(TEXT("scepter"), TEXT("Aurean Scepter"), TEXT("Aurean_Scepter"), TEXT("SM_Aurean_Scepter"), EShipFaction::Aurean, 120.f, 130.f, 2900.f, 112.f, 2.2f, 26.f, 30000.f, 1.5f, 40.f),
+		MakeSpec(TEXT("eclipse"), TEXT("Aurean Eclipse"), TEXT("Aurean_Eclipse"), TEXT("SM_Aurean_Eclipse"), EShipFaction::Aurean, 150.f, 140.f, 3300.f, 140.f, 1.4f, 18.f, 26400.f, 1.6f, 50.f),
+		MakeSpec(TEXT("obelisk"), TEXT("Aurean Obelisk"), TEXT("Aurean_Obelisk"), TEXT("SM_Aurean_Obelisk"), EShipFaction::Aurean, 290.f, 270.f, 2400.f, 84.f, 0.9f, 21.f, 31200.f, 3.f, 60.f),
+		MakeSpec(TEXT("corona"), TEXT("Aurean Corona"), TEXT("Aurean_Corona"), TEXT("SM_Aurean_Corona"), EShipFaction::Aurean, 430.f, 420.f, 2150.f, 74.f, 0.7f, 24.f, 33600.f, 3.6f, 70.f),
+		MakeSpec(TEXT("zenith"), TEXT("Aurean Zenith"), TEXT("Aurean_Zenith"), TEXT("SM_Aurean_Zenith"), EShipFaction::Aurean, 560.f, 620.f, 1700.f, 47.f, 0.3f, 26.f, 36000.f, 5.f, 80.f),
+		MakeSpec(TEXT("solstice"), TEXT("Aurean Solstice"), TEXT("Aurean_Solstice"), TEXT("SM_Aurean_Solstice"), EShipFaction::Aurean, 640.f, 700.f, 1560.f, 41.f, 1.4f, 18.f, 31200.f, 5.3f, 70.f),
+		MakeSpec(TEXT("helios"), TEXT("Aurean Helios"), TEXT("Aurean_Helios"), TEXT("SM_Aurean_Helios"), EShipFaction::Aurean, 1700.f, 2700.f, 0.f, 0.f, 0.6f, 25.f, 45600.f, 8.f, 100.f),
 		};
 		return Specs;
 	}
@@ -160,8 +175,19 @@ int32 FShipCatalog::IndexOf(FName Key)
 	return 0;
 }
 
+FString FShipCatalog::ClassName(FString DisplayName)
+{
+	for (const TCHAR* Prefix : {TEXT("Katuri "), TEXT("Terran "), TEXT("Aurean ")})
+	{
+		if (DisplayName.RemoveFromStart(Prefix)) break;
+	}
+	return DisplayName;
+}
+
+// Aurean drives burn violet, but their shots stay warm like every hostile round.
 FLinearColor FShipCatalog::FactionAccent(EShipFaction Faction)
 {
+	if (Faction == EShipFaction::Aurean) return FLinearColor(0.58f, 0.32f, 1.0f);
 	return Faction == EShipFaction::Katuri
 		? FLinearColor(0.24f, 0.96f, 0.88f)
 		: FLinearColor(1.0f, 0.58f, 0.24f);
@@ -169,6 +195,7 @@ FLinearColor FShipCatalog::FactionAccent(EShipFaction Faction)
 
 FLinearColor FShipCatalog::FactionBolt(EShipFaction Faction)
 {
+	if (Faction == EShipFaction::Aurean) return FLinearColor(1.0f, 0.80f, 0.30f);
 	return Faction == EShipFaction::Katuri
 		? FLinearColor(0.28f, 0.98f, 0.88f)
 		: FLinearColor(1.0f, 0.52f, 0.20f);
@@ -196,7 +223,9 @@ void FShipCatalog::ApplyFinishes(UStaticMeshComponent* Hull)
         TEXT("Ceramic"), TEXT("Alloy"), TEXT("Graphite"), TEXT("Titanium"),
         TEXT("Solar"), TEXT("Visor"), TEXT("Ice"), TEXT("Flame"),
         TEXT("Carapace"), TEXT("Vermilion"), TEXT("Wine"), TEXT("Tendon"),
-        TEXT("Indigo"), TEXT("Gold"), TEXT("Ocellus"), TEXT("Pearl")
+        TEXT("Indigo"), TEXT("Gold"), TEXT("Ocellus"), TEXT("Pearl"),
+        TEXT("Aurum"), TEXT("Brass"), TEXT("Bone"), TEXT("Obsidian"),
+        TEXT("Amethyst"), TEXT("Violet")
     };
     const auto& Slots = Hull->GetStaticMesh()->GetStaticMaterials();
     for (int32 I=0; I<Slots.Num(); ++I)

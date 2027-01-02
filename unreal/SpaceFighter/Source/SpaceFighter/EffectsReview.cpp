@@ -699,7 +699,7 @@ void AMissionOneDirector::UpdateFleetReview(float Dt)
             {
                 const FShipSpec& Spec = Catalog[Page*PageSize+I];
                 const FVector Center((1-I/3)*4150,(I%3-1)*7350+(View == 3 ? 0 : 375),0);
-                auto* Ship = SpawnFleetShip(Spec.Key,Spec.Faction,Center,FRotator::ZeroRotator,true);
+                auto* Ship = SpawnFleetShip(Spec.Key,FShipCatalog::SideOf(Spec.Faction),Center,FRotator::ZeroRotator,true);
                 if (!ensure(Ship && Ship->HullMesh->GetStaticMesh())) continue;
                 Ship->SetActorTickEnabled(false);
                 Ship->SetActorEnableCollision(false);

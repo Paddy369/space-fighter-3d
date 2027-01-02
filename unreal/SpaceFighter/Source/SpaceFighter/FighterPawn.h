@@ -240,6 +240,7 @@ private:
 	int32 CurrentShipIndex = 0;
 	FString CurrentShipName = TEXT("Katuri Vesper");
 	EShipFaction CurrentFaction = EShipFaction::Katuri;
+	EShipFaction CurrentLivery = EShipFaction::Katuri;
 
 	TArray<FName> WeaponSockets;
 	TArray<FName> EngineSockets;

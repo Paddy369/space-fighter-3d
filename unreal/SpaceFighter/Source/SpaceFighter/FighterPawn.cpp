@@ -441,7 +441,8 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 	{
 		CurrentShipIndex = Idx;
 		CurrentShipName = Spec.DisplayName;
-		CurrentFaction = Spec.Faction;
+		CurrentFaction = FShipCatalog::SideOf(Spec.Faction);
+		CurrentLivery = Spec.Faction;
 		FlightCombat::ConfigureHullCollision(HullMesh, CurrentFaction);
 		HullMesh->SetStaticMesh(Mesh);
 		HullMesh->SetRelativeScale3D(FVector(Spec.ModelScale * FSpaceGameConfig::Get().GlobalShipScale));
@@ -449,7 +450,7 @@ void AFighterPawn::ApplyShipByKey(FName ShipKey)
 		RebuildSocketAttachments();
 		ApplyCameraStyle();
 
-		// Keep FlightRange target dummy aligned to the opposing faction channel for all 28 hulls.
+		// Keep FlightRange target dummy aligned to the opposing faction channel for every hull.
 		const EShipFaction TargetSide = CurrentFaction == EShipFaction::Katuri ? EShipFaction::Terran : EShipFaction::Katuri;
 		for (TActorIterator<ATargetShip> It(GetWorld()); It; ++It)
 		{
@@ -486,7 +487,7 @@ void AFighterPawn::RebuildSocketAttachments()
 		FMath::Max(90.f,  static_cast<float>(MeshExtent.Z) * MeshScale));
 	ShipLengthCm = FMath::Max(900.f, static_cast<float>(MeshExtent.X) * 2.f * MeshScale);
 	const float BaseScale = FMath::Clamp(ShipLengthCm / 1500.f, 0.55f, 7.5f);
-	const FLinearColor ExhaustColor = FShipCatalog::FactionAccent(CurrentFaction);
+	const FLinearColor ExhaustColor = FShipCatalog::FactionAccent(CurrentLivery);
 
 	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
 	{
@@ -567,7 +568,7 @@ void AFighterPawn::UpdateExhaustVisuals(float Throttle, bool bBoostActive, float
 
 	const FLinearColor BoostTint = bBoostActive
 		? FLinearColor(0.55f, 0.90f, 1.0f)
-		: FShipCatalog::FactionAccent(CurrentFaction);
+		: FShipCatalog::FactionAccent(CurrentLivery);
 
 	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())
 	{
@@ -958,7 +959,7 @@ void AFighterPawn::FirePrimary()
 	const FSpaceGameConfig& Cfg = FSpaceGameConfig::Get();
 	FLinearColor BoltColor = CurrentFaction == EShipFaction::Katuri
 		? FLinearColor(0.005f, 0.67f, 1.0f)
-		: FLinearColor(1.0f, 0.42f, 0.14f);
+		: CurrentLivery == EShipFaction::Aurean ? FShipCatalog::FactionBolt(CurrentLivery) : FLinearColor(1.0f, 0.42f, 0.14f);
 	float ShotSpeed = ProjectileSpeed;
 	float ShotDamage = Cfg.PlayerPrimaryDamage;
 	float BoltScale = 1.08f;

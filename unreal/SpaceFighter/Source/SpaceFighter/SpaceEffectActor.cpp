@@ -219,7 +219,7 @@ void ASpaceEffectActor::Tick(float DeltaTime)
         Ship->HullMesh->SetCustomPrimitiveDataFloat(7, Travel);
         if (Elapsed >= .30f && Elapsed-DeltaTime < .30f)
             if (auto* FX = GetWorld()->GetSubsystem<UBattleVFX>())
-                FX->WarpFlare(GetActorLocation(), FShipCatalog::FactionAccent(Ship->Faction));
+                FX->WarpFlare(GetActorLocation(), FShipCatalog::FactionAccent(Ship->GetLivery()));
 		if (Elapsed >= 0.28f && Ship->IsHidden()) Ship->SetActorHiddenInGame(false);
 		if (Elapsed >= 0.95f)
 		{
@@ -303,7 +303,7 @@ void ASpaceEffectActor::WarpIn(AAIShip* Ship, float Delay)
 {
 	const float Scale = FMath::Clamp(Ship->GetShipLengthCm() / 1750.f, 0.9f, 4.f);
 	ASpaceEffectActor* Gate = SpawnEffectInternal(Ship->GetWorld(), Ship->GetActorLocation(), FRotator::ZeroRotator,
-		ESpaceEffectType::WarpFlash, FShipCatalog::FactionAccent(Ship->Faction), Scale, 1.2f);
+		ESpaceEffectType::WarpFlash, FShipCatalog::FactionAccent(Ship->GetLivery()), Scale, 1.2f);
 	if (!Gate) return;
 	Gate->Arrival = Ship;
 	Gate->NormalScale = Ship->HullMesh->GetRelativeScale3D();

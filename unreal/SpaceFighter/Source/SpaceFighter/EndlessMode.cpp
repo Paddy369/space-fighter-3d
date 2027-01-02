@@ -1,4 +1,5 @@
 // The Long Night: an endless simulation. Each wave has a larger budget to buy Terran ships with.
+// Every fourth wave is a raid by the Aurean Dominion instead.
 #include "MissionOneDirector.h"
 
 #include "SafeSave.h"
@@ -19,6 +20,11 @@ namespace
         {TEXT("anvil"), 4, 4, 6}, {TEXT("twinboom"), 5, 5, 6}, {TEXT("bulwark"), 5, 6, 5},
         {TEXT("halberd"), 8, 7, 5}, {TEXT("lancer"), 10, 9, 4}, {TEXT("bastion"), 15, 11, 3},
     };
+    const FOffer Aureans[] = {
+        {TEXT("glint"), 1, 1, 10}, {TEXT("shard"), 2, 1, 10}, {TEXT("halo"), 4, 3, 8}, {TEXT("eclipse"), 5, 7, 7},
+        {TEXT("scepter"), 5, 7, 6}, {TEXT("obelisk"), 8, 7, 5}, {TEXT("corona"), 11, 11, 4}, {TEXT("zenith"), 16, 11, 3},
+    };
+    constexpr int32 RaidEvery = 4;
     constexpr int32 GroupSize = 8;
     constexpr int32 WaveShips = 30;   // The budget buys heavier ships once a wave is this crowded.
     constexpr int32 FleetLimit = 14;
@@ -39,11 +45,13 @@ void AMissionOneDirector::StartEndlessWave()
 {
     const int32 Wave = ++EndlessWave;
     int32 Budget = 6 + 5*Wave + Wave*Wave*2/3;
+    const bool bRaid = Wave % RaidEvery == RaidEvery - 1;
+    const TArrayView<const FOffer> Market = bRaid ? MakeArrayView(Aureans) : MakeArrayView(Terrans);
     TArray<const TCHAR*> Ships;
     // A carrier leads every fifth wave.
     if (Wave % 5 == 0)
     {
-        for (int32 I = 0; I < FMath::Min(3, Wave/5); ++I) Ships.Add(TEXT("haven"));
+        for (int32 I = 0; I < FMath::Min(3, Wave/5); ++I) Ships.Add(bRaid ? TEXT("solstice") : TEXT("haven"));
         Story(TEXT("Carrier"), 1.f);
     }
     while (Budget > 0 && Ships.Num() < WaveShips)
@@ -52,10 +60,10 @@ void AMissionOneDirector::StartEndlessWave()
         const int32 Floor = Budget / FMath::Max(1, WaveShips - Ships.Num());
         int32 Total = 0;
         auto Fits = [&](const FOffer& Ship) { return Ship.FromWave <= Wave && Ship.Cost <= Budget && (Ship.Cost >= Floor || Ship.Cost >= 15); };
-        for (const FOffer& Ship : Terrans) if (Fits(Ship)) Total += Ship.Weight;
+        for (const FOffer& Ship : Market) if (Fits(Ship)) Total += Ship.Weight;
         if (!Total) break;
         int32 Roll = FMath::RandRange(0, Total - 1);
-        for (const FOffer& Ship : Terrans)
+        for (const FOffer& Ship : Market)
         {
             if (!Fits(Ship) || (Roll -= Ship.Weight) >= 0) continue;
             Ships.Add(Ship.Key);
@@ -76,7 +84,7 @@ void AMissionOneDirector::StartEndlessWave()
         if (Group.Num()) WarpGroup(EShipFaction::Terran, Group, Centre + Way*SpawnDistance, Centre);
     }
     // Rook is part of the simulation too.
-    if (Wave % 5 == 4)
+    if (Wave % 5 == 4 && !bRaid)
     {
         if (SpawnAce(Centre + FVector(0, -SpawnDistance, 0), FMath::Min(1400.f, 320.f + 60.f*Wave), FMath::Min(900.f, 180.f + 40.f*Wave), true))
             Story(TEXT("Ace"), .6f);
@@ -87,7 +95,8 @@ void AMissionOneDirector::StartEndlessWave()
     Goal.Text = FString::Printf(TEXT("Destroy wave %d"), Wave);
     Goal.Count = 0;
     Goal.Needed = EndlessShips;
-    Announce(FString::Printf(TEXT("WAVE %d"), Wave), FString::Printf(TEXT("%d Terran ships are warping in."), EndlessShips),
+    Announce(FString::Printf(TEXT("WAVE %d%s"), Wave, bRaid ? TEXT("  —  AUREAN RAID") : TEXT("")),
+             FString::Printf(TEXT("%d %s ships are warping in."), EndlessShips, bRaid ? TEXT("Aurean") : TEXT("Terran")),
              FString::Printf(TEXT("The Long Night  /  Survive wave %d"), Wave));
     UE_LOG(LogTemp, Display, TEXT("Endless wave %d at %.0fs with %d ships, fleet %d"), Wave, MissionElapsedSec, EndlessShips, GetAliveAlliesCount());
 }

@@ -1,6 +1,6 @@
 # Space Fighter 3D
 
-Fly the eighteen-mission campaign or inspect 28 ships in the offline hangar.
+Fly the eighteen-mission campaign or inspect 39 ships in the offline hangar.
 
 Hold **E** to climb or **Q** to dive up to 45 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
@@ -21,9 +21,9 @@ with **[ / ]** and press **Left Click** or **Space**.
 
 [![Terran Twinboom firing its paired lasers in Unreal](docs/renders/twinboom.png)](art/ships/twinboom.blend)
 
-[![All 28 ships](docs/fleet.jpg)](docs/fleet.jpg)
+[![All 39 ships](docs/fleet.jpg)](docs/fleet.jpg)
 
-The fleet has 15 Terran and 13 Katuri vessels, all modelled from concept art with 4K PBR
+The fleet has 15 Terran, 13 Katuri and 11 Aurean vessels, all modelled from concept art with 4K PBR
 textures. Open the [Blender masters](art/ships/), or read how they are made in the
 [ship pipeline](docs/ship-pipeline.md).
 
@@ -63,6 +63,17 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Haven](art/ships/haven.blend) · fleet carrier | 136 | [Starbase](art/ships/starbase.blend) · Starbase 69 | 195 |
 | [Outpost](art/ships/outpost.blend) · orbital outpost | 155 | | |
 | [Fortress](art/ships/fortress.blend) · Earth Starbase | 210 | | |
+
+| Aurean Dominion (11) | Length | | Length |
+| --- | ---: | --- | ---: |
+| [Glint](art/ships/glint.blend) · scout interceptor | 12 | [Obelisk](art/ships/obelisk.blend) · frigate | 64 |
+| [Shard](art/ships/shard.blend) · light fighter | 15 | [Corona](art/ships/corona.blend) · cruiser | 86 |
+| [Lumen](art/ships/lumen.blend) · courier | 16 | [Zenith](art/ships/zenith.blend) · battleship | 124 |
+| [Halo](art/ships/halo.blend) · strike fighter | 20 | [Solstice](art/ships/solstice.blend) · carrier | 148 |
+| [Scepter](art/ships/scepter.blend) · lance bomber | 26 | [Helios](art/ships/helios.blend) · orbital starbase | 200 |
+| [Eclipse](art/ships/eclipse.blend) · heavy fighter | 27 | | |
+
+The Aurean Dominion raids every fourth wave of The Long Night.
 
 ## Change a ship
 
@@ -152,7 +163,7 @@ AI ships keep about 90 m between their hull and an enemy's. Only Wasps ram.
 - **F1–F4 / Z / F** select or cycle pilot weapon modes (Pulse, Beam, Bolt, Rockets)
 - **1–4** order nearby wings: attack my target, cover me, form up, fight freely
 - **Tab / T / Middle Click** lock the enemy you are looking at, favouring close ships ahead. Tap again for the next best
-- **[ / ]** cycle all 28 hulls in FlightRange
+- **[ / ]** cycle all 39 hulls in FlightRange
 - **M** open or close mission selection, including from pause and results
 - **Up / Down**, **Page Up / Page Down**, wheel or click to select, **Left / Right** to change difficulty, **Enter** to launch
 - **Esc / P** pause and open the in-game menu (Resume, Restart/Reset, Select Mission, Key Bindings, Options, Quit)

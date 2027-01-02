@@ -7,7 +7,9 @@ UENUM(BlueprintType)
 enum class EShipFaction : uint8
 {
 	Katuri UMETA(DisplayName = "Katuri Empire"),
-	Terran UMETA(DisplayName = "United Fleet")
+	Terran UMETA(DisplayName = "United Fleet"),
+	// A livery only. Aurean ships fight on the Terran side of every battle: see FShipCatalog::SideOf.
+	Aurean UMETA(DisplayName = "Aurean Dominion")
 };
 
 enum class EAITacticalRole : uint8
@@ -90,6 +92,10 @@ public:
 	static void RefreshFromConfig();
 	static const FShipSpec* Find(FName Key);
 	static int32 IndexOf(FName Key);
+	// The side a hull fights on. Battles have two: the pilot's Katuri and everyone hostile to them.
+	static EShipFaction SideOf(EShipFaction Livery) { return Livery == EShipFaction::Katuri ? EShipFaction::Katuri : EShipFaction::Terran; }
+	// Ship class without its faction, for tight labels.
+	static FString ClassName(FString DisplayName);
 	static FLinearColor FactionAccent(EShipFaction Faction);
 	static FLinearColor FactionBolt(EShipFaction Faction);
 	static void ApplyFinishes(UStaticMeshComponent* Hull);

@@ -26,11 +26,12 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   start, arena reset, or the Options menu **RELOAD CONFIG** button without
   recompiling. Supports `[Player]`, `[Elevation]`, `[Weapons]`, `[Scale]`,
   `[AI]`, `[Difficulty.<level>]`, `[Campaign]`, `[Thrusters]`, and per-ship `[Ship.<key>]` overrides
-  for all 28 vessels.
-- `FShipCatalog` — all 28 imported vessel specs (including `outpost`,
+  for all 39 vessels.
+- `FShipCatalog` — all 39 imported vessel specs (including `outpost`,
   `citadel`, `starbase`, and `fortress`), exact Interchange mesh paths,
   faction colors, shields, hull, tuned Realspace 2 speeds, turn rates, and
-  weapon stats.
+  weapon stats. Battles have two sides. `EShipFaction::Aurean` is only a livery: `SideOf` places its
+  hulls on the hostile side, and `AAIShip::GetLivery` colours their drives, shields and shots.
 - `ASpaceEnvironment` — a Milky Way panorama, six Webb fields, instanced
   stars, seven textured worlds, a separate moving cloud deck, night lighting,
   atmosphere scattering, Saturn ring shadows and a pulsing jump gate.
@@ -70,7 +71,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
 - `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing
-  budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
+  budget, every fourth from the Aurean ship list, and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
 - `AcePilot.cpp` — Lieutenant Rook. The `Visits` table sets mission, arrival time and toughness.
@@ -84,7 +85,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   the `X` loop reversal, afterburner boost (`Shift`), `Tactical 2.5D` / `Action Chase`
   camera toggle (`C`), scroll-wheel tactical zoom (`0.65×–2.20×`), decaying
   camera shake, dual-cannon convergence, Overcharged Twin Salvo, target lock
-  cycling, `M_EnginePlume` exhausts, SFX playback, and 28-vessel hull cycling.
+  cycling, `M_EnginePlume` exhausts, SFX playback, and 39-vessel hull cycling.
 - `AFighterProjectile` — 3D faction-safe bolts using
   `M_PlasmaBolt` with configurable scale, damage, and hit confirmation.
 - `AAIShip` — 2.5D AI vessels with cosmetic banking, station-clearance
@@ -171,12 +172,12 @@ python3 tools/run_unreal.py unreal/import_audio.py --env SF_AUDIO=voice --log bu
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --log build/ue-mats.log --expect "Built 22 SpaceFighter materials"
 # After editing one .ush file only: swap its code without rebuilding the graphs.
 python3 tools/run_unreal.py unreal/build_materials.py --rhi --env SF_REFRESH_SHADERS=Capital --log build/ue-mats.log --expect "Refreshed shaders: Capital"
-python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/ue-painted.log --expect "Applied shared hull shader to 28 painted ships"
-python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 28 ship meshes"
+python3 tools/run_unreal.py unreal/apply_capital_detail.py --env SF_CAPITAL_SHIP=painted --log build/ue-painted.log --expect "Applied shared hull shader to 39 painted ships"
+python3 tools/run_unreal.py unreal/fix_ship_materials.py --log build/ue-fix-nanite.log --expect "Disabled Nanite on 39 ship meshes"
 python3 tools/run_unreal.py unreal/review_fleet.py --env SF_REBUILD_REVIEW=1 --log build/ue-review.log --expect "Saved true-scale fleet comparison"
-python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 28 ships"
+python3 tools/run_unreal.py unreal/verify_fleet.py --log build/ue-verify.log --expect "Fleet verification passed for 39 ships"
 python3 tools/run_unreal.py unreal/build_mission_one.py --log build/ue-m1-build.log --expect "Saved playable MissionOne"
-python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 23 materials and 28-vessel catalog verified"
+python3 tools/run_unreal.py unreal/verify_mission_one.py --log build/ue-m1-verify.log --expect "MissionOne map, 23 materials and 39-vessel catalog verified"
 python3 tools/run_unreal.py unreal/build_flight_range.py --log build/ue-range.log --expect "Saved playable FlightRange"
 python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log --expect "FlightRange prototype verified"
 ```
@@ -256,6 +257,8 @@ and `CarrierCraftFireRate` (1.2×). Fortress uses four radial offsets at 72% of 
 | Chrysalis | 24 | 4 | 8 | 0.28 s | 10.5 s |
 | Haven | 18 | 3 | 7 | 0.45 s | 10 s |
 | Fortress | 24 | 4 | 8 | 0.30 s | 12 s |
+| Solstice | 20 | 4 | 8 | 0.35 s | 10.5 s |
+| Helios | 24 | 4 | 8 | 0.30 s | 12 s |
 
 The `[Ship.<key>]` sections in `SpaceFighterConfig.ini` control these defaults.
 The `[AI]` limits block launches at 24 active bay craft or 64 living faction
@@ -356,7 +359,7 @@ folder is ignored by Git.
   directly into the assets. To rebuild an individual material, pass
   `--env SF_MATERIALS=space_backdrop` to the material build command.
   `unreal/apply_capital_detail.py` applies `M_CapitalHull_Master` detail
-  instances to 28 painted ships in the published fleet. Both hull masters
+  instances to 39 painted ships in the published fleet. Both hull masters
   embed `HullState.ush` and sample `MPC_SectorAtmosphere` for rim color.
   Custom primitive data 4–7 controls damage, impact flash, bay or coil glow
   and warp progress. Rebuild both masters after changing that include.
@@ -391,7 +394,7 @@ folder is ignored by Git.
 - **`/Game/Maps/FlightRange`** — quick target-practice range
   (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
   destructible `Katuri Vesper` at `(10000, 0, 0)`.
-- **`/Game/Generated/FleetReview`** — true-scale showroom with all 28 vessels in
+- **`/Game/Generated/FleetReview`** — true-scale showroom with all 39 vessels in
   two faction rows, three lights, and a `PlayerStart`. Re-running
   `review_fleet.py` without `SF_REBUILD_REVIEW=1` preserves existing actor
   placements.
@@ -422,7 +425,7 @@ folder is ignored by Git.
 | `F1`–`F4` / `Z` / `F` | Select or cycle weapon mode (`Pulse`, `Beam`, `Bolt`, `Rockets`) |
 | `1`–`4` | Order nearby wings: attack my target, cover me, form up, fight freely |
 | `Tab` / `T` / `Middle Click` | Lock the best target by line of sight and distance (ships under the cursor first). Repeat within 1.8 s for the next one |
-| `[` / `]` | Cycle all 28 hulls in FlightRange |
+| `[` / `]` | Cycle all 39 hulls in FlightRange |
 | `M` | Open the chooser or return to the previous screen |
 | Up / Down, Page Up / Page Down, wheel, row click | Browse missions while the world is paused |
 | Left / Right, selector click | Change the difficulty in the chooser |

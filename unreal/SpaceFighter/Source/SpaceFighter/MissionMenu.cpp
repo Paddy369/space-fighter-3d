@@ -28,9 +28,7 @@ void AMissionOneDirector::OpenMissionMenu()
         for (const auto& Pair : Counts)
         {
             const FShipSpec* Spec = FShipCatalog::Find(Pair.Key);
-            FString Label = Spec ? Spec->DisplayName : Pair.Key.ToString();
-            Label.RemoveFromStart(TEXT("Katuri "));
-            Label.RemoveFromStart(TEXT("Terran "));
+            const FString Label = FShipCatalog::ClassName(Spec ? Spec->DisplayName : Pair.Key.ToString());
             Parts.Add(FString::Printf(TEXT("%dx %s"), Pair.Value, *Label));
             if (Parts.Num() >= 4) break;
         }

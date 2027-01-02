@@ -38,7 +38,7 @@ const Career::FMedal Career::Medals[] = {
     {TEXT("chain"), TEXT("CHAIN REACTION"), TEXT("Build a chain of eight kills."), 0, 7, [](R, B Now){ return Now.Chain >= 8; }},
     {TEXT("extra"), TEXT("EXTRA MILE"), TEXT("Meet ten bonus goals."), 0, 4, [](R Record, B){ return Record.BonusGoals >= 10; }},
     {TEXT("untouched"), TEXT("UNTOUCHED"), TEXT("Win Mission 5 or later with a full hull."), 1, 4, [](R, B Now){ return Now.bVictory && Now.bFullHull && Now.Mission >= 5; }},
-    {TEXT("giant"), TEXT("GIANT SLAYER"), TEXT("Destroy 25 carriers, battleships or stations yourself."), 1, 6, [](R Record, B){ return CountOf(Record, {TEXT("haven"), TEXT("bastion"), TEXT("outpost"), TEXT("fortress")}) >= 25; }},
+    {TEXT("giant"), TEXT("GIANT SLAYER"), TEXT("Destroy 25 carriers, battleships or stations yourself."), 1, 6, [](R Record, B){ return CountOf(Record, {TEXT("haven"), TEXT("bastion"), TEXT("outpost"), TEXT("fortress"), TEXT("zenith"), TEXT("solstice"), TEXT("helios")}) >= 25; }},
     {TEXT("nobody"), TEXT("NO ONE LEFT"), TEXT("Meet every goal of Mission 13."), 1, 3, [](R, B Now){ return Now.bVictory && Now.Mission == 13 && Now.bAllGoals; }},
     {TEXT("passage"), TEXT("SAFE CONDUCT"), TEXT("Lose none of Captain Voss's ships in Mission 17."), 1, 5, [](R, B Now){ return Now.bVictory && Now.Mission == 17 && Now.bAllGoals; }},
     {TEXT("rook"), TEXT("LAST DANCE"), TEXT("Beat Lieutenant Rook five times."), 1, 7, [](R Record, B){ return Record.AceWins >= 5; }},

@@ -163,7 +163,7 @@ void AAIShip::AttachExhaust()
 	{
 		const float Scale = Behavior == EAIBehavior::StationaryOutpost ? 0.f :
 			FMath::Clamp(ShipLengthCm / (1600.f * HullMesh->GetRelativeScale3D().X), 0.5f, 5.5f);
-		FX->AttachEngines(HullMesh, FShipCatalog::FactionAccent(Faction), Scale);
+		FX->AttachEngines(HullMesh, FShipCatalog::FactionAccent(GetLivery()), Scale);
 	}
 }
 
@@ -284,7 +284,7 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 		else
 		{
 			ASpaceEffectActor::SpawnShieldRipple(GetWorld(), GetActorLocation(),
-			                                     FShipCatalog::FactionAccent(Faction),
+			                                     FShipCatalog::FactionAccent(GetLivery()),
 			                                     RippleScale, this, DamageCauser);
 		}
 	}
@@ -463,7 +463,7 @@ void AAIShip::FireAt(AActor* Target)
 	                                  float& OutSpeed, FName& OutCue)
 	{
 		OutRound = EFlightRound::Plasma;
-		OutColor = FShipCatalog::FactionBolt(Faction);
+		OutColor = FShipCatalog::FactionBolt(GetLivery());
 		OutSpeed = Cfg.CapitalTurretSpeed;
 		OutCue = TEXT("Cannon");
 
@@ -474,6 +474,16 @@ void AAIShip::FireAt(AActor* Target)
 			OutColor = FLinearColor(.72f, .05f, 1.f);
 			OutSpeed = OutRound == EFlightRound::Seeker ? Cfg.TerranSeekerSpeed : Cfg.CapitalTurretSpeed;
 			OutCue = OutRound == EFlightRound::Seeker ? TEXT("Seeker") : TEXT("Cannon");
+		}
+		else if (Spec.Faction == EShipFaction::Aurean)
+		{
+			// One colour for the whole fleet: light craft pulse, strike craft seek, lances fire rockets.
+			const bool bPulse = ShipKey == TEXT("glint") || ShipKey == TEXT("shard");
+			const bool bSeeker = ShipKey == TEXT("halo") || ShipKey == TEXT("eclipse");
+			const bool bRocket = ShipKey == TEXT("scepter") || ShipKey == TEXT("obelisk");
+			OutRound = bPulse ? EFlightRound::Pulse : bSeeker ? EFlightRound::Seeker : bRocket ? EFlightRound::Rocket : EFlightRound::Plasma;
+			OutSpeed = bPulse ? Cfg.TerranPulseSpeed : bSeeker ? Cfg.TerranSeekerSpeed : bRocket ? Cfg.TerranRocketSpeed : Cfg.CapitalTurretSpeed;
+			OutCue = bPulse ? TEXT("Pulse") : bSeeker ? TEXT("Seeker") : bRocket ? TEXT("Rocket") : TEXT("CapitalTurret");
 		}
 		else if (ShipKey == TEXT("dart") || ShipKey == TEXT("kestrel"))
 		{
@@ -790,7 +800,7 @@ void AAIShip::Tick(float DeltaTime)
 		if (RetreatTimer >= 4.2f && bWarpingOut)
 		{
 			ASpaceEffectActor::SpawnWarpFlash(GetWorld(), GetActorLocation(),
-			                                  FShipCatalog::FactionAccent(Faction),
+			                                  FShipCatalog::FactionAccent(GetLivery()),
 			                                  FMath::Clamp(ShipLengthCm / 2000.f, 0.9f, 4.0f));
 			bDestroyed = true;
 			Destroy();

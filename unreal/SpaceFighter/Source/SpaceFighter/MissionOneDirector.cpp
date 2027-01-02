@@ -554,7 +554,7 @@ AAIShip* AMissionOneDirector::SpawnFleetShip(FName Key, EShipFaction Faction, co
 	}
 	else if (CurrentMission > 3 && !Ship->IsStationary() && Phase != EMissionPhase::IntroCutscene)
 	{
-		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Location, FShipCatalog::FactionAccent(Faction));
+		ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Location, FShipCatalog::FactionAccent(Ship->GetLivery()));
 	}
 	if (!bCutscene && Phase == EMissionPhase::IntroCutscene)
 	{
@@ -2045,7 +2045,7 @@ void AMissionOneDirector::UpdateM1Intro(float Dt)
 		if (Time >= 28.5f) Ship->SetActorTickEnabled(false);
 		if (Time >= 31.f + 0.06f * I)
 		{
-			ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Ship->Faction), 2.f);
+			ASpaceEffectActor::SpawnWarpFlash(GetWorld(), Ship->GetActorLocation(), FShipCatalog::FactionAccent(Ship->GetLivery()), 2.f);
 			Ship->Destroy();
 		}
 	}

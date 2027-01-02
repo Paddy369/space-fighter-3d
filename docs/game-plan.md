@@ -1,6 +1,6 @@
 # Game plan
 
-The campaign has 18 missions, 28 ships and two maps (`MissionOne` and `FlightRange`).
+The campaign has 18 missions, 39 ships and two maps (`MissionOne` and `FlightRange`).
 You fly the Katuri Vesper. Controls are in the [README](../README.md) and the
 systems behind them in the [Unreal guide](unreal.md).
 
@@ -35,6 +35,13 @@ advance with Space or Enter. **R** retries and **M** opens mission selection.
 
 Short scenes open M3, M8, M13 and M18: the exiled fleet, an intercepted quarrel between Kane and Voss,
 her doubts after the Apocalypse, and both fleets on the evening before the Crown. Space skips them.
+
+## The Long Night
+
+The endless mode sends Terran waves with a growing budget. Every fourth wave, starting with the
+third, is a raid by the Aurean Dominion: fast gold fighters with strong shields and light hulls,
+then Obelisks, Coronas and Zeniths in later raids. A carrier leads every fifth wave, a Haven or in a
+raid a Solstice. The Dominion does not appear in the campaign yet.
 
 ## Mission grades
 
@@ -79,3 +86,8 @@ Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.in
 - Meteors that collide with ships and shots. The current rocks are scenery.
 - Scripted waypoints for Missions 7–10.
 - A saved high-score table and optional debug commands.
+
+**Aurean Dominion**
+
+- Give the raids their own radio lines and a commander, then a place in the campaign.
+- Play raids past wave 7 and tune the cost table in `EndlessMode.cpp`.

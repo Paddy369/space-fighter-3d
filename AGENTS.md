@@ -2,11 +2,11 @@
 
 ## Project structure
 
-`fleet/catalog.py` registers each ship, faction, role and length. All 28 ships are
+`fleet/catalog.py` registers each ship, faction, role and length. All 39 ships are
 authored in `blender/<ship>_design.py` and built by `blender/terran_hull.py` with the
-`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`.
+`hardsurface.py` kit and the `hull_paint.py` finishes. Katuri designs add `katuri_kit.py`, Aurean designs add `aurean_kit.py`.
 Follow `docs/ship-pipeline.md`: smooth thin skins, engraved hairline seams, low
-fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`,
+fittings, and a `concept` shot checked beside the concept art. `fleet/terran.py`, `fleet/katuri.py`, `fleet/aurean.py`,
 `geometry.py` and `model.py` build only the portable stand-ins for tests. The Unreal
 project and editor importer live in `unreal/`. Keep the mission chooser in
 `MissionMenu.h/.cpp` aligned with `MissionOneDirector.cpp`. Twinboom uses
@@ -14,6 +14,8 @@ the `twinboom` key, paired `Weapon_Arm_L/R` sockets and `FlightCombat.cpp`. Keep
 `FleetCommand.cpp` forms attack wings, picks their targets and carries out the pilot's wing orders (keys 1–4). `FleetTactics.cpp` implements role steering, Twinboom phases, bay launches,
 station thresholds and capital wrecks. Keep carrier defaults in `ShipCatalog.cpp`
 and `SpaceFighterConfig.ini` aligned. Fortress uses four radial launch offsets.
+The Aurean Dominion is a livery, not a third side: `FShipCatalog::SideOf` puts its ships on the hostile side and `AAIShip::GetLivery` picks their colours.
+Every fourth wave of The Long Night is an Aurean raid (`EndlessMode.cpp`).
 Hull CPD 0–3 holds station geometry, 4–7 holds damage, hit, bay/coil and
 warp state, and 8–23 holds the wounds of broken ship parts (`ShipParts.cpp`). Rebuild both hull shaders when editing `HullState.ush`, then use
 `SF_CAPITAL_SHIP=painted` to rebind the shared material on painted meshes.

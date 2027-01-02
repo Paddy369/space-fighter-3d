@@ -54,6 +54,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	EShipFaction Faction = EShipFaction::Terran;
 
+	// Colours of drives, shields and shots. Aurean ships keep theirs on whichever side they fight.
+	EShipFaction GetLivery() const { return Spec.Faction == EShipFaction::Aurean ? EShipFaction::Aurean : Faction; }
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
 	EAIBehavior Behavior = EAIBehavior::Combat;
 
