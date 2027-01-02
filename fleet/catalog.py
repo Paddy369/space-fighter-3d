@@ -2,7 +2,7 @@
 
 from typing import Callable, NamedTuple
 
-from . import katuri, terran
+from . import katuri, syrrith, terran
 from .model import Ship
 
 
@@ -44,6 +44,17 @@ DESIGNS = {
     "citadel": Design("Katuri", "Orbital defender", 140, katuri.citadel),
     "chrysalis": Design("Katuri", "Carrier", 146, katuri.chrysalis),
     "starbase": Design("Katuri", "Orbital starbase", 195, katuri.starbase),
+    # Syrrith Conclave (10 vessels)
+    "thorn": Design("Syrrith", "Scout interceptor", 11, syrrith.thorn),
+    "thistle": Design("Syrrith", "Light fighter", 16, syrrith.thistle),
+    "foxglove": Design("Syrrith", "Torpedo bomber", 21, syrrith.foxglove),
+    "briar": Design("Syrrith", "Heavy lancer", 25, syrrith.briar),
+    "samara": Design("Syrrith", "Transport", 30, syrrith.samara),
+    "willow": Design("Syrrith", "Frigate", 62, syrrith.willow),
+    "yew": Design("Syrrith", "Destroyer", 84, syrrith.yew),
+    "hemlock": Design("Syrrith", "Battleship", 118, syrrith.hemlock),
+    "lotus": Design("Syrrith", "Carrier", 150, syrrith.lotus),
+    "banyan": Design("Syrrith", "Orbital starbase", 190, syrrith.banyan),
 }
 
 
