@@ -28,12 +28,15 @@ def build():
         k.light(HALF, p, n, .10, .05)
     for name, piece in (("Blade", fore), ("Waist", mid), ("Barb", barb)):
         k.stone(piece, name=name, relief={"top": steps(1, .06, .010), "belly": steps(1, .06, .010)}, inlay=deck, grit=.13, rough=.055, reach=.3, sprout=(26, .085))
-    k.gem(Stone.hull([(4.1, 0, .03), (4.1, 0, -.03), (-2.5, .045, .62), (-2.5, .045, -.38), (.9, .045, .55), (.9, .045, -.26), (-2.5, -.045, .62), (-2.5, -.045, -.38), (.9, -.045, .55), (.9, -.045, -.26)]), "oz_glow", "Heart", density=.5)
+    k.gem(Stone.hull([(4.1, 0, .03), (4.1, 0, -.03), (-2.5, .045, .62), (-2.5, .045, -.38), (.9, .045, .55), (.9, .045, -.26), (-2.5, -.045, .62), (-2.5, -.045, -.38), (.9, -.045, .55), (.9, -.045, -.26)]), "oz_glow", "Heart", density=.12)
     k.lens((2.75, 0, .42), .17, .5, aim=(.195, 0, 1), up=(1, 0, 0), sides=4, stretch=2.4)
     k.drive((-3.62, 0, .12), .33, .55, spindle=2.2)
     k.shard((1.95, 2.02, 0), 2.3, .13, inlay=lambda f: f.nested(.03, 1, w=.010))
     k.shard((.55, 2.45, 0), 1.5, .10, inlay=lambda f: f.nested(.03, 1, w=.010))
-    return k.finish()
+    hull = k.finish()
+    for part in hull.parts if hasattr(hull, "parts") else hull:
+        part.style["nest"] = True  # Nearly every facet is a triangle, so charts share atlas boxes in pairs.
+    return hull
 
 
 LIVERY = {}

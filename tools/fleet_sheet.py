@@ -17,7 +17,7 @@ FONTS = ROOT / "unreal/SpaceFighter/Content/Fonts"
 WIDTH, COLUMNS, GAP, MARGIN, LABEL = 3000, 5, 24, 60, 110
 CELL = (WIDTH - 2 * MARGIN - (COLUMNS - 1) * GAP) // COLUMNS
 TALL = round(CELL * .625)
-COLOURS = {"Terran": (120, 200, 255), "Katuri": (255, 140, 90), "Syrrith": (110, 230, 120)}
+COLOURS = {"Terran": (120, 200, 255), "Katuri": (255, 140, 90), "Syrrith": (110, 230, 120), "Ozuun": (180, 130, 255)}
 
 
 def font(pattern, size):

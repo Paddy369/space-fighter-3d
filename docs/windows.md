@@ -15,7 +15,7 @@ materials, textures, audio, and maps are already tracked in Git.
 
 Commit and push your working branch so the remote repository contains:
 - All vessel definitions (`fleet/`) and Blender masters (`art/ships/`)
-- Complete UE 5.9 C++ module (Missions 1–18 including the M11–M12 fleet battles and the scripted M13–M18)
+- Complete UE 5.9 C++ module (Missions 1–21 including the M11–M12 fleet battles and the scripted M13–M21)
 - Tracked Unreal assets (`Content/Maps/`, `Content/Materials/`, `Content/Textures/`, `Content/Audio/`)
 - Both app icons (`Build/Mac/Application.icns` and `Build/Windows/Application.ico`)
 - Cross-platform scripts (`tools/run_unreal.py`, `tools/self_review.py`, `tools/build_windows.ps1`)
@@ -239,7 +239,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_flight.ps1 -Fps 
 The check runs the MissionOne map headlessly. It watches each intro, checks
 the handoff, flies an automated pilot using the ship's weapons and cooldowns,
 and requires enemy fire (except M4 where escorts may die before firing), a successful escort
-and victory across Missions 1–18. After each of Missions 1–3 it restarts, skips
+and victory across Missions 1–21. After each of Missions 1–3 it restarts, skips
 the briefing and destroys the allied fleet to verify defeat. Missions 13–18
 are replayed and lost through their own objectives. Finally two
 coincident bolts must cross an ally and both hit the target. The check also
@@ -247,7 +247,7 @@ validates the first wave's distance, arrival collision state, pulse speed,
 seeker steering, rocket acceleration, interception, weapon modes and powerups.
 It checks paused menu navigation, cancellation and launch.
 Test rosters use unique slot names under `build/flight-user-<FPS>/`. Player slots are named `FleetForMission2` through
-`FleetForMission18` in the game's Saved/SaveGames folder. Logs are written to
+`FleetForMission21` in the game's Saved/SaveGames folder. Logs are written to
 `build/flight-<fps>.log`.
 
 For a visual check, run `python tools/self_review.py --suite core --tag opening`.

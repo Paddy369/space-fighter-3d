@@ -1,6 +1,6 @@
 # Space Fighter 3D
 
-Fly the eighteen-mission campaign or inspect every ship in the offline hangar.
+Fly the 21-mission campaign or inspect every ship in the offline hangar.
 
 Hold **E** to climb or **Q** to dive up to 45 m away from the flight plane.
 Vertical speed eases off on release, then you hold altitude. Set
@@ -23,7 +23,7 @@ with **[ / ]** and press **Left Click** or **Space**.
 
 [![All ships](docs/fleet.jpg)](docs/fleet.jpg)
 
-The fleet has 15 Terran, 13 Katuri and 10 Syrrith vessels, all modelled from concept art with 4K PBR
+The fleet has 15 Terran, 13 Katuri, 10 Syrrith and 10 Ozuun vessels, all modelled from concept art with 4K PBR
 textures. Open the [Blender masters](art/ships/), or read how they are made in the
 [ship pipeline](docs/ship-pipeline.md).
 
@@ -72,6 +72,14 @@ Each ship points along +X. Lengths are design choices in metres.
 | [Briar](art/ships/briar.blend) · heavy lancer | 25 | [Lotus](art/ships/lotus.blend) · carrier | 150 |
 | [Samara](art/ships/samara.blend) · transport | 30 | [Banyan](art/ships/banyan.blend) · orbital starbase | 190 |
 
+| Ozuun Synod (10) | Length | | Length |
+| --- | ---: | --- | ---: |
+| [Flint](art/ships/flint.blend) · scout interceptor | 10 | [Obsidian](art/ships/obsidian.blend) · frigate | 60 |
+| [Beryl](art/ships/beryl.blend) · light fighter | 15 | [Basalt](art/ships/basalt.blend) · destroyer | 90 |
+| [Jasper](art/ships/jasper.blend) · torpedo bomber | 22 | [Onyx](art/ships/onyx.blend) · battleship | 124 |
+| [Garnet](art/ships/garnet.blend) · heavy lancer | 26 | [Geode](art/ships/geode.blend) · carrier | 152 |
+| [Galena](art/ships/galena.blend) · transport | 32 | [Monolith](art/ships/monolith.blend) · orbital starbase | 200 |
+
 ## Change a ship
 
 Each design lives in `blender/<ship>_design.py`. This command bakes it, saves the master
@@ -89,12 +97,16 @@ runtime C++ module (`SpaceFighter`), space materials and planetary textures,
 and 99 [sounds and music stems](ASSETS_CREDITS.md) under `/Game/Audio/`. It opens
 into the [mission chooser](docs/renders/mission-selection.png) in
 `/Game/Maps/MissionOne` with the furthest saved mission highlighted. Its war map shows
-the route from Sirius Prime to the Crown and your grade in every sector. Click a row or a sector to read the
+the route from Sirius Prime to the Crown and beyond and your grade in every sector. Click a row or a sector to read the
 orders, tactical brief and fleet status. Click **Launch** or press **Enter** to start the briefing. Use **M** during play to browse without
 losing the current battle. Green diamonds mark missions with a fleet save.
-The [campaign guide](docs/game-plan.md) lists the eighteen operations.
+The [campaign guide](docs/game-plan.md) lists all 21 operations.
 
-Missions 13–18 add a live objective list with bonus goals, timers and markers
+After the war two alien peoples arrive: the quick green **Syrrith**, with strong shields and thin hulls,
+and the slow violet **Ozuun**, whose hulls shrug off far more than their shields. They fight each other as
+well as you. Missions 19–21 tell that story, and The Long Night sends them from wave six on.
+
+Missions 13–21 add a live objective list with bonus goals, timers and markers
 on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
@@ -102,7 +114,7 @@ reinforcements too, and bring more ships against a large veteran fleet.
 Flight School, below the campaign in the mission list, teaches each control with your own key bindings
 and ends with a small mock fight. Skip a lesson with Enter or leave through the mission list.
 
-Custom Battle lets you choose the sector, both fleets, the kind of enemy ships, one to five waves and
+Custom Battle lets you choose the sector, the enemy faction (or all three at once), both fleets, the kind of enemy ships, one to five waves and
 whether Lieutenant Rook joins. Your last setup is kept.
 
 The Long Night, also below the campaign, is an endless battle. Waves keep
@@ -119,7 +131,7 @@ and hurt every ship around them. Ion storms take the shields of everyone inside.
 Large rocks give cover. They stop shots and beams from both sides and hurt ships that touch them, but
 you can fly over or under them. Medium rocks break under fire, and sometimes leave a pickup when you break them.
 
-**Service Record** in the pause menu keeps your kills, duels and flight time, and shows 15 medals. New
+**Service Record** in the pause menu keeps your kills, duels and flight time, and shows 16 medals. New
 medals appear on the debrief.
 
 After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to
@@ -196,7 +208,7 @@ in a straight line after launch. Destroying hostiles drops shield boosts,
 Double Fire, and Beam/Bolt/Rocket ammunition pickups.
 
 Winning a mission saves the surviving fleet for the next mission across
-Missions 1–18 (`FleetForMission2` through `FleetForMission18`). In The
+Missions 1–21 (`FleetForMission2` through `FleetForMission21`). In The
 Gathering, only ships that reach the gate carry forward. Returning ships
 are repaired and join the new reinforcements. Restarting restores that
 mission's starting fleet. Replaying and winning replaces the next mission's

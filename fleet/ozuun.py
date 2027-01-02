@@ -118,17 +118,3 @@ def galena(s):
         box(s, (-11, 3.4, -2), (5, 8, 2.2))
     box(s, (-15, -4, -3), (16, 4, 3.4))
     s.mount("Dock_Bow", (16.1, 0, 0))
-
-
-def _slab(s):
-    """Simple placeholder until the large hulls get their own stand-ins."""
-    spine(s, -4, 4, .8, (1, 1.6, 3.2))
-    with s.pair():
-        stone(s, "Hull/Half", "Obsidian", [(-5, 1.6, 0, 1.3, 1.2), (5, .6, 0, .2, .2)])
-        stone(s, "Hull/Inlay", "Inlay", [(-4, 1.5, .1, .9, 1.1), (0, 1.1, .1, .5, .7)], detail=True)
-        shard(s, "Flank", 3., 3., 0, 3., .2)
-        box(s, (-5, 0, -1), (5, 3, 1))
-    drive(s, "Main", -5, 0, 0, .8)
-
-
-obsidian = basalt = onyx = geode = monolith = _slab

@@ -943,7 +943,8 @@ def paint(parts, maps, atlas, livery, log=print):
            "Normal": fill(n * .5 + .5, solid), "Emissive": canvas(glow)}
     # Buried faces share one swatch. Keep it dark and unlit in case one shows.
     hx, hy = (int(v) for v in spots["hidden"][:2])
-    for name, value in (("BaseColor", (.03, .031, .034)), ("Emissive", (0, 0, 0)), ("ORM", (.5, .7, .3)), ("Normal", (.5, .5, 1))):
+    buried = ((.060, .024, .074), (.020, .004, .034)) if any(p.mat in STONES for p in parts) else ((.03, .031, .034), (0, 0, 0))
+    for name, value in (("BaseColor", buried[0]), ("Emissive", buried[1]), ("ORM", (.5, .7, .3)), ("Normal", (.5, .5, 1))):
         out[name][max(0, hy - 3):hy + 6, max(0, hx - 3):hx + 6] = value
     for name in ("BaseColor", "Emissive"):
         out[name] = srgb(out[name])

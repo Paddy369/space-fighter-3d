@@ -72,6 +72,16 @@ SF_CLEAN_IMPORT=1 SF_IMPORT_PUBLISHED=1 SF_IMPORT_SHIP=twinboom \
 | Hemlock | 229,318 | 78,670 | 34 px/m |
 | Lotus | 244,548 | 85,988 | 23 px/m |
 | Banyan | 326,912 | 119,864 | 18 px/m |
+| Flint | 10,794 | 2,186 | 457 px/m |
+| Beryl | 21,846 | 3,522 | 230 px/m |
+| Jasper | 77,584 | 5,800 | 124 px/m |
+| Garnet | 27,682 | 2,726 | 124 px/m |
+| Galena | 19,036 | 2,844 | 105 px/m |
+| Obsidian | 32,880 | 14,164 | 74 px/m |
+| Basalt | 57,532 | 22,156 | 37 px/m |
+| Onyx | 59,966 | 11,740 | 27 px/m |
+| Geode | 46,466 | 12,074 | 17 px/m |
+| Monolith | 64,774 | 23,938 | 13 px/m |
 
 QA skips the 500-island limit for these hulls, since each panel owns one clean
 chart. The Fortress has no concept painting; its design follows the Outpost and
@@ -170,6 +180,21 @@ Hulls from 60 m use `LargeKit` in `blender/syrrith_large.py`. `leaf` draws a bla
 for the pitch of its swept veins and `lit` for rows of lights. `keel`, `vertebrae`, `barbs` and `comb` add the midrib,
 spine plates, raised veins and thorn rows. `ribs_between` joins two layers, `reach` runs ribs to a `core_heart` and
 `pads` writes mirrored collision boxes. It splits skins longer than 11 g to keep their atlas use high.
+
+### Ozuun hulls (`blender/ozuun_kit.py`)
+
+Ozuun hulls start from convex stones that are cut and pulled apart. `blender/ozuun_large.py` adds the
+inlay, flakes, crystal growth and hexagons of the capital ships.
+
+| Call | Makes |
+| --- | --- |
+| `Stone.hull/box/octahedron/column`, `.cut/.split/.shatter` | Convex solids and their pieces; a split leaves a gap and tags the new faces `cut` |
+| `k.stone(stone, relief=, inlay=, mats=, sprout=)` | One plate per facet with stepped relief and silver inlay; raw crystal on cut faces, with small prisms from `sprout=(count, length)` |
+| `Facet.nested/chevrons/meander/lozenges/lights` | Inlay patterns that follow the facet |
+| `k.light`, `k.gem` | Glow sheet inside a split; plain faceted solid |
+| `k.shard`, `k.lens`, `k.drive`, `k.debris` | Free splinter with lit tip, violet eye, crystal drive, loose chips |
+
+Hulls made mostly of triangles can set `part.style["nest"] = True` on their parts. `terran_hull.layout` then lays pairs of charts head to tail in the atlas (Flint: 51% to 59% coverage). Other ships keep their layout.
 
 ### Workflow for the next ship
 

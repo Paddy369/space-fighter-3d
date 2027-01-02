@@ -3,6 +3,9 @@
 Port half in metres, +X forward, +Z up. All slabs come from one frustum, so their facets line up across the cuts.
 """
 
+from math import pi
+
+from hardsurface import Frame
 from ozuun_kit import CUT, OzuunKit, Stone, steps, vec
 
 WHOLE = Stone.hull([(x, s * y, z) for s in (1, -1) for x, y, z in ((11, 2.0, -.2), (-9.3, 9.6, -.3), (-10.6, 7.6, -.3), (6.6, 1.6, 2.3), (-8.4, 4.6, 2.5), (5.5, 1.5, -2.), (-8.4, 4.4, -2.1))])
@@ -43,8 +46,10 @@ def build():
         for dx in (1.9, 4.6):
             k.gem(Stone.column((x - dx - .09, y, .62), (x - dx + .09, y, .62), .535, 6), "inlay_silver", "Ring")
     k.lens((9.0, 0, .96), .34, .5, aim=(.55, 0, 1), up=(1, 0, 0), sides=4, stretch=1.9)
-    for y, z, r in ((2.42, .1, .78), (6.01, .0, .66)):
+    for y, z, r in ((2.42, .1, .62), (6.01, .0, .58)):
         k.drive((-10.85, y, z), r, 1.35, spindle=1.1)
+        # Silver clamp around the nozzle, like the rings on the torpedoes.
+        k.ring(Frame(vec(-10.56, y, z), (0, 1, 0), (-1, 0, 0)), k.outline(r * 1.34, 6, pi / 6), k.outline(r * 1.20, 6, pi / 6), .11, .012, "inlay_silver", "Clamp", base=0., far=True)
     k.debris((3, 7.6, .2), (8, 5.2, .5), 5, .12, .3)
     return k.finish()
 

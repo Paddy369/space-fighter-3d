@@ -41,6 +41,16 @@ underneath. Openings and overlaps are part of the silhouette, so keep the voids 
 Hearts, eyes and drives burn spring green. Paint keeps its blue below 1.3 times its red, or the
 hull shader reads it as lit ports.
 
+## Ozuun Synod
+
+Split stones that fly as loose pieces. Every hull is a cut mineral (arrowhead, prism, slab,
+octahedron, cube) sawn into parts that float apart around violet light. Planes are hard and flat,
+with no tubes, windows or round forms. Skins are smoky amethyst, obsidian and pale lilac stone with
+fine silver inlay: nested borders, chevrons, meanders and small lit lozenges. Cut faces show raw
+crystal. Each ship has one faceted violet lens near its bow, and drives are crystal clusters in
+hexagonal or square housings. Violet is the only light. Keep blue below 1.3 times red in every
+paint.
+
 ## Ships
 
 Starbase 69 and the Fortress have no concept painting. They follow the Citadel and the Outpost.
@@ -85,6 +95,16 @@ Starbase 69 and the Fortress have no concept painting. They follow the Citadel a
 | Syrrith Hemlock | Battleship | 118 m | [image](../images/syrrith_renders/hemlock.jpeg) | Three pairs of scythes stepping forward along twin ivory rails, three hearts in a row between them |
 | Syrrith Lotus | Carrier | 150 m | [image](../images/syrrith_renders/lotus.jpeg) | Open flower, two petal rings around one big void and heart, lit launch slots between the outer petals |
 | Syrrith Banyan | Orbital starbase | 190 m | [image](../images/syrrith_renders/banyan.jpeg) | Crown of eight flared trunks around one great heart, split arms with open docking voids, hanging roots |
+| Ozuun Flint | Scout interceptor | 10 m | [image](../images/ozuun_renders/flint.jpeg) | Thin arrowhead split lengthwise, two slanted cuts, free black shards |
+| Ozuun Beryl | Light fighter | 15 m | [image](../images/ozuun_renders/beryl.jpeg) | Pale hexagonal prism cut twice, two detached amethyst wedges |
+| Ozuun Jasper | Torpedo bomber | 22 m | [image](../images/ozuun_renders/jasper.jpeg) | Broad trapezoid sawn into five slabs, pale torpedo prisms in the crystal cuts |
+| Ozuun Garnet | Heavy lancer | 26 m | [image](../images/ozuun_renders/garnet.jpeg) | Black octahedron in eight pieces between two long beam obelisks |
+| Ozuun Galena | Transport | 32 m | [image](../images/ozuun_renders/galena.jpeg) | Stepped cross of cubes, bow cube turned to a point, light in the gaps |
+| Ozuun Obsidian | Frigate | 60 m | [image](../images/ozuun_renders/obsidian.jpeg) | Black spear point, four knapped flakes per side on a lit spine, rows of loose teeth |
+| Ozuun Basalt | Destroyer | 90 m | [image](../images/ozuun_renders/basalt.jpeg) | Bundle of stepped hexagonal columns, three pale prongs round a beam at the bow |
+| Ozuun Onyx | Battleship | 124 m | [image](../images/ozuun_renders/onyx.jpeg) | Near-black diamond split by a violet cross, four floating corner wedges, stepped crown |
+| Ozuun Geode | Carrier | 152 m | [image](../images/ozuun_renders/geode.jpeg) | Dark faceted shell cracked open at the bow, bright crystal cavern with hexagonal pads |
+| Ozuun Monolith | Orbital starbase | 200 m | [image](../images/ozuun_renders/monolith.jpeg) | Split obelisk on an eight-pointed terraced star, one broken ring of twelve slabs with docking cuts |
 
 ## Review a design
 
