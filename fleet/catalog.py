@@ -2,7 +2,7 @@
 
 from typing import Callable, NamedTuple
 
-from . import katuri, syrrith, terran
+from . import katuri, ozuun, syrrith, terran
 from .model import Ship
 
 
@@ -55,6 +55,17 @@ DESIGNS = {
     "hemlock": Design("Syrrith", "Battleship", 118, syrrith.hemlock),
     "lotus": Design("Syrrith", "Carrier", 150, syrrith.lotus),
     "banyan": Design("Syrrith", "Orbital starbase", 190, syrrith.banyan),
+    # Ozuun Synod (10 vessels)
+    "flint": Design("Ozuun", "Scout interceptor", 10, ozuun.flint),
+    "beryl": Design("Ozuun", "Light fighter", 15, ozuun.beryl),
+    "jasper": Design("Ozuun", "Torpedo bomber", 22, ozuun.jasper),
+    "garnet": Design("Ozuun", "Heavy lancer", 26, ozuun.garnet),
+    "galena": Design("Ozuun", "Transport", 32, ozuun.galena),
+    "obsidian": Design("Ozuun", "Frigate", 60, ozuun.obsidian),
+    "basalt": Design("Ozuun", "Destroyer", 90, ozuun.basalt),
+    "onyx": Design("Ozuun", "Battleship", 124, ozuun.onyx),
+    "geode": Design("Ozuun", "Carrier", 152, ozuun.geode),
+    "monolith": Design("Ozuun", "Orbital starbase", 200, ozuun.monolith),
 }
 
 

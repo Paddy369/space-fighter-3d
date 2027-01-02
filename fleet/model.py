@@ -47,6 +47,12 @@ FINISHES = {
     "Ivory": Finish("C6BC9C", .05, .38),
     "Rib": Finish("4B443A", .70, .38),
     "Spring": Finish("7CFF6C", .05, .25, 1.),
+    # Ozuun
+    "Amethyst": Finish("6E4A78", .05, .22),
+    "Obsidian": Finish("2A2230", .05, .12),
+    "Quartz": Finish("A878B4", .0, .15),
+    "Inlay": Finish("D4CED8", 1., .24),
+    "Violet": Finish("C66CFF", .0, .3, 1.),
 }
 
 
