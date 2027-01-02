@@ -12,6 +12,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "MissionMenu.h"
 #include "FleetCheckpoint.h"
+#include "PilotHulls.h"
 #include "PilotRefits.h"
 #include "Gamepad.h"
 #include "Camera/CameraComponent.h"
@@ -133,6 +134,12 @@ void AMissionOneDirector::CheckFlight(float Dt)
         for (int32 I = 0; I < Veterans; ++I) Roster.Add(Mix[I % UE_ARRAY_COUNT(Mix)]);
         ExpectedVeterans = Roster.Num();
         ReviewTimeSum = 0.f;
+        FString Hull; // -FlightHull=mite flies another ship.
+        if (FParse::Value(FCommandLine::Get(), TEXT("FlightHull="), Hull))
+        {
+            for (int32 I = 1; I <= MissionMenu::Count; ++I) LoadRecord()->Grades.Add(I, TEXT("A"));
+            LoadRecord()->Hull = *Hull;
+        }
         StartMission(OnlyMission);
         return;
     }
@@ -782,6 +789,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
             CurrentMission, ReviewTimeSum, Player->CurrentHull, LowestHull, GetAliveAlliesCount(), EscapedAllies, Kills);
         if (CurrentMission < MissionMenu::Count)
         {
+            if (GetGrade(CurrentMission) != MissionGrade && !OnlyMission) return Fail(TEXT("grade not recorded"));
             if (RefitOffer.Num() != PilotRefits::Choices) return Fail(TEXT("victory offered no refits"));
             ChooseRefit(CurrentMission % PilotRefits::Choices);
             if (Refits.FindChecked(CurrentMission + 1).Num() != GetRefits().Num() + 1) return Fail(TEXT("a second choice added a second refit"));
@@ -892,6 +900,20 @@ void AMissionOneDirector::CheckFlight(float Dt)
         Player->ApplyConfig();
         if (!FMath::IsNearlyEqual(Player->MaxHull, FSpaceGameConfig::Get().PlayerMaxHull * 1.3f)) return Fail(TEXT("refits do not stack"));
         Player->Refits.Reset(); // The fixtures expect the plain ship.
+        {
+            TMap<int32, FString>& Grades = LoadRecord()->Grades;
+            Grades.Reset();
+            CyclePilotHull();
+            if (GetPilotHull() != 0) return Fail(TEXT("a locked ship was available"));
+            for (int32 I = 1; I <= 3; ++I) Grades.Add(I, TEXT("A"));
+            CyclePilotHull();
+            if (PilotHulls::All[GetPilotHull()].Key != FString(TEXT("mite"))) return Fail(TEXT("three good grades did not unlock the Mite"));
+            CampaignRecord = nullptr;
+            LoadRecord();
+            if (GetPilotHull() != 1) return Fail(TEXT("the chosen ship was not saved"));
+            LoadRecord()->Hull = TEXT("vesper");
+            Player->PilotHull = 0;
+        }
 
         // Place player cleanly at a safe fixture position and spawn two RS2 powerups right on top to verify pickup collection.
         Player->ResetFlightState(FTransform(FRotator::ZeroRotator, FVector(-20000, 0, 0)));

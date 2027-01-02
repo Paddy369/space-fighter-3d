@@ -175,6 +175,10 @@ public:
 	const TArray<int32>& GetRefitOffer() const { return RefitOffer; }
 	int32 GetRefitChoice() const { return RefitChoice; }
 	const class UEndlessRecord* GetEndlessRecord();
+	FString GetGrade(int32 Mission) const; // Empty until the mission is won.
+	int32 CountTopGrades() const;
+	int32 GetPilotHull() const; // See PilotHulls.h.
+	void CyclePilotHull();
 	const class UEndlessRecord* PeekEndlessRecord() const { return EndlessRecord; }
 	int32 GetEndlessPlace() const { return EndlessPlace; }
 	const TArray<FWarpBeacon>& GetBeacons() const { return Beacons; }
@@ -265,6 +269,11 @@ private:
 
 	void SaveFleet();
 	void SetupEndless();
+	class UCampaignRecord* LoadRecord();
+	void SaveRecord();
+	void RecordGrade();
+	UPROPERTY()
+	TObjectPtr<class UCampaignRecord> CampaignRecord;
 	void StartEndlessWave();
 	void UpdateEndless(float Dt);
 	void EndEndless();

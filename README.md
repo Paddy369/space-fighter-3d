@@ -94,6 +94,9 @@ reinforcements too, and bring more ships against a large veteran fleet.
 The Long Night, below the campaign in the mission list, is an endless battle. Waves keep
 growing until your ship is destroyed, and your five best runs are kept.
 
+The mission list keeps your best grade for each mission. Three missions with an A or S unlock
+the fast, fragile **Mite**, six unlock the slow, heavy **Talon**. Press `H` there to change ship.
+
 After each victory, press `1`, `2` or `3` to pick a refit for your ship. Each stacks up to
 three times. Replaying a mission restores the refits you first took into it.
 

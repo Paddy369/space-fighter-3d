@@ -8,7 +8,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Feature | Why | Time |
 | --- | --- | ---: |
-| G5. Ship and loadout choice | You always fly the Vesper. Offer a fast and a heavy hull, unlocked by grades. | 2 h |
 | G9. Hazard sectors | Solid asteroids as cover, mines, ion storms that disable shields. | 2 h |
 | G11. Weapon heat | Cannon fire builds heat, and a well-timed vent refunds it. Adds rhythm to holding the trigger. | 40 min |
 
@@ -40,6 +39,7 @@ the unit tests, the 30 and 60 Hz `flight` checks, every review suite and the Win
 
 - Shots are crisp and clean, and each weapon keeps its own look.
 - Only a dying vessel moves in slow motion, never the whole battle.
+- The best grade of each mission is saved. Good grades unlock the fast Mite and the heavy Talon.
 - A gamepad flies the whole game, with aim assist and rumble. Still to be tried on a real controller.
 - The Long Night is an endless wave mode with refits, reinforcements and a table of the five best runs.
 - Each victory offers one of three stacking refits for the pilot's ship, saved with the fleet.

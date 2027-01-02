@@ -15,6 +15,7 @@ void AMissionOneDirector::OpenMissionMenu()
     UGameplayStatics::SetGamePaused(this, true);
     MissionSelection = CurrentMission;
     GetEndlessRecord();
+    LoadRecord();
     SavedMissions.Reset();
     SavedRosterLabels.Reset();
     auto FormatRoster = [](const TArray<FName>& Hulls) -> FString
@@ -112,6 +113,11 @@ void AMissionOneDirector::UpdateMissionMenu(APlayerController& PC)
         const bool bLowerHalf = MenuCursor.X < Difficulty.GetCenter().X;
         if (Pressed(EKeys::Left) || (bOnDifficulty && bLowerHalf)) Menu->CycleDifficulty(-1);
         if (Pressed(EKeys::Right) || (bOnDifficulty && !bLowerHalf)) Menu->CycleDifficulty(1);
+    }
+    if (Pressed(EKeys::H) || PC.WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || (Click && Hull.IsInside(MenuCursor)))
+    {
+        CyclePilotHull();
+        return;
     }
     if (bOpeningMenu)
     {

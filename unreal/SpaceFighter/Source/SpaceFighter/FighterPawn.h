@@ -54,6 +54,8 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ship")
 	FString Callsign = TEXT("KFS Vengeance");
+	int32 PilotHull = INDEX_NONE; // Index into PilotHulls::All, or none outside missions.
+	float GunScale() const;
 	TArray<FName> Refits; // Applied in ApplyConfig, see PilotRefits.h.
 	float RefitScale(const TCHAR* Key) const;
 

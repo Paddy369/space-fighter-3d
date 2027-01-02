@@ -13,6 +13,7 @@
 #include "GameConfig.h"
 #include "MissionMenu.h"
 #include "Gamepad.h"
+#include "PilotHulls.h"
 #include "FleetCheckpoint.h"
 #include "TargetShip.h"
 
@@ -111,6 +112,8 @@ namespace FlightDisplay
             D.Title(Missions[I-1].Name,X-518,CY,19,Active ? Ice : Hue,EAlign::Left,271);
             D.Label(Missions[I-1].Task,X-111,CY,14,Hue,EAlign::Right,131);
             if (M.HasMissionSave(I)) D.Diamond({X-541,CY},4,Mint);
+            const FString Grade = M.GetGrade(I);
+            if (!Grade.IsEmpty()) D.Title(Grade,X-94,CY,15,Grade == TEXT("S") ? Amber : Grade == TEXT("A") ? Mint : Muted,EAlign::Center);
         }
 
         // Plot each operation along the campaign route. The selected node
@@ -159,10 +162,31 @@ namespace FlightDisplay
             D.Label(TEXT("TACTICAL BRIEF"),L,Y+70,17,Amber);
             Paragraph(Brief.Intel,Y+105);
         }
+        {
+            using namespace PilotHulls;
+            const FBox2D& Box = MissionMenu::Hull;
+            const bool Over = Box.IsInside(Mouse);
+            const FHull& Ship = All[M.GetPilotHull()];
+            const float Left = X+Box.Min.X, Top = Y+Box.Min.Y;
+            D.Box(Left,Top,Box.GetSize().X,Box.GetSize().Y,Alpha(Cyan,Over ? .24f : .10f));
+            D.Box(Left,Top,4,Box.GetSize().Y,Cyan);
+            D.Title(Ship.Name,Left+20,Top+24,20,Ice);
+            D.Label(Gamepad::IsActive() ? TEXT("Y   SHIP") : TEXT("H   SHIP"),Left+Box.GetSize().X-14,Top+24,15,Cyan,EAlign::Right);
+            FString Note = Ship.Summary;
+            // Show what the next ship takes, until all are unlocked.
+            const int32 Earned = M.CountTopGrades();
+            for (const FHull& Each : All)
+                if (Each.Unlock > Earned)
+                {
+                    Note = FString::Printf(TEXT("%s: win %d missions with A or S (%d)"),Each.Name,Each.Unlock,Earned);
+                    break;
+                }
+            D.Label(Note,Left+20,Top+49,14,Muted,EAlign::Left,Box.GetSize().X-32);
+        }
         const bool Hot = Launch.IsInside(Mouse);
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,Launch.GetSize().X,Launch.GetSize().Y,Alpha(Cyan,Hot ? .32f : .16f));
         D.Box(X+Launch.Min.X,Y+Launch.Min.Y,4,Launch.GetSize().Y,Cyan);
-        D.Title(Gamepad::IsActive() ? TEXT("A    /    LAUNCH MISSION") : TEXT("ENTER    /    LAUNCH MISSION"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
+        D.Title(Gamepad::IsActive() ? TEXT("A   /   LAUNCH") : TEXT("ENTER   /   LAUNCH"),X+Launch.GetCenter().X,Y+Launch.GetCenter().Y,
                 22,Hot ? Ice : Cyan,EAlign::Center);
         D.Label(Gamepad::IsActive() ? TEXT("D-PAD   Browse / Difficulty") : TEXT("UP / DOWN   Browse        LEFT / RIGHT   Difficulty"),X-600,Y+335,17,Muted);
         D.Diamond({X-160,Y+335},4,Mint);

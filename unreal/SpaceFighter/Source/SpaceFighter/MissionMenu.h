@@ -81,7 +81,8 @@ namespace MissionMenu
         const float Top = -234.f + (Number-1)*RowHeight;
         return FBox2D({-600,Top},{-80,Top+RowHeight-3});
     }
-    inline const FBox2D Launch({75,218},{544,286});
+    inline const FBox2D Hull({-16,218},{252,286});
+    inline const FBox2D Launch({268,218},{594,286});
     inline const FBox2D Difficulty({-60,-335},{235,-279}); // The left half steps down, the right half up.
     inline const FBox2D Back({415,-335},{600,-279});
     inline const FBox2D OpenOptions({255,-335},{420,-279});

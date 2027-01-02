@@ -30,6 +30,20 @@ public:
     TArray<FEndlessRun> Runs;
 };
 
+// Best grade of each campaign mission and the ship the pilot flies.
+UCLASS()
+class UCampaignRecord : public USaveGame
+{
+    GENERATED_BODY()
+
+public:
+    UPROPERTY()
+    TMap<int32, FString> Grades;
+
+    UPROPERTY()
+    FName Hull = TEXT("vesper");
+};
+
 // A snapshot of the ships carried into a mission, before its new reinforcements.
 UCLASS()
 class UFleetCheckpoint : public USaveGame

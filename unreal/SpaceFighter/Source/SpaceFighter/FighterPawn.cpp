@@ -1,4 +1,5 @@
 #include "FighterPawn.h"
+#include "PilotHulls.h"
 #include "PilotRefits.h"
 #include "Gamepad.h"
 #include "Comms.h"
@@ -279,6 +280,13 @@ bool AFighterPawn::ReadPadAim(const APlayerController& PC, float Dt)
 	return true;
 }
 
+float AFighterPawn::GunScale() const
+{
+	const float Refit = RefitScale(TEXT("damage"));
+	// The [Player] damage is per gun on the two-gun Vesper.
+	return PilotHull == INDEX_NONE ? Refit : Refit * PilotHulls::All[PilotHull].Damage * 2.f / FMath::Max(1, WeaponSockets.Num());
+}
+
 float AFighterPawn::RefitScale(const TCHAR* Key) const
 {
 	return PilotRefits::Scale(Refits, Key);
@@ -299,6 +307,18 @@ void AFighterPawn::ApplyConfig()
 	FireCooldown = Cfg.PlayerFireCooldown / RefitScale(TEXT("rate"));
 	SalvoCooldown = Cfg.PlayerSalvoCooldown / RefitScale(TEXT("salvo"));
 	ProjectileSpeed = Cfg.PlayerProjectileSpeed;
+	if (PilotHull != INDEX_NONE)
+	{
+		const PilotHulls::FHull& Hull = PilotHulls::All[PilotHull];
+		MaxSpeed *= Hull.Speed;
+		ThrustAcceleration *= Hull.Speed;
+		StrafeAcceleration *= Hull.Speed;
+		YawRateDeg *= Hull.Turn;
+		MaxHull *= Hull.Hull;
+		MaxShield *= Hull.Shield;
+		FireCooldown /= Hull.Rate;
+		SalvoCooldown /= Hull.SalvoRate;
+	}
 }
 
 void AFighterPawn::ResetFlightState(const FTransform& ResetTransform)
@@ -923,7 +943,7 @@ void AFighterPawn::FirePrimary()
 		WeaponCue = TEXT("Rocket");
 		RocketAmmo = FMath::Max(0, RocketAmmo - 1);
 	}
-	ShotDamage *= RefitScale(TEXT("damage"));
+	ShotDamage *= GunScale();
 
 	FVector ConvPoint;
 	const FVector AimDir = GetAimDirection(&ConvPoint);
@@ -1018,7 +1038,7 @@ void AFighterPawn::FireSalvo()
 			AFighterProjectile::StaticClass(), Origin + Dir * 220.f, Dir.Rotation(), Params))
 		{
 			Bolt->InitProjectile(this, Dir * (ProjectileSpeed * 1.15f),
-			                     SalvoColor, CurrentFaction, FSpaceGameConfig::Get().PlayerSalvoDamage, 1.95f, EShotStyle::Salvo);
+			                     SalvoColor, CurrentFaction, FSpaceGameConfig::Get().PlayerSalvoDamage * GunScale(), 1.95f, EShotStyle::Salvo);
 		}
 	};
 

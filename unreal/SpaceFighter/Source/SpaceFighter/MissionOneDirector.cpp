@@ -3,6 +3,7 @@
 #include "GameMenu.h"
 #include "Gamepad.h"
 #include "MissionMenu.h"
+#include "PilotHulls.h"
 #include "PilotRefits.h"
 #include "FlightCombat.h"
 
@@ -725,7 +726,9 @@ void AMissionOneDirector::StartMission(int32 MissionNumber)
 			SavedRocketAmmo = Player->RocketAmmo;
 			bHasAmmoSnapshot = true;
 		}
-		Player->ApplyShipByKey(FName(TEXT("vesper")));
+		LoadRecord();
+		Player->PilotHull = GetPilotHull();
+		Player->ApplyShipByKey(PilotHulls::All[Player->PilotHull].Key);
 		Player->Callsign = TEXT("KFS Vengeance");
 		Player->Refits = GetRefits();
 		Player->ResetFlightState(FTransform(FRotator::ZeroRotator, BaseLocation + FVector(7500.f, 0.f, 0.f)));
@@ -2847,6 +2850,7 @@ void AMissionOneDirector::EnterEndPhase(EMissionPhase EndPhase, const FString& T
     const float Grade = .45f*Survival+.35f*Objective+.20f*Pace;
     MissionGrade = EndPhase == EMissionPhase::Defeat ? TEXT("C") : Grade >= .86f ? TEXT("S") :
         Grade >= .72f ? TEXT("A") : Grade >= .55f ? TEXT("B") : TEXT("C");
+    if (EndPhase == EMissionPhase::Victory) RecordGrade();
     ObjectiveText = EndPhase == EMissionPhase::Victory ? TEXT("Mission Complete") : TEXT("Mission Failed");
 	if (AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{

@@ -450,7 +450,11 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         EnterEndPhase(EMissionPhase::Defeat,TEXT("OBJECTIVES FAILED"),TEXT("All allied ships were lost."));
     }
-    if (Frame == 92) OpenMissionMenu();
+    if (Frame == 92)
+    {
+        LoadRecord()->Grades = {{1, TEXT("S")}, {2, TEXT("A")}, {3, TEXT("B")}, {4, TEXT("C")}};
+        OpenMissionMenu();
+    }
     if (Frame >= 41 && Frame < 92) UpdateEndOrbit(Dt);
     auto Fly = [World](FKey Key, bool Down)
     {
@@ -486,6 +490,8 @@ void AMissionOneDirector::UpdateInstrumentReview(float Dt)
     {
         if (auto* Menu = USpaceMenuSubsystem::Get(World)) Menu->ClosePauseMenu();
         EndlessRecord = NewObject<UEndlessRecord>(this);
+        for (int32 I = 1; I <= 9; ++I) LoadRecord()->Grades.Add(I, I % 3 ? TEXT("A") : TEXT("S"));
+        LoadRecord()->Hull = TEXT("talon");
         for (const int32 Wave : {14, 11, 8})
         {
             FEndlessRun& Run = EndlessRecord->Runs.AddDefaulted_GetRef();
