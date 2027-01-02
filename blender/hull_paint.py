@@ -109,6 +109,37 @@ GLYPHS = {
     "6": "4606 0600 0040 4043 4303", "7": "0646 4620", "8": "0006 0646 4640 4000 0343", "9": "4303 0306 0646 4640 4000", "-": "0333", "/": "0046",
 }
 
+# Ozuun stones: polished minerals painted in solid noise, so veins run on through neighbouring facets.
+# Blue stays at most 1.22 times red in every tone, because the hull shader reads bluer paint as lit ports.
+FINISHES.update({
+    "stone_amethyst": Finish((.130, .050, .150), .05, .20, vary=.10),
+    "stone_smoke": Finish((.084, .048, .101), .06, .18, vary=.12),
+    "stone_lilac": Finish((.330, .225, .385), .02, .20, vary=.08),
+    "stone_agate": Finish((.185, .090, .212), .03, .20, vary=.06),
+    "stone_obsidian": Finish((.020, .014, .023), .05, .10, vary=.15),
+    "stone_galena": Finish((.235, .190, .272), .80, .27, vary=.16),
+    "stone_basalt": Finish((.062, .048, .070), .05, .46, vary=.14),
+    "stone_royal": Finish((.110, .030, .132), .05, .19, vary=.10),
+    "stone_onyx": Finish((.046, .030, .054), .05, .13, vary=.10),
+    "crystal_violet": Finish((.300, .105, .360), .0, .13, vary=.04),
+    "crystal_orchid": Finish((.470, .190, .540), .0, .13, vary=.04),
+    "crystal_smoke": Finish((.170, .095, .200), .0, .14, vary=.04),
+    "inlay_silver": Finish((.70, .67, .73), .45, .27, vary=.03),
+    "inlay_gold": Finish((.74, .62, .52), .45, .27, vary=.03),
+    "oz_glow": Finish((.58, .13, 1.), 0., .4, 3., wear=0., vary=0.),
+    "oz_drive": Finish((.72, .34, 1.), 0., .3, 3., wear=0., vary=0.),
+    "oz_lens": Finish((.120, .028, .140), 0., .05, wear=0., vary=0.),
+})
+# Dark tone, pale tone, vein strength, band strength and the colour of worn ridges.
+STONES = {"stone_amethyst": ((.060, .020, .070), (.230, .110, .265), .55, .0, (.50, .34, .56)), "stone_smoke": ((.032, .017, .038), (.160, .108, .188), .50, .0, (.46, .38, .52)),
+          "stone_lilac": ((.215, .125, .255), (.500, .400, .560), .30, .15, (.72, .64, .78)), "stone_agate": ((.052, .018, .060), (.460, .330, .515), .15, 1., (.60, .48, .66)),
+          "stone_obsidian": ((.009, .006, .010), (.048, .032, .056), .22, .12, (.36, .28, .41)), "stone_galena": ((.120, .092, .140), (.380, .330, .425), .0, .25, (.70, .66, .74)),
+          "stone_basalt": ((.028, .021, .032), (.110, .088, .124), .12, .0, (.34, .28, .38)), "stone_royal": ((.045, .010, .053), (.215, .080, .250), .60, .0, (.52, .32, .58)),
+          "stone_onyx": ((.014, .009, .016), (.300, .225, .335), .10, .55, (.50, .42, .56)), "crystal_violet": ((.120, .032, .143), (.520, .270, .600), .0, .0, (.66, .44, .74)),
+          "crystal_orchid": ((.230, .070, .270), (.680, .420, .760), .0, .0, (.78, .58, .84)), "crystal_smoke": ((.055, .026, .064), (.330, .225, .380), .0, .0, (.52, .40, .58)),
+          "oz_lens": ((.050, .010, .058), (.300, .110, .350), .0, .0, (.55, .35, .62))}
+VIOLET = np.array((.58, .13, 1.), dtype=np.float32)
+
 
 def atlas_group(mat):
     """Rank finishes for packing: bright paint, then dark machinery. Lights stay apart."""
@@ -179,6 +210,11 @@ def edge_distance(u, v, outline):
         along = np.where(near, (u - ax) * dx + (v - ay) * dy, along)
         length = np.where(near, size, length)
     return best, along, length
+
+
+def ccw_(outline):
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
+    return list(outline) if area > 0 else list(outline)[::-1]
 
 
 def lettering(x, y, text, height):
@@ -432,6 +468,33 @@ def paint(parts, maps, atlas, livery, log=print):
                 dot = np.maximum(abs(np.mod(du, .042) - .021) - .011, abs(np.mod(dv, .034) - .017) - .005)
                 lit = (1 - step(-aa * .5, aa, dot)) * shelf * (noise(cell, 31) > .74)
                 glow[s] = np.maximum(glow[s], lit[:, None] * np.array((.34, .14, .02), dtype=np.float32))
+            elif kind == "inlay":
+                # Metal let into the stone between two hairline edges.
+                paths, w, tone_ = rest
+                w = max(w, 2.2 * px / part.density)
+                dist, _ = segments_distance(A, B, [(p, q) for path in paths for p, q in zip(path, path[1:])], .15 * g + w)
+                k_, metal_ = (1 - step(w * .5 - aa * .6, w * .5 + aa * .6, dist)) * face, FINISHES["inlay_" + tone_]
+                lip = (1 - step(aa * .5, aa * 1.6, abs(dist - w * .5 - aa))) * face
+                rgb[s] *= (1 - lip * .55)[:, None]
+                ink(k_, np.array(metal_.rgb) * (.82 + .30 * cloud[s])[:, None])
+                metal[s] += (metal_.metal - metal[s]) * k_
+                rough[s] += (metal_.rough + .12 * fine[s] - .06 - rough[s]) * k_
+                height[s] -= lip * .0025 * g - k_ * .0012 * g
+            elif kind == "gem":
+                # Small lit diamond in a metal setting.
+                r, = rest
+                r = max(r, 2.5 * px / part.density)
+                q = abs(du) + abs(dv)
+                ink((1 - step(r * 1.45, r * 1.45 + aa, q)) * face, FINISHES["inlay_silver"].rgb)
+                lit = (1 - step(r - aa * .5, r + aa * .5, q)) * face
+                ink(lit, (.16, .05, .18))
+                glow[s] = np.maximum(glow[s], lit[:, None] * VIOLET)
+            elif kind == "honed":
+                # Duller field inside an inset outline.
+                outline, tone_, dull = rest
+                inside = solid_(-edge_distance(A, B, list(outline))[0])
+                rgb[s] *= (1 + inside * tone_)[:, None]
+                rough[s] += inside * dull
             elif kind == "hud":
                 w, h = rest
                 q = box_distance(A, B, x, place(t), w, h)
@@ -440,6 +503,8 @@ def paint(parts, maps, atlas, livery, log=print):
                 glyph = (q < -.03) & (noise(cell, 23) > .60) & (abs(np.mod(dv, .035) - .0175) < .006)
                 ink((q < 0).astype(np.float32), (.012, .060, .064), .6)
                 glow[s] = np.maximum(glow[s], (np.maximum(frame_ * .8, glyph * .9))[:, None] * np.array((.03, .34, .33), dtype=np.float32))
+        if part.mat in STONES:  # Ridges stay thin and crisp.
+            edge[s] = np.where(face, 1 - step(.0, max(.005 * g, 1.2 * aa), rim - part.chamfer), .55)
         if part.mat == "glass":
             return
         lines = [((p[0], place(p[1])), (q[0], place(q[1]))) for path in style.get("seams", ()) for p, q in zip(path, path[1:])]
@@ -472,6 +537,49 @@ def paint(parts, maps, atlas, livery, log=print):
         ink(rub_ * (1 - line), BARE * .85, .55 if hull else .3)
         rough[s] += line * .15
 
+    def mineral(i, s, part, rng):
+        """Solid stone: clouds, veins and agate bands continue from facet to facet. Cut crystal catches the gap light."""
+        dark_, pale, veins, bands, _ = (np.asarray(c, dtype=np.float32) for c in STONES[part.mat])
+        g = max(1., px / part.density / .0046)
+        p = P[s] / np.float32(g ** .8)
+        warp, drift = fbm(p, .75, 701, 4), fbm(p + 31, 1.3, 733, 4)
+        k = lambda m: m.astype(np.float32)[:, None]
+        rgb[s] += (dark_ - rgb[s]) * k((1 - step(.30, .50, warp)) * .75)
+        rgb[s] += (pale - rgb[s]) * k(step(.52, .78, warp) * .50 + step(.66, .74, drift) * .12)
+        if bands:
+            # Agate: uneven parallel layers, bent a little by the slow noise.
+            d = p @ np.array((.28, .22, .93), dtype=np.float32) * 2.6 + (warp - .5) * 3.2
+            line_ = np.stack((d * 2.2, np.full_like(d, 3.), np.full_like(d, 9.)), 1)
+            n1, n2 = noise(line_, 751), noise(line_ * np.array((4.3, 1, 1), dtype=np.float32), 757)
+            layer = n1 * .65 + n2 * .35
+            rgb[s] += (pale - rgb[s]) * k(step(.58, .66, layer) * bands * .72)
+            rgb[s] += (dark_ - rgb[s]) * k((1 - step(.34, .42, layer)) * bands * .80)
+        if veins:
+            ridge = 1 - abs(2 * fbm(p + 77, .62, 769, 5) - 1)
+            thread = 1 - abs(2 * fbm(p + 11, 1.9, 787, 4) - 1)
+            net = np.maximum(step(.955, .99, ridge), step(.968, .992, thread) * .55) * step(.34, .60, drift)
+            rgb[s] += (pale * 1.35 - rgb[s]) * k(net * veins)
+            rgb[s] *= 1 - k(step(.90, .955, ridge) * (1 - net) * veins * .25)
+        if part.mat == "stone_galena":  # Cleavage flashes: tiny squares of slightly different metal.
+            n = abs(N[s]).argmax(1)
+            q = np.stack([np.where(n == a_, 0, P[s, a_]) for a_ in range(3)], 1) / np.float32(.11 * g)
+            fleck = noise(np.floor(q) + np.floor(q / 3.7) * 13, 797)
+            rgb[s] *= 1 + (k(fleck) - .5) * .30
+            rough[s] += (fleck - .5) * .16
+        rough[s] += (drift - .5) * .14
+        if part.kind in ("druse", "gem"):  # Each broken face takes its own tone.
+            q = np.floor(N[s] * 9.5 + 40)
+            tone_ = noise(q, 811) * .6 + noise(q[:, ::-1] + 5, 823) * .4
+            rgb[s] += (pale - rgb[s]) * k(step(.55, .85, tone_) * .75)
+            rgb[s] += (dark_ - rgb[s]) * k((1 - step(.15, .45, tone_)) * .65)
+        if part.kind == "druse":
+            rel = P[s] - part.frame.o.astype(np.float32)
+            rim, _, _ = edge_distance(rel @ part.frame.u.astype(np.float32), rel @ part.frame.v.astype(np.float32), ccw_(part.outline))
+            depth = step(0, 1, np.clip(rim, 0, None) / part.style["reach"])
+            glow[s] = (VIOLET * k((.02 + .42 * depth ** 1.5) * (.45 + tone_ * .9))).astype(np.float32)
+        elif part.mat == "oz_lens":
+            glow[s] = VIOLET * k(.05 + .55 * step(.50, .80, tone_) + .12 * cloud[s])
+
     def one(i):
         a, b = starts[i], starts[i + 1]
         if a == b:
@@ -488,7 +596,9 @@ def paint(parts, maps, atlas, livery, log=print):
         painted[s] = 1. if hull or part.mat in ("gun", "dark") else 0.
         if fin.glow:
             glow[s] = np.minimum(1, np.array(fin.rgb) * 1.0)
-            rgb[s] = np.array(fin.rgb) * .25
+            rgb[s] = np.array(fin.rgb) * .25 if not part.mat.startswith("oz_") else (.20, .07, .23)
+        if part.mat in STONES:
+            mineral(i, s, part, rng)
         aa = px / part.density * .75
         if "heat" in part.style:
             exit_x, span = part.style["heat"]
@@ -644,9 +754,20 @@ def paint(parts, maps, atlas, livery, log=print):
     metal = metal * (1 - bare) + .72 * bare
     rough = rough * (1 - bare) + .38 * bare
 
+    # Ozuun stone wears to pale polished ridges and hardly takes dirt.
+    gems = np.isin(mats, list(STONES))
+    if gems.any():
+        ridges = np.zeros((count, 3), dtype=np.float32)
+        for name in set(mats[gems]):
+            ridges[mats == name] = STONES[name][4]
+        k = (gems * convex * (.22 + .58 * step(.40, .62, chips * .5 + nick * .5)))[:, None].astype(np.float32)
+        rgb = rgb * (1 - k) + ridges * k
+
     # Weather: broad fading, run-off streaks, packed grime in crevices, then soot by the hot ends.
     clean = np.isin(mats, ("glass", "chrome")) | np.char.startswith(mats, "lamp") | np.isin(mats, ("laser", "drive_glow"))
     dirty = (~clean).astype(np.float32)
+    dirty[gems | np.char.startswith(mats, "inlay")] = .30
+    dirty[np.char.startswith(mats, "oz_")] = 0.
     rgb *= (1 + dirty * ((broad - .5) * .26 + (cloud - .5) * .22 + (grain - .5) * .07))[:, None]
     runs = step(.54, .80, streak) * (.35 + .65 * step(.35, .65, broad)) * dirty * np.where(hull, 1., .4)
     rgb = rgb * (1 - .42 * runs[:, None]) + DUST * .30 * runs[:, None]
