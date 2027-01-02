@@ -4,6 +4,7 @@
 
 #include "AIShip.h"
 #include "CombatRegistry.h"
+#include "Comms.h"
 #include "Engine/DamageEvents.h"
 #include "MissionMenu.h"
 
@@ -69,6 +70,8 @@ void AMissionOneDirector::UpdateElites(float Dt)
         if (!bAllowed || Kind == EElite::None || EliteRest[int32(Kind)] > 0.f || Ship->bAce || Ship->bIsCarrierCraft || Ship->Behavior != EAIBehavior::Combat ||
             Alive[int32(Kind)] >= Most[int32(Kind)] || FMath::FRand() > .6f) continue;
         Ship->MakeElite(Kind);
+        if (Kind == EElite::Warden) UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Warden")}, 300.f);
+        else UCommsSubsystem::Chatter(GetWorld(), {TEXT("Any_Duelist")}, 240.f);
         ++Alive[int32(Kind)];
         EliteRest[int32(Kind)] = Rest;
         UE_LOG(LogTemp, Display, TEXT("Elite %s %s joined M%d at %.0fs"), Ship->EliteName(), *Ship->ShipKey.ToString(), CurrentMission, MissionElapsedSec);

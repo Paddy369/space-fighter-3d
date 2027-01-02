@@ -339,13 +339,6 @@ void AMissionOneDirector::UpdateTrickleSpawner(float Dt)
 void AMissionOneDirector::BeginPlay()
 {
 	Super::BeginPlay();
-	// A hull costs up to 30 ms when its class first appears, so load them all before the battle.
-	for (const FShipSpec& Ship : FShipCatalog::GetAll())
-		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Ship.MeshPath))
-		{
-			Mesh->GetBoundingBox(); // Wait until it is ready.
-			FleetHulls.Add(Mesh);
-		}
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	CutsceneCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FVector(0, 0, 26000), FRotator(-80.f, 0.f, 0.f), Params);
@@ -606,8 +599,25 @@ void AMissionOneDirector::SetOverheadCamera(const FVector& Focus, float Height)
 	CutsceneCamera->SetActorRotation((FVector(Focus.X, Focus.Y, 0.f) - Loc).Rotation());
 }
 
+void AMissionOneDirector::LoadFleetHulls(bool bEveryone)
+{
+	// A hull costs up to 30 ms when its class first appears, so load them all before the battle.
+	// The Syrrith and Ozuun only take memory in the missions where they can appear.
+	FleetHulls.Reset();
+	for (const FShipSpec& Ship : FShipCatalog::GetAll())
+	{
+		if (!bEveryone && Ship.Faction != EShipFaction::Katuri && Ship.Faction != EShipFaction::Terran) continue;
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Ship.MeshPath))
+		{
+			Mesh->GetBoundingBox(); // Wait until it is ready.
+			FleetHulls.Add(Mesh);
+		}
+	}
+}
+
 void AMissionOneDirector::StartMission(int32 MissionNumber)
 {
+	LoadFleetHulls(MissionNumber > MissionMenu::Finale && MissionNumber != MissionMenu::School);
 	FSpaceGameConfig::Reload();
 	const float LateScale = FSpaceGameConfig::Get().LateMissionSpawnScale;
 	ClearAllShips();
@@ -2987,7 +2997,10 @@ FVector AMissionOneDirector::ObjectiveCentre() const
 
 void AMissionOneDirector::Story(const TCHAR* Moment, float Delay) const
 {
-	UCommsSubsystem::Say(GetWorld(), FString::Printf(TEXT("M%02d_%s"), CurrentMission, Moment), Delay);
+	// The modes have names, because their numbers move when the campaign grows.
+	const FString Chapter = CurrentMission == MissionMenu::Endless ? FString(TEXT("Night")) : CurrentMission == MissionMenu::School ? FString(TEXT("School")) :
+		CurrentMission == MissionMenu::Custom ? FString(TEXT("Battle")) : FString::Printf(TEXT("M%02d"), CurrentMission);
+	UCommsSubsystem::Say(GetWorld(), Chapter + TEXT("_") + Moment, Delay);
 }
 
 void AMissionOneDirector::NotifyPartBroken(const AAIShip* Ship, const FShipPart& Part, bool bPilot)
@@ -3510,6 +3523,9 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
         TEXT("14_m16_last_light.png"),
         TEXT("15_m17_passage.png"),
         TEXT("16_m18_crown.png"),
+        TEXT("17_m19_garden.png"),
+        TEXT("18_m20_hollow.png"),
+        TEXT("19_m21_four_fleets.png"),
 	};
 	static const TCHAR* ShotCameras[] = {
 		TEXT("Tactical25D"),
@@ -3522,7 +3538,7 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
 		TEXT("HeroCloseup"),
         TEXT("Tactical25D"), TEXT("Tactical25D"),
         TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"),
-        TEXT("Tactical25D"),
+        TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"), TEXT("Tactical25D"),
     };
     static_assert(UE_ARRAY_COUNT(ShotNames) == UE_ARRAY_COUNT(ShotCameras));
 
@@ -3837,7 +3853,8 @@ void AMissionOneDirector::UpdateSelfReviewCampaign(float Dt)
                 Player->SetCameraStyle(ECameraStyle::Tactical25D);
                 Player->SetTacticalZoomScale(2.f);
                 // Show what each late mission is about: a stranded ship, a ring, the flagship, a pylon.
-                const TMap<int32, FVector> Spots = {{13, {2000,-38000,0}}, {14, {-22000,-38000,0}}, {15, {-4000,2000,0}}, {17, {-34000,-4000,0}}, {18, {-12000,-36000,0}}};
+                const TMap<int32, FVector> Spots = {{13, {2000,-38000,0}}, {14, {-22000,-38000,0}}, {15, {-4000,2000,0}}, {17, {-34000,-4000,0}}, {18, {-12000,-36000,0}},
+                    {19, {36000,8000,0}}, {20, {8000,-26000,0}}, {21, {18000,-34000,0}}};
                 if (const FVector* Spot = Spots.Find(Mission)) Player->ResetFlightState(FTransform(FRotator::ZeroRotator, *Spot));
                 if (PC) PC->SetViewTargetWithBlend(Player,0.f);
             }

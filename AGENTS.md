@@ -52,7 +52,7 @@ scale, LOD and socket clearance checks. There is no percentage coverage gate.
 Review the overhead silhouette, belly and rear at both detail levels.
 Use the Unreal `flight` check for campaign changes. Run the `instruments`
 and `effects` suites in `tools/self_review.py` for the chooser and twin lasers.
-Review `core`, `fleet` and the sixteen `campaign` captures through M18. Run
+Review `core`, `fleet` and the nineteen `campaign` captures through M21. Run
 `python3 tools/self_review.py --suite campaign --audio` after mixer edits. The bank contains 99 PCM sounds including
 ten loops, apart from the radio lines in `Audio/Voice`. Keep music layers synchronized at zero gain and persist Music Volume
 in `Saved/Config/SpaceFighterSettings.ini`.
@@ -70,9 +70,9 @@ line, run `tools/build_comms.py` and import with `SF_AUDIO=voice` (`SF_VOICE=M03
 `FlightCombat.h` defines the altitude limits (`PilotAltitude` ±45 m, `FormationAltitude` ±30 m, `TwinLaserRange` 459 m) and 3D hull overlap (`HullsOverlap3D`), and `SpaceDebris.cpp` builds
 batched non-colliding asteroids and dust for both maps. `SolidRocks.cpp` places the solid rocks that give cover. Keep its `Sites` clear of fixed spawns, lanes and beacons. `FShipSpec::ModelScale` in
 `ShipCatalog.h/.cpp` controls per-ship tactical scale multipliers (Halberd 0.70, Bastion 0.85, Nautilus 0.85).
-`MissionMenu.h` and `MissionOneDirector.cpp` drive all 18 campaign missions (including M11–M12 large-scale fleet battles).
-`LateMissions.cpp` holds the scripts for M13–M18, except M17 in `SafePassage.cpp`: goals, timed events, warp beacons and the veteran reserve. Sample one
-mission with `-FlightOnly=N` (19 is the endless mode in `EndlessMode.cpp`, 20 is flight school in `FlightSchool.cpp`, 21 the custom battle in `CustomBattle.cpp`), set its returning fleet with `-FlightVeterans=N` and check both 0 and a full roster. A returning fleet brings the refits picked on the way. `-FlightHits` logs every hit on the pilot.
+`MissionMenu.h` and `MissionOneDirector.cpp` drive all 21 campaign missions (including M11–M12 large-scale fleet battles).
+`LateMissions.cpp` holds the scripts for M13–M18, except M17 in `SafePassage.cpp`. `FirstContact.cpp` has M19–M21. They share goals, timed events, warp beacons and the veteran reserve. Sample one
+mission with `-FlightOnly=N` (22 is the endless mode in `EndlessMode.cpp`, 23 is flight school in `FlightSchool.cpp`, 24 the custom battle in `CustomBattle.cpp`), set its returning fleet with `-FlightVeterans=N` and check both 0 and a full roster. A returning fleet brings the refits picked on the way. `-FlightHits` logs every hit on the pilot.
 `GameConfig.h/.cpp` loads runtime balance overrides from `unreal/SpaceFighter/Config/SpaceFighterConfig.ini`
 (staged as NonUFS and copied next to `SpaceFighter.exe`) on mission start, arena reset, and Options reload.
 It also applies the selected difficulty (`[Difficulty.<level>]`, Easy is the base balance). Keep the code defaults, the INI and the table in

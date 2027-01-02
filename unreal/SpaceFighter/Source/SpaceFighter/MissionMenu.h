@@ -72,11 +72,11 @@ namespace MissionMenu
          TEXT("Stop the Syrrith seed ships, then destroy the carrier that brought them."),
          TEXT("Syrrith ships are quick and have strong shields, but thin hulls. Ion bolts strip them.")},
         {TEXT("THE HOLLOW"), TEXT("THE HOLLOW"), TEXT("THREE-WAY BATTLE"),
-         TEXT("Destroy the Syrrith and the Ozuun flagship. Keep one ally alive."),
+         TEXT("Destroy the Syrrith flagship and the Ozuun flagship."),
          TEXT("The two fleets fight each other as well. Ozuun hulls are tough, so let the Syrrith wear them down.")},
         {TEXT("FOUR FLEETS"), TEXT("THE STILL POINT"), TEXT("LAST BATTLE"),
          TEXT("Destroy the First Tree or the Last Stone. The other side will leave."),
-         TEXT("The Tree has strong shields, the Stone a hull twice as tough. Both call a carrier and a battleship.")},
+         TEXT("Sink the battleship that guards a station to open it. The Tree has strong shields, the Stone a tougher hull.")},
         // Not part of the campaign.
         {TEXT("THE LONG NIGHT"), TEXT("SIMULATION"), TEXT("ENDLESS"),
          TEXT("Survive as many waves as you can. The run ends when your ship is destroyed."),

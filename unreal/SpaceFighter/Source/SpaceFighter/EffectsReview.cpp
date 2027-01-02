@@ -470,7 +470,10 @@ void AMissionOneDirector::UpdateCommsReview(float Dt)
         {TEXT("13_exile.png"), nullptr, 3, 3.f, 5}, {TEXT("14_exile_flagship.png"), nullptr, 3, 9.5f, 5},
         {TEXT("15_signal.png"), nullptr, 8, 4.f, 5}, {TEXT("16_signal_meridian.png"), nullptr, 8, 11.f, 5},
         {TEXT("17_doubt.png"), nullptr, 13, 3.5f, 5}, {TEXT("18_doubt_end.png"), nullptr, 13, 15.5f, 5},
-        {TEXT("19_evening.png"), nullptr, 18, 3.5f, 5}, {TEXT("20_evening_wing.png"), nullptr, 18, 9.5f, 5}, {TEXT("21_evening_end.png"), nullptr, 18, 20.f, 5}
+        {TEXT("19_evening.png"), nullptr, 18, 3.5f, 5}, {TEXT("20_evening_wing.png"), nullptr, 18, 9.5f, 5}, {TEXT("21_evening_end.png"), nullptr, 18, 20.f, 5},
+        {TEXT("22_home.png"), nullptr, 19, 3.f, 5}, {TEXT("23_home_end.png"), nullptr, 19, 10.f, 5},
+        {TEXT("24_older_war.png"), nullptr, 21, 3.f, 5}, {TEXT("25_older_war_stone.png"), nullptr, 21, 9.f, 5},
+        {TEXT("26_gardener.png"), TEXT("M19_Intro"), 19, 2.2f, 0}, {TEXT("27_choir.png"), TEXT("M20_Wake"), 20, 2.2f, 1}
     };
     UCommsSubsystem* Radio = GetWorld()->GetSubsystem<UCommsSubsystem>();
     AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));

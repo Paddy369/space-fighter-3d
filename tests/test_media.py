@@ -158,7 +158,7 @@ class CommsTests(unittest.TestCase):
         self.timing = {name: (float(length), mouth) for name, length, mouth in
                        re.findall(r'\{TEXT\("(\w+)"\), ([\d.]+)f, TEXT\("(\d+)"\)\}', (source / "CommsTiming.inl").read_text())}
         self.calls = "".join((source / f"{name}.cpp").read_text() for name in
-                             ("MissionOneDirector", "LateMissions", "FighterPawn", "FleetCommand", "AcePilot", "EndlessMode", "CustomBattle", "Hazards", "Epilogue", "SafePassage", "FirstContact", "Interlude", "SecondActs"))
+                             ("MissionOneDirector", "LateMissions", "FighterPawn", "FleetCommand", "AcePilot", "Elites", "EndlessMode", "FlightSchool", "CustomBattle", "Hazards", "Epilogue", "SafePassage", "FirstContact", "Interlude", "SecondActs"))
 
     def test_every_line_has_a_voice_a_face_and_matching_lips(self):
         ids = [line[0] for line in self.lines]

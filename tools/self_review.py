@@ -39,6 +39,7 @@ SUITES = {
         "08_starbases_closeup.png", "09_m11_armada.png", "10_m12_fortresses.png",
         "11_m13_rescue.png", "12_m14_beacons.png", "13_m15_sovereign.png",
         "14_m16_last_light.png", "15_m17_passage.png", "16_m18_crown.png",
+        "17_m19_garden.png", "18_m20_hollow.png", "19_m21_four_fleets.png",
     ),
     "fleet": tuple(
         f"fleet_{page}_lod{lod}_{view}.png"
@@ -92,6 +93,7 @@ SUITES = {
         "08_crown.png", "09_homeward.png", "10_fleets.png", "11_jump.png", "12_record.png",
         "13_exile.png", "14_exile_flagship.png", "15_signal.png", "16_signal_meridian.png", "17_doubt.png",
         "18_doubt_end.png", "19_evening.png", "20_evening_wing.png", "21_evening_end.png",
+        "22_home.png", "23_home_end.png", "24_older_war.png", "25_older_war_stone.png", "26_gardener.png", "27_choir.png",
     ),
 }
 

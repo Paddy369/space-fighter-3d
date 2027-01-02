@@ -66,7 +66,7 @@ namespace
         {{-62000, 0, 0}, TEXT("The Still Point  ·  Everyone is here"), {
             {TEXT("THE FIRST TREE"), TEXT("Every Syrrith ship grew from it. While it lives they cannot leave."), {34000, -44000, 0}, 60000},
             {TEXT("THE LAST STONE"), TEXT("The Ozuun made one promise, to outlast the Tree. They will not leave either."), {38000, 46000, 0}, 60000},
-            {TEXT("FOUR FLEETS"), TEXT("Break one, and the other has no reason to stay. Which one is up to you."), {-50000, 0, 0}, 62000}}},
+            {TEXT("FOUR FLEETS"), TEXT("Each station has a guardian. Break one side, and the other has no reason to stay."), {-50000, 0, 0}, 62000}}},
         {{-20000, 0, 0}, TEXT("Battle simulation  ·  No end condition"), {
             {TEXT("THE LONG NIGHT"), TEXT("A simulation of the night Sirius Prime fell. Nobody has ever won it."), {-10000, 0, 0}, 62000},
             {TEXT("WAVE AFTER WAVE"), TEXT("Every wave is larger than the last. Your ship gains a refit every second wave."), {20000, 0, 0}, 92000},

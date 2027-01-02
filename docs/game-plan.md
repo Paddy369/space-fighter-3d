@@ -1,6 +1,6 @@
 # Game plan
 
-The campaign has 18 missions and two maps (`MissionOne` and `FlightRange`).
+The campaign has 21 missions and two maps (`MissionOne` and `FlightRange`).
 You fly the Katuri Vesper. Controls are in the [README](../README.md) and the
 systems behind them in the [Unreal guide](unreal.md).
 
@@ -26,20 +26,24 @@ systems behind them in the [Unreal guide](unreal.md).
 | 16 Last Light | Hold Lantern Station for two minutes against attacks from every side. Militia and a relief fleet arrive, then you destroy the command carrier. Bonus: stop the breacher tugs. |
 | 17 Safe Passage | Captain Voss wants out of the war. Stay close to three cut-off Terran ships to hand over your codes, then escort her carrier, the Meridian, to the gate. The Retribution jams it until destroyed. Bonus: lose no crew. Her escorts join your fleet. |
 | 18 Crown of Ashes | Break three pylons to open the Crown Fortress shield, then defeat the last armada. Both sides receive fresh fleets. Bonus: stop the reactor tugs. |
+| 19 The Garden | After the war the Syrrith sow Sirius Prime. Nine seed ships come in three groups, and the planet is lost when five land. Then destroy the Lotus that brought them. Bonus: let none land. |
+| 20 The Hollow | The Syrrith and the Ozuun fight each other and you, with Captain Voss on your side. Destroy both flagships. Losing one brings reinforcements for the other. Bonus: sink both within 120 s. |
+| 21 Four Fleets | Destroy the First Tree or the Last Stone. A battleship guards each, and its station takes a tenth of the damage until it sinks. The other side then leaves, so you choose the ending. Carriers arrive after 34 s and destroyers after 62 s. Bonus: decide it within 150 s. |
 
-Returning mobile allies join the local force through Mission 18. From Mission 13 eight open the
+Returning mobile allies join the local force through Mission 21. From Mission 13 eight open the
 battle and the rest arrive from reserve. Ships still in reserve survive a victory.
 Missions with
 fleet survival objectives require at least one ally at the end. On victory,
 advance with Space or Enter. **R** retries and **M** opens mission selection.
 
-Short scenes open M3, M8, M13 and M18: the exiled fleet, an intercepted quarrel between Kane and Voss,
-her doubts after the Apocalypse, and both fleets on the evening before the Crown. Space skips them.
+Short scenes open M3, M8, M13, M18, M19 and M21: the exiled fleet, an intercepted quarrel between Kane and Voss,
+her doubts after the Apocalypse, both fleets on the evening before the Crown, the return to Sirius Prime,
+and the two alien peoples on one channel. Space skips them.
 
 ## Mission grades
 
 The debrief weights friendly survival at 45%, objective integrity at 35% and pace
-at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M18 bonus
+at 20%. The time bonus falls to zero after 180 s (300 s from M11). In M13–M21 bonus
 goals count toward the objective share. In M1–M12 the bonus goal adds 7 points. Victory earns S at 86%, A at 72%, B at 55%,
 otherwise C. A defeat receives C. The grade does not affect the saved fleet.
 
@@ -67,7 +71,7 @@ Tune the levels in the `[Difficulty.<level>]` sections of `SpaceFighterConfig.in
 
 - Dodge the first Twinboom in System’s Edge in each camera. Check whether a safe gap
   is readable without the altitude gauge, then tune climb and return rates.
-- Play Missions 1–18 on macOS and Windows. Tune wave pacing, transport speed and
+- Play Missions 1–21 on macOS and Windows. Tune wave pacing, transport speed and
   health in M4 and M7, and the shields of the large stations.
 - Listen to the transitions of the adaptive score in long battles.
 

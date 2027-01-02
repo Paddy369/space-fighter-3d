@@ -807,7 +807,7 @@ void AMissionOneDirector::CheckFlight(float Dt)
         if (Phase == EMissionPhase::CombatWave1 && CurrentMission > MissionMenu::Count) return;
         if (Phase == EMissionPhase::CombatWave1)
         {
-            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19, 9, 18, 16};
+            const int32 ExpectedOpeners[] = {2, 2, 19, 2, 3, 3, 7, 7, 13, 15, 22, 26, 12, 17, 10, 7, 12, 19, 9, 18, 18};
             // M7 counts the first two supply ships separately from the defending wing.
             const int32 ExpectedNewAllies[] = {5, 5, 5, 4, 0, 7, 5, 8, 6, 8, 14, 16, 8, 7, 8, 8, 11, 12, 8, 13, 16};
             static_assert(UE_ARRAY_COUNT(ExpectedOpeners) == MissionMenu::Count);

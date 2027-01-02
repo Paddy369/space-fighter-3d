@@ -317,6 +317,7 @@ void ASpaceEnvironment::SetSectorVisuals(int32 MissionNumber)
         TEXT("SiriusPrime"), TEXT("Mars"), PlanetLocation, 1.f, {-.85,.33,.41}, .36f,
         {.038f,.395f,1.05f}, .72f, .8f, .63f, .22f, {32000,20000,-6000}
     };
+    if (Sector == 19) Body.Air = {.06f,.78f,.16f}; // The Syrrith have begun to plant.
     if (Sector == 3)
     {
         Body.Centre = FVector(-120000,-80000,-45000);

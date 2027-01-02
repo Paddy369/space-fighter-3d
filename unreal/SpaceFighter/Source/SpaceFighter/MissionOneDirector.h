@@ -296,7 +296,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UCampaignRecord> CampaignRecord;
 	UPROPERTY()
-	TArray<TObjectPtr<class UStaticMesh>> FleetHulls; // Keeps every hull loaded.
+	TArray<TObjectPtr<class UStaticMesh>> FleetHulls; // Keeps the hulls of the mission loaded.
 	void UpdateElites(float Dt); // Elites.cpp
 	void RewardElite(const AAIShip& Ship);
 	float EliteClock = 0.f, EliteRest[3] = {}; // By kind.
@@ -363,6 +363,7 @@ private:
 	void SetupSafePassage();
 	static constexpr int32 Garden = 19, Hollow = 20; // FirstContact.cpp, up to the last mission.
 	void SetupFirstContact();
+	void LoadFleetHulls(bool bEveryone);
 	void UpdateFirstContact(float Dt);
 	void UpdateGarden();
 	void UpdateHollow();

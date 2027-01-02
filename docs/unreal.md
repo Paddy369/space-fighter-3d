@@ -74,27 +74,28 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   that would appear inside one is moved aside and logged (`moved ... off a rock`), so check that log after moving
   a site or a fixed spawn. `RockShape.h` holds the carved form they share with the belt, and `RockCheck.cpp` the
   `flight` fixtures for cover, contact and avoidance.
-- Frame cost: `AMissionOneDirector::FleetHulls` keeps all 28 hulls loaded, because a class that first appeared in
+- Frame cost: `AMissionOneDirector::LoadFleetHulls` keeps the hulls of the mission loaded (Syrrith and Ozuun only from
+  M19 on and in the modes), because a class that first appeared in
   battle used to stall it for 8 to 27 ms. Rounds and effects are plain actors without a pool. In M12 and M18
   they take about 0.1 ms of a rendered frame and 3.4 ms at worst.
 - `PilotHulls.h/.cpp` — the three ships the pilot can fly, their factors on the `[Player]` values, the saved
   grades (`UCampaignRecord`) and the unlocks. `-FlightHull=mite` with `-FlightOnly=N` samples another ship.
-- `EndlessMode.cpp` — The Long Night, menu entry 19 (`MissionMenu::Endless`). Builds waves from a growing
-  budget and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
-  Add other extras after it, so that these numbers stay the same.
-- `CustomBattle.h/.cpp` — Custom Battle (`MissionMenu::Custom`, entry 21): the setup rows in the chooser, their
-  save slot, and the waves, bought and warped in by `BuyTerrans` and `SpawnWave` of `EndlessMode.cpp`. Sample a
-  setup with `-FlightOnly=21 -FlightBattle=7,4,3,5,2,1` (sector, fleet, force, ships, waves and Rook, from zero).
+- `EndlessMode.cpp` — The Long Night, menu entry 22 (`MissionMenu::Endless`). Builds waves from a growing
+  budget, from wave six every third one Syrrith and the next Ozuun, and saves the five best runs as `UEndlessRecord`. `MissionMenu::Count` covers only the campaign.
+  The extras follow the campaign, so their numbers move when a mission is added.
+- `CustomBattle.h/.cpp` — Custom Battle (`MissionMenu::Custom`, entry 24): the setup rows in the chooser, their
+  save slot, and the waves, bought and warped in by `BuyShips` and `SpawnWave` of `EndlessMode.cpp`. Sample a
+  setup with `-FlightOnly=24 -FlightBattle=7,4,1,3,5,2,1` (sector, fleet, enemy, force, ships, waves and Rook, from zero).
 - `WarMap.cpp` — draws the mission chooser: the list, the star map and the orders. `MissionMenu.h` holds the
   layout and the `Route` of map positions, one for each campaign mission. Sector labels are in `Places`.
 - `ShipArchive.h/.cpp` — the Ships page of the chooser. Shows the real hulls on a stage high above the battle
   through the cutscene camera and gives the view back when it closes. Numbers come from `ShipCatalog`, roles,
   weapon names and background lines from `Entries`. Keep the weapons aligned with `AAIShip::FireAt`. Further
   pages go into `MissionMenu::EPage` and `PageNames`.
-- `FlightSchool.h/.cpp` — Flight School (`MissionMenu::School`, entry 20): thirteen lessons that wait for
+- `FlightSchool.h/.cpp` — Flight School (`MissionMenu::School`, entry 23): thirteen lessons that wait for
   their controls, and the lesson card on the HUD. The headless `flight` check runs `ModesCheck.cpp`: it flies
   the lessons, sets up, wins and loses a custom battle, and opens every ship in the archive (only this part
-  with `-FlightOnly=20`).
+  with `-FlightOnly=23`).
 - `PilotRefits.h/.cpp` — the ship refits offered after a victory: the catalogue, the offer for each
   mission, the choice and its cards. `AFighterPawn::ApplyConfig` applies them, `UFleetCheckpoint` saves them.
 - `Elites.cpp` — Wardens and Duelists from M6 on (wave 3 in The Long Night). Each hostile ship is considered once
@@ -121,7 +122,7 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   formation steering, targeting support, hangar timing and capital wrecks.
   Fires walk along a dying capital, then `BreakHull` swaps in two `M_WreckHull` halves
   that drift apart and burn away. Light craft break at once and their halves tumble. Only the wreck itself moves in slow motion.
-- `AMissionOneDirector` — orchestrates the **18-mission campaign**
+- `AMissionOneDirector` — orchestrates the **21-mission campaign**
   (Realspace 2 Missions 1–10 plus the large-scale fleet battles M11
   *Crimson Armada* and M12 *Apocalypse Outpost*, and the scripted M13–M18
   in `LateMissions.cpp`) with overhead 2D-style
@@ -136,11 +137,13 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   targets whose `IncomingDamageMultiplier` is below 0.4.
 - `SecondActs.cpp` — the turns in M3 (the courier), M6 (the shuttles) and M9 (the Ares guns), each with its own
   optional goal. The `parts` suite captures the guns as `13` and `14`.
-- `Interlude.cpp` — the scenes before M3, M8, M13 and M18, one camera move per spoken line. They play when the
-  campaign advances or a mission is launched from the list, not on a retry. The `comms` suite captures them as `13`–`21`.
+- `Interlude.cpp` — the scenes before M3, M8, M13, M18, M19 and M21, one camera move per spoken line. They play when the
+  campaign advances or a mission is launched from the list, not on a retry. The `comms` suite captures them as `13`–`25`.
 - `Career.h/.cpp` — the service record: lifetime numbers and the `Medals` table, saved in `UCampaignRecord`.
   The page is the `Career` tab of the pause menu. Add a medal by adding a row with its condition.
 - `SafePassage.cpp` — M17: linking up with the defecting ships, the escort and the jammed gate.
+- `FirstContact.cpp` — M19–M21: the seed ships, the two flagships and the choice between the Tree and the Stone.
+  Four sides can meet, so compare with `Factions::IsFoe`. `MissionMenu::Finale` (18) ends the war and plays the epilogue.
 - `ATargetShip` — destructible/respawnable target used in `FlightRange` with
   `M_EnginePlume` exhausts and shockwave explosions.
 - `ASpaceFighterHUD` — native-resolution type, mission and station status,
@@ -210,7 +213,7 @@ python3 tools/run_unreal.py unreal/verify_prototype.py --log build/ue-proto.log 
 ### Twinboom and mission selection
 
 The chooser opens at startup with the furthest saved mission selected.
-The eighteen briefs and shared click regions live in `MissionMenu.h`.
+The campaign briefs and shared click regions live in `MissionMenu.h`.
 Opening it during combat freezes the battle. Back restores
 the previous pause state, and launching restores the selected checkpoint.
 In FlightRange select the Terran Twinboom with the brackets. Its F1 primary
@@ -329,7 +332,7 @@ the other options. Use `AAIShip::SetDurability` for scripted health so it scales
 ## Self-review pipeline
 
 The `core` suite captures missions 1–3, both cameras and the hero ships.
-The sixteen `campaign` frames cover missions 4–18 and the starbases. M11 to M18
+The nineteen `campaign` frames cover missions 4–21 and the starbases. M11 to M21
 each start with a synthetic 40-ship veteran fleet. The runner reports the
 first nine seconds of frame times separately for each battle. Use real-time
 runs for timings and fixed-step audio runs for the mix. The `effects`
@@ -414,7 +417,7 @@ folder is ignored by Git.
 - **`/Game/Maps/MissionOne`** — default startup map (`MissionOneGameMode`).
   Stages `ASpaceEnvironment`, `AMissionOneDirector`, unbound
   `PostProcessVolume` (locked exposure + bloom + subtle vignette), orbital
-  four light sources, and `PlayerStart` for all 18 campaign missions.
+  four light sources, and `PlayerStart` for all campaign missions.
 - **`/Game/Maps/FlightRange`** — quick target-practice range
   (`SpaceFighterGameMode`), spawning `Terran Kestrel` at `(0, 0, 0)` facing a
   destructible `Katuri Vesper` at `(10000, 0, 0)`.

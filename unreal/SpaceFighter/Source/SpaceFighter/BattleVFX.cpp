@@ -1,5 +1,6 @@
 #include "BattleVFX.h"
 
+#include "ShipCatalog.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -142,6 +143,7 @@ namespace
         float Scale;
         float Throttle = .45f;
         float Strafe = 0.f;
+        bool bOwnBoost = false; // Burns in its own colour under boost.
         bool bBoost = false;
         TArray<TArray<FDriveSample>> Wakes;
     };
@@ -417,7 +419,7 @@ struct FBattleVisuals
             const FVector Next = I>1 ? Path[I-2].Drift() : B;
             FVector LeftB = Side(B,A-Next)*Width;
             if (FVector::DotProduct(LeftB,LeftA) < 0.f) LeftB *= -1.;
-            Jets.Quad(A,B,LeftA,LeftB,Drive.bBoost ? FLinearColor(.18f,.55f,1.f) : Drive.Color,
+            Jets.Quad(A,B,LeftA,LeftB,Drive.bBoost && !Drive.bOwnBoost ? FLinearColor(.18f,.55f,1.f) : Drive.Color,
                       2.f,Drive.bBoost ? 1.f : .38f*Drive.Throttle*Drive.Throttle,Path[I].Age/Life,Path[I-1].Age/Life);
             LeftA = LeftB;
             A = B;
@@ -453,7 +455,7 @@ struct FBattleVisuals
             const float Power = Drive.Throttle;
             const float Length = Scale*(310.f + 564.f*Power)*(Drive.bBoost ? 1.92f : 1.f)*SideBoost*StrafeEngage;
             const float Diameter = Scale*(152.f + 65.f*Power)*(Drive.bBoost ? 1.16f : 1.f);
-            const FLinearColor Color = Drive.bBoost ? FLinearColor(.095f,.235f,1.f) : Drive.Color;
+            const FLinearColor Color = Drive.bBoost && !Drive.bOwnBoost ? FLinearColor(.095f,.235f,1.f) : Drive.Color;
             const float CameraScale = FMath::Min(1.0, FVector::Distance(Eye,Origin)/(2200.0*Scale+0.001));
             const FVector Start = Origin - Direction*Scale*16.f;
             const FVector Axis = Side(Start,Direction);
@@ -597,6 +599,7 @@ void UBattleVFX::AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, f
     FThrusterSet Set;
     Set.Hull = Hull;
     Set.Color = Color;
+    Set.bOwnBoost = Color == FShipCatalog::FactionAccent(EShipFaction::Syrrith) || Color == FShipCatalog::FactionAccent(EShipFaction::Ozuun);
     Set.Scale = Scale;
     for (FName Name : Hull->GetAllSocketNames())
     {

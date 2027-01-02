@@ -5,6 +5,7 @@
 #include "AIShip.h"
 #include "BattleAudio.h"
 #include "MissionMenu.h"
+#include "ShipCatalog.h"
 #include "SpaceEffectActor.h"
 
 namespace
@@ -66,10 +67,10 @@ void AMissionOneDirector::SetupFirstContact()
             ObjectiveStations.Add(Flagship);
         };
         Lead(Green, {TEXT("hemlock"), TEXT("willow"), TEXT("yew"), TEXT("thistle"), TEXT("thistle"), TEXT("foxglove"), TEXT("thorn"), TEXT("thorn"), TEXT("briar")},
-             Front + FVector(6000, -40000, 0), TEXT("Three Hearts"), "hearts", 900.f, 900.f);
+             Front + FVector(6000, -40000, 0), TEXT("Three Hearts"), "hearts", 2200.f, 2400.f);
         Lead(Stone, {TEXT("onyx"), TEXT("obsidian"), TEXT("basalt"), TEXT("beryl"), TEXT("beryl"), TEXT("jasper"), TEXT("flint"), TEXT("flint"), TEXT("garnet")},
-             Front + FVector(6000, 40000, 0), TEXT("the First Cut"), "cut", 1300.f, 520.f);
-        AddGoal("speed", TEXT("Sink both within three minutes"), true, 0, 180.f);
+             Front + FVector(6000, 40000, 0), TEXT("the First Cut"), "cut", 3600.f, 1100.f);
+        AddGoal("speed", TEXT("Sink both within two minutes"), true, 0, 120.f);
         After(9.f, [this]{ Story(TEXT("Wake"), 0.f); });
         Announce(TEXT("THE HOLLOW"), TEXT("The Syrrith and the Ozuun are at war, and we are in the middle. They shoot at each other too. Use it."),
                  TEXT("Destroy both flagships"));
@@ -79,20 +80,35 @@ void AMissionOneDirector::SetupFirstContact()
     StationGroupLabel = TEXT("THE TREE AND THE STONE");
     WarpGroup(Ours, {TEXT("sickle"), TEXT("manta"), TEXT("nautilus"), TEXT("sickle"), TEXT("talon"), TEXT("nautilus"), TEXT("manta"), TEXT("talon"), TEXT("chrysalis"), TEXT("sickle")}, Base + FVector(11000, -9000, 0), Front);
     WarpGroup(Ours, {TEXT("lancer"), TEXT("bastion"), TEXT("halberd"), TEXT("corsair"), TEXT("corsair"), TEXT("twinboom")}, Base + FVector(11000, 15000, 0), Front);
+    // Each station is out of reach while the battleship that guards it lives.
     auto Root = [this](const TCHAR* Key, EShipFaction Side, const FVector& Where, const TCHAR* Name)
     {
         AAIShip* Station = SpawnFleetShip(Key, Side, Where, (BaseLocation - Where).Rotation(), false, false, Name);
         if (!Station) return;
         Station->bIsBossOutpost = true;
+        const FShipSpec* Hull = FShipCatalog::Find(Key);
+        Station->SetDurability(Hull->MaxHull*1.8f, Hull->MaxShield*1.8f);
+        Station->IncomingDamageMultiplier = .1f;
         Marks.Add(Station);
         ObjectiveStations.Add(Station);
     };
+    auto Guard = [this](const TArray<const TCHAR*>& Keys, EShipFaction Side, const FVector& Where, const TCHAR* Name, FName Id, const TCHAR* Text, float Hull, float Shield)
+    {
+        const auto Line = WarpGroup(Side, Keys, Where, Front);
+        if (!Line.Num()) return;
+        Line[0]->DisplayName = Name;
+        Line[0]->SetDurability(Hull, Shield);
+        FMissionGoal& Goal = AddGoal(Id, Text, false);
+        Goal.Ship = Line[0];
+        Goal.bMark = true;
+        Marks.Add(Line[0]);
+    };
     Root(TEXT("banyan"), Green, Tree, TEXT("the First Tree"));
     Root(TEXT("monolith"), Stone, Obelisk, TEXT("the Last Stone"));
+    Guard({TEXT("hemlock"), TEXT("yew"), TEXT("willow"), TEXT("thistle"), TEXT("thistle"), TEXT("foxglove"), TEXT("thorn"), TEXT("thorn")}, Green, Tree + FVector(-6000, 19000, 0), TEXT("Root Warden"), "rootward", TEXT("Open the Tree: destroy the Root Warden"), 2400.f, 2600.f);
+    Guard({TEXT("onyx"), TEXT("basalt"), TEXT("obsidian"), TEXT("beryl"), TEXT("beryl"), TEXT("jasper"), TEXT("flint"), TEXT("flint")}, Stone, Obelisk + FVector(-6000, -19000, 0), TEXT("Vow Keeper"), "vowkeeper", TEXT("or open the Stone: destroy the Vow Keeper"), 4000.f, 1200.f);
     AddGoal("choice", TEXT("Destroy the First Tree or the Last Stone"), false);
-    AddGoal("speed", TEXT("Decide it within three minutes"), true, 0, 180.f);
-    WarpGroup(Green, {TEXT("yew"), TEXT("willow"), TEXT("thistle"), TEXT("thistle"), TEXT("foxglove"), TEXT("thorn"), TEXT("thorn")}, Tree + FVector(-4000, 17000, 0), Front);
-    WarpGroup(Stone, {TEXT("basalt"), TEXT("obsidian"), TEXT("beryl"), TEXT("beryl"), TEXT("jasper"), TEXT("flint"), TEXT("flint")}, Obelisk + FVector(-4000, -17000, 0), Front);
+    AddGoal("speed", TEXT("Decide it within two and a half minutes"), true, 0, 150.f);
     After(10.f, [this]{ Story(TEXT("Stone"), 0.f); });
     After(34.f, [this]
     {
@@ -106,11 +122,11 @@ void AMissionOneDirector::SetupFirstContact()
     {
         if (Act) return;
         CallReserve(6, BaseLocation, Front);
-        WarpGroup(Green, {TEXT("hemlock"), TEXT("willow"), TEXT("thistle")}, Tree + FVector(26000, 0, 0), Front);
-        WarpGroup(Stone, {TEXT("onyx"), TEXT("obsidian"), TEXT("beryl")}, Obelisk + FVector(26000, 0, 0), Front);
-        Announce(TEXT("THEY ARE SENDING THEIR ELDEST"), TEXT("A battleship on either side. One of the two stations has to fall."));
+        WarpGroup(Green, {TEXT("yew"), TEXT("willow"), TEXT("thistle"), TEXT("foxglove")}, Tree + FVector(26000, 0, 0), Front);
+        WarpGroup(Stone, {TEXT("basalt"), TEXT("obsidian"), TEXT("beryl"), TEXT("jasper")}, Obelisk + FVector(26000, 0, 0), Front);
+        Announce(TEXT("THEY ARE SENDING EVERYTHING"), TEXT("Destroyers on either side. One of the two stations has to fall."));
     });
-    Announce(TEXT("FOUR FLEETS"), TEXT("If one of them falls, the other has no reason to stay. Choose, and strike together."),
+    Announce(TEXT("FOUR FLEETS"), TEXT("If one of them falls, the other has no reason to stay. A battleship guards each. Choose, and strike together."),
              TEXT("Destroy the First Tree or the Last Stone"));
 }
 
@@ -137,10 +153,24 @@ void AMissionOneDirector::UpdateFirstContact(float Dt)
     if (Act == 0)
     {
         const bool bTree = IsDown(Marks[0]), bStone = IsDown(Marks[1]);
+        for (int32 I = 0; I < 2; ++I)
+        {
+            AAIShip* Station = Marks[I].Get();
+            if (!Station || Station->IncomingDamageMultiplier > .5f || !IsDown(Marks[I+2])) continue;
+            Station->IncomingDamageMultiplier = 1.f;
+            FMissionGoal* Goal = FindGoal(I ? "vowkeeper" : "rootward");
+            Goal->bMark = false;
+            ResolveGoal(Goal->Id, true);
+            ASpaceEffectActor::SpawnShieldRipple(GetWorld(), Station->GetActorLocation(), FShipCatalog::FactionAccent(Station->Faction), 9.f);
+            CallReserve(4, BaseLocation, Front);
+            Announce(I ? TEXT("THE STONE IS OPEN") : TEXT("THE TREE IS OPEN"), TEXT("Its guardian is gone. Every gun on that station, now."));
+        }
         if (!bTree && !bStone) return;
         Act = 1;
         ActTime = 0.f;
         Phase = EMissionPhase::CombatWave3;
+        // The way not taken does not count against the grade.
+        Goals.RemoveAll([](const FMissionGoal& Goal){ return Goal.State == EGoalState::Active && (Goal.Id == "rootward" || Goal.Id == "vowkeeper"); });
         ResolveGoal("choice", true);
         ResolveGoal("speed", true);
         const EShipFaction Leaving = bTree ? Stone : Green;
