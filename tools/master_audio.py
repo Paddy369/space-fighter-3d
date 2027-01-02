@@ -223,28 +223,35 @@ def envelope(length, attack, release, decay=0.):
     return np.maximum(shape, 0) * np.exp(-decay * t)
 
 
+def onset(sound):
+    """A one millisecond ramp, so that a hit on the loop seam cannot click."""
+    count = samples(.001)
+    sound[:count] *= np.linspace(0, 1, count)
+    return sound
+
+
 def kick():
     t = np.arange(samples(.42)) / RATE
-    return np.sin(2*np.pi*(46*t + 9.5*(1-np.exp(-28*t)))) * np.exp(-8.5*t) + .25*np.exp(-300*t)
+    return onset(np.sin(2*np.pi*(46*t + 9.5*(1-np.exp(-28*t)))) * np.exp(-8.5*t) + .25*np.exp(-300*t))
 
 
 def drum(hz, seed, decay=7.):
     t = np.arange(samples(.7)) / RATE
     skin = np.random.default_rng(seed).standard_normal(len(t)) * np.exp(-26*t) * .22
-    return (np.sin(2*np.pi*(hz*t + 2.2*(1-np.exp(-24*t)))) + skin) * np.exp(-decay*t)
+    return onset((np.sin(2*np.pi*(hz*t + 2.2*(1-np.exp(-24*t)))) + skin) * np.exp(-decay*t))
 
 
 def snare(seed):
     t = np.arange(samples(.28)) / RATE
     noise = np.random.default_rng(seed).standard_normal(len(t))
     band = signal.butter(2, (900, 7800), btype="bandpass", fs=RATE, output="sos")
-    return .6*signal.sosfilt(band, noise)*np.exp(-17*t) + .5*np.sin(2*np.pi*188*t)*np.exp(-27*t)
+    return onset(.6*signal.sosfilt(band, noise)*np.exp(-17*t) + .5*np.sin(2*np.pi*188*t)*np.exp(-27*t))
 
 
 def hat(seed, decay=70.):
     t = np.arange(samples(.14)) / RATE
     noise = np.random.default_rng(seed).standard_normal(len(t))
-    return signal.sosfilt(signal.butter(3, 7200, btype="highpass", fs=RATE, output="sos"), noise) * np.exp(-decay*t)
+    return onset(signal.sosfilt(signal.butter(3, 7200, btype="highpass", fs=RATE, output="sos"), noise) * np.exp(-decay*t))
 
 
 def build_music():
