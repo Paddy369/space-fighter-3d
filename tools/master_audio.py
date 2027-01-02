@@ -31,6 +31,9 @@ PACKS = {
 }
 
 
+FOUR = ("", "_B", "_C", "_D")   # Takes of the cues a long battle repeats most.
+
+
 def samples(duration):
     return round(duration * RATE)
 
@@ -154,11 +157,12 @@ def build_feedback():
            take("ship/forceField_000", .6, -5, low=600, attack=.48, release=.01))
     effect("TwinLaserCool", jet(.75, 1400, 6800, 31), sweep(.75, 520, 140, -9),
            take("field/gear", .7, -6, reverse=True))
-    for i, suffix in enumerate(("", "_B")):
+    for i, suffix in enumerate(FOUR):
         effect("CapitalTurret" + suffix,
-               take(f"bang/cannon_0{1+3*i}", .95, 0, .52, low=38, high=220),
-               take("field/heavy", .95, -2, .68, start=.146),
-               take("hit/impactMetal_heavy_003", .33, -5, delay=.015))
+               take(f"bang/cannon_0{(1, 4, 2, 5)[i]}", .95, 0, .52, low=38, high=220),
+               take("field/heavy", .95, -2, (.68, .68, .61, .75)[i], start=.146),
+               take(f"hit/impactMetal_heavy_00{(3, 3, 1, 4)[i]}", .33, -5, delay=.015))
+    for i, suffix in enumerate(("", "_B")):
         effect("StrafePuff" + suffix, jet(.22, 1200, 5500, i),
                take("hit/impactMetal_heavy_002", .05, -12, 1.45 + .22*i))
     effect("CarrierLaunch", take("hit/impactMetal_heavy_002", .17, -3, .8),
@@ -255,7 +259,7 @@ def hat(seed, decay=70.):
 
 
 def build_music():
-    """Original score in three synchronized 32 s layers on one harmony, so any blend fits."""
+    """Original score in four synchronized 32 s layers on one harmony, so any blend fits."""
     pad, arp, bass, drums, horns, lead = (Track() for _ in range(6))
     for bar in range(BARS):
         chord = CHORDS[bar // 2 % 8]
@@ -304,6 +308,28 @@ def build_music():
                          * envelope(.17, .003, .05, 9), .34 if step % 4 else .5, .35 if step % 2 else -.35)
         if bar % 2 == 0:
             ostinato.add(bar*4, drum(58, bar, 3.6), 1.5)
+    # The boss layer: a low two-note threat against the chord, war drums and braying horns.
+    menace, war, bray = Track(), Track(), Track()
+    for bar in range(BARS):
+        chord = CHORDS[bar // 2 % 8]
+        root = chord[0] - 24 if chord[0] >= 57 else chord[0] - 12
+        for step in range(16):
+            accent = step in (0, 3, 6, 10, 12)
+            menace.add(bar*4 + step/4, saw(note(root + (12 if step in (6, 12) else 0)), .2, voices=3, bright=14, seed=step)
+                       * envelope(.2, .003, .05, 8), .9 if accent else .42, .2 if step % 2 else -.2)
+            # The same figure two octaves up keeps the threat audible on small speakers.
+            if accent:
+                menace.add(bar*4 + step/4, saw(note(root + 24 + (1 if step == 10 and bar % 4 == 3 else 0)), .26, bright=16, seed=step)
+                           * envelope(.26, .003, .08, 6), .85, .3 if step % 2 else -.3)
+        for step, hz, level in ((0, 52, 1.5), (1.5, 62, .9), (2, 52, 1.2), (3, 74, .8), (3.5, 66, .9)):
+            war.add(bar*4 + step, drum(hz, 20 + bar, 4.6), level, .4*np.sin(step*2))
+        for step in range(8):
+            war.add(bar*4 + step/2, snare(40 + step), .16 if step % 2 else .30, -.2)
+        if bar % 2 == 0:
+            for i, pitch in enumerate((chord[0]-24, chord[0]-12, chord[2]-12)):
+                bray.add(bar*4, saw(note(pitch), 1.7, bright=16, seed=130+bar+i) * envelope(1.7, .05, .7, .9), .55, (i-1)*.4)
+                bray.add(bar*4 + 4, saw(note(pitch), .9, bright=16, seed=150+bar+i) * envelope(.9, .04, .4, 1.5), .45, (1-i)*.4)
+    bray.space(.25, .4, .35)
     pad.space(.375, .5, .5)
     arp.space(.375, .55, .6)
     lead.space(.25, .45, .45)
@@ -313,7 +339,8 @@ def build_music():
     calm = pad.data + .42*arp.data + .7*np.column_stack((air, np.roll(air, 2048)))
     skirmish = .62*pad.data + .8*arp.data + 1.05*bass.data + .8*drums.data
     armada = .42*pad.data + 1.05*bass.data + 1.05*drums.data + .85*horns.data + .9*ostinato.data + .95*lead.data
-    for name, db, data in (("Calm", -22, calm), ("Skirmish", -18.5, skirmish), ("Armada", -16.5, armada)):
+    boss = .30*pad.data + 1.05*menace.data + .55*war.data + .5*drums.data + 1.15*bray.data + .9*horns.data + .45*ostinato.data
+    for name, db, data in (("Calm", -22, calm), ("Skirmish", -18.5, skirmish), ("Armada", -16.5, armada), ("Boss", -16.5, boss)):
         low = signal.butter(2, 28, btype="highpass", fs=RATE, output="sos")
         # Filter two rounds and keep the second, so that the seam carries its own history.
         data = signal.sosfilt(low, np.vstack((data, data)), axis=0)[len(data):]
@@ -334,6 +361,25 @@ def build_stingers():
     effect("StingWave", rise, np.pad(drum(62, 8, 4), (samples(.72), 0)) * 2)
     effect("StingLast", *(np.pad(brass_hit(p, l), (samples(d), 0)) for p, l, d in
                           ((57, .3, 0), (60, .3, .25), (64, 1.5, .5))), np.pad(drum(73, 2, 4), (samples(.5), 0)) * 2)
+
+    # Lost: the theme steps down and the last drum is left alone.
+    effect("Defeat", *(np.pad(brass_hit(p, l, chord), (samples(d), 0)) for p, l, d, chord in
+                       ((57, .8, 0, (0, 3, 7)), (53, .8, .6, (0, 4, 7)), (50, .9, 1.2, (0, 3, 7)), (45, 2.4, 1.9, (0, 7, 12)))),
+           np.pad(drum(40, 6, 2.2), (samples(1.9), 0)) * 2.4, peak=-4)
+
+
+def build_heartbeat():
+    """One beat a second that starts and ends in silence, so it loops at any pitch."""
+    beat = np.zeros(samples(1.))
+    for when, hz, db in ((.04, 66, 0), (.33, 57, -4)):
+        thump = (drum(hz, 9, 15) + .5*drum(hz*3.1, 9, 22)) * gain(db)
+        start = samples(when)
+        beat[start:start + len(thump)] += thump[:len(beat) - start]
+    beat = np.tanh(3.5 * beat)   # Overtones carry it on small speakers.
+    beat = signal.sosfilt(signal.butter(2, 480, fs=RATE, output="sos"), beat)
+    beat[-samples(.05):] *= np.linspace(1, 0, samples(.05))
+    beat *= .5 / abs(beat).max()
+    write("Heartbeat", np.column_stack((beat, beat)))
 
 
 def build_interface():
@@ -369,13 +415,14 @@ def build_weapons():
                take(f"hit/impactMetal_heavy_00{(i*2) % 5}", .14, -4, .91, delay=.004, high=2200),
                sweep(.11, 128, 52, -5))
 
-    for i, suffix in enumerate(("", "_B")):
-        # Light fighter fire, sustained beams, heavy ion bolts and twin salvo
-        # deliberately use different contours even through laptop speakers.
+    # Light fighter fire, sustained beams, heavy ion bolts and twin salvo
+    # deliberately use different contours even through laptop speakers.
+    for i, suffix in enumerate(FOUR):
         effect("Pulse" + suffix,
-               take("field/plasma", .36, 0, 1.36 - .14*i, start=.086),
-               take(f"ship/laserSmall_00{3*i}", .24, -8, 1.08, high=7000),
-               take(f"ship/laserLarge_00{3+i}", .24, -3, 1.6, high=5200))
+               take("field/plasma", .36, 0, (1.36, 1.22, 1.45, 1.29)[i], start=.086),
+               take(f"ship/laserSmall_00{(0, 3, 1, 4)[i]}", .24, -8, 1.08, high=7000),
+               take(f"ship/laserLarge_00{(3, 4, 1, 2)[i]}", .24, -3, 1.6, high=5200))
+    for i, suffix in enumerate(("", "_B")):
         effect("PlasmaFire" + suffix,
                take("fx/glass_02", .08, 3, low=3500, high=9000, attack=.0005),
                take("field/megacannon", .52, 0, 1.52 + .08*i, start=4.905, high=11900),
@@ -413,11 +460,25 @@ def build_weapons():
 
 
 def build_hits():
-    for i, suffix in enumerate(("", "_B")):
+    for i, suffix in enumerate(FOUR):
         effect("Explosion" + suffix,
-               take(f"ship/explosionCrunch_00{i}", .82, 0, 1.16),
-               take(f"bang/bang_0{5+i}", .55, -4, .85),
-               take("field/launch", .84, -8, .83, start=5.1, attack=.045))
+               take(f"ship/explosionCrunch_00{(0, 1, 4, 3)[i]}", .82, 0, (1.16, 1.16, 1.06, 1.24)[i]),
+               take(f"bang/bang_0{(5, 6, 3, 8)[i]}", .55, -4, .85),
+               take("field/launch", .84, -8, .83, start=5.1 + 2*(i//2), attack=.045))
+        effect("Pop" + suffix,
+               take(f"ship/explosionCrunch_00{(0, 2, 3, 4)[i]}", .34, 0, (1.55, 1.70, 1.46, 1.62)[i]),
+               take(f"bang/bang_0{(6, 5, 2, 9)[i]}", .26, -3, 1.35),
+               sweep(.14, (190, 190, 168, 214)[i], 60, -4))
+        effect("ShieldHit" + suffix,
+               take("field/impact", .46, 0, (1.58, 1.76, 1.47, 1.67)[i], start=.15, high=9800),
+               take(f"shield/{(1, 7, 3, 9)[i]}", .42, -5, 1.33, start=.05*(i % 2)),
+               take("field/rail", .39, -4, (2.38, 2.38, 2.14, 2.62)[i], start=.055, low=170),
+               take(f"fx/glass_0{(1, 1, 3, 2)[i]}", .27, -10, .72, start=.004, high=8100))
+        effect("HullHit" + suffix,
+               take(f"hit/impactMetal_heavy_00{(3, 4, 0, 2)[i]}", .38, 0, .63),
+               take(f"fx/slam_0{(3, 4, 1, 7)[i]}", .4, -2, .76, start=.008 + (i % 2)*.012),
+               take(f"ship/impactMetal_00{(3, 4, 0, 2)[i]}", .46, -3, .69, high=7500))
+    for i, suffix in enumerate(("", "_B")):
         effect("Detonation" + suffix,
                take("field/heavy", 1.25, -5, .54, start=.146),
                take("field/rumble", 2.45, -5, 1.45, start=4.3, attack=.22, release=1.65),
@@ -427,10 +488,6 @@ def build_hits():
                take("field/launch", 1.65, -7, .68, start=9.6 + i, attack=.05),
                take(f"fx/slam_0{5+i}", .62, -6, .55, delay=.12, low=180),
                take("fx/glass_04", .94, -12, .57, delay=.24, high=5600))
-        effect("Pop" + suffix,
-               take(f"ship/explosionCrunch_00{2*i}", .34, 0, 1.55 + .15*i),
-               take(f"bang/bang_0{6-i}", .26, -3, 1.35),
-               sweep(.14, 190, 60, -4))
         # Capitals: a hit, a falling sub, tearing metal and a long tail.
         effect("CapitalBlast" + suffix,
                take("field/heavy", 1.7, -3, .42, start=.146),
@@ -441,15 +498,6 @@ def build_hits():
                take(f"fx/slam_0{5+i}", 1., -6, .42, delay=.55, low=120),
                take(f"ship/impactMetal_00{3+i}", 1.1, -8, .4, delay=.95, high=5200),
                take("fx/glass_04", 1.4, -14, .45, delay=.6, high=5200))
-        effect("ShieldHit" + suffix,
-               take("field/impact", .46, 0, 1.58+.18*i, start=.15, high=9800),
-               take(f"shield/{1+6*i}", .42, -5, 1.33, start=.05*i),
-               take("field/rail", .39, -4, 2.38, start=.055, low=170),
-               take("fx/glass_01", .27, -10, .72, start=.004, high=8100))
-        effect("HullHit" + suffix,
-               take(f"hit/impactMetal_heavy_00{3+i}", .38, 0, .63),
-               take(f"fx/slam_0{3+i}", .4, -2, .76, start=.008 + i*.012),
-               take(f"ship/impactMetal_00{3+i}", .46, -3, .69, high=7500))
         effect("Intercept" + suffix,
                take(f"ship/explosionCrunch_00{2*i}", .22, -2, 1.64),
                take("fx/glass_02", .23, -8, 1., start=.004, high=7000),
@@ -569,5 +617,6 @@ if __name__ == "__main__":
     build_feedback()
     build_interface()
     build_stingers()
+    build_heartbeat()
     build_hazards()
     build_music()

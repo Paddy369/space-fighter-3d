@@ -53,10 +53,13 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
         }
     };
     Cache(TEXT("Cannon"), 6);
-    for (const TCHAR* Name : {TEXT("Pulse"), TEXT("PlasmaFire"), TEXT("Ion"), TEXT("SalvoFire"),
-                             TEXT("Seeker"), TEXT("Rocket"), TEXT("ShieldHit"), TEXT("HullHit"),
-                             TEXT("Explosion"), TEXT("CapitalTurret"), TEXT("StrafePuff"), TEXT("Detonation"), TEXT("Intercept"),
-                             TEXT("Pop"), TEXT("CapitalBlast"), TEXT("Thunder")})
+    for (const TCHAR* Name : {TEXT("Pulse"), TEXT("ShieldHit"), TEXT("HullHit"), TEXT("Explosion"), TEXT("Pop"), TEXT("CapitalTurret")})
+    {
+        Cache(Name, 4);
+    }
+    for (const TCHAR* Name : {TEXT("PlasmaFire"), TEXT("Ion"), TEXT("SalvoFire"),
+                             TEXT("Seeker"), TEXT("Rocket"), TEXT("StrafePuff"), TEXT("Detonation"), TEXT("Intercept"),
+                             TEXT("CapitalBlast"), TEXT("Thunder")})
     {
         Cache(Name, 2);
     }
@@ -69,16 +72,16 @@ void UBattleAudio::OnWorldBeginPlay(UWorld& World)
                              TEXT("UIMove"), TEXT("UIConfirm"), TEXT("UIBack"), TEXT("UIDeny"), TEXT("UITick"),
                              TEXT("MissionStart"), TEXT("Chain"), TEXT("CommsOpen"), TEXT("CommsClose"), TEXT("CannonTail"),
                              TEXT("SalvoCharge"), TEXT("StingCapital"), TEXT("StingWave"), TEXT("StingLast"),
-                             TEXT("MineBeep"), TEXT("MineBlast")})
+                             TEXT("MineBeep"), TEXT("MineBlast"), TEXT("Defeat")})
     {
         Cache(Name);
     }
-    for (const TCHAR* Name : {TEXT("Music_Calm"), TEXT("Music_Skirmish"), TEXT("Music_Armada")})
+    for (const TCHAR* Name : {TEXT("Music_Calm"), TEXT("Music_Skirmish"), TEXT("Music_Armada"), TEXT("Music_Boss")})
     {
         Cache(Name);
         Music.Add(UGameplayStatics::SpawnSound2D(&World, Sounds.FindRef(Name), .0001f, 1.f, 0.f, nullptr, false, false));
     }
-    for (const TCHAR* Name : {TEXT("DistantBattle"), TEXT("StormHum")})
+    for (const TCHAR* Name : {TEXT("DistantBattle"), TEXT("StormHum"), TEXT("Heartbeat")})
     {
         Cache(Name);
         Ambience.Add(UGameplayStatics::SpawnSound2D(&World, Sounds.FindRef(Name), .0001f, 1.f, 0.f, nullptr, false, false));
@@ -116,7 +119,7 @@ void UBattleAudio::PlayLocal(UWorld* World, FName Cue, float Gain, float Interva
         const float Master = USpaceMenuSubsystem::GetEffectsVolumeForWorld(World);
         if (Master <= 0.001f) return;
         const float Pitch = Mix->TakeCounts.FindRef(Cue) > 1 ? Mix->Variation.FRandRange(.95f, 1.05f) : 1.f;
-        if (Cue == "SalvoFire" || Cue == "ShieldBreak" || Cue == "HullHit" || Cue == "WaveAlert" || Cue == "Victory")
+        if (Cue == "SalvoFire" || Cue == "ShieldBreak" || Cue == "HullHit" || Cue == "WaveAlert" || Cue == "Victory" || Cue == "Defeat")
             Mix->DuckTimer = .14f;
         UGameplayStatics::PlaySound2D(World, Sound, Gain * CombatGain * Master * Mix->Variation.FRandRange(.92f, 1.f), Pitch * PitchScale);
     }
@@ -162,10 +165,11 @@ void UBattleAudio::Play(UWorld* World, FName Cue, const FVector& Position, float
             Mix->Late.Add({Source, World->GetTimeSeconds() + Far * .55f});
         }
         if (Cue == "CapitalBlast") Mix->DuckTimer = .5f;
-        if (Source && Far > .04f)
+        const float Muffle = 1.f - .72f*Mix->Dread;
+        if (Source && (Far > .04f || Muffle < .98f))
         {
             Source->SetLowPassFilterEnabled(true);
-            Source->SetLowPassFilterFrequency(bRumble ? 8000.f * FMath::Exp(-2.8f * Far) : 14800.f * FMath::Exp(-2.4f * Far));
+            Source->SetLowPassFilterFrequency(Muffle * (bRumble ? 8000.f * FMath::Exp(-2.8f * Far) : 14800.f * FMath::Exp(-2.4f * Far)));
         }
     }
 }
@@ -235,17 +239,23 @@ void UBattleAudio::Tick(float Dt)
     const float Master = USpaceMenuSubsystem::GetEffectsVolumeForWorld(GetWorld());
     const bool bDuck = DuckTimer > 0;
     DuckTimer -= Dt;
-    WorldDuckGain = FMath::Lerp(WorldDuckGain, bDuck ? .58f : 1.f, 1.f - FMath::Exp(-Dt / (bDuck ? .035f : .30f)));
+    // Radio lines stay readable through a large battle.
+    WorldDuckGain = FMath::Lerp(WorldDuckGain, bDuck ? .58f : VoiceDuck > 0 ? .70f : 1.f, 1.f - FMath::Exp(-Dt / (bDuck ? .035f : .30f)));
+    const auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+    const bool bAlive = Pilot && !Pilot->IsInCutscene() && !Pilot->bDestroyed;
+    Dread = FMath::FInterpTo(Dread, bAlive ? FMath::Clamp((.32f - Pilot->CurrentHull/FMath::Max(1.f, Pilot->MaxHull))/.24f, 0.f, 1.f) : 0.f, Dt, 2.5f);
     for (auto& V : Voices)
         if (V.Source.IsValid() && V.Cue != "TwinLaser")
             V.Source->SetVolumeMultiplier(V.Level * Master * (V.Tier > 1 ? WorldDuckGain : 1.f));
 
-    float Beds[2];
+    float Beds[3];
     MeasureAmbience(Beds[0], Beds[1]);
+    Beds[2] = GetWorld()->IsPaused() ? 0.f : .62f*FMath::Sqrt(Dread);
+    if (Ambience.IsValidIndex(2) && Ambience[2]) Ambience[2]->SetPitchMultiplier(1.f + .35f*Dread);
     for (int32 I = 0; I < Ambience.Num(); ++I)
     {
         BedGain[I] = FMath::FInterpTo(BedGain[I], Beds[I], Dt, 1.2f);
-        if (Ambience[I]) Ambience[I]->SetVolumeMultiplier(FMath::Max(.0001f, BedGain[I] * Master * WorldDuckGain));
+        if (Ambience[I]) Ambience[I]->SetVolumeMultiplier(FMath::Max(.0001f, BedGain[I] * Master * (I == 2 ? 1.f : WorldDuckGain)));
     }
 
     const double Now = GetWorld()->GetTimeSeconds();
@@ -265,8 +275,10 @@ void UBattleAudio::Tick(float Dt)
     if (Bar != LastBar)
     {
         LastBar = Bar;
-        const float Threat = MeasureThreat();
-        CombatIntensity = Threat > CombatIntensity ? Threat : FMath::Max(Threat, CombatIntensity - .12f);
+        // A pause calms the score as well.
+        float Threat = MeasureThreat(BossPresence), Fall = .12f;
+        if (GetWorld()->IsPaused()) Threat = BossPresence = 0.f, Fall = .35f;
+        CombatIntensity = Threat > CombatIntensity ? Threat : FMath::Max(Threat, CombatIntensity - Fall);
     }
     const auto* Menu = USpaceMenuSubsystem::Get(GetWorld());
     const float Level = (Menu ? Menu->GetMasterVolume() * Menu->GetMusicVolume() : .65f);
@@ -281,7 +293,9 @@ void UBattleAudio::Tick(float Dt)
     VoiceDuck -= Dt;
     for (int32 I = 0; I < Music.Num(); ++I)
     {
-        const float Target = FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Abs(CombatIntensity*2.f - I)));
+        // A boss takes over from the danger blend with equal power.
+        const float Target = I == 3 ? FMath::Sqrt(BossPresence) :
+            FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Abs(CombatIntensity*2.f - I)) * (1.f - BossPresence));
         StemGain[I] = FMath::FInterpTo(StemGain[I], Target, Dt, 1.6f);
         if (Music[I]) Music[I]->SetVolumeMultiplier(Level * StemGain[I] * MusicDuck);
     }
@@ -306,8 +320,9 @@ void UBattleAudio::MeasureAmbience(float& Battle, float& Storm) const
         Storm = FMath::Max(Storm, .42f * (1.f - FMath::SmoothStep(It->GetRadius()*.7f, It->GetRadius()*1.5f, float(FVector::Dist2D(It->GetActorLocation(), Here)))));
 }
 
-float UBattleAudio::MeasureThreat() const
+float UBattleAudio::MeasureThreat(float& Boss) const
 {
+    Boss = 0.f;
     const auto* Pilot = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
     const auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());
     if (!Pilot || !Registry || Pilot->IsInCutscene() || Pilot->bDestroyed) return 0.f;
@@ -316,6 +331,8 @@ float UBattleAudio::MeasureThreat() const
     {
         if (!Ref.IsValid() || Ref->Faction == Pilot->GetFaction() || Ref->bDestroyed || Ref->bCutsceneShip) continue;
         const float Near = 1.f - FMath::SmoothStep(22000.f, 65000.f, float(FVector::Dist2D(Ref->GetActorLocation(), Pilot->GetActorLocation())));
+        if (Ref->bIsBossOutpost && !Ref->bArriving)
+            Boss = FMath::Max(Boss, .85f * (1.f - FMath::SmoothStep(26000.f, 48000.f, float(FVector::Dist2D(Ref->GetActorLocation(), Pilot->GetActorLocation())))));
         const bool bLarge = Ref->bIsCarrier || Ref->bIsBossOutpost || Ref->GetShipLengthCm() > 6000.f;
         Threat += .02f + Near * (bLarge ? .30f : .09f);
     }

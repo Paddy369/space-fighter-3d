@@ -1263,7 +1263,7 @@ void AFighterPawn::Tick(float DeltaTime)
 		return;
 	}
 
-	if (CurrentHull < MaxHull*.3f) UBattleAudio::PlayLocal(GetWorld(), TEXT("LowHullWarn"), .18f, .90f);
+	if (CurrentHull < MaxHull*.3f) UBattleAudio::PlayLocal(GetWorld(), TEXT("LowHullWarn"), .15f, 3.6f); // The heartbeat does the rest.
     if (BurstShots && (BurstIdle += Dt) > .26f)
     {
         if (BurstShots > 5) UBattleAudio::PlayLocal(GetWorld(), TEXT("CannonTail"), .22f);

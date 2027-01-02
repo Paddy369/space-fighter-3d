@@ -50,10 +50,11 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
 - `ASpaceEffectActor` — warp apertures with a hairline rim and broken inner rings, and explosions from a 64-frame fire and smoke sequence. Length, ring and chained
   secondary blasts depend on the scale: rockets pop in about half a second, heavy ships burn for
   two. `ASpacePowerup` draws five camera-facing acquisition symbols.
-- `UBattleAudio` — a bank of 84 PCM sounds with alternate takes,
+- `UBattleAudio` — a bank of 99 PCM sounds with alternate takes,
   spatial placement, distance filtering and close-pass flybys. Explosions have four sizes, and
   far ones arrive late. Every sound runs through the `Battle`, `Cockpit`, `Music` or `Voice`
-  submix in `/Game/Audio/Mix` into one limited master. `Sting` plays a musical accent on the beat. Source credits
+  submix in `/Game/Audio/Mix` into one limited master. `Sting` plays a musical accent on the beat. Radio lines
+  duck the battle, and a failing hull muffles it under a heartbeat. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
 - `ShipParts.cpp` — gun batteries, drives and launch bays of large hulls, built from the
   `Weapon_`, `Engine_` and `Bay_` sockets. Hull hits near a part wear it down. A lost battery slows
@@ -158,7 +159,7 @@ c++ -O3 -std=c++17 tools/bake_explosion.cpp -o build/bake_explosion
 build/bake_explosion 512 | ffmpeg -f rawvideo -pix_fmt rgba -s 4096x4096 -i - -frames:v 1 -y build/textures/T_BlastVolume.png
 python3 tools/master_audio.py
 python3 tools/run_unreal.py unreal/import_textures.py --log build/ue-tex.log --expect "SpaceFighter textures"
-python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 84 SpaceFighter audio assets"
+python3 tools/run_unreal.py unreal/import_audio.py --log build/ue-audio.log --expect "Imported 99 SpaceFighter audio assets"
 # Radio: voices and mouth shapes, then faces, then the import. Needed only after editing CommsScript.h or the faces.
 python3 tools/build_comms.py path/to/kokoro
 SF_PYTHONPATH=path/to/scikit-image blender -b --factory-startup --python-exit-code 1 --python blender/comms_portraits.py
@@ -366,9 +367,10 @@ folder is ignored by Git.
   and effect masks.
   See [source credits](../ASSETS_CREDITS.md). The importer accepts a comma-
   separated list such as `--env SF_TEXTURES=T_Sky_SolDeep,T_MilkyWay`.
-- **`/Game/Audio/`** contains 84 inline 48 kHz samples. Eight loop,
-  including three synchronized 32 s stereo layers on one chord progression. `MeasureThreat`
+- **`/Game/Audio/`** contains 99 inline 48 kHz samples. Ten loop,
+  including four synchronized 32 s stereo layers on one chord progression. `MeasureThreat`
   rates nearby hostiles, recent hits and hull, and the blend of Calm, Skirmish and Armada follows on each bar.
+  `Music_Boss` takes over near a flagship or fortress. `SF_AUDIO` imports a comma-separated list of cues.
   Options saves Music Volume (default 65%) to `[Audio]` in
   `Saved/Config/SpaceFighterSettings.ini`. The 24-voice world budget prioritizes
   major events and ducks background effects under cockpit cues. See the [credits](../ASSETS_CREDITS.md)
