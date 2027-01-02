@@ -95,6 +95,28 @@ namespace FlightDisplay
         }
     }
 
+    // Batteries, drives and bays of a large hull. They only take damage once its shield is down.
+    static void ShipParts(FDisplay& D, APlayerController& PC, const AAIShip& Ship)
+    {
+        const bool bOpen = Ship.CurrentShield <= 0.f;
+        for (const FShipPart& Part : Ship.GetParts())
+        {
+            FVector2D P;
+            if (!Project(D,PC,Ship.PartLocation(Part),P)) continue;
+            if (Part.Health <= 0.f)
+            {
+                for (float S : {-1.f,1.f}) D.Line(P+FVector2D(-4.5,-4.5*S),P+FVector2D(4.5,4.5*S),Alpha(Coral,.55f),1.8f);
+                continue;
+            }
+            const FLinearColor Hue = Alpha(Amber,bOpen ? .95f : .38f);
+            D.Arc(P,9,-90,270,Alpha(Ink,.6f),4.2f);
+            D.Arc(P,9,-90,-90+360*Part.Health,Hue,2);
+            if (Part.Kind == EShipPart::Gun) { D.Line(P-FVector2D(4,0),P+FVector2D(4,0),Hue,1.6f); D.Line(P-FVector2D(0,4),P+FVector2D(0,4),Hue,1.6f); }
+            else if (Part.Kind == EShipPart::Drive) Chevron(D,P-FVector2D(0,4.5),{0,-1},8.f,Hue);
+            else D.Diamond(P,4.2f,Hue,1.6f);
+        }
+    }
+
     static void Incoming(FDisplay& D, const AFighterPawn& Pawn, APlayerController& PC, const FRotator& View)
     {
         struct FThreatEntry
@@ -301,6 +323,7 @@ namespace FlightDisplay
                     }
                     if (Locked)
                     {
+                        ShipParts(D,PC,*S);
                         TargetLock(D,Pawn,PC,*S,P,FMath::Max(23.f,Radius));
                     }
                     else

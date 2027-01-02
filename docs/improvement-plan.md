@@ -8,7 +8,6 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 
 | Feature | Why | Time |
 | --- | --- | ---: |
-| G3. Breakable capital parts | Destroy turrets, engines and bays one by one. Gives large fights goals beyond one health bar. | 2 h 30 |
 | G4. Gamepad with rumble | No gamepad input exists today. Needs aim assist and menu navigation. | 1 h 15 |
 | G5. Ship and loadout choice | You always fly the Vesper. Offer a fast and a heavy hull, unlocked by grades. | 2 h |
 | G6. Wing orders | Attack my target, cover me, regroup. Builds on `FleetCommand.cpp`. | 1 h 15 |
@@ -18,7 +17,7 @@ What to improve next. Finished items are removed. Each item gives the finding, i
 | G10. Endless mode | Rising waves with a score table. Reuses nearly everything. | 1 h 15 |
 | G11. Weapon heat | Cannon fire builds heat, and a well-timed vent refunds it. Adds rhythm to holding the trigger. | 40 min |
 
-G3 and G6 add the most depth. G10 gives the most replay value for the effort.
+G6 adds the most depth. G10 gives the most replay value for the effort.
 
 **Balance still to settle.** With the final difficulty values, the automated pilot lost M17 in both
 Hard runs and both Nightmare runs, and won M12 on Nightmare in one run of two. It is a weaker player

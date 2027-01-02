@@ -283,8 +283,8 @@ void AFighterProjectile::UpdateTwinBeam(float Dt)
 		{
 			const auto* VictimShip = Cast<AAIShip>(Victim);
             const bool Shield = VictimShip && VictimShip->CurrentShield > 0;
-            const float Applied = UGameplayStatics::ApplyDamage(Victim, Damage * BeamDamageTime,
-				GetInstigatorController(), this, UDamageType::StaticClass());
+            const float Applied = UGameplayStatics::ApplyPointDamage(Victim, Damage * BeamDamageTime,
+				GetActorForwardVector(), Hit, GetInstigatorController(), this, UDamageType::StaticClass());
 			BeamDamageTime = 0.f;
 			if (Applied > 0.f)
 			{
@@ -491,8 +491,10 @@ void AFighterProjectile::HandleHit(UPrimitiveComponent* /*HitComp*/, AActor* Oth
     const auto* HitPilot = Cast<AFighterPawn>(OtherActor);
     const bool bPilotShield = HitPilot && HitPilot->CurrentShield > 0;
     const bool Lance = bPlayerOwned && Style == EShotStyle::Beam;
-    const float Applied = UGameplayStatics::ApplyDamage(
-        OtherActor, Lance && !Shield ? Damage*1.15f : Damage, GetInstigatorController(), this, UDamageType::StaticClass());
+    FHitResult Contact = Hit;
+    Contact.ImpactPoint = ImpactLoc;
+    const float Applied = UGameplayStatics::ApplyPointDamage(
+        OtherActor, Lance && !Shield ? Damage*1.15f : Damage, GetActorForwardVector(), Contact, GetInstigatorController(), this, UDamageType::StaticClass());
 	if (Applied > 0.f)
 	{
 		if (AFighterPawn* OwnerPawn = Cast<AFighterPawn>(GetOwner()))

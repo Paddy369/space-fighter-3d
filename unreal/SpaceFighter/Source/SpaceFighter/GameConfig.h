@@ -118,6 +118,9 @@ struct SPACEFIGHTER_API FSpaceGameConfig
     float StandoffDistance = 9000.f;
     float CarrierCraftSpeed = 1.25f;
     float CarrierCraftFireRate = 1.2f;
+    float PartHealth = .09f;
+    float PartFleetDamage = .5f;
+    float PartBreakDamage = .04f;
     float CapitalPushSpeed = 2.2f;
     float CapitalPushDuration = 2.5f;
     float CapitalPushCooldown = 13.f;

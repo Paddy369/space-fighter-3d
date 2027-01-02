@@ -298,6 +298,53 @@ void AMissionOneDirector::UpdateProjectileReview(float Dt)
     }
 }
 
+// A carrier and a battleship, whole and then with parts shot away.
+void AMissionOneDirector::UpdatePartsReview(float Dt)
+{
+    static const TCHAR* Names[] = {TEXT("01_whole.png"), TEXT("02_breaking.png"), TEXT("03_wounded.png"), TEXT("04_chase.png")};
+    static const int32 Frames[] = {30, 46, 110, 150};
+    AFighterPawn* Player = Cast<AFighterPawn>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
+    if (ReviewStep >= UE_ARRAY_COUNT(Names) || !Player) return FinishSelfReview();
+    ReviewTimeSum += Dt;
+    ReviewFrameCount++;
+    const int32 Frame = ReviewFramesLeft++;
+    if (Frame == 0)
+    {
+        StartMission(8);
+        SkipIntro();
+        ClearAllShips();
+        Player->ResetFlightState(FTransform(FVector(-15500, 0, 0)));
+        for (int32 I = 0; I < 2; ++I)
+            if (AAIShip* Ship = SpawnFleetShip(I ? TEXT("haven") : TEXT("bastion"), EShipFaction::Terran,
+                FVector(-9500, I ? 9500 : -4500, 0), FRotator(0, I ? 120 : 60, 0), false))
+            {
+                Ship->Spec.WeaponRange = Ship->Spec.MaxSpeed = 1.f;
+                Ship->CarrierLaunchRemaining = 0;
+                if (!I) Player->LockedTarget = Ship;
+            }
+    }
+    if (Frame == 36)
+        for (const auto& Ref : HostileShips)
+            if (AAIShip* Ship = Ref.Get())
+            {
+                Ship->CurrentShield = 0.f;
+                Ship->TimeSinceHit = -60.f;
+                for (int32 I = 0; I < Ship->Parts.Num(); I += 2)
+                {
+                    Ship->BreakPart(Ship->Parts[I], true);
+                    if (Ship->Parts.IsValidIndex(I+1)) Ship->Parts[I+1].Health = .6f;
+                }
+            }
+    if (Frame == 112) Player->ToggleCameraStyle();
+    if (Frame == Frames[ReviewStep])
+    {
+        RecordReviewShotTelemetry(Names[ReviewStep],TEXT("Parts"));
+        FScreenshotRequest::RequestScreenshot(ReviewOutDir / Names[ReviewStep++],false,false);
+        if (ReviewStep == UE_ARRAY_COUNT(Names)) --ReviewStep, ReviewFramesLeft = 1000;
+    }
+    if (Frame == 1006) ReviewStep = UE_ARRAY_COUNT(Names);
+}
+
 // The face cam in a cutscene, in both flight views and on the debrief.
 void AMissionOneDirector::UpdateCommsReview(float Dt)
 {

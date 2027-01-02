@@ -91,6 +91,9 @@ on the screen and radar. Eight returning ships open each of these battles. The
 rest wait in reserve and warp in as you reach key points. The Terrans call
 reinforcements too, and bring more ships against a large veteran fleet.
 
+Large ships come apart. Once a shield is down, aim at a marked gun battery, drive or
+launch bay: the ship fires slower, loses speed or stops launching fighters.
+
 Watch the glowing bays on Calyx, Chrysalis, Haven and Fortress. One
 fighter defends its parent while the rest strike. Light craft gather into wings
 of up to five and attack one target together from several sides. Launched

@@ -23,6 +23,17 @@ enum class EAIBehavior : uint8
 	RegroupAtOutpost
 };
 
+enum class EShipPart : uint8 { Gun, Drive, Bay };
+
+// One breakable part of a large hull. Local is in mesh space and Health runs from 1 to 0.
+struct FShipPart
+{
+    EShipPart Kind;
+    TArray<FName, TInlineAllocator<4>> Sockets;
+    FVector Local;
+    float Health = 1.f;
+};
+
 UCLASS()
 class SPACEFIGHTER_API AAIShip : public AActor
 {
@@ -113,6 +124,9 @@ public:
 	void ConfigureShip(FName InShipKey, EShipFaction InFaction, const FString& Callsign = TEXT(""));
 
 	void TriggerWarpOut();
+	const TArray<FShipPart>& GetParts() const { return Parts; }
+	FVector PartLocation(const FShipPart& Part) const;
+	float PartsLeft(EShipPart Kind) const; // 1 when the hull never had any.
     int32 SquadId = 0;
     float FlankAngle = 0.f;
     TWeakObjectPtr<AAIShip> SquadLeader;
@@ -140,6 +154,13 @@ private:
 	friend class UFleetCommandSubsystem;
 	friend class AMissionOneDirector;
 	void AttachExhaust();
+    void BuildParts();
+    void DamagePart(const FVector& Where, float Damage, bool bPilot);
+    void BreakPart(FShipPart& Part, bool bPilot);
+    void TickParts(float Dt);
+    TArray<FShipPart> Parts;
+    int32 Scars = 0;
+    float PartFlameTimer = 0.f;
 	AActor* AcquireTarget();
 	float NextFireDelay(float Low, float High) const;
 	void FireAt(AActor* Target);

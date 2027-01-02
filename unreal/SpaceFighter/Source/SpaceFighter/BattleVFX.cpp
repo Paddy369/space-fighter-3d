@@ -535,6 +535,13 @@ void UBattleVFX::AttachEngines(UStaticMeshComponent* Hull, FLinearColor Color, f
     if (Set.Sockets.Num()) State->Drives.Add(MoveTemp(Set));
 }
 
+void UBattleVFX::CutEngine(UStaticMeshComponent* Hull, FName Socket)
+{
+    if (!State) return;
+    for (auto& Drive : State->Drives)
+        if (Drive.Hull == Hull) Drive.Sockets.Remove(Socket);
+}
+
 void UBattleVFX::Throttle(UStaticMeshComponent* Hull, float Power, bool bBoost, float Strafe)
 {
     if (!State) return;

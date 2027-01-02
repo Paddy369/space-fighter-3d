@@ -1,6 +1,7 @@
 """Author 23 cinematic UE 5.9 materials under /Game/Materials/ for Space Fighter 3D."""
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -11,6 +12,9 @@ ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 DEST = "/Game/Materials"
 
+# First float of each per-component input. The scars are the latest four broken ship parts.
+CUSTOM_DATA = {"Station": 0, "ShipState": 4, "Scar0": 8, "Scar1": 12, "Scar2": 16, "Scar3": 20}
+SCARS = {f"Scar{i}": (0., 0., 0.) for i in range(4)}
 
 def make_material(name, blend_mode=ue.BlendMode.BLEND_OPAQUE, shading_model=ue.MaterialShadingModel.MSM_UNLIT, two_sided=False):
     path = f"{DEST}/{name}"
@@ -105,6 +109,19 @@ def shader_code(shader):
     return code
 
 
+def component_data(mat, key, x, y):
+    """A value that C++ sets per component, as FShipCatalog::ApplyFinishes does."""
+    source = vec_param(mat, key, 0., 0., 0., x, y)
+    source.set_editor_property("use_custom_primitive_data", True)
+    source.set_editor_property("primitive_data_index", CUSTOM_DATA[key])
+    if key == "Station":
+        return source
+    rgba = expr(mat, ue.MaterialExpressionAppendVector, x+200, y)
+    connect(source, "", rgba, "A")
+    connect(source, "A", rgba, "B")
+    return rgba
+
+
 def refresh_shaders():
     """Swap edited shader text into the existing graphs. UE 5.9 can crash when it clears a material that is in use."""
     wanted = set(filter(None, os.environ["SF_REFRESH_SHADERS"].split(",")))
@@ -115,7 +132,20 @@ def refresh_shaders():
         shader, mat = str(node.get_editor_property("description")), node.get_outer()
         if shader not in wanted or not isinstance(mat, ue.Material) or not mat.get_path_name().startswith(DEST):
             continue
-        node.set_editor_property("code", shader_code(shader))
+        code = shader_code(shader)
+        pins = list(node.get_editor_property("inputs"))
+        have = {str(pin.get_editor_property("input_name")) for pin in pins}
+        missing = [key for key in CUSTOM_DATA if key not in have and re.search(rf"\b{key}\b", code)]
+        for key in missing:
+            pin = ue.CustomInput()
+            pin.set_editor_property("input_name", key)
+            pins.append(pin)
+        if missing:
+            node.set_editor_property("inputs", pins)
+        for i, key in enumerate(missing):
+            if not MEL.connect_material_expressions(component_data(mat, key, -1300, 900+i*200), "", node, key):
+                raise RuntimeError(f"Unable to link {shader}.{key}")
+        node.set_editor_property("code", code)
         MEL.recompile_material(mat)
         if not ASSETS.save_loaded_asset(mat, only_if_is_dirty=False):
             raise RuntimeError(f"Failed to save {mat.get_name()}")
@@ -158,16 +188,7 @@ def custom_expression(mat, name, shader, inputs, extra=None):
                 raise RuntimeError(f"Unable to link {name}.{key}")
             continue
         elif isinstance(value, tuple):
-            source = vec_param(mat, key, *value, x, y)
-            if key in ("Station", "ShipState"):
-                # Set per component by FShipCatalog::ApplyFinishes.
-                source.set_editor_property("use_custom_primitive_data", True)
-                source.set_editor_property("primitive_data_index", 4 if key == "ShipState" else 0)
-                if key == "ShipState":
-                    rgba = expr(mat, ue.MaterialExpressionAppendVector, x+200, y)
-                    connect(source, "", rgba, "A")
-                    connect(source, "A", rgba, "B")
-                    source = rgba
+            source = component_data(mat, key, x, y) if key in CUSTOM_DATA else vec_param(mat, key, *value, x, y)
         elif isinstance(value, (int, float)):
             source = scalar_param(mat, key, value, x, y)
         elif isinstance(value, str):
@@ -440,7 +461,7 @@ def build_fleet_hull():
         "Station": (0., 0., 0.),
         "ToEye": ue.MaterialExpressionCameraVectorWS,
         "WorldNormal": ue.MaterialExpressionVertexNormalWS,
-        "RimTint": None, "ShipState": (0., 0., 0.),
+        "RimTint": None, "ShipState": (0., 0., 0.), **SCARS,
         "PaintMap": "T_Hull_Panel_Color",
         "DetailMap": "T_Hull_Panel_Normal",
         "FinishMap": "T_Hull_Panel_Roughness",
@@ -587,7 +608,7 @@ def build_capital_hull_master():
         "WorldNormal": ue.MaterialExpressionPixelNormalWS,
         "LocalPoint": ue.MaterialExpressionLocalPosition,
         "HalfSize": ue.MaterialExpressionPreSkinnedLocalBounds,
-        "Clock": ue.MaterialExpressionTime, "ShipState": (0., 0., 0.), "RimTint": None,
+        "Clock": ue.MaterialExpressionTime, "ShipState": (0., 0., 0.), "RimTint": None, **SCARS,
     }, {"Glow": ue.CustomMaterialOutputType.CMOT_FLOAT3, "Wear": ue.CustomMaterialOutputType.CMOT_FLOAT1})
     for pin, dest in (("", ue.MaterialProperty.MP_BASE_COLOR), ("Glow", ue.MaterialProperty.MP_EMISSIVE_COLOR),
                       ("Wear", ue.MaterialProperty.MP_ROUGHNESS)):

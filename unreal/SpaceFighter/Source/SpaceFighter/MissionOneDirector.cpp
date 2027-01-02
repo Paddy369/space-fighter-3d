@@ -2895,6 +2895,16 @@ void AMissionOneDirector::Story(const TCHAR* Moment, float Delay) const
 	UCommsSubsystem::Say(GetWorld(), FString::Printf(TEXT("M%02d_%s"), CurrentMission, Moment), Delay);
 }
 
+void AMissionOneDirector::NotifyPartBroken(const AAIShip* Ship, const FShipPart& Part, bool bPilot)
+{
+	if (Ship->Faction != EShipFaction::Terran || !bPilot) return;
+	constexpr int32 Points = 150;
+	Score += Points;
+	const TCHAR* Name = Part.Kind == EShipPart::Gun ? TEXT("BATTERY") : Part.Kind == EShipPart::Drive ? TEXT("DRIVE") : TEXT("LAUNCH BAY");
+	AddFloat(Ship->PartLocation(Part), FString::Printf(TEXT("%s DESTROYED  +%d"), Name, Points), FLinearColor(1.f, .42f, .12f));
+	UBattleAudio::PlayLocal(GetWorld(), TEXT("KillConfirm"), .30f, .1f, .8f);
+}
+
 void AMissionOneDirector::AddFloat(const FVector& Where, const FString& Text, FLinearColor Hue)
 {
 	const float Now = GetWorld()->GetTimeSeconds();
@@ -3144,6 +3154,11 @@ void AMissionOneDirector::UpdateSelfReview(float Dt)
 	if (ReviewSuite == TEXT("projectiles"))
 	{
 		UpdateProjectileReview(Dt);
+		return;
+	}
+	if (ReviewSuite == TEXT("parts"))
+	{
+		UpdatePartsReview(Dt);
 		return;
 	}
 	if (ReviewSuite == TEXT("comms"))

@@ -5,6 +5,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
@@ -119,6 +120,7 @@ void AAIShip::ConfigureShip(FName InShipKey, EShipFaction InFaction, const FStri
 	{
 		Behavior = EAIBehavior::StationaryOutpost;
 	}
+	BuildParts();
 
 	FVector Loc = GetActorLocation();
 	FormationPhase = FMath::Fmod(Loc.X * .00073 + Loc.Y * .00113 + PatrolAngle, 2.0 * PI);
@@ -282,6 +284,8 @@ float AAIShip::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,
 	{
 		HitFlash = 1.f;
         CurrentHull = FMath::Max(0.f, CurrentHull - Remainder);
+        if (Parts.Num() && CurrentHull > 0.f && DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+            DamagePart(static_cast<const FPointDamageEvent&>(DamageEvent).HitInfo.ImpactPoint, Remainder, Shot && Shot->IsPlayerOwned());
 		UBattleAudio::Play(GetWorld(), TEXT("HullHit"), GetActorLocation(), 0.22f, 0.12f);
 	}
 	CheckStationPhase();
@@ -423,7 +427,7 @@ AActor* AAIShip::AcquireTarget()
 
 void AAIShip::FireAt(AActor* Target)
 {
-	if (!Target || !GetWorld() || Spec.WeaponDamage <= 0.f) return;
+	if (!Target || !GetWorld() || Spec.WeaponDamage <= 0.f || PartsLeft(EShipPart::Gun) <= 0.f) return;
 
 	const FVector TargetLoc = Target->GetActorLocation();
 	// RS2 speed calibration (1437.5 cm/s per RS2 unit @ 25 Hz):
@@ -601,7 +605,7 @@ void AAIShip::FireAt(AActor* Target)
 
 float AAIShip::NextFireDelay(float Low, float High) const
 {
-	return ShipKey == TEXT("twinboom") ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High) / (StationPhase == 2 ? 1.15f : 1.f);
+	return ShipKey == TEXT("twinboom") ? Spec.FireInterval : Spec.FireInterval * FMath::FRandRange(Low, High) / (StationPhase == 2 ? 1.15f : 1.f) / FMath::Max(.1f, PartsLeft(EShipPart::Gun));
 }
 
 void AAIShip::Tick(float DeltaTime)
@@ -609,7 +613,9 @@ void AAIShip::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (bDestroyed && DyingDuration > 0) return TickWreck(DeltaTime);
     if (bDestroyed || bEscaped || bArriving) return;
-    TurnRate = Spec.TurnRateDeg;
+    const float DrivePower = FMath::Lerp(.3f, 1.f, PartsLeft(EShipPart::Drive));
+    TurnRate = Spec.TurnRateDeg * DrivePower;
+    TickParts(DeltaTime);
     TacticalHeight.Reset();
     PhasePulse = FMath::Max(0.f, PhasePulse-DeltaTime);
     HitFlash = FMath::Max(0.f, HitFlash-DeltaTime/.18f);
@@ -1005,6 +1011,7 @@ void AAIShip::Tick(float DeltaTime)
 		}
 	}
 	Velocity.Z = 0.f;
+	Course *= DrivePower;
 	Velocity = FMath::VInterpTo(Velocity, Course.GetClampedToMaxSize(FMath::Max(Spec.MaxSpeed, FMath::Abs(DesiredSpeed))) + StationPush, Dt, 3.5f);
 	// Animate AI engine plumes with live thrust, strafe, and sprint state.
 	if (UBattleVFX* FX = GetWorld()->GetSubsystem<UBattleVFX>())

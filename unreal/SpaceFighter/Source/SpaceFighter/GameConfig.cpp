@@ -180,6 +180,9 @@ void FSpaceGameConfig::ApplyFile(const FString& Path)
 			if (ReadFloat(TEXT("AllySpeedMultiplier"), AllySpeedMultiplier, 0.1f, 5.f)) continue;
 			if (ReadFloat(TEXT("CarrierCraftSpeed"), CarrierCraftSpeed, 0.5f, 3.f)) continue;
 			if (ReadFloat(TEXT("CarrierCraftFireRate"), CarrierCraftFireRate, 0.2f, 5.f)) continue;
+			if (ReadFloat(TEXT("PartHealth"), PartHealth, 0.f, 1.f)) continue;
+			if (ReadFloat(TEXT("PartFleetDamage"), PartFleetDamage, 0.f, 2.f)) continue;
+			if (ReadFloat(TEXT("PartBreakDamage"), PartBreakDamage, 0.f, .2f)) continue;
 			if (ReadFloat(TEXT("CapitalPushSpeed"), CapitalPushSpeed, 1.f, 5.f)) continue;
 			if (ReadFloat(TEXT("CapitalPushDuration"), CapitalPushDuration, 0.f, 10.f)) continue;
 			if (ReadFloat(TEXT("CapitalPushCooldown"), CapitalPushCooldown, 0.f, 120.f)) continue;

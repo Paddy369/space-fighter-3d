@@ -19,3 +19,15 @@ float vent = smoothstep(.35,.8,abs(alongHull)) + bevel*.48;
 lights += ShipState.z*(length(HalfSize)<2000 ? float3(3,.1,.05)*coil : float3(.12,.83,1.4)*vent);
 float scan = exp2(-abs(alongHull-(ShipState.w*2.2-1.1))*28);
 lights += float3(.32,1.4,2.8)*scan*step(.001,ShipState.w);
+// Craters where a battery, drive or bay was shot away.
+float4 scars[4] = {Scar0,Scar1,Scar2,Scar3};
+[loop] for (int s=0; s<4; ++s)
+{
+    if (scars[s].w <= 0) continue;
+    float away = length((LocalPoint-scars[s].xyz)*float3(1,1,.7))/scars[s].w + (pattern-.5)*.16 + (grain-.5)*.45;
+    float burnt = smoothstep(1.35,.55,away);
+    tint *= 1-.93*burnt;
+    rough = lerp(rough,.95,burnt);
+    float ember = exp2(-abs(away-.62)*15)*(.7+.3*sin(Clock*9+s*2+LocalPoint.y*.03));
+    lights = lights*(1-burnt*.9) + float3(1,.20,.02)*5*ember + float3(1,.34,.05)*1.1*smoothstep(.55,.05,away);
+}

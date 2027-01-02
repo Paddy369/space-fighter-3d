@@ -54,6 +54,10 @@ The module lives under `unreal/SpaceFighter/Source/SpaceFighter/` and provides:
   far ones arrive late. Every sound runs through the `Battle`, `Cockpit`, `Music` or `Voice`
   submix in `/Game/Audio/Mix` into one limited master. `Sting` plays a musical accent on the beat. Source credits
   and recording details are in [the asset manifest](../ASSETS_CREDITS.md).
+- `ShipParts.cpp` — gun batteries, drives and launch bays of large hulls, built from the
+  `Weapon_`, `Engine_` and `Bay_` sockets. Hull hits near a part wear it down. A lost battery slows
+  the fire, a lost drive slows the ship, and a carrier without bays cannot launch. The target lock
+  marks every part, and CPD 8–23 holds the latest four wounds for `HullState.ush`. Tune it with the `Part*` keys under `[AI]`.
 - `UCommsSubsystem` — voiced radio messages with a face cam. `Say` queues a story line,
   `Chatter` plays one only on a free channel. `CommsPanel.cpp` draws the speaker, whose mouth
   follows `CommsTiming.inl`. The lines are in `CommsScript.h`, and the director speaks
@@ -293,7 +297,7 @@ The `fleet` suite captures 32 sheets of up to nine ships apiece, with overhead,
 three-quarter, underside and rear views at both detail levels. It also
 captures six Terran and Katuri pairs close up and from tactical camera
 distance. Only the sheets use normalized ship sizes and forced LODs.
-The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
+The `parts` suite shoots a Bastion and a Haven apart. The `comms` suite shows the face cam in a cutscene, both flight views and the debrief.
 Outputs default to 1600×900
 under `build/review/<tag>/`. Add `--audio` to record `combat.wav` and check
 the mix for silence and clipped samples. Audio, instrument and effects captures use a

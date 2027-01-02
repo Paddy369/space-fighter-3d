@@ -33,7 +33,7 @@ void AAIShip::MakeCarrierCraft()
 void AAIShip::TickHangar(float Dt)
 {
     if (!bIsCarrier || bCutsceneShip || Behavior == EAIBehavior::Retreat || CarrierLaunchRemaining <= 0) return;
-    if ((CarrierLaunchTimer -= Dt) > 0) return;
+    if ((CarrierLaunchTimer -= Dt) > 0 || PartsLeft(EShipPart::Bay) <= 0.f) return;
     const auto& Bay = Spec.Carrier;
     const auto& Cfg = FSpaceGameConfig::Get();
     auto* Registry = UCombatRegistrySubsystem::Get(GetWorld());

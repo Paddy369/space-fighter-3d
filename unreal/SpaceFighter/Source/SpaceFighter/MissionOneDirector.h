@@ -135,6 +135,7 @@ public:
 	void OpenMissionMenu();
 
 	AAIShip* SpawnCarrierCraft(AAIShip* Carrier, FName CraftKey, const FVector& Location, const FRotator& Rotation);
+	void NotifyPartBroken(const AAIShip* Ship, const struct FShipPart& Part, bool bPilot);
 	void NotifyShipDestroyed(AAIShip* Ship);
 	void NotifyShipEscaped(AAIShip* Ship);
 	void NotifyEnemyTransportEscaped(AAIShip* Ship);
@@ -342,6 +343,8 @@ private:
 	void UpdateEffectsReview(float Dt);
 	void UpdateProjectileReview(float Dt);
 	void UpdateCommsReview(float Dt);
+	void UpdatePartsReview(float Dt);
+	const TCHAR* CheckParts();
 	void UpdateInstrumentReview(float Dt);
 	void UpdateFleetReview(float Dt);
 	void RecordReviewShotTelemetry(const FString& Filename, const FString& CameraLabel);

@@ -14,6 +14,37 @@
 #include "SpacePowerup.h"
 #include "UnrealClient.h"
 
+// Shoot a Haven apart: the guns fall silent, the drives lose power and the bay stays shut.
+const TCHAR* AMissionOneDirector::CheckParts()
+{
+    AAIShip* Haven = SpawnFleetShip(TEXT("haven"), EShipFaction::Terran, FVector(0, 300000, 0), FRotator(0, 40, 0), false);
+    if (!Haven || Haven->GetParts().Num() < 5) return TEXT("large hull has no breakable parts");
+    FHitResult Hit;
+    Hit.ImpactPoint = Haven->PartLocation(Haven->GetParts()[0]);
+    const float Blow = Haven->MaxHull*.02f;
+    auto Strike = [&]{ UGameplayStatics::ApplyPointDamage(Haven, Blow, FVector::ForwardVector, Hit, nullptr, this, nullptr); };
+    Strike();
+    if (Haven->GetParts()[0].Health < 1.f) return TEXT("a part broke through the shield");
+    for (EShipPart Kind : {EShipPart::Gun, EShipPart::Drive, EShipPart::Bay})
+    {
+        for (const FShipPart& Part : Haven->GetParts())
+        {
+            if (Part.Kind != Kind) continue;
+            Hit.ImpactPoint = Haven->PartLocation(Part);
+            for (int32 I = 0; I < 40 && Part.Health > 0.f; ++I)
+            {
+                Haven->CurrentShield = 0.f;
+                Haven->CurrentHull = Haven->MaxHull;
+                Strike();
+            }
+        }
+        if (Haven->PartsLeft(Kind) > 0.f) return TEXT("a ship part survived its share of damage");
+    }
+    if (Haven->WeaponSockets.Num() || Haven->BaySockets.Num() || Haven->bDestroyed) return TEXT("broken parts still work");
+    Haven->Destroy();
+    return nullptr;
+}
+
 // Run the real timelines and weapon sweeps across Missions 1-12 plus C1-C10 unit/physics fixtures.
 void AMissionOneDirector::CheckFlight(float Dt)
 {
@@ -127,6 +158,8 @@ void AMissionOneDirector::CheckFlight(float Dt)
                 return Fail(TEXT("fly-under below capital hull falsely registered collision"));
             if (!FlightCombat::HullsOverlap3D(FVector(0, 0, 0), 0.f, CapExt, FVector(3000.f, 0, 0), PilotExt))
                 return Fail(TEXT("same-plane hull contact failed to register collision"));
+
+            if (const TCHAR* Broken = CheckParts()) return Fail(Broken);
 
             // A ship ahead must outrank a closer one behind the pilot.
             const FVector Here = Player->GetActorLocation();
